@@ -412,7 +412,7 @@
     const fileName = b ? b.file : x.queue[0].split(/[\\/]/).pop();
     return h("div", { class: "card excel-pick", id: "excel-pick" },
       h("h2", null, `Excel の列からコンフィグを読み込む（${ADD_WHERE[x.source]}）`),
-      h("p", { class: "dim" }, "1 列を 1 台のコンフィグとして、選んだ列ごとにコンフィグのファイルを作って読み込みます。見出しの下のセルを、上から 1 セル 1 行でそのまま写します（字下げもそのまま）。メモの行も写すので、取り込んだ後に「読めなかった行」で「メモらしい行だけ」に絞り、まとめて「要らない」を付けてください。ホスト名はコンフィグの hostname の行から取り、無ければファイル名になります。"),
+      lead("1 列を 1 台のコンフィグとして、選んだ列ごとにコンフィグのファイルを作って読み込みます。見出しの下のセルを、上から 1 セル 1 行でそのまま写します（字下げもそのまま）。メモの行も写すので、取り込んだ後に「読めなかった行」で「メモらしい行だけ」に絞り、まとめて「要らない」を付けてください。ホスト名はコンフィグの hostname の行から取り、無ければファイル名になります。", "dim"),
       h("div", { class: "row" }, h("b", null, fileName),
         x.queue.length > 1 ? h("span", { class: "dim" }, `（このあと Excel があと ${x.queue.length - 1} 個）`) : null),
       boxes("error", x.err ? [x.err] : []),
@@ -498,6 +498,13 @@
 
   // tip is the ⓘ that shows a longer explanation when the mouse is on it.
   const tip = (text) => h("span", { class: "tip", tabindex: "0", "data-tip": text }, "ⓘ");
+  // lead is a paragraph of an explanation: its first sentence on the screen,
+  // the rest in ⓘ (spec 14.27.3; PalaTerm's hintI).
+  function lead(text, klass) {
+    const i = text.indexOf("。");
+    if (i < 0 || i === text.length - 1) return h("p", { class: klass }, text);
+    return h("p", { class: klass }, text.slice(0, i + 1), " ", tip(text.slice(i + 1).trim()));
+  }
 
   // menu is a button that opens a short list of buttons; a click on one of
   // them closes it (spec 14.12.5).
@@ -1067,7 +1074,7 @@
 
     return [
       h("h1", null, "案件一覧"),
-      h("p", { class: "dim" }, "案件 1 つが 1 つのフォルダです。コンフィグ・パラメータブック・レポートを、その中にまとめて置きます。"),
+      lead("案件 1 つが 1 つのフォルダです。コンフィグ・パラメータブック・レポートを、その中にまとめて置きます。", "dim"),
       createCard,
       h("div", { class: "card", id: "place-card" },
         h("h2", null, "案件の一覧"),
@@ -1084,7 +1091,7 @@
           button("置き場所をエクスプローラで開く", showPlace),
           button("ほかの案件フォルダを選んで開く", openPicked)),
         h("details", { class: "others", id: "place-more" }, h("summary", null, "置き場所を変える"),
-          h("p", { class: "dim small" }, "ふだんは ConfigChief.exe の隣の projects に作ります。ほかの場所に集めたいときだけ変えます（この PC に覚えます）。"),
+          lead("ふだんは ConfigChief.exe の隣の projects に作ります。ほかの場所に集めたいときだけ変えます（この PC に覚えます）。", "dim small"),
           h("div", { class: "row" },
             button("置き場所を変える", pickPlace, { id: "place-pick" }),
             pl && !pl.default ? button("ConfigChief.exe の隣に戻す", resetPlace, { id: "place-reset" }) : null))),
@@ -1323,7 +1330,7 @@ async function readCase() {
       h("p", null, `種類: ${m.case.kind}`),
       stepsBox(),
       nextBox(),
-      h("p", { class: "dim small" }, "左のメニューの「工程」を、上から順に進めます。いま何をするかは、いちばん上の「次にやること」に出ます。"),
+      lead("左のメニューの「工程」を、上から順に進めます。いま何をするかは、いちばん上の「次にやること」に出ます。", "dim small"),
       h("div", { class: "row" }, h("span", { class: "path" }, m.case.dir), button("案件フォルダを開く", () => show(""))),
       m.shared ? h("div", { class: "box warn", id: "shared-note" }, m.shared) : null,
       st.caseNote ? h("div", { class: "box info" }, button("閉じる", () => { st.caseNote = ""; render(); }, { class: "link close" }), st.caseNote) : null,
@@ -1497,9 +1504,8 @@ async function readCase() {
         button("フォルダを開く", () => show("input/" + s))),
       dropZone(s),
       h("p", { class: "dim" }, s === "old"
-        ? "input/old のファイルを読んで、取り込みレポートを書きます。パラメータブックの新旧対照表（機器）・新旧対照表（ポート）に、足りない行を足します。"
-        : "input/new のファイルを読んで、取り込みレポートを書きます。"),
-      h("p", { class: "dim small" }, "画面では、秘密の列の値をいつも伏せて出します。"),
+        ? ["input/old のファイルを読んで、パラメータブックを作ります。", tip("取り込みレポートを書き、パラメータブックの新旧対照表（機器）・新旧対照表（ポート）に、足りない行を足します。画面では、秘密の列の値をいつも伏せて出します。")]
+        : ["input/new のファイルを読みます。", tip("取り込みレポートを書きます。画面では、秘密の列の値をいつも伏せて出します。")]),
     ];
     if (!v) return out;
 
@@ -1507,12 +1513,12 @@ async function readCase() {
       h("h2", null, v.title),
       boxes("info", v.messages),
       st.jdg.changed[s] ? h("div", { class: "box warn", id: "judged-since" }, "この取り込みの後に、読めなかった行の判定を変えました。下の数と取り込みレポートは、取り込み直すと新しくなります。") : null,
-      counts(v.counts),
-      boxes("warn", v.notes),
+      importSummary(v),
+      boxes("warn", v.notes.filter((x) => !REPORT_NOTE.test(x))),
       h("div", { class: "row" },
-        // In a migration, the mapping comes next (spec 14.18.6); the lines
-        // not read are judged after it.
-        s === "old" && (!st.cas || st.cas.kind !== "新規") ? button("次へ: 新旧対照表", () => goStep("mapping", ""), { class: "primary", id: "import-next" }) : null,
+        // In a migration, the mapping comes next (spec 14.18.6, 14.26.3); the
+        // lines not read are judged after it.
+        s === "old" && (!st.cas || st.cas.kind !== "新規") ? button(`次へ（${flowName(flowOf("mapping"))}）▶`, () => goStep("mapping", ""), { class: "primary", id: "import-next" }) : null,
         button("レポートを Excel で開く", () => show(v.report.xlsx)),
         button("レポートをブラウザで開く", () => show(v.report.html)),
         v.files.some((f) => f.unknown) ? button("読めなかった行に判定を付ける", toJudge) : null,
@@ -1520,20 +1526,58 @@ async function readCase() {
       st.map.book && st.map.book.from === "new" && s === "new" ? bookResult(st.map.book) : null,
       needPacks(s, v), needFiles(s, v));
 
-    const tab = im.tab[s] || "files";
+    // Only the files and their lines stay here (spec 14.26.4): the lines
+    // not read and the mapping have their own screens. Folded unless a file
+    // was not imported or a file's lines are open.
     const lv = im.lines[s];
+    const notes = v.tables.map((t, i) => [t, i]).filter(([t]) => t.name === "注意" && t.rows.length);
+    let tab = im.tab[s] || "files";
+    if (tab === "lines" && !lv) tab = "files";
+    if (tab.startsWith("t") && !notes.some(([, i]) => "t" + i === tab)) tab = "files";
     const tabs = [["files", `ファイル（${v.files.length}）`]];
-    v.tables.forEach((t, i) => tabs.push(["t" + i, `${t.name}（${t.rows.length}）`]));
+    notes.forEach(([t, i]) => tabs.push(["t" + i, `${t.name}（${t.rows.length}）`]));
     if (lv) tabs.push(["lines", `行: ${lv.view.path}`]);
-    out.push(h("div", { class: "row", id: "tabs" }, seg(tabs, tab, (x) => { im.tab[s] = x; render(); })));
-
-    if (tab === "files") out.push(filesTable(s, v));
-    else if (tab === "lines" && lv) out.push(linesView(s, lv));
-    else {
-      const t = v.tables[Number(tab.slice(1))];
-      if (t) out.push(tableView(t, { id: `import/${s}/${t.name}` }));
-    }
+    let body = null;
+    if (tab === "files") body = filesTable(s, v);
+    else if (tab === "lines") body = linesView(s, lv);
+    else body = tableView(v.tables[Number(tab.slice(1))], { id: `import/${s}/notes` });
+    const key = "import-files-" + s;
+    const open = !!lv || v.files.some((f) => !f.imported) || !!st.folds[key];
+    out.push(h("details", { class: "fold-menu", id: "import-files", open, ontoggle: (e) => { st.folds[key] = e.target.open; } },
+      h("summary", null, `取り込んだファイルと行を見る（${v.files.length} ファイル）`),
+      h("div", { class: "row", id: "tabs" }, seg(tabs, tab, (x) => { im.tab[s] = x; render(); })),
+      body));
     return out;
+  }
+
+  // The notes of a report on how to read it: on the screen they wait in the
+  // fold of the numbers (spec 14.26.2).
+  const REPORT_NOTE = /^(書き換えの区分のうち|秘密の列に入った値は)/;
+
+  // importSummary is the outcome of an import in one sentence; every number
+  // and the notes of the report are folded under it (spec 14.26.1).
+  function importSummary(v) {
+    const n = (label) => {
+      const p = v.counts.find((x) => x.label === label);
+      return p ? Number(String(p.value).replace(/[^0-9]/g, "")) || 0 : 0;
+    };
+    const has = (label) => v.counts.some((x) => x.label === label);
+    const ignored = v.counts.filter((x) => x.label.startsWith("無視")).reduce((a, x) => a + (Number(String(x.value).replace(/[^0-9]/g, "")) || 0), 0);
+    const warnN = (text, value) => h("b", { class: value ? "warn-n" : null }, text);
+    const bad = n("取り込めなかったファイル");
+    const unknown = n("読めなかった行");
+    const open = n("うち未判定（M-401）"), hold = n("うち保留（M-401）");
+    const line = h("p", { class: "import-sum", id: "import-sum" },
+      `${n("ファイル")} ファイルを取り込みました`,
+      bad ? ["（", warnN(`取り込めなかったファイル ${bad}`, bad), "）"] : "",
+      `。全 ${n("全行")} 行のうち、取り込み済み ${n("取り込み済み")} 行・無視 ${ignored} 行・読めなかった行 ${unknown} 行`,
+      has("うち未判定（M-401）") ? ["（", warnN(`未判定 ${open}`, open), "・", warnN(`保留 ${hold}`, hold), "）"] : "",
+      "。");
+    const reportNotes = v.notes.filter((x) => REPORT_NOTE.test(x));
+    return [line, h("details", { class: "fold-menu", id: "import-more", open: !!st.folds["import-more"], ontoggle: (e) => { st.folds["import-more"] = e.target.open; } },
+      h("summary", null, "数の内訳・レポートの注意"),
+      counts(v.counts),
+      reportNotes.length ? h("div", { class: "dim small" }, reportNotes.map((x) => h("p", null, x))) : null)];
   }
 
   // needPacks lists the files whose vendor a person has to choose.
@@ -1752,7 +1796,7 @@ async function readCase() {
       boxes("warn", c.notes),
       c.hidden.rows.length ? [
         h("h3", null, `名前として伏せた語（${c.hidden.rows.length}）`),
-        h("p", { class: "dim small" }, "この一覧は現場の語です。レポートには書いていません（人に渡さないでください）。コマンドの語が伏せられていたら、project.yaml の export.keep_words に足して、出し直します。"),
+        lead("この一覧は現場の語です。レポートには書いていません（人に渡さないでください）。コマンドの語が伏せられていたら、project.yaml の export.keep_words に足して、出し直します。", "dim small"),
         tableView(c.hidden, { id: "carry/hidden/" + s }),
       ] : null));
     return out;
@@ -1771,7 +1815,7 @@ async function readCase() {
           else loadJudge();
         }),
         button(v ? "読み直す" : "読み込む", loadJudge, { class: v ? null : "primary" })),
-      h("p", { class: "dim" }, "どの規則にも当たらなかった行を、形（数字・アドレスなどを印に置き換えた文面）ごとのかたまりにまとめて出します。かたまりごとに「追加コンフィグで書く」「要らない」「保留」のどれかを付けます。判定は案件に残り、同じ形の行には、次の取り込みでも当たります。"),
+      lead("どの規則にも当たらなかった行を、形（数字・アドレスなどを印に置き換えた文面）ごとのかたまりにまとめて出します。かたまりごとに「追加コンフィグで書く」「要らない」「保留」のどれかを付けます。判定は案件に残り、同じ形の行には、次の取り込みでも当たります。", "dim"),
       h("p", { class: "dim small" }, "読めなかった行は、どの値が秘密かをツールが見分けられないため、文面をそのまま出します。"),
     ];
     if (!v) return out;
@@ -1933,7 +1977,7 @@ async function readCase() {
     check();
     out.push(h("div", { class: "approve judge-form" },
       h("h2", null, "判定を付ける"),
-      h("p", { class: "dim small" }, "追加コンフィグで書く: 追加コンフィグ（extra）に人が書きます。要らない: 新しい機器には要りません。保留: まだ決めません（未判定と同じく、残りに数えます）。"),
+      lead("追加コンフィグで書く: 追加コンフィグ（extra）に人が書きます。要らない: 新しい機器には要りません。保留: まだ決めません（未判定と同じく、残りに数えます）。", "dim small"),
       h("div", { class: "field" }, h("span", null, "範囲"),
         select([["all", "このかたまりの全台"], ["some", "選んだ機器だけ"]], jd.scope, (x) => { jd.scope = x; render(); })),
       some ? h("div", { class: "judge-pick" }, g.devices.map((d) => h("label", null,
@@ -2148,7 +2192,7 @@ async function readCase() {
     return h("div", { class: "card", id: "redo" },
       h("h2", null, "新旧対照表（ポート）の案を作り直す"),
       h("p", null, "選んだ機器の 新旧対照表（ポート）の新 IF 名を、今の「新機種」・新コンフィグから作り直します。入れ替えるのは、根拠の入っている行（ツールの案のまま）と、新 IF 名が空の行です。根拠が空で新 IF 名のある行（人が書いた名前と -）は変えません。新しい案の無い行は、新 IF 名と根拠を空にします。"),
-      h("p", { class: "dim small" }, "Excel で新 IF 名を直したときは、根拠も空にしておくと、作り直しで上書きされません（画面の表で直したときは、保存で根拠を空にします）。下の一覧で、書く前に確かめられます。"),
+      lead("Excel で新 IF 名を直したときは、根拠も空にしておくと、作り直しで上書きされません（画面の表で直したときは、保存で根拠を空にします）。下の一覧で、書く前に確かめられます。", "dim small"),
       h("div", { class: "row redo-hosts" },
         h("label", null, h("input", { type: "checkbox", checked: all, onchange: (e) => { for (const x of hosts) rd.picked[x] = e.target.checked; rd.view = null; render(); } }), " 全部"),
         hosts.map((x) => h("label", null, h("input", { type: "checkbox", checked: !!rd.picked[x], "data-host": x, onchange: (e) => { rd.picked[x] = e.target.checked; rd.view = null; render(); } }), " " + x))),
@@ -2759,15 +2803,29 @@ async function readCase() {
     el.classList.add("hint");
     const b = el.tagName === "BUTTON"
       ? button(el.textContent.trim() + " ▶", () => { const e = $(id); if (e) e.click(); }, { class: "primary big", id: "next-here", disabled: el.disabled, title: "枠の付いたボタンを押したのと同じです" })
-      : button("書く所へ ▼", () => {
+      : button(HERE_WRITE[id] ? HERE_WRITE[id][0] : "書く所へ ▼", () => {
         const e = $(id);
         if (!e) return;
-        e.scrollIntoView({ block: "start" });
-        const f = e.querySelector("input:not([type=checkbox]), select, textarea");
-        if (f) f.focus({ preventScroll: true });
+        // The first place still to write in the table, not the filter over
+        // it (spec 14.27.1).
+        const list = [...e.querySelectorAll(HERE_WRITE[id] ? HERE_WRITE[id][1] : "input:not([type=checkbox]):not([type=search]), select, textarea")].filter((x) => !x.disabled);
+        const f = list.find((x) => !x.value) || list[0];
+        if (f) {
+          f.scrollIntoView({ block: "center" });
+          f.focus({ preventScroll: true });
+        } else {
+          e.scrollIntoView({ block: "start" });
+        }
       }, { class: "primary big", id: "next-here", title: "枠の付いた所まで動きます" });
     slot.replaceWith(b);
   }
+
+  // HERE_WRITE names what is written at a place of a step, and the fields
+  // to go to there (spec 14.27.1).
+  const HERE_WRITE = {
+    "dev-form": ["新ホスト名を書く ▼", "#dev-table input.dev-host"],
+    link: ["新 IF を選ぶ ▼", "#link-table select.link-sel"],
+  };
 
   // hintOf is the id of the control a step is done with on its screen.
   function hintOf(page, act) {
@@ -3333,43 +3391,47 @@ async function readCase() {
       h("div", { class: "row dev-filter" },
         seg([["all", `すべて（${rows.length}）`], ["todo", `決まっていない（${rows.filter((r) => ["todo", "model"].includes(devState(md, r))).length}）`]], md.only, (v) => { md.only = v; devDraw(); }),
         h("input", { type: "search", id: "dev-q", value: md.q, placeholder: "ホスト名で絞る", oninput: (e) => { md.q = e.target.value; devDraw(); } }),
+        // Picking rows, for writing them together (spec 14.27.2).
+        button("未決を選ぶ", () => { for (const r of rows) if (devState(md, r) === "todo") md.pick[r.row] = true; devDraw(); }, { class: "link", id: "dev-pick-todo", title: "新ホスト名がまだ空の行に、左のチェックを付けます" }),
+        olds.length > 1 ? oldSel : null,
         h("span", { class: "dim small" }, todo ? `新ホスト名がまだ空: ${todo} 台` : "すべての機器の新ホスト名が決まっています")),
       h("div", { class: "dev-scroll", id: "dev-scroll" },
         h("table", { class: "dev-table", id: "dev-table" },
           h("thead", null, h("tr", null,
-            h("th", null, h("input", { type: "checkbox", checked: allOn, id: "dev-pick-all", title: "見えている行をすべて選ぶ／外す",
-              onchange: (e) => { for (const r of shown) { if (e.target.checked) md.pick[r.row] = true; else delete md.pick[r.row]; } devDraw(); } })),
+            h("th", { "data-tip": "行を選ぶと、表の下に「選んだ機器に、同じ新メーカー・新機種をまとめて入れる」などの欄が出ます。台数が多いときに使います" },
+              h("input", { type: "checkbox", checked: allOn, id: "dev-pick-all",
+                onchange: (e) => { for (const r of shown) { if (e.target.checked) md.pick[r.row] = true; else delete md.pick[r.row]; } devDraw(); } })),
             ...["旧ホスト名", "旧メーカー"].map((x) => h("th", { "data-tip": HEAD_TIPS[x] }, x)),
             ...["新ホスト名", "新メーカー", "新機種"].map((x) => h("th", { class: "w", "data-tip": HEAD_TIPS[x] }, x)),
             h("th", { "data-tip": "チェックすると、その旧機器を新しい機器に持っていきません（新ホスト名が - になります）" }, "持っていかない"),
             h("th", { "data-tip": "未決 = 新ホスト名がまだ空。新機種が空 = 新ホスト名はあるが新機種が空（ポートの案が作れません）。決まった・持っていかない" }, "状態"))),
           h("tbody", null, shown.length ? shown.map((r) => devRow(md, r)) : h("tr", null, h("td", { colspan: 8, class: "dim" }, rows.length ? "絞り込みに合う機器はありません" : "旧機器がありません。旧コンフィグを取り込むと並びます"))))),
-      h("div", { class: "dev-bulk", id: "dev-bulk" },
+      // Only when rows are picked (spec 14.27.2).
+      picked.length ? h("div", { class: "dev-bulk", id: "dev-bulk" },
         h("div", { class: "row" },
-          h("b", null, picked.length ? `選んだ ${picked.length} 台に:` : "まとめて書く: 左のチェックで行を選びます"),
-          button("未決を選ぶ", () => { for (const r of rows) if (devState(md, r) === "todo") md.pick[r.row] = true; devDraw(); }, { class: "link", id: "dev-pick-todo" }),
-          oldSel,
-          picked.length ? button("選択を外す", () => { md.pick = {}; devDraw(); }, { class: "link", id: "dev-pick-none" }) : null),
-        h("div", { class: "row" },
+          h("b", null, `選んだ ${picked.length} 台に:`),
           h("span", null, "新メーカー"), bvSel, h("span", null, "新機種"), bmSel,
           button("入れる", () => devBulk((m, r) => { if (md.bv) devPutVendor(m, r, md.bv); if (md.bm) devPutModel(m, r, md.bm); }, "に新メーカー・新機種を入れました"),
-            { disabled: !picked.length || (!md.bv && !md.bm), id: "dev-bulk-put" })),
+            { disabled: !md.bv && !md.bm, id: "dev-bulk-put" }),
+          button("選択を外す", () => { md.pick = {}; devDraw(); }, { class: "link", id: "dev-pick-none" })),
         h("div", { class: "row" },
-          button("新ホスト名を旧ホスト名のままにする", () => devBulk((m, r) => devSet(m, r, "new_host", devBase(m, r, "old_host")), "の新ホスト名を旧ホスト名にしました"), { disabled: !picked.length, id: "dev-bulk-same" }),
-          button("持っていかない", () => devBulk((m, r) => devSet(m, r, "new_host", "-"), "を持っていかないにしました"), { disabled: !picked.length, id: "dev-bulk-out" }),
-          button("新ホスト名を空に戻す", () => devBulk((m, r) => devSet(m, r, "new_host", ""), "の新ホスト名を空にしました"), { disabled: !picked.length, id: "dev-bulk-clear" })),
-        h("div", { class: "row" },
-          h("span", null, "名前の付け替え: 旧ホスト名の"), txt("from", "この文字を", "dev-ren-from"), h("span", null, "→"), txt("to", "この文字に", "dev-ren-to"),
-          h("span", null, "前に"), txt("pre", "", "dev-ren-pre", 5), h("span", null, "後ろに"), txt("post", "", "dev-ren-post", 5),
-          button("新ホスト名に入れる", () => {
-            if (!md.from && !md.pre && !md.post) { md.msg = "付け替える文字か、前・後ろに付ける文字を入れてください"; devDraw(); return; }
-            devBulk((m, r) => devSet(m, r, "new_host", devRename(m, devBase(m, r, "old_host"))), "の新ホスト名を、旧ホスト名から付け替えました");
-          }, { disabled: !picked.length, id: "dev-ren-go" })),
-        h("p", { class: "dim small", id: "dev-ren-ex" }, ex)),
+          button("新ホスト名を旧ホスト名のままにする", () => devBulk((m, r) => devSet(m, r, "new_host", devBase(m, r, "old_host")), "の新ホスト名を旧ホスト名にしました"), { id: "dev-bulk-same", title: "名前を変えない更改のときに" }),
+          button("持っていかない", () => devBulk((m, r) => devSet(m, r, "new_host", "-"), "を持っていかないにしました"), { id: "dev-bulk-out" }),
+          button("新ホスト名を空に戻す", () => devBulk((m, r) => devSet(m, r, "new_host", ""), "の新ホスト名を空にしました"), { id: "dev-bulk-clear" })),
+        h("details", { class: "fold-menu", id: "dev-ren", open: !!(md.from || md.pre || md.post) || !!st.folds["dev-ren"], ontoggle: (e) => { st.folds["dev-ren"] = e.target.open; } },
+          h("summary", null, "名前の付け方で新ホスト名を作る"),
+          h("div", { class: "row" },
+            h("span", null, "旧ホスト名の"), txt("from", "この文字を", "dev-ren-from"), h("span", null, "→"), txt("to", "この文字に", "dev-ren-to"),
+            h("span", null, "前に"), txt("pre", "", "dev-ren-pre", 5), h("span", null, "後ろに"), txt("post", "", "dev-ren-post", 5),
+            button("新ホスト名に入れる", () => {
+              if (!md.from && !md.pre && !md.post) { md.msg = "付け替える文字か、前・後ろに付ける文字を入れてください"; devDraw(); return; }
+              devBulk((m, r) => devSet(m, r, "new_host", devRename(m, devBase(m, r, "old_host"))), "の新ホスト名を、旧ホスト名から付け替えました");
+            }, { id: "dev-ren-go" })),
+          h("p", { class: "dim small", id: "dev-ren-ex" }, ex))) : null,
       h("div", { class: "row dev-save" },
         button(pendN ? `保存（${pendN} 台）` : "保存", devSave, { class: "primary", disabled: !pendN, id: "dev-save" }),
         button("やめる（捨てる）", devThrow, { id: "dev-throw", disabled: !pendN }),
-        h("span", { class: "dim small" }, pendN ? `保存するとすぐパラメータブックに書き、新旧対照表（ポート）の案を作って「${partLabel("ifs")}」のポートを結ぶ欄へ進みます` : "書いた所は色が付きます。保存するまで、パラメータブックは変わりません")));
+        tip(`書いた所は色が付きます。保存するまで、パラメータブックは変わりません。保存するとすぐパラメータブックに書き、新旧対照表（ポート）の案を作って「${partLabel("ifs")}」へ進みます`)));
   }
 
   // devCard is the place in part 1 where 新旧対照表（機器） is written (spec 14.21).
@@ -3443,7 +3505,7 @@ async function readCase() {
     const v = mp.view;
     const out = [
       h("h1", null, "新旧対照表"),
-      h("p", { class: "dim" }, "旧機器と新しい機器の割り当てを、下の段の左から順に決めます（番号は上の工程の番号です）。押した段の中に、することとボタンが出ます。"),
+      lead("旧機器と新しい機器の割り当てを、下の段の左から順に決めます（番号は上の工程の番号です）。押した段の中に、することとボタンが出ます。", "dim"),
       draftNote(),
     ];
     if (!v) return out;
@@ -3466,16 +3528,15 @@ async function readCase() {
       const gone = n("うち持っていかない（新ホスト名が - か、空で備考あり）");
       out.push(h("div", { class: "card", id: "map-devices" },
         h("h2", null, partLabel("devices")),
-        h("p", null, "旧機器 1 台ごとに、置き換える新しい機器を、下の表にそのまま書きます。新ホスト名を打ち、新メーカー・新機種を ▼ から選んで「保存」を押してください。"),
-        // The table editor in sight, above the table (spec 14.22.4).
+        h("p", null, "旧機器ごとに、新ホスト名を打ち、新メーカー・新機種を ▼ で選んで「保存」します。",
+          tip("新ホスト名の欄で Enter・↓ を押すと下の行へ進みます。Excel の列を写して貼ると、その行から下へまとめて入ります（2 列目・3 列目に新メーカー・新機種があれば、それも入ります）。左のチェックで行を選ぶと、選んだ機器にまとめて入れられます。持っていかない機器は「持っていかない」にチェックします（理由は備考に）。")),
+        // The table editor in sight, above the table (spec 14.22.4); what the
+        // buttons are for is in their ⓘ (spec 14.27.3).
         h("div", { class: "row" },
-          button("表で編集する", devToEdit, { id: "edit-devices", title: "備考も書くときや、行を足すときに。ここで書きかけたものは、表の編集に持っていきます" }),
+          button("表で編集する", devToEdit, { id: "edit-devices" }),
+          tip("備考を書くときや、行を足すときに。ここで書きかけたものは、表の編集に持っていきます"),
           excel, reload,
-          h("span", { class: "dim small" }, "備考を書く・行を足すときは表で編集します。Excel で書いたら、保存して閉じてから「読み直す」を押してください")),
-        h("ul", { class: "small" },
-          h("li", null, "新ホスト名の欄で Enter・↓ を押すと下の行へ進みます。Excel の列を写して貼ると、その行から下へまとめて入ります（2 列目・3 列目に新メーカー・新機種があれば、それも入ります）"),
-          h("li", null, "同じ機種にする機器は、左のチェックで選んで「まとめて書く」で一度に入れます。名前の付け方が決まっていれば「名前の付け替え」で旧ホスト名から作れます"),
-          h("li", null, "持っていかない機器は「持っていかない」にチェックします（理由は備考に）")),
+          tip("Excel で書いたら、保存して閉じてから「読み直す」を押してください")),
         h("p", null, (left ? `まだ書いていない機器: ${left} 台` : "すべての機器が決まっています。") + (gone ? `（持っていかない機器: ${gone} 台）` : "")),
         devCard()));
     } else if (mp.tab === "ifs") {
@@ -3523,13 +3584,13 @@ async function readCase() {
       h("div", { class: "card", id: "map-write" },
         h("h2", null, `${partLabel("open")}: 2. パラメータブックに書く`),
         h("p", null, "旧コンフィグの設定を、新旧対照表で決めた新しいホスト名・IF 名に置き換えて、パラメータブックの各シート（機器・インタフェース・経路など）に書き込みます。ここから先は、このパラメータブックが新しい機器の設計の元になります。"),
-        bookStep.state === "done" && !written ? h("p", { class: "dim small" }, "パラメータブックには、もう書いてあります。旧コンフィグや新旧対照表を直したときは、もう一度押すと、足りない行を足します（すでにある行は変えません）。") : null,
+        bookStep.state === "done" && !written ? lead("パラメータブックには、もう書いてあります。旧コンフィグや新旧対照表を直したときは、もう一度押すと、足りない行を足します（すでにある行は変えません）。", "dim small") : null,
         h("div", { class: "row" }, button(written ? "もう一度書く" : "パラメータブックに書く", () => makeBook("old", false),
           { class: left || written ? null : "primary", id: "make-book", title: "書く前に、今のブックの控えを state/backup に取ります" })),
         written ? bookResult(mp.book) : null,
         h("details", { class: "fold-menu", id: "write-more", open: !!st.folds["write-more"], ontoggle: (e) => { st.folds["write-more"] = e.target.open; } },
           h("summary", null, "作り直す（手で直した値を消して、書き直す）"),
-          h("p", { class: "dim small" }, "設計データのシートを空にしてから書き直します。画面の表や Excel で手で直した値は消えます（書く前の控えは残ります）。新旧対照表のシートは変えません。"),
+          lead("設計データのシートを空にしてから書き直します。画面の表や Excel で手で直した値は消えます（書く前の控えは残ります）。新旧対照表のシートは変えません。", "dim small"),
           h("div", { class: "row" },
             h("label", null, h("input", { type: "checkbox", id: "map-replace", checked: mp.replace, onchange: (e) => { mp.replace = e.target.checked; } }),
               " 設計データのシートを空にしてから書く"),
@@ -3647,7 +3708,7 @@ async function readCase() {
             v.changes.has ? button("変更一覧をブラウザで開く", () => show(v.changes.report.html)) : null,
             button("出力フォルダを開く", () => show(v.dir))))),
       h("p", { class: "dim small" }, "パラメータブックを直したら（画面の表なら「保存」をしてから）、上の「生成とチェック」をもう一度押します。"),
-      h("p", { class: "dim small" }, "画面では、秘密の列の値をいつも伏せて出します。書き出したコンフィグのファイルには、値がそのまま入っています。"),
+      lead("画面では、秘密の列の値をいつも伏せて出します。書き出したコンフィグのファイルには、値がそのまま入っています。", "dim small"),
       h("div", { class: "row", id: "tabs" }, seg(tabs, rs.tab, (x) => { rs.tab = x; render(); })),
     ];
     const draw = { devices: resultDevices, findings: resultFindings, checks: () => tableView(v.checks, { id: "result/checks" }), approvals: resultApprovals, changes: resultChanges, rewrite: resultRewrite };
@@ -3746,7 +3807,7 @@ async function readCase() {
     if (!x.has) return h("p", { class: "dim" }, "この案件には書き換えレポートがありません（旧コンフィグがあり、「新旧対照表（機器）」に新ホスト名を書いた更改の案件で出ます）。");
     const pick = (field) => (val) => { rw[field] = val; load(); };
     return h("div", null,
-      h("p", { class: "dim small" }, "旧コンフィグのすべての行を、どれか 1 つの区分に入れ、旧の行 → 行き先（パラメータブックの表と列）→ 新の行を並べます。読み合わせと入れ忘れの確認に使います。「自動で書き換えた」「無視」以外の行を見てください。"),
+      lead("旧コンフィグのすべての行を、どれか 1 つの区分に入れ、旧の行 → 行き先（パラメータブックの表と列）→ 新の行を並べます。読み合わせと入れ忘れの確認に使います。「自動で書き換えた」「無視」以外の行を見てください。", "dim small"),
       h("div", { class: "row" },
         x.kinds.map((k) => button(`${k.word}（${k.count}）`, () => pick("kind")(rw.kind === k.id ? "" : k.id), { class: rw.kind === k.id ? "on" : null })),
         select([["", "すべての旧機器"]].concat(x.devices.map((d) => [d.device, d.device + (d.mark ? "（見る行あり）" : "")])), rw.device, pick("device")),
@@ -3918,7 +3979,7 @@ async function readCase() {
       side.textContent = "";
       add(side, [f
         ? findingDetail(null, f, { rs: mg, migration: true, extra, approve: (key) => approveMig(key, reload), unapprove: (id) => unapproveMig(id, reload) })
-        : h("p", { class: "dim" }, "指摘のある行（「状態」の欄に字がある行）を押すと、指摘の内容と根拠を出します。承認もここで行います。")]);
+        : lead("指摘のある行（「状態」の欄に字がある行）を押すと、指摘の内容と根拠を出します。承認もここで行います。", "dim")]);
     };
     const pick = (i, tr) => {
       const key = t.rows[i][col];
@@ -4124,7 +4185,7 @@ async function readCase() {
     if (!fl.view) return [h("h1", null, "ひな形から作る"), h("p", { class: "dim" }, "読んでいます。")];
     return [
       h("h1", null, "ひな形から作る"),
-      h("p", { class: "dim" }, "変数入りのひな形（fill/）に、一覧ファイル（input/customer/）の値とパラメータブックの値を入れて、機器ごとのコンフィグや投入を作ります。一覧のどの列をどの変数にするかは変数ルール（vars/）に書きます。"),
+      lead("変数入りのひな形（fill/）に、一覧ファイル（input/customer/）の値とパラメータブックの値を入れて、機器ごとのコンフィグや投入を作ります。一覧のどの列をどの変数にするかは変数ルール（vars/）に書きます。", "dim"),
       h("div", { class: "row" },
         seg([["templates", "ひな形"], ["rules", "変数ルール"], ["run", "作る"]], fl.tab, (x) => { fl.tab = x; render(); }),
         button("読み直す", () => loadFill()),
@@ -4337,14 +4398,14 @@ async function readCase() {
     if (!fl.rfile || !v.lists.includes(fl.rfile)) fl.rfile = v.lists[0] || "";
     return [
       h("h2", null, "変数ルール"),
-      h("p", { class: "dim" }, "「一覧のどの列を、どの変数にするか」を書いたファイルです。一覧の読み方（見出しの行・除外・加工）は外部一覧の列の割り当てと同じです。行を押すと開きます。"),
+      lead("「一覧のどの列を、どの変数にするか」を書いたファイルです。一覧の読み方（見出しの行・除外・加工）は外部一覧の列の割り当てと同じです。行を押すと開きます。", "dim"),
       v.rules.length ? tableView(t, { id: "fill/rules", onPick: open }) : h("p", { class: "dim" }, "まだありません。"),
       h("h2", null, "新しく作る"),
       v.lists.length
         ? h("div", { class: "row" },
           h("span", null, "一覧のファイル"), select(v.lists.map((f) => [f, f]), fl.rfile, (x) => { fl.rfile = x; }),
           button("この一覧の変数ルールを作る", () => create(fl.rfile), { class: "primary", id: "var-new" }))
-        : h("p", { class: "dim" }, "input/customer にファイルがありません。一覧（xlsx・xls・csv）を置いてから「読み直す」を押してください。"),
+        : lead("input/customer にファイルがありません。一覧（xlsx・xls・csv）を置いてから「読み直す」を押してください。", "dim"),
     ];
   }
 
@@ -4444,7 +4505,7 @@ async function readCase() {
     }
     out.push(
       h("h3", null, "読まない行（除外）"),
-      h("p", { class: "dim small" }, "どれか 1 つに当てはまる行は使いません（機器名のある行なら、その機器の続きの行も使いません）。「一覧の列」は元の値、「変数」は加工した後の値で決めます。"),
+      lead("どれか 1 つに当てはまる行は使いません（機器名のある行なら、その機器の続きの行も使いません）。「一覧の列」は元の値、「変数」は加工した後の値で決めます。", "dim small"),
       r.exclude.map((c, i) => h("div", { class: "row" },
         select([["column", "一覧の列"], ["var", "変数"]], c._on, (x) => { c._on = x; render(); }),
         c._on === "var"
@@ -4465,7 +4526,7 @@ async function readCase() {
         [["width", "全角・半角"], ["space", "空白"], ["domain", "ドメイン部（最初の「.」から後ろ）"], ["dash", "「-」と「_」"]].map(([k, l]) =>
           h("label", { class: "check" }, h("input", { type: "checkbox", checked: !!r.match[k], onchange: (e) => { r.match[k] = e.target.checked; } }), " " + l))),
       h("h3", null, "変数"),
-      h("p", { class: "dim small" }, "名前は文字か _ で始め、文字・数字・_・- で付けます（列を先に選ぶと、名前は見出しから入ります）。ひな形には {{名前}} と書きます。同じ機器名の行が何行もあると、その機器の 2 行目以降になります。機器名のセルが空の行は、上の機器の続きの行です。"));
+      lead("名前は文字か _ で始め、文字・数字・_・- で付けます（列を先に選ぶと、名前は見出しから入ります）。ひな形には {{名前}} と書きます。同じ機器名の行が何行もあると、その機器の 2 行目以降になります。機器名のセルが空の行は、上の機器の続きの行です。", "dim small"));
     const vrows = [];
     r.vars.forEach((x, i) => {
       const id = "v" + i;
@@ -4492,7 +4553,7 @@ async function readCase() {
         }, { title: "一覧の見出しを、そのまま変数にします（名前は後で直せます）" }) : null));
     // The second and later devices of a line.
     out.push(h("h3", null, "同じ行の 2 台目以降（冗長の予備機など）"),
-      h("p", { class: "dim small" }, "1 行に 2 台分（冗長構成のメインとバックアップなど）が載っている一覧は、2 台目を足して、2 台目の機器名の列と、2 台目で列が違う変数だけを選びます。選ばない変数は 1 台目と同じ列の値です。2 台目の機器名が空の行では 2 台目を作りません。機器名がどちらも空の行は、上の 2 台それぞれの続きです。"));
+      lead("1 行に 2 台分（冗長構成のメインとバックアップなど）が載っている一覧は、2 台目を足して、2 台目の機器名の列と、2 台目で列が違う変数だけを選びます。選ばない変数は 1 台目と同じ列の値です。2 台目の機器名が空の行では 2 台目を作りません。機器名がどちらも空の行は、上の 2 台それぞれの続きです。", "dim small"));
     r.also.forEach((a, ai) => {
       const rows = [h("tr", null, h("td", null, `★ ${ai + 2} 台目の機器名`, h("br"), text(a, "label", { placeholder: "名前（例: バックアップ）" })), fieldCells(a.device, `a${ai}`), h("td", null, ""))];
       rows.push(stepRow(a.device, `a${ai}`, 6));
@@ -4549,7 +4610,7 @@ async function readCase() {
         h("label", null, "作るもの", select([["", "全文（新規コンフィグ・変更コマンド）"], ["old", "今との差から投入（今 = 旧コンフィグ input/old）"], ["new", "今との差から投入（今 = 新コンフィグ input/new）"], ["logs", "今との差から投入（今 = 投入後のログ input/logs）"]], rn.diff, (x) => { rn.diff = x; render(); })),
         h("label", null, "機器", h("input", { type: "text", value: rn.devices, placeholder: "空 = 全部。例: rt-a01, rt-a02", oninput: (e) => { rn.devices = e.target.value; }, id: "fill-devices" }))),
       fillDevicePicker(rn),
-      rn.diff ? h("p", { class: "dim small" }, "ひな形を「あるべき姿」として、機器ごとの今のコンフィグとの差から投入を作ります。足す行は全部、消す行（no …）は {{#sync}} の印の所だけです。保存のコマンドは付けません。") : null,
+      rn.diff ? lead("ひな形を「あるべき姿」として、機器ごとの今のコンフィグとの差から投入を作ります。足す行は全部、消す行（no …）は {{#sync}} の印の所だけです。保存のコマンドは付けません。", "dim small") : null,
       h("div", { class: "row" }, button("作る", go, { class: "primary", id: "fill-run" })),
     ];
     const rv = rn.view;
@@ -4830,7 +4891,7 @@ async function readCase() {
     return [
       boxes("info", cu.msg ? [cu.msg] : []),
       h("h2", null, "列の割り当てファイル"),
-      h("p", { class: "dim" }, "「一覧のどの見出しが、設計データのどの表のどの列か」を書いたファイルです。一覧 1 つ（シート 1 枚の表 1 つ）につき 1 つ作ります。行を押すと開きます。誤りがあるファイルが 1 つでもあると「読んで比べる」は始まりません。"),
+      lead("「一覧のどの見出しが、設計データのどの表のどの列か」を書いたファイルです。一覧 1 つ（シート 1 枚の表 1 つ）につき 1 つ作ります。行を押すと開きます。誤りがあるファイルが 1 つでもあると「読んで比べる」は始まりません。", "dim"),
       m.mappings.length
         ? tableView(t, { id: "customer/maps", onPick: (i) => {
           if (m.mappings[i].rule) openMap(m.mappings[i]);
@@ -4847,7 +4908,7 @@ async function readCase() {
         ? h("div", { class: "row" },
           h("span", null, "一覧のファイル"), select(m.files.map((f) => [f, f]), cs.file, (x) => { cs.file = x; }),
           button("この一覧の列の割り当てを作る", () => newMap(cs.file), { class: "primary", id: "map-new" }))
-        : h("p", { class: "dim" }, "input/customer にファイルがありません。「input/customer を開く」で、外部一覧（xlsx・xls・csv）を置いてから「読み直す」を押してください。"),
+        : lead("input/customer にファイルがありません。「input/customer を開く」で、外部一覧（xlsx・xls・csv）を置いてから「読み直す」を押してください。", "dim"),
     ];
   }
 
@@ -4964,7 +5025,7 @@ async function readCase() {
     // The rows of the design data a line gives.
     out.push(
       h("h3", null, "一覧の 1 行から作る行（行き先）"),
-      h("p", { class: "dim small" }, "一覧の 1 行から、機器の行・WAN 側の IF の行・LAN 側の IF の行…と、いくつでも作れます。★ はキーの列で、必ず要ります（一覧に無ければ「決まった値」で書きます。例: 「WAN 側 IP」の列しか無い一覧の IF 名）。キー以外の列に一覧から読めた値が無い行は、作りません。"));
+      lead("一覧の 1 行から、機器の行・WAN 側の IF の行・LAN 側の IF の行…と、いくつでも作れます。★ はキーの列で、必ず要ります（一覧に無ければ「決まった値」で書きます。例: 「WAN 側 IP」の列しか無い一覧の IF 名）。キー以外の列に一覧から読めた値が無い行は、作りません。", "dim small"));
     r.rows.forEach((tg, ti) => {
       const t = tableInfo(tg.table);
       const used = new Set(tg.columns.map((f) => f.to));
@@ -5059,7 +5120,7 @@ async function readCase() {
         select(m.steps.map((x) => [x, STEPS[x] || x]), add.type, (x) => { add.type = x; }),
         button("加工を足す", () => { f.steps.push({ type: add.type, rows: [] }); render(); })),
       h("div", { class: "row" }, h("span", { class: "dim" }, "結果"), h("span", { class: "after", "data-result": "1" })),
-      h("p", { class: "dim small" }, "上から順に当てます。「→」の後ろが、その段の後の値です。結果が空なら「空のときの値」になります。一覧の全部の行は「試しに読む」で確かめます。"));
+      lead("上から順に当てます。「→」の後ろが、その段の後の値です。結果が空なら「空のときの値」になります。一覧の全部の行は「試しに読む」で確かめます。", "dim small"));
     // trace asks for the value after each step and writes it in place (a
     // render would take the caret out of the box being typed in).
     let seq = 0;
@@ -5114,7 +5175,7 @@ async function readCase() {
       out.push(h("p", { class: "dim" }, "案件を開くと使えます。"));
     } else {
       out.push(
-        h("p", { class: "dim" }, "2 つを設計データ（表）にして比べ、比較レポートを書きます。書き方や順番の違いは差になりません。"),
+        lead("2 つを設計データ（表）にして比べ、比較レポートを書きます。書き方や順番の違いは差になりません。", "dim"),
         h("div", { class: "row" },
           h("span", null, "A"), select(sources, cp.a, (x) => { cp.a = x; }),
           h("span", null, "B"), select(sources, cp.b, (x) => { cp.b = x; }),
@@ -5157,7 +5218,7 @@ async function readCase() {
     out.push(sitesPart());
     out.push(
       h("h2", null, "ファイル 2 つの比較"),
-      h("p", { class: "dim" }, "2 つのファイルを比べます。案件を開いていなくても使えます。「行ごと」はテキストをそのまま、「階層を見て」はコンフィグを interface などのブロックごとに突き合わせて比べます。"),
+      lead("2 つのファイルを比べます。案件を開いていなくても使えます。「行ごと」はテキストをそのまま、「階層を見て」はコンフィグを interface などのブロックごとに突き合わせて比べます。", "dim"),
       h("div", { class: "box warn" }, "この比較は、ファイルの文字をそのまま画面に出します（秘密の値も伏せません）。"),
       h("div", { class: "row" }, h("span", null, "A"), button("選ぶ", () => pick("a")), h("span", { class: "path" }, df.a || "（まだ選んでいません）")),
       h("div", { class: "row" }, h("span", null, "B"), button("選ぶ", () => pick("b")), h("span", { class: "path" }, df.b || "（まだ選んでいません）")),
@@ -5250,7 +5311,7 @@ async function readCase() {
       h("span", null, label), select(SIDES, tr[k], (x) => { tr[k] = x; tr.view = null; tr.one = null; render(); }),
       tr[k] === "folder" ? [button("選ぶ", () => pickDir(k)), h("span", { class: "path" }, tr.dirs[k] || "（まだ選んでいません）")] : null);
     out.push(
-      h("p", { class: "dim" }, "2 つの側で同じホスト名の機器を組にして、コンフィグを interface などのブロックごとに突き合わせて比べ、レポートを書きます。同じメーカーどうしの、作業前と作業後・旧と新・生成したものと手で書いたものに使います。"),
+      lead("2 つの側で同じホスト名の機器を組にして、コンフィグを interface などのブロックごとに突き合わせて比べ、レポートを書きます。同じメーカーどうしの、作業前と作業後・旧と新・生成したものと手で書いたものに使います。", "dim"),
       sideRow("a", "A"), sideRow("b", "B"),
       h("div", { class: "row" }, treeChecks(tr), button("比べる", go, { class: "primary", id: "tree-run", disabled: !side("a") || !side("b") })));
     const v = tr.view;
@@ -5295,7 +5356,7 @@ async function readCase() {
       si.tab = si.view.tables.length > 1 ? 1 : 0;
     }, true);
     out.push(
-      h("p", { class: "dim" }, "1 つの表を機器の横並びで見ます。全台で同じ値の項目は畳み、いちばん多い値と違う機器だけを出します。外れ値の拠点を見つけるのに使います。"),
+      lead("1 つの表を機器の横並びで見ます。全台で同じ値の項目は畳み、いちばん多い値と違う機器だけを出します。外れ値の拠点を見つけるのに使います。", "dim"),
       h("div", { class: "row" },
         h("span", null, "元"), select(sources, si.source, (x) => { si.source = x; si.view = null; render(); }),
         button("並べる", go, { class: "primary", id: "sites-run" })));
@@ -5670,6 +5731,8 @@ async function readCase() {
   }
 
   function openEditNow(want) {
+    // The screen the table is opened from, to go back to (spec 14.26.5).
+    if (st.page !== "edit") st.edit.from = st.page;
     st.page = "edit";
     st.error = "";
     run("パラメータブックを読んでいます", async () => {
@@ -5811,11 +5874,11 @@ async function readCase() {
         }
       }
     }
-    const back = st.edit.back;
+    const back = st.edit.back || st.edit.from;
     G = null;
     st.edit = newEdit();
-    // Back to the screen the table was opened from (spec 14.18.7).
-    go(back && back !== "edit" ? back : "home");
+    // Back to the screen the table was opened from (spec 14.18.7, 14.26.5).
+    go(back && back !== "edit" && back !== "cases" ? back : "home");
   }
 
   // gSave writes the draft of every sheet into the book. A change that meets
@@ -6081,7 +6144,7 @@ async function readCase() {
       body.querySelectorAll("input[type=radio]").forEach((el) => { el.checked = picks[el.name.slice(3)] === el.dataset.pick; });
     };
     const body = h("div", null,
-      h("p", { class: "dim" }, "表を開いてから、パラメータブックが Excel などで変わりました。どちらを残すかを選んでください（選ぶまで、ブックには何も書きません）。"),
+      lead("表を開いてから、パラメータブックが Excel などで変わりました。どちらを残すかを選んでください（選ぶまで、ブックには何も書きません）。", "dim"),
       list.length > 1 ? h("div", { class: "row" }, button("すべて、この画面の値にする", all("mine"), { class: "link" }), button("すべて、Excel の値を残す", all("theirs"), { class: "link" })) : null,
       h("div", { class: "g-conflicts" }, cards));
     return dialog(`Excel 側の変更とぶつかっています（${list.length} 件）`, body, [{ id: "cancel", label: "キャンセル" }, { id: "ok", label: "決定して保存", cls: "primary" }])
@@ -7612,7 +7675,7 @@ async function readCase() {
     };
     for (const l of boxes) l.firstChild.addEventListener("change", apply);
     const body = h("div", { id: "g-colsdlg" },
-      h("p", { class: "dim" }, "表に出す列を選びます。隠した列の値はそのまま残り、貼り付けや置換は隠した列に触りません。行を見分ける列は隠せません。選んだ内容と列幅は、この PC の設定に表ごとに覚えます（案件のファイルには書きません）。"),
+      lead("表に出す列を選びます。隠した列の値はそのまま残り、貼り付けや置換は隠した列に触りません。行を見分ける列は隠せません。選んだ内容と列幅は、この PC の設定に表ごとに覚えます（案件のファイルには書きません）。", "dim"),
       h("div", { class: "row" },
         button("空の列を隠す", () => {
           const empty = new Set(gEmptyCols());
@@ -8413,7 +8476,7 @@ async function readCase() {
       h("div", { class: "row" },
         h("span", { class: "dim small", id: "g-status" }),
         h("span", { class: "dim small", id: "g-selinfo" })),
-      h("p", { class: "dim small" }, "Excel と同じ操作です: セルを選んで打つ・Ctrl+C / Ctrl+V で Excel と相互にコピーと貼り付け・Ctrl+D で上の値を下へ・右下の ■ をドラッグして連番・Ctrl+F / Ctrl+H で検索と置換・右クリックでメニュー・見出しの ▾ で並べ替えと絞り込み・Ctrl+Z で元に戻す・Alt+Enter でセルの中の改行。行番号は、パラメータブックの行番号です。直した内容は下書きとして残り、「保存」を押すまでパラメータブックは変わりません。"));
+      h("p", { class: "dim small" }, "Excel と同じ操作で書けます。直した内容は「保存」を押すまでパラメータブックに入りません。", tip("セルを選んで打つ・Ctrl+C / Ctrl+V で Excel と相互にコピーと貼り付け・Ctrl+D で上の値を下へ・右下の ■ をドラッグして連番・Ctrl+F / Ctrl+H で検索と置換・右クリックでメニュー・見出しの ▾ で並べ替えと絞り込み・Ctrl+Z で元に戻す・Alt+Enter でセルの中の改行。行番号は、パラメータブックの行番号です。直した内容は下書きとして残り、「保存」を押すまでパラメータブックは変わりません。")));
 
     const head = h("tr", null, h("th", { class: "g-corner g-rh", title: "すべて選択" }));
     G.vc.forEach((ci, c) => {
@@ -8567,7 +8630,7 @@ async function readCase() {
     const o = st.outs;
     const out = [
       h("h1", null, "出力"),
-      h("p", { class: "dim" }, "out フォルダの、実行 1 回ごとのフォルダです。押すとフォルダを開きます。出力は、同じ入力からいつでも作り直せます。要らないものは選んで消せます（消したものは戻せません）。"),
+      lead("out フォルダの、実行 1 回ごとのフォルダです。押すとフォルダを開きます。出力は、同じ入力からいつでも作り直せます。要らないものは選んで消せます（消したものは戻せません）。", "dim"),
     ];
     if (!o) return out;
     const size = (n) => (n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
@@ -8806,7 +8869,7 @@ async function readCase() {
           !u.path ? (i.hasExe
             ? [h("p", { class: "dim small" }, `最新版の ConfigChief.exe を ${i.saveDir} に保存します（今の ConfigChief はそのまま動きます）。`),
               button(u.busy === "dl" ? "ダウンロード中…" : `⬇ 最新版をダウンロード（${(i.exeSize / 1048576).toFixed(1)} MB）`, download, { class: "primary", id: "upd-dl", disabled: !!u.busy })]
-            : h("p", { class: "dim small" }, "最新版に ConfigChief.exe が添付されていません。リリースのページから入手してください。"))
+            : lead("最新版に ConfigChief.exe が添付されていません。リリースのページから入手してください。", "dim small"))
             : [h("p", null, "✓ ダウンロードしました: " + u.path),
               u.swap ? h("div", { class: "row" },
                 button("入れ替えて起動し直す", swap, { class: "primary", id: "upd-swap", disabled: !!u.busy }),

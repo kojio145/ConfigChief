@@ -405,7 +405,7 @@ label.check { white-space: nowrap; margin-right: 10px; }
 .toast.err { background: var(--unknown); }
 
 .tip { display: inline-block; position: relative; color: var(--accent); cursor: help; font-size: 13px; margin-left: 2px; }
-.tip:hover::after, .tip:focus::after { content: attr(data-tip); position: absolute; left: 0; top: 1.6em; z-index: 40; width: 340px; background: #24324a; color: #fff; padding: 8px 10px; border-radius: 6px; font-size: 12px; line-height: 1.6; white-space: normal; font-weight: normal; }
+/* The explanation of ⓘ shows in #tip, the same as the headings (spec 14.27.3). */
 
 table.listed th.sortable { cursor: pointer; position: sticky; padding-right: 14px; }
 table.listed th.sortable:hover { background: #e3e8ef; }
@@ -620,3 +620,8 @@ details.fold-menu[open] { display: block; width: 100%; }
 #nav .nav-case { font-size: 13px; font-weight: bold; color: var(--nav-text); padding: 2px 8px 2px; }
 .page-step { font-size: 12px; color: var(--accent); font-weight: bold; margin: 0 0 -4px; }
 #cases-more { margin-top: 4px; }
+/* M26: the outcome of an import in one sentence (spec 14.26.1). */
+.import-sum { font-size: 15px; line-height: 1.7; margin: 6px 0 8px; }
+.import-sum b { font-weight: normal; }
+.import-sum b.warn-n { font-weight: bold; color: var(--unknown); background: var(--unknown-bg); padding: 0 4px; border-radius: 4px; }
+#import-files { margin-top: 10px; }
