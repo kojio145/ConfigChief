@@ -129,7 +129,7 @@ func (e *Env) Progress(open OpenCount) (*Progress, error) {
 	// The steps up to the design data in the book.
 	bookDone := false
 	if migration {
-		s := Step{ID: "old", Label: "旧コンフィグ", Page: "home", Act: "add-old"}
+		s := Step{ID: "old", Label: "旧コンフィグ", Page: "import", Act: "add-old"}
 		if len(old) > 0 {
 			s.State, s.Note = StepDone, fmt.Sprintf("%d ファイル", len(old))
 		} else {
@@ -216,7 +216,7 @@ func (e *Env) Progress(open OpenCount) (*Progress, error) {
 		}
 		add(j)
 	} else {
-		s := Step{ID: "newbook", Label: "空のブック", Page: "home", Act: "new-book"}
+		s := Step{ID: "newbook", Label: "空のブック", Page: "edit", Act: "new-book"}
 		if bk != nil {
 			s.State = StepDone
 		} else {
@@ -237,7 +237,7 @@ func (e *Env) Progress(open OpenCount) (*Progress, error) {
 	// The steps from the generation on.
 	snap, _, _ := e.lastSnapshot()
 	genAt := e.lastSnapshotTime()
-	gen := Step{ID: "generate", Label: "生成とチェック", Page: "home", Act: "generate", State: StepWait}
+	gen := Step{ID: "generate", Label: "生成とチェック", Page: "result", Act: "generate", State: StepWait}
 	fresh := false
 	if bookDone {
 		switch changed := e.changedSince(genAt); {
@@ -281,20 +281,20 @@ func (e *Env) Progress(open OpenCount) (*Progress, error) {
 		}
 	}
 	add(logs)
-	del := Step{ID: "deliver", Label: "納品物", Page: "home", Act: "make-delivery", State: StepWait}
+	del := Step{ID: "deliver", Label: "納品物", Page: "deliver", Act: "make-delivery", State: StepWait}
 	delivered := time.Time{}
 	if fresh {
 		delivered = e.newestDelivery()
 		if !delivered.IsZero() && delivered.After(genAt) {
 			del.State = StepDone
 		} else {
-			del.State, del.Text = StepTodo, "納品物を出してください（ホームの「納品物」の「納品一式を作る」）"
+			del.State, del.Text = StepTodo, "「納品一式を作る」を押して、納品物を出してください"
 		}
 	}
 	add(del)
-	ver := Step{ID: "verify", Label: "投入後の確認", Page: "logs", Act: "verify", State: StepOptional}
+	ver := Step{ID: "verify", Label: "投入後の確認", Page: "verify", Act: "verify", State: StepOptional}
 	if del.State == StepDone {
-		ver.Text = "投入の後に、投入後の設定のログを「検証機のログ」の画面に置き、「反映確認」で比べてください"
+		ver.Text = "投入の後に、投入後の設定のログを「投入後の確認」の画面に置き、「比べる」を押してください"
 		if at := e.newestReport("verify.xlsx"); !at.IsZero() && at.After(delivered) {
 			ver.State = StepDone
 		}

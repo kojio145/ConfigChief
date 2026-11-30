@@ -614,8 +614,8 @@
     // The pointer of the next step stays only on the screen it points into.
     if (st.hint && !(st.next && page === st.next.page)) st.hint = "";
     // What the home told once goes when the home is left (spec 14.12.2).
-    if (st.page === "home" && page !== "home") {
-      st.nb.said = [];
+    if (st.page === "home" && page !== "home") st.nb.said = [];
+    if (st.page === "deliver" && page !== "deliver") {
       st.exp.sampleMsg = "";
       st.exp.done = null;
       st.exp.plan = null;
@@ -685,6 +685,12 @@
       loadDelta();
       return;
     }
+    // The screens of the generation and the delivery tell of the book and
+    // the last generation: the home is read anew (spec 14.25.3).
+    if ((page === "result" || page === "deliver") && st.cas) {
+      run("案件を読んでいます", async () => { st.home = await api().Home(); });
+      return;
+    }
     render();
     if (page === "import") importIfStale();
   }
@@ -710,9 +716,11 @@
       extra: ["追加コンフィグ", true], fill: ["ひな形から作る", true], delta: ["差分の投入", true], customer: ["外部一覧", true],
       compare: ["比較", false], search: ["検索", true], outputs: ["出力", true],
     };
-    // A migration opens the table from the home, the mapping and the findings:
+    // The big steps of the case, numbered, in their order (spec 14.25.2). A
+    // migration opens the table from the home, the mapping and the findings:
     // the menu has it no more (spec 14.19.7). A new build writes its book there.
-    const steps = migration ? ["home", "import", "mapping", "judge", "result", "logs"] : ["home", "edit", "result", "logs"];
+    // 任意 is told by the row of the steps on the home; the menu keeps one line.
+    const steps = [item("home", "ホーム", true)].concat(flow().map((f) => item(f.page, `${f.no}. ${f.label}`, true)));
     const rest = (migration ? [] : ["import", "mapping", "judge"]).concat(["extra", "fill", "delta", "customer", "compare", "search", "outputs"]);
     const items = (ids) => ids.map((id) => item(id, I[id][0], I[id][1]));
     const fold = h("details", { class: "nav-group nav-others", id: "nav-others", open: rest.includes(st.page) || navOthersOpen() },
@@ -723,10 +731,11 @@
         // The version under the name, as PalaTerm has it (spec 14.19.2).
         button("v" + st.version, () => go("about"), { class: "side-ver", id: "side-ver", title: "バージョン情報を開く" })),
       group("案件",
-        item("cases", "案件", false),
-        h("div", { class: "nav-case" }, st.cas ? st.cas.name : "案件を開いていません"),
-        navNow(ns)),
-      group("工程", items(steps)),
+        item("cases", "案件一覧", false),
+        h("div", { class: "nav-label" }, "選択中の案件"),
+        h("div", { class: "nav-case", id: "nav-case" }, st.cas ? st.cas.name : "（開いていません）"),
+        st.cas ? [h("div", { class: "nav-label" }, "今の工程"), navNow(ns)] : null),
+      group("工程", steps),
       fold,
       group("管理",
         item("about", "バージョン情報", false)),
@@ -766,8 +775,9 @@
     const n = ns.p.steps.length;
     if (ns.i >= 0) {
       const x = ns.p.steps[ns.i];
-      return button(`いま ${ns.i + 1}/${n}: ${x.label}${x.note ? `（${x.note}）` : ""}`, () => goStep(x.page, x.act),
-        { class: "nav-now", id: "nav-now", title: (ns.p.next && ns.p.next.text) || "" });
+      const f = flowOf(x.page);
+      return button(`${stepNo(x.id)}. ${x.label}${x.note ? `（${x.note}）` : ""}`, () => goStep(x.page, x.act),
+        { class: "nav-now", id: "nav-now", title: `${f ? f.no : "?"} / ${flow().length}: ` + ((ns.p.next && ns.p.next.text) || "") });
     }
     const t = ns.p.next && ns.p.next.text;
     return t ? h("div", { class: "nav-now", id: "nav-now", title: t }, t) : null;
@@ -804,8 +814,9 @@
       if (!same) askNext();
     }
     if (st.cas && st.xl) main.appendChild(excelCard());
-    const pages = { cases: casesPage, home: homePage, import: importPage, judge: judgePage, extra: extraPage, mapping: mappingPage, edit: editPage, customer: customerPage, fill: fillPage, result: resultPage, logs: logsPage, search: searchPage, compare: comparePage, about: aboutPage, outputs: outputsPage, delta: deltaPage };
+    const pages = { cases: casesPage, home: homePage, import: importPage, judge: judgePage, extra: extraPage, mapping: mappingPage, edit: editPage, customer: customerPage, fill: fillPage, result: resultPage, logs: logsPage, verify: logsPage, deliver: deliverPage, search: searchPage, compare: comparePage, about: aboutPage, outputs: outputsPage, delta: deltaPage };
     afterDraw = [];
+    if (st.cas && st.page !== "home") add(main, [pageStep(st.page)]);
     add(main, [pages[st.page]()]);
     main.scrollTop = same ? top : 0;
     const to = st.jump && $(st.jump);
@@ -819,6 +830,7 @@
       hint.classList.add("hint");
       hint.scrollIntoView({ block: "nearest" });
     }
+    nextHere();
   }
 
   // ---- lists ----
@@ -1054,7 +1066,7 @@
           h("input", { type: "checkbox", "data-part": p.id, checked: c.parts && p.id in c.parts ? c.parts[p.id] : p.default, onchange: (e) => { c.parts = c.parts || {}; c.parts[p.id] = e.target.checked; } }), " " + p.word))) : null));
 
     return [
-      h("h1", null, "案件"),
+      h("h1", null, "案件一覧"),
       h("p", { class: "dim" }, "案件 1 つが 1 つのフォルダです。コンフィグ・パラメータブック・レポートを、その中にまとめて置きます。"),
       createCard,
       h("div", { class: "card", id: "place-card" },
@@ -1086,32 +1098,29 @@
             h("td", null, h("div", { class: "row" },
               button("開く", () => open(r.dir), { disabled: r.missing }),
               button("一覧から外す", () => forget(r.dir)))))))))) : null,
-      h("div", { class: "card" },
-        h("h2", null, "見本の案件"),
-        h("p", null, "初めて使うときや、人に使い方を見せるときに。置き場所の sample に、架空の旧コンフィグ（Cisco の拠点ルータ 2 台）を置いた更改の案件を作ります。ホームの「次にやること」に沿って、取り込みから納品物まで一通り試せます。現場のデータは使いません。"),
-        h("div", { class: "row" }, button("見本の案件を作る", sample, { id: "sample-case" }))),
-      casePart(),
-      st.cas ? checksPart() : null,
+      // Without frames: two buttons (spec 14.25.3).
+      h("div", { class: "row", id: "cases-more" },
+        button("見本の案件を作る", sample, { id: "sample-case", title: "初めて使うときや、人に使い方を見せるときに。置き場所の sample に、架空の旧コンフィグ（Cisco の拠点ルータ 2 台）を置いた更改の案件を作ります。「次にやること」に沿って、取り込みから納品物まで一通り試せます。現場のデータは使いません。" }),
+        button("案件ファイル（.ccase）を読み込む", readCase, { id: "cx-read", title: "人から受け取った案件ファイルを、案件の置き場所に新しいフォルダを作って広げ、そのまま開きます。" })),
     ];
   }
 
   // checksPart sets, for the case, how heavy each check is or stops it: it
   // writes checks.severity and checks.disable of project.yaml (spec 14.11.5).
-  function checksPart() {
-    const k = st.cks;
-    const SEV = { error: "エラー", warning: "警告", info: "情報" };
-    const load = () => run("チェックの一覧を読んでいます", async () => {
+  function openChecks() {
+    run("チェックの一覧を読んでいます", async () => {
       const list = await api().CheckSettings();
       const set = {};
       for (const c of list.checks) set[c.id] = c.now;
       st.cks = { list, set, q: "", only: false, msg: "" };
+      st.jump = "checks-card";
     });
-    if (!k) {
-      return h("div", { class: "card", id: "checks-card" },
-        h("h2", null, "チェックの設定"),
-        h("p", { class: "dim" }, "この案件で、チェックごとに重さ（エラー・警告・情報）を変えたり、止めたりします。この案件だけに効きます。"),
-        h("div", { class: "row" }, button("チェックの設定を開く", load, { id: "checks-open" })));
-    }
+  }
+
+  function checksPart() {
+    const k = st.cks;
+    const SEV = { error: "エラー", warning: "警告", info: "情報" };
+    if (!k) return null;
     const changed = k.list.checks.filter((c) => (k.set[c.id] || "") !== (c.now || ""));
     const shown = k.list.checks.filter((c) => !k.only || k.set[c.id]);
     const count = h("span", { class: "dim" });
@@ -1142,7 +1151,7 @@
     }));
     narrow();
     return h("div", { class: "card", id: "checks-card" },
-      h("h2", null, "チェックの設定"),
+      h("h2", null, "チェックの設定（この案件だけ）"),
       h("p", { class: "dim" }, "重さを変えた・止めたチェックは、次のチェックから効きます。値の誤りがある機器を生成しないためのチェック（V-101〜V-107・V-109）は止められません。 ",
         tip("書くのは project.yaml の checks.severity と checks.disable だけです（ほかの行とコメントは変えません）。書く前の project.yaml は state/backup に控えます。この版に無い ID の設定は、消さずに残します。")),
       boxes("info", k.msg ? [k.msg] : []),
@@ -1160,10 +1169,36 @@
         button("閉じる", () => { st.cks = null; render(); })));
   }
 
-  // casePart writes the open case out to one file and reads such a file
-  // back (spec 14.9; PalaTerm's 一式書き出し・読み込み).
-  function casePart() {
+  // readCase reads a file of a case (.ccase) and opens it (spec 14.9).
+async function readCase() {
+    let f = null;
+    try {
+      f = await api().CasePick();
+    } catch (e) {
+      st.error = errText(e);
+      render();
+      return;
+    }
+    if (!f) return;
+    let pw = "";
+    if (f.sealed) {
+      pw = await askText("パスワード", "このファイルはパスワードで暗号化されています。書き出した人から聞いたパスワードを入れてください。", "", "読み込む", true);
+      if (pw == null) return;
+    }
+    run("案件を読み込んでいます", async () => {
+      const got = await api().CaseImport(f.path, pw);
+      if (!got) return; // the dialog was closed
+      await opened(got.home);
+      st.caseNote = `案件「${got.name}」を ${got.dir} に広げて開きました（${got.files} ファイル。${got.written.slice(0, 16).replace("T", " ")} に ConfigChief ${got.version} で書き出したもの）。`
+        + (got.noSecrets ? "秘密の値を外した案件です。パラメータブックの **** を本当の値に書き換えてください（チェックで V-218 が出ます）。" : "");
+    });
+  }
+
+  // exportCard writes the open case out to one file (spec 14.9; PalaTerm's
+  // 一式書き出し). On the home, behind one button (spec 14.25.3).
+  function exportCard() {
     const x = st.cx;
+    if (!x.open) return h("div", { class: "row" }, button("案件を書き出す（人に渡す）", () => { x.open = true; render(); }, { id: "cx-open" }));
     const write = () => {
       if (x.seal) {
         if (x.pw.length < 8) { st.error = "パスワードは 8 文字以上にしてください"; render(); return; }
@@ -1178,53 +1213,24 @@
         toast("書き出しました: " + v.path);
       });
     };
-    const read = async () => {
-      let f = null;
-      try {
-        f = await api().CasePick();
-      } catch (e) {
-        st.error = errText(e);
-        render();
-        return;
-      }
-      if (!f) return;
-      let pw = "";
-      if (f.sealed) {
-        pw = await askText("パスワード", "このファイルはパスワードで暗号化されています。書き出した人から聞いたパスワードを入れてください。", "", "読み込む", true);
-        if (pw == null) return;
-      }
-      run("案件を読み込んでいます", async () => {
-        const got = await api().CaseImport(f.path, pw);
-        if (!got) return; // the dialog was closed
-        await opened(got.home);
-        st.caseNote = `案件「${got.name}」を ${got.dir} に広げて開きました（${got.files} ファイル。${got.written.slice(0, 16).replace("T", " ")} に ConfigChief ${got.version} で書き出したもの）。`
-          + (got.noSecrets ? "秘密の値を外した案件です。パラメータブックの **** を本当の値に書き換えてください（チェックで V-218 が出ます）。" : "");
-      });
-    };
     const v = x.view;
-    return h("div", { class: "card" },
-      h("h2", null, "案件の書き出し・読み込み"),
-      h("p", { class: "dim" }, "案件は手元のフォルダで持ちます。人に渡すときは、フォルダごとコピーするか、ここで 1 つのファイル（.ccase）に書き出します。受け取った人は「読み込む」で、手元のフォルダに案件として広げます。 ",
+    return h("div", { class: "card", id: "cx-card" },
+      h("h2", null, "案件を書き出す"),
+      h("p", { class: "dim" }, "人に渡すときは、フォルダごとコピーするか、ここで 1 つのファイル（.ccase）に書き出します。受け取った人は「案件一覧」の「案件ファイル（.ccase）を読み込む」で、手元のフォルダに案件として広げます。 ",
         tip("入れないもの: 作ったコンフィグとレポート（out）、ブックの控え（state/backup）、使用中の印。受け取った人が作り直します。パスワードは覚えません。忘れると読めません。")),
-      h("h3", null, "書き出す"),
-      st.cas ? [
-        h("div", { class: "row" }, h("span", null, "案件"), h("b", null, st.cas.name)),
-        h("div", { class: "row" },
-          h("label", null, h("input", { type: "checkbox", checked: x.seal, onchange: (e) => { x.seal = e.target.checked; render(); } }), " パスワードで暗号化する（おすすめ）"),
-          h("label", null, h("input", { type: "checkbox", checked: x.noSecrets, onchange: (e) => { x.noSecrets = e.target.checked; } }), " 秘密の値（パスワード・鍵）を外す"),
-          tip("外すと、パラメータブックの秘密の列と、取り込めたコンフィグ・ログの中の秘密の値を **** にします。取り込めなかった行（読めなかった行）と、Excel の一覧の中は伏せられません。書き出した後に一覧が出るので、渡す前に中身を見てください。")),
-        x.seal ? h("div", { class: "row" },
-          h("input", { type: "password", id: "cx-pw", value: x.pw, placeholder: "パスワード（8 文字以上）", autocomplete: "new-password", oninput: (e) => { x.pw = e.target.value; } }),
-          h("input", { type: "password", id: "cx-pw2", value: x.pw2, placeholder: "もう一度", autocomplete: "new-password", oninput: (e) => { x.pw2 = e.target.value; } })) : null,
-        h("div", { class: "row" }, button("書き出す", write, { class: "primary", id: "cx-write" })),
-      ] : h("p", { class: "dim" }, "案件を開くと書き出せます。"),
+      h("div", { class: "row" },
+        h("label", null, h("input", { type: "checkbox", checked: x.seal, onchange: (e) => { x.seal = e.target.checked; render(); } }), " パスワードで暗号化する（おすすめ）"),
+        h("label", null, h("input", { type: "checkbox", checked: x.noSecrets, onchange: (e) => { x.noSecrets = e.target.checked; } }), " 秘密の値（パスワード・鍵）を外す"),
+        tip("外すと、パラメータブックの秘密の列と、取り込めたコンフィグ・ログの中の秘密の値を **** にします。取り込めなかった行（読めなかった行）と、Excel の一覧の中は伏せられません。書き出した後に一覧が出るので、渡す前に中身を見てください。")),
+      x.seal ? h("div", { class: "row" },
+        h("input", { type: "password", id: "cx-pw", value: x.pw, placeholder: "パスワード（8 文字以上）", autocomplete: "new-password", oninput: (e) => { x.pw = e.target.value; } }),
+        h("input", { type: "password", id: "cx-pw2", value: x.pw2, placeholder: "もう一度", autocomplete: "new-password", oninput: (e) => { x.pw2 = e.target.value; } })) : null,
+      h("div", { class: "row" }, button("書き出す", write, { class: "primary", id: "cx-write" }), button("閉じる", () => { x.open = false; x.view = null; render(); })),
       v ? h("div", { class: "box info", id: "cx-done" },
         `${v.path} に書き出しました（${v.files} ファイル・${(v.size / 1048576).toFixed(1)} MB・${v.encrypted ? "パスワードで暗号化" : "暗号化なし"}）。`
         + (v.noSecrets ? `\n秘密の値を外しました: 値 ${v.values} 個、テキストの ${v.masked} か所（${v.maskedFiles.length} ファイル）。` : "")
         + (v.notes.length ? "\n" + v.notes.join("\n") : "")) : null,
-      v && v.left.length ? h("div", { class: "box warn" }, "伏せられなかったもの（渡す前に中身を見てください）:\n" + v.left.join("\n")) : null,
-      h("h3", null, "読み込む"),
-      h("div", { class: "row" }, button("ファイルを選んで読み込む", read, { id: "cx-read" }), h("span", { class: "dim small" }, "読み込んだ案件は、案件の置き場所に新しいフォルダを作って広げ、そのまま開きます。")));
+      v && v.left.length ? h("div", { class: "box warn" }, "伏せられなかったもの（渡す前に中身を見てください）:\n" + v.left.join("\n")) : null);
   }
 
   // ---- ホーム ----
@@ -1239,17 +1245,8 @@
       st.home = null;
       st.page = "cases";
     });
-    const exp = st.exp;
-    const doExport = (what) => run(what === "sheet" ? "納品用パラメータシートを出しています" : "相手に渡すパラメータ表を出しています", async () => {
-      exp.view = await api().Export(what, exp.mask === "mask");
-      st.home = await api().Home();
-    });
-    // A new build: the empty book, and the copies of a device.
+    // The copies of a device.
     const nb = st.nb;
-    const newBook = () => run("空のパラメータブックを作っています", async () => {
-      nb.said = await api().NewBook();
-      st.home = await api().Home();
-    });
     const cloneDevice = () => run("機器を複製しています", async () => {
       nb.said = await api().CloneDevice(nb.from, nb.to);
       nb.to = "";
@@ -1268,12 +1265,11 @@
     const migration = m.case.kind !== "新規";
     const bookCard = h("div", { class: "card" },
       h("h2", null, `パラメータブック（${m.case.book}）`),
-      h("p", null, m.hasBook ? `あります（最後に書かれた時刻: ${m.bookTime}）。値は、画面の表（「表で編集」）でも、Excel でも直せます。` : migration ? "まだありません。旧コンフィグを取り込むと作られます。" : "まだありません。「空のブックを作る」で作ります。"),
+      h("p", null, m.hasBook ? `あります（最後に書かれた時刻: ${m.bookTime}）。値は、画面の表（「表で編集」）でも、Excel でも直せます。` : migration ? "まだありません。「1. 取り込み」で旧コンフィグを取り込むと作られます。" : "まだありません。「1. パラメータブック」の「空のブックを作る」で作ります。"),
       h("div", { class: "row" },
         button("表で編集", () => openEdit(null), { disabled: !m.hasBook, id: "edit-book" }),
         button("Excel で開く", () => show(m.case.book), { disabled: !m.hasBook }),
-        migration ? button("新旧対照表を見る", () => go("mapping")) : null,
-        m.hasBook ? null : button("空のブックを作る（新規構築）", newBook, { id: "new-book", class: migration ? null : "primary" })),
+        migration ? button("新旧対照表を見る", () => go("mapping")) : null),
       m.hasBook ? h("div", { class: "row", id: "clone-row" },
         h("span", null, "機器の複製: "),
         h("input", { type: "text", id: "clone-from", value: nb.from, list: "clone-devices", placeholder: "元のホスト名（一覧から選べます）", oninput: (e) => { nb.from = e.target.value; } }),
@@ -1286,17 +1282,82 @@
       nb.loading = true;
       api().BookDevices().then((list) => { nb.devices = list || []; nb.loading = false; if (st.page === "home" && !busy) render(); }).catch(() => { nb.devices = []; nb.loading = false; });
     }
-    const genCard = h("div", { class: "card" },
-      h("h2", null, "生成とチェック"),
-      h("p", null, "パラメータブックを読んでチェックし、全台のコンフィグ・チェック結果表・変更一覧（2 回目から）を出力フォルダに書きます。値の誤りがある機器のコンフィグは書きません。"),
-      h("p", { class: "dim" }, !m.hasBook ? "パラメータブックがまだありません。" : m.lastGen ? `最後の生成: ${m.lastGen}` : "まだ生成していません。"),
+    const compareCard = h("div", { class: "card" },
+      h("h2", null, "比較"),
+      h("p", null, "旧コンフィグ・新コンフィグ・パラメータブックのうち 2 つを、設計データとして比べます。"),
+      h("div", { class: "row" }, button("比較へ", () => go("compare"))));
+    const reportCard = h("div", { class: "card" },
+      h("h2", null, "レポート"),
+      h("p", null, m.lastOut ? `いちばん新しい出力: ${m.lastOut}` : "まだ出力はありません。"),
       h("div", { class: "row" },
-        button("生成とチェック", () => generate(false), { class: "primary", disabled: !m.hasBook, id: "generate" }),
-        button("チェックだけ", () => generate(true), { disabled: !m.hasBook }),
-        m.lastGen || st.res.view ? button("結果を見る", () => go("result")) : null),
-      h("p", { class: "dim small" }, "変えるコマンドだけの投入（設定変更の案件）は、左のメニューの「そのほか」の「差分の投入」で作ります。"));
+        button("出力フォルダを開く", () => show(m.lastOut), { disabled: !m.lastOut }),
+        button("出力の一覧", () => go("outputs"))));
+    const packCard = h("div", { class: "card" },
+      h("h2", null, "使えるベンダーパック"),
+      h("p", null, m.packs.length ? m.packs.map((p) => p.title ? `${p.title}（${p.id} ${p.version}）` : `${p.id} ${p.version}`).join("、") : "ありません。"));
+    const main = [bookCard, exportCard()];
+    const others = migration ? [input("new", m.new), compareCard, reportCard, packCard] : [input("old", m.old), input("new", m.new), compareCard, reportCard, packCard];
+    const fold = h("details", { class: "others", id: "home-others", open: othersOpen() }, h("summary", null, "そのほか（" + (migration ? "新コンフィグ・比較・レポート・パック" : "旧コンフィグ・新コンフィグ・比較・レポート・パック") + "）"), others);
+    fold.addEventListener("toggle", () => othersOpen(fold.open));
+
+    const rn = st.rn;
+    const rename = async () => {
+      let home = null;
+      await run("案件名を変えています", async () => { home = await api().RenameCase(rn.name); });
+      if (!home) return;
+      st.rn = null;
+      await opened(home);
+      st.caseNote = `案件名を「${home.case.name}」に変えました（フォルダ: ${home.case.dir}）`;
+      render();
+    };
+    return [
+      rn
+        ? h("div", { class: "row rename", id: "rename" },
+          h("input", { type: "text", id: "rename-name", value: rn.name, oninput: (e) => { rn.name = e.target.value; },
+            onkeydown: (e) => { if (e.key === "Enter") rename(); if (e.key === "Escape") { st.rn = null; render(); } } }),
+          button("変更", rename, { class: "primary", id: "rename-go" }),
+          button("キャンセル", () => { st.rn = null; render(); }),
+          h("span", { class: "dim small" }, "案件フォルダの名前も一緒に変わります。"))
+        : h("div", { class: "row case-title" }, h("h1", null, m.case.name),
+          st.readOnly ? null : button("名前を変更", () => { st.rn = { name: m.case.name }; render(); }, { id: "rename-open" })),
+      h("p", null, `種類: ${m.case.kind}`),
+      stepsBox(),
+      nextBox(),
+      h("p", { class: "dim small" }, "左のメニューの「工程」を、上から順に進めます。いま何をするかは、いちばん上の「次にやること」に出ます。"),
+      h("div", { class: "row" }, h("span", { class: "path" }, m.case.dir), button("案件フォルダを開く", () => show(""))),
+      m.shared ? h("div", { class: "box warn", id: "shared-note" }, m.shared) : null,
+      st.caseNote ? h("div", { class: "box info" }, button("閉じる", () => { st.caseNote = ""; render(); }, { class: "link close" }), st.caseNote) : null,
+      boxes("warn", m.problems),
+      draftNote(),
+      main,
+      fold,
+      h("div", { class: "row" }, button("案件を閉じる", close)),
+    ];
+  }
+
+  // othersOpen tells (or keeps, given a value) whether そのほか of the home
+  // is open: a choice of this PC (spec 14.12.2).
+  function othersOpen(v) {
+    try {
+      if (v === undefined) return localStorage.getItem("cc.home.others") === "1";
+      localStorage.setItem("cc.home.others", v ? "1" : "0");
+    } catch (e) {
+      // the choice is not kept
+    }
+    return !!v;
+  }
+
+  // ---- 納品物 (spec 14.25.3) ----
+
+  function deliverPage() {
+    const m = st.home;
+    if (!m) return [h("h1", null, "納品物"), h("p", { class: "dim" }, "案件を開いてください。")];
+    const exp = st.exp;
+    const doExport = (what) => run(what === "sheet" ? "納品用パラメータシートを出しています" : "相手に渡すパラメータ表を出しています", async () => {
+      exp.view = await api().Export(what, exp.mask === "mask");
+      st.home = await api().Home();
+    });
     const deliverCard = h("div", { class: "card" },
-      h("h2", null, "納品物"),
       h("p", null, "「納品一式を作る」で、いちばん新しい生成のコンフィグ・チェック結果表と、パラメータブックから作る納品用パラメータシート・相手に渡すパラメータ表を、1 つのフォルダ（と zip）にまとめます。シートや表だけを出すこともできます（チェックはしません）。"),
       h("div", { class: "row" },
         h("span", null, "秘密の値（シート・表）: "),
@@ -1333,68 +1394,7 @@
         h("div", { class: "row" },
           exp.view.files.map((f) => button(f.slice(f.lastIndexOf("/") + 1), () => show(f))),
           exp.view.dir ? button("フォルダを開く", () => show(exp.view.dir)) : null)) : null);
-    const compareCard = h("div", { class: "card" },
-      h("h2", null, "比較"),
-      h("p", null, "旧コンフィグ・新コンフィグ・パラメータブックのうち 2 つを、設計データとして比べます。"),
-      h("div", { class: "row" }, button("比較へ", () => go("compare"))));
-    const reportCard = h("div", { class: "card" },
-      h("h2", null, "レポート"),
-      h("p", null, m.lastOut ? `いちばん新しい出力: ${m.lastOut}` : "まだ出力はありません。"),
-      h("div", { class: "row" },
-        button("出力フォルダを開く", () => show(m.lastOut), { disabled: !m.lastOut }),
-        button("出力の一覧", () => go("outputs"))));
-    const packCard = h("div", { class: "card" },
-      h("h2", null, "使えるベンダーパック"),
-      h("p", null, m.packs.length ? m.packs.map((p) => p.title ? `${p.title}（${p.id} ${p.version}）` : `${p.id} ${p.version}`).join("、") : "ありません。"));
-    const main = migration ? [input("old", m.old), bookCard, genCard, deliverCard] : [bookCard, genCard, deliverCard];
-    const others = migration ? [input("new", m.new), compareCard, reportCard, packCard] : [input("old", m.old), input("new", m.new), compareCard, reportCard, packCard];
-    const fold = h("details", { class: "others", id: "home-others", open: othersOpen() }, h("summary", null, "そのほか（" + (migration ? "新コンフィグ・比較・レポート・パック" : "旧コンフィグ・新コンフィグ・比較・レポート・パック") + "）"), others);
-    fold.addEventListener("toggle", () => othersOpen(fold.open));
-
-    const rn = st.rn;
-    const rename = async () => {
-      let home = null;
-      await run("案件名を変えています", async () => { home = await api().RenameCase(rn.name); });
-      if (!home) return;
-      st.rn = null;
-      await opened(home);
-      st.caseNote = `案件名を「${home.case.name}」に変えました（フォルダ: ${home.case.dir}）`;
-      render();
-    };
-    return [
-      rn
-        ? h("div", { class: "row rename", id: "rename" },
-          h("input", { type: "text", id: "rename-name", value: rn.name, oninput: (e) => { rn.name = e.target.value; },
-            onkeydown: (e) => { if (e.key === "Enter") rename(); if (e.key === "Escape") { st.rn = null; render(); } } }),
-          button("変更", rename, { class: "primary", id: "rename-go" }),
-          button("キャンセル", () => { st.rn = null; render(); }),
-          h("span", { class: "dim small" }, "案件フォルダの名前も一緒に変わります。"))
-        : h("div", { class: "row case-title" }, h("h1", null, m.case.name),
-          st.readOnly ? null : button("名前を変更", () => { st.rn = { name: m.case.name }; render(); }, { id: "rename-open" })),
-      h("p", null, `種類: ${m.case.kind}`),
-      stepsBox(),
-      nextBox(),
-      h("div", { class: "row" }, h("span", { class: "path" }, m.case.dir), button("案件フォルダを開く", () => show(""))),
-      m.shared ? h("div", { class: "box warn", id: "shared-note" }, m.shared) : null,
-      st.caseNote ? h("div", { class: "box info" }, button("閉じる", () => { st.caseNote = ""; render(); }, { class: "link close" }), st.caseNote) : null,
-      boxes("warn", m.problems),
-      draftNote(),
-      main,
-      fold,
-      h("div", { class: "row" }, button("案件を閉じる", close)),
-    ];
-  }
-
-  // othersOpen tells (or keeps, given a value) whether そのほか of the home
-  // is open: a choice of this PC (spec 14.12.2).
-  function othersOpen(v) {
-    try {
-      if (v === undefined) return localStorage.getItem("cc.home.others") === "1";
-      localStorage.setItem("cc.home.others", v ? "1" : "0");
-    } catch (e) {
-      // the choice is not kept
-    }
-    return !!v;
+    return [h("h1", null, "納品物"), deliverCard];
   }
 
   // ---- 納品一式 (spec 13.6, 13.7) ----
@@ -2708,105 +2708,143 @@
     drawNav();
     const old = $("next-line");
     if (old) old.replaceWith(nextLine());
+    nextHere();
   }
 
   // PAGE_WORDS are the names of the screens, as the menu has them.
   const PAGE_WORDS = {
-    home: "ホーム", import: "取り込み", mapping: "新旧対照表", judge: "読めなかった行", edit: "表の編集", result: "結果", logs: "検証機のログ",
-    extra: "追加コンフィグ", fill: "ひな形から作る", delta: "差分の投入", customer: "外部一覧", compare: "比較", search: "検索", outputs: "出力", cases: "案件",
+    home: "ホーム", import: "取り込み", mapping: "新旧対照表", judge: "読めなかった行", edit: "表の編集", result: "生成とチェック", logs: "検証機のログ",
+    deliver: "納品物", verify: "投入後の確認",
+    extra: "追加コンフィグ", fill: "ひな形から作る", delta: "差分の投入", customer: "外部一覧", compare: "比較", search: "検索", outputs: "出力", cases: "案件一覧",
   };
 
-  // nextGo is the button of the next step: to another screen it says which
-  // one; on the screen of the step it shows the button to press (spec
-  // 14.22.2).
-  function nextGo(n, here) {
-    if (!n.page || (n.page === "home" && !n.act)) return null;
-    if (here || n.page === "home" && st.page === "home") {
-      if (!n.act) return null;
-      return button("押す所を見る", () => {
-        stepTarget(n.page, n.act);
-        if (n.page === "edit" && n.act === "edit-first") { openEdit({ sheet: "devices" }); return; }
-        render();
-      }, { id: here ? "next-here" : "next-go", class: here ? null : "primary", title: "この画面の、押すボタンに枠を付けて見せます" });
-    }
-    return button(`${PAGE_WORDS[n.page] || "その画面"}へ移る`, () => goStep(n.page, n.act), { class: "primary", id: "next-go", title: "次にやることの画面へ移って、押すボタンに枠を付けます" });
-  }
-
   // The screens that show no line of the next step.
-  const NO_NEXT_LINE = new Set(["home", "cases", "about"]);
+  const NO_NEXT_LINE = new Set(["cases", "about"]);
 
-  // nextLine is the next step at the top of a screen other than the home
-  // (spec 14.16.1). On the screen it points into, it marks the button.
+  // nextLine is the band of the next step at the top of a screen (spec
+  // 14.25.4): what it is, the sentence, and the button under it on the left.
+  // To another screen the button goes there; on the screen of the step the
+  // button is put in by nextHere once the screen is drawn.
   function nextLine() {
     const n = st.next;
     if (!n) return h("div", { id: "next-line", hidden: true });
-    return h("div", { class: "next next-line", id: "next-line" }, h("b", null, "次にやること"), h("span", null, withStep(n.text)), nextGo(n, n.page === st.page));
+    const steps = (st.steps && st.steps.steps) || [];
+    const s = n.page ? steps.find((x) => x.page === n.page && x.act === n.act) : null;
+    const no = s && stepNo(s.id);
+    const here = !!n.page && n.page === st.page;
+    let act = null;
+    if (n.page && !here) {
+      const f = flowOf(n.page);
+      act = button(`${f ? flowName(f) : PAGE_WORDS[n.page] || "その画面"}へ進む ▶`, () => goStep(n.page, n.act),
+        { class: "primary big", id: "next-go", title: "その画面へ移って、押すボタンに枠を付けます" });
+    } else if (here) {
+      act = h("span", { id: "next-here-slot" });
+    }
+    return h("div", { class: "next next-line", id: "next-line" },
+      h("div", { class: "next-head" }, "次にやること" + (no ? `（工程 ${no}. ${s.label}）` : "")),
+      h("div", { class: "next-text" }, withStep(n.text)),
+      act ? h("div", { class: "next-act" }, act) : null);
+  }
+
+  // nextHere fills the button of the band when the next step is on this
+  // screen: the control is marked, and the band's button does the same as
+  // it (a button), or goes to it (a place to write). Called after drawing.
+  function nextHere() {
+    const slot = $("next-here-slot");
+    const n = st.next;
+    if (!slot || !n) return;
+    const id = st.hint || hintOf(n.page, n.act);
+    const el = id && $(id);
+    if (!el) { slot.remove(); return; }
+    el.classList.add("hint");
+    const b = el.tagName === "BUTTON"
+      ? button(el.textContent.trim() + " ▶", () => { const e = $(id); if (e) e.click(); }, { class: "primary big", id: "next-here", disabled: el.disabled, title: "枠の付いたボタンを押したのと同じです" })
+      : button("書く所へ ▼", () => {
+        const e = $(id);
+        if (!e) return;
+        e.scrollIntoView({ block: "start" });
+        const f = e.querySelector("input:not([type=checkbox]), select, textarea");
+        if (f) f.focus({ preventScroll: true });
+      }, { class: "primary big", id: "next-here", title: "枠の付いた所まで動きます" });
+    slot.replaceWith(b);
+  }
+
+  // hintOf is the id of the control a step is done with on its screen.
+  function hintOf(page, act) {
+    if (act === "verify" || act === "logs-run") return "logs-run";
+    if (act === "findings" || act === "edit-first") return "";
+    // The ports are picked in the table first (spec 14.23.1), the devices
+    // written in part 1 itself (spec 14.21.1).
+    if (act === "edit-ifs") return "link";
+    if (act === "edit-devices") return "dev-form";
+    return act || "";
   }
 
   // stepTarget makes the screen of a step show the place of its operation
   // (the tab, the side) and points at its button (spec 14.18.6). The
   // 「移る」 and 「ここ」 of the next step both use it.
   function stepTarget(page, act) {
-    st.hint = act;
+    st.hint = hintOf(page, act);
     if (page === "mapping" && mapTabOf(act)) {
       st.map.tab = st.map.pin = mapTabOf(act);
       if (st.page === "mapping") st.map.pin = "";
     }
     if (page === "import") st.imp.source = "old";
     if (page === "judge") st.jdg.source = "old";
-    if (page === "logs") st.logs.tab = act === "verify" ? "verify" : "load";
-    if (act === "verify") st.hint = "logs-run";
     if (page === "result" && act === "findings") {
       st.res.tab = "findings";
       st.res.state = "todo";
       st.res.want = "findings";
-      st.hint = "";
     }
-    if (act === "edit-first") st.hint = "";
-    // The ports are tied in the panel first (spec 14.20.1), the devices
-    // written in part 1 itself (spec 14.21.1).
-    if (act === "edit-ifs") st.hint = "link";
-    if (act === "edit-devices") st.hint = "dev-form";
   }
 
   // goStep goes to the screen of a step, and points at its button.
   function goStep(page, act) {
     stepTarget(page, act);
-    if (page === "home") { render(); return; }
+    if (page === "home") {
+      // From another screen the home is gone to; on the home it is drawn again.
+      if (st.page === "home") render();
+      else go("home");
+      return;
+    }
     if (page === "edit" && act === "edit-first") { st.edit.back = ""; openEdit({ sheet: "devices" }); return; }
     go(page);
   }
 
   const STEP_WORDS = { done: "済み", todo: "残りあり", wait: "まだ", optional: "任意", counting: "数えています…" };
 
-  // stepsBox is the row of the steps of the case (spec 14.12.1).
+  // stepsBox is the row of the big steps of the case on the home (spec
+  // 14.12.1, 14.25.1): each with what is left in it.
   function stepsBox() {
     const p = st.steps;
     if (!p || !p.steps || !p.steps.length) return null;
+    const by = {};
+    for (const x of p.steps) by[x.id] = x;
     const next = p.next || {};
-    let marked = false;
-    return h("div", { class: "steps", id: "steps" }, p.steps.map((x, i) => {
-      const isNext = !marked && next.page && x.page === next.page && x.act === next.act && (x.state === "todo" || x.state === "optional");
-      if (isNext) marked = true;
-      return h("button", { type: "button", onclick: () => goStep(x.page, x.act),
-        class: cls("step", x.state, isNext && "next"), "data-step": x.id, title: x.text || x.label },
-      h("span", null, `${i + 1}. ${x.label}`),
-      h("span", { class: "st" }, x.state === "todo" && x.note ? x.note : STEP_WORDS[x.state] || ""));
+    return h("div", { class: "steps", id: "steps" }, flow().map((f) => {
+      const list = f.steps.map((id) => by[id]).filter(Boolean);
+      const todo = list.find((x) => x.state === "todo");
+      const must = list.filter((x) => x.state !== "optional");
+      const state = todo ? "todo"
+        : list.some((x) => x.state === "counting") ? "counting"
+          : list.some((x) => x.state === "done") && must.every((x) => x.state === "done") ? "done"
+            : f.optional ? "optional" : "wait";
+      const to = todo || list.find((x) => x.state !== "done") || list[0] || {};
+      return h("button", { type: "button", onclick: () => goStep(f.page, to.act),
+        class: cls("step", state, next.page === f.page && "next"), "data-step": f.page, title: to.text || f.label },
+      h("span", null, flowName(f)),
+      h("span", { class: "st" }, todo && todo.note ? todo.note : STEP_WORDS[state] || ""));
     }));
   }
 
-  // nextBox is the one thing to do next, at the top of the home.
+  // nextBox asks for the next step when the home was read anew; the band
+  // itself is drawn over every screen (spec 14.25.4).
   function nextBox() {
     if (st.nextFor !== st.home) {
       st.nextFor = st.home;
       setTimeout(loadNext, 0);
     }
-    const n = st.next;
-    if (!n) return null;
-    return h("div", { class: "next", id: "next" },
-      h("b", null, "次にやること"),
-      h("span", null, withStep(n.text)),
-      nextGo(n, false));
+    return null;
   }
 
   function makeBook(from, replace) {
@@ -2849,9 +2887,46 @@
   // stepNo is the number of a step of the case as the row of the steps shows
   // it ("" when the case has no such step).
   function stepNo(id) {
-    const steps = (st.steps && st.steps.steps) || [];
-    const i = steps.findIndex((x) => x.id === id);
-    return i < 0 ? "" : String(i + 1);
+    for (const f of flow()) {
+      const i = f.steps.indexOf(id);
+      if (i >= 0) return f.steps.length > 1 ? `${f.no}-${i + 1}` : String(f.no);
+    }
+    return "";
+  }
+
+  // flow is the big steps of the case, a screen each, in their order (spec
+  // 14.25.1): the menu, the row of the steps of the home and the numbers in
+  // the texts all count by it. steps are the ids of the steps of the tool
+  // (internal/ops/progress.go) done on that screen.
+  function flow() {
+    const migration = !st.cas || st.cas.kind !== "新規";
+    const head = migration ? [
+      { page: "import", label: "取り込み", steps: ["old", "import"] },
+      { page: "mapping", label: "新旧対照表", steps: ["devices", "ifs", "book"] },
+      { page: "judge", label: "読めなかった行", steps: ["judge"] },
+    ] : [{ page: "edit", label: "パラメータブック", steps: ["newbook", "first"] }];
+    return head.concat([
+      { page: "result", label: "生成とチェック", steps: ["generate", "findings"] },
+      { page: "logs", label: "検証機のログ", steps: ["logs"], optional: true },
+      { page: "deliver", label: "納品物", steps: ["deliver"] },
+      { page: "verify", label: "投入後の確認", steps: ["verify"], optional: true },
+    ]).map((x, i) => Object.assign({ no: i + 1 }, x));
+  }
+
+  function flowOf(page) {
+    return flow().find((x) => x.page === page) || null;
+  }
+
+  // flowName is the name of a big step with its number: 「2. 新旧対照表」.
+  function flowName(f) {
+    return `${f.no}. ${f.label}${f.optional ? "（任意）" : ""}`;
+  }
+
+  // pageStep is the small line over the title of a screen of the steps:
+  // which of the big steps it is (spec 14.25.1).
+  function pageStep(page) {
+    const f = st.cas && flowOf(page);
+    return f ? h("div", { class: "page-step", id: "page-step" }, `工程 ${f.no} / ${flow().length}`) : null;
   }
 
   // partLabel is the name of a part of the mapping screen with the number of
@@ -3473,6 +3548,8 @@
   function generate(checkOnly) {
     run(checkOnly ? "チェックしています" : "コンフィグを生成してチェックしています", async () => {
       showResult(checkOnly ? await api().Check() : await api().Generate());
+      // The card at the top tells the time of the last generation.
+      st.home = await api().Home();
       // The findings to fix or approve come first, as the next step is
       // to clear them (spec 14.18.6).
       const todo = st.res.view.findings.some((f) => (f.state === "open" || f.state === "fix") && (f.severity === "error" || f.severity === "warning"));
@@ -3499,14 +3576,25 @@
     return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}`;
   }
 
+  // genCard is the top of the screen 生成とチェック (spec 14.25.3): the
+  // buttons, the time of the last generation and the settings of the checks.
+  function genCard() {
+    const m = st.home;
+    const hasBook = !!(m && m.hasBook);
+    return h("div", { class: "card", id: "gen-card" },
+      h("p", null, "パラメータブックを読んでチェックし、全台のコンフィグ・チェック結果表・変更一覧（2 回目から）を出力フォルダに書きます。値の誤りがある機器のコンフィグは書きません。"),
+      h("p", { class: "dim" }, !hasBook ? "パラメータブックがまだありません。" : m.lastGen ? `最後の生成: ${m.lastGen}` : "まだ生成していません。"),
+      h("div", { class: "row" },
+        button("生成とチェック", () => generate(false), { class: "primary", disabled: !hasBook, id: "generate" }),
+        button("チェックだけ", () => generate(true), { disabled: !hasBook, id: "check-only" }),
+        st.cks ? null : button("チェックの設定", openChecks, { id: "checks-open", title: "この案件で、チェックごとに重さ（エラー・警告・情報）を変えたり、止めたりします" })),
+      h("p", { class: "dim small" }, "変えるコマンドだけの投入（設定変更の案件）は、左のメニューの「そのほか」の「差分の投入」で作ります。"));
+  }
+
   function resultPage() {
     const rs = st.res;
     const v = rs.view;
     const hasBook = !!(st.home && st.home.hasBook);
-    const again = [
-      button("生成とチェック", () => generate(false), { class: v ? null : "primary", disabled: !hasBook }),
-      button("チェックだけ", () => generate(true), { disabled: !hasBook }),
-    ];
     if (!v) {
       // After the case was opened again: the newest output is shown (spec
       // 14.10.6).
@@ -3515,11 +3603,12 @@
         setTimeout(loadLastResult, 0);
       }
       return [
-        h("h1", null, "結果"),
+        h("h1", null, "生成とチェック"),
+        genCard(),
+        st.cks ? checksPart() : null,
         h("p", { class: "dim" }, hasBook
           ? "まだ結果がありません。「生成とチェック」か「チェックだけ」を押すと、ここに出ます。"
-          : (st.cas && st.cas.kind === "新規" ? "パラメータブックがまだありません。ホームの「空のブックを作る」で作ります。" : "パラメータブックがまだありません。旧コンフィグを取り込むと作られます。")),
-        h("div", { class: "row" }, again),
+          : (st.cas && st.cas.kind === "新規" ? "パラメータブックがまだありません。「1. パラメータブック」の「空のブックを作る」で作ります。" : "パラメータブックがまだありません。旧コンフィグを取り込むと作られます。")),
       ];
     }
     const todo = v.findings.filter((f) => f.state === "open" || f.state === "fix").length;
@@ -3533,7 +3622,9 @@
     if (v.rewrite) tabs.splice(1, 0, ["rewrite", "書き換え"]);
     if (rs.tab === "rewrite" && !v.rewrite) rs.tab = "devices";
     const out = [
-      h("h1", null, "結果"),
+      h("h1", null, "生成とチェック"),
+      genCard(),
+      st.cks ? checksPart() : null,
       h("h2", null, v.title),
       v.message ? h("div", { class: "box info" }, v.message) : null,
       v.notice ? h("div", { class: "box warn" }, v.notice) : null,
@@ -3555,7 +3646,7 @@
             v.changes.has ? button("変更一覧を Excel で開く", () => show(v.changes.report.xlsx)) : null,
             v.changes.has ? button("変更一覧をブラウザで開く", () => show(v.changes.report.html)) : null,
             button("出力フォルダを開く", () => show(v.dir))))),
-      h("div", { class: "row" }, h("span", { class: "dim small" }, "パラメータブックを直したら（画面の表なら「保存」をしてから）、もう一度:"), again),
+      h("p", { class: "dim small" }, "パラメータブックを直したら（画面の表なら「保存」をしてから）、上の「生成とチェック」をもう一度押します。"),
       h("p", { class: "dim small" }, "画面では、秘密の列の値をいつも伏せて出します。書き出したコンフィグのファイルには、値がそのまま入っています。"),
       h("div", { class: "row", id: "tabs" }, seg(tabs, rs.tab, (x) => { rs.tab = x; render(); })),
     ];
@@ -4519,9 +4610,12 @@
 
   // ---- ログ ----
 
+  // logsPage is two screens of the steps (spec 14.25.3): 検証機のログ reads
+  // the logs of putting in, 投入後の確認 compares the settings after it.
   function logsPage() {
     const lg = st.logs;
-    const what = lg.tab;
+    const what = st.page === "verify" ? "verify" : "load";
+    lg.tab = what;
     const v = lg.views[what];
     const mg = st.mig;
     const again = async () => { lg.views[what] = await api().Logs(what); };
@@ -4535,10 +4629,11 @@
       lg.vtab[what] = 1;
     }, true, "ログ");
     const out = [
-      h("h1", null, "検証機のログ"),
-      h("p", { class: "dim" }, "検証機や本番機で取った端末ログ（input/logs/。1 台で 1 ファイル）を読みます。「投入ログ」は機器に弾かれたコマンドを探し、「投入後の確認」は投入後の設定全体（show running-config）をパラメータブックと比べます。"),
+      h("h1", null, what === "load" ? "検証機のログ" : "投入後の確認"),
+      h("p", { class: "dim" }, what === "load"
+        ? "検証機で取った投入の端末ログ（input/logs/。1 台で 1 ファイル）を読み、機器に弾かれたコマンドを探します。しない案件では、飛ばしてかまいません。"
+        : "投入の後に取った設定全体のログ（show running-config など。input/logs/。1 台で 1 ファイル）を、パラメータブックと比べます。しない案件では、飛ばしてかまいません。"),
       h("div", { class: "row" },
-        seg([["load", "投入ログ"], ["verify", "投入後の確認"]], what, (x) => { lg.tab = x; mg.sel = ""; render(); }),
         button("input/logs を開く", () => show("input/logs"))),
       dropZone("logs"),
       h("div", { class: "row" }, button(label, start, { class: "primary", id: "logs-run" })),
@@ -8214,6 +8309,19 @@
 
   const gSheetLabel = (s) => (s.missing ? `${s.name}${s.draft ? `（下書き ${s.draft} 件）` : ""}` : `${s.name}（${s.rows} 行${s.draft ? `・下書き ${s.draft} 件` : ""}）`);
 
+  // makeNewBook makes the empty book of a new build and opens its sheet of
+  // the devices (spec 14.25.3).
+  async function makeNewBook() {
+    let said = null;
+    await run("空のパラメータブックを作っています", async () => {
+      said = await api().NewBook();
+      st.home = await api().Home();
+    });
+    if (!said) return;
+    st.edit.msg = said.join("\n");
+    openEdit({ sheet: "devices" });
+  }
+
   function editPage() {
     const ed = st.edit;
     const out = [h("h1", null, "表の編集")];
@@ -8228,8 +8336,14 @@
       out.push(h("p", { class: "dim" }, "パラメータブックのシートを、表として開いて直します。"), h("div", { class: "row" }, button("開く", () => openEdit(null), { class: "primary" })));
       return out;
     }
+    if (!ed.list.hasBook && st.cas && st.cas.kind === "新規") {
+      // A new build starts its book here (spec 14.25.3).
+      out.push(h("p", null, "見出しだけのパラメータブックを作り、シート「機器」から 1 台目を書きます。見出しのセルのコメントに、列の説明と記入例があります。"),
+        h("div", { class: "row" }, button("空のブックを作る", makeNewBook, { class: "primary", id: "new-book" })));
+      return out;
+    }
     if (!ed.list.hasBook || !G) {
-      out.push(h("div", { class: "box info" }, ed.list.hasBook ? `パラメータブック ${ed.list.book} に、表で開けるシートがありません。` : `パラメータブック ${ed.list.book} はまだありません。旧コンフィグを取り込むか、ホームの「空のブックを作る」で作られます。`),
+      out.push(h("div", { class: "box info" }, ed.list.hasBook ? `パラメータブック ${ed.list.book} に、表で開けるシートがありません。` : `パラメータブック ${ed.list.book} はまだありません。「1. 取り込み」で旧コンフィグを取り込むと作られます。`),
         h("div", { class: "row" }, button("ホームへ", () => go("home"))));
       return out;
     }

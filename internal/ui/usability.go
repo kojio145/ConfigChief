@@ -233,7 +233,7 @@ func (s *Session) SaveCheckSettings(set map[string]string) (string, error) {
 	if copyTo == "" {
 		return "変わったところはありません", nil
 	}
-	return "チェックの設定を project.yaml に書きました（書く前の控え: " + copyTo + "）。次のチェックから効きます（結果の画面は、チェックし直すまで前のままです）", nil
+	return "チェックの設定を project.yaml に書きました（書く前の控え: " + copyTo + "）。次のチェックから効きます（下の結果は、チェックし直すまで前のままです）", nil
 }
 
 // MakeSample writes a sample template of the delivery sheets into

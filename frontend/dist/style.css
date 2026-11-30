@@ -470,19 +470,21 @@ table.listed .rz:hover { background: #bcd5f3; }
 }
 .drop .box { margin: 6px 0 0; }
 
-/* The one thing to do next, at the top of the home screen (spec 14.10.4). */
+/* The band of the next step, at the top of every screen of the case
+   (spec 14.25.4): what it is, the sentence, the button under it. */
 .next {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  border-left: 4px solid var(--accent);
-  background: var(--panel);
-  border-radius: 6px;
-  padding: 10px 14px;
-  margin: 8px 0 12px;
+  display: block;
+  border: 2px solid var(--accent);
+  border-left-width: 8px;
+  background: #eef5ff;
+  border-radius: 8px;
+  padding: 10px 16px 12px;
+  margin: 4px 0 14px;
 }
-.next b { white-space: nowrap; }
-.next span { flex: 1; }
+.next .next-head { font-size: 12px; font-weight: bold; color: var(--accent); letter-spacing: 0.03em; }
+.next .next-text { font-size: 15px; line-height: 1.6; margin: 4px 0 0; }
+.next .next-act { margin-top: 10px; }
+button.big { font-size: 15px; padding: 8px 18px; font-weight: bold; }
 .hint { outline: 3px solid var(--accent); outline-offset: 2px; }
 
 /* The text of a configuration in the result screen (spec 14.10.5). */
@@ -544,7 +546,7 @@ details.nav-others[open] > summary.nav-group-title::before { content: "▾ "; }
 
 #create-from { max-width: 100%; }
 /* M16: the next step on every screen, the name of the case, columns of Excel */
-.next-line { margin: 0 0 12px; padding: 6px 12px; }
+.next-line { margin: 0 0 14px; }
 .case-title h1 { margin-right: 4px; }
 .rename input { min-width: 20em; font-size: 1.1em; }
 .excel-pick .sample-lines { white-space: pre; font-family: var(--mono, monospace); font-size: 12px; max-width: 32em; overflow: hidden; text-overflow: ellipsis; }
@@ -612,3 +614,9 @@ details.fold-menu[open] { display: block; width: 100%; }
 .dev-bulk input[type=text] { width: 8em; min-width: 0; }
 .dev-table td:last-child { white-space: nowrap; }
 .link-wrap { overflow-x: auto; }
+/* M25: the menu tells the case and the step it is at; the screens tell
+   which big step they are (spec 14.25.2). */
+#nav .nav-label { font-size: 10px; color: #8d99ab; padding: 6px 8px 0; letter-spacing: 0.05em; }
+#nav .nav-case { font-size: 13px; font-weight: bold; color: var(--nav-text); padding: 2px 8px 2px; }
+.page-step { font-size: 12px; color: var(--accent); font-weight: bold; margin: 0 0 -4px; }
+#cases-more { margin-top: 4px; }

@@ -64,7 +64,7 @@ License: [MIT](LICENSE). Third-party notices: [THIRD-PARTY-NOTICES.md](THIRD-PAR
 ## 使い方
 
 1. [Releases](../../releases) から `ConfigChief.exe` を取り、好きなフォルダに置いて起動します（WebView2 ランタイムが要ります。Windows 11 には初めから入っています）
-2. 「案件」で案件名を入れて作り（exe の隣の `projects\<案件名>` にできます）、旧機器のコンフィグを `input/old/` に置いて「取り込み」
+2. 「案件一覧」で案件名を入れて作り（exe の隣の `projects\<案件名>` にできます）、旧機器のコンフィグを「1. 取り込み」の画面に置いて取り込み
 3. 対応（旧ホスト名 → 新ホスト名・新メーカー・新機種、旧 IF 名 → 新 IF 名）を、画面の表か Excel で埋めて、パラメータブックにする
 4. 「生成とチェック」で、全台のコンフィグとチェック結果表が出ます
 
