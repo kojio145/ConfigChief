@@ -20,7 +20,7 @@ func TestCrossVendorQoS(t *testing.T) {
 				{"QoS のポリシー", "ポリシー名", "pm-q-lan", "上限・捨てる（bps）", ""},
 				{"QoS のポリシー", "ポリシー名", "pm-q-lan", "超えたとき", ""},
 			},
-			notes: []string{"「帯域（残りの %）」は NEC IX に無いので"},
+			notes: []string{"「帯域（残りの %）」は NEC IX にないので"},
 		},
 		{
 			old: "ix-q01.txt", oldHost: "ix-q01", newHost: "rt-q01", pack: "cisco_ios",

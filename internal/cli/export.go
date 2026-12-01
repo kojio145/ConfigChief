@@ -73,7 +73,7 @@ func cmdExport(args []string, out, errOut io.Writer) int {
 		fmt.Fprintf(out, "注意: %s\n", n)
 	}
 	if o.Standard {
-		fmt.Fprintln(out, "templates/ にひな形（xlsx）が無いので、標準の形で出しました")
+		fmt.Fprintln(out, "templates/ にひな形（xlsx）がないので、標準の形で出しました")
 	}
 	fmt.Fprintf(out, "納品用シート: %d ファイル（%s）\n", len(o.Files), word)
 	for _, f := range o.Files {

@@ -11,4 +11,4 @@ columns:
   - {name: max_age, title: {ja: 最大エージ（秒）, en: Max age (s)}, type: int}
   - {name: root, title: {ja: ルートブリッジの指定, en: Root bridge}, type: enum, values: [primary, secondary], note: {ja: "primary・secondary（優先度を機器が決める）", en: "primary, secondary (the device picks the priority)"}}
   - {name: enabled, title: {ja: スパニングツリーを使う, en: Spanning tree}, type: bool, note: {ja: "無効 = この VLAN ではスパニングツリーを止める", en: "false = no spanning tree in these VLANs"}}
-  - {name: root_diameter, title: {ja: ネットワークの直径, en: Network diameter}, type: int, min: 2, max: 7, note: {ja: "「ルートブリッジにする」と一緒に書く。スイッチの段数（2〜7）", en: "With the root column: the number of switches across (2 to 7)"}}
+  - {name: root_diameter, title: {ja: ネットワークの直径, en: Network diameter}, type: int, min: 2, max: 7, note: {ja: "「ルートブリッジの指定」と一緒に書く。スイッチの段数（2〜7）", en: "With the root column: the number of switches across (2 to 7)"}}

@@ -189,6 +189,9 @@ func Update(old []byte, file string, sc *schema.Set, lang string, ch Change) ([]
 			}
 			continue
 		}
+		if err := headingsOfNow(f, info, t, lang); err != nil {
+			return nil, nil, err
+		}
 		for _, r := range rows(t.Name) {
 			if bk.Data.Tables[t.Name].Find(r.Key) != nil {
 				sum.Kept[t.Name]++
@@ -425,6 +428,29 @@ func Update(old []byte, file string, sc *schema.Set, lang string, ch Change) ([]
 		return nil, nil, err
 	}
 	return buf.Bytes(), sum, nil
+}
+
+// headingsOfNow writes the heading of now over the headings of a version
+// before the sheet was read by (SheetInfo.Was): the book the tool writes has
+// the headings of this version. The format of the cell stays. It reports
+// nothing: a book that is written for nothing else is not written for this.
+func headingsOfNow(f *excelize.File, info *SheetInfo, t *schema.Table, lang string) error {
+	if info == nil || len(info.Was) == 0 {
+		return nil
+	}
+	for _, c := range t.Columns {
+		if _, ok := info.Was[c.Name]; !ok {
+			continue
+		}
+		ci, ok := info.Cols[c.Name]
+		if !ok {
+			continue
+		}
+		if err := f.SetCellStr(info.Name, addr(ci, 0), guard(heading(c, lang))); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // column gives the place of a column of a sheet, adding a header cell at the

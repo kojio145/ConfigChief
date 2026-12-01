@@ -303,7 +303,7 @@ func (r *Rule) Validate(sc *schema.Set) []string {
 		}
 		for _, k := range t.Key {
 			if !seen[k] {
-				errf("%s: キーの列「%s」がありません（一覧に無ければ value で決まった値を書きます）", where, t.Column(k).Title.JA)
+				errf("%s: キーの列「%s」がありません（一覧になければ value で決まった値を書きます）", where, t.Column(k).Title.JA)
 			}
 		}
 	}

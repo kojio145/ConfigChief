@@ -1,0 +1,147 @@
+hostname rt-n01
+!
+vrf definition vrf-sample
+ rd 64496:10
+ address-family ipv4
+ exit-address-family
+!
+ipv6 unicast-routing
+!
+crypto isakmp policy 10
+ encr aes 256
+ hash sha256
+ authentication pre-share
+ group 14
+crypto isakmp key dummy-psk-normal-a address 203.0.113.50
+crypto isakmp key dummy-psk-normal-b address 203.0.113.60
+!
+crypto ipsec transform-set TS-NORMAL esp-aes 256 esp-sha256-hmac
+ mode tunnel
+!
+crypto ipsec profile PROF-NORMAL
+ set transform-set TS-NORMAL
+ set pfs group14
+!
+crypto map CMAP-NORMAL 10 ipsec-isakmp
+ set peer 203.0.113.60
+ set transform-set TS-NORMAL
+ match address ACL-NORMAL-VPN
+!
+class-map match-any CM-NORMAL-VOICE
+ match dscp ef
+class-map match-all CM-NORMAL-WEB
+ match access-group name ACL-NORMAL-WEB
+!
+policy-map PM-NORMAL-OUT
+ class CM-NORMAL-VOICE
+  priority percent 20
+ class CM-NORMAL-WEB
+  bandwidth percent 30
+  random-detect dscp-based
+ class class-default
+  fair-queue
+!
+interface Loopback0
+ ip address 192.0.2.1 255.255.255.255
+ ipv6 address 2001:DB8::1/128
+!
+interface Tunnel1
+ ip address 192.0.2.249 255.255.255.252
+ tunnel source GigabitEthernet0/0
+ tunnel mode ipsec ipv4
+ tunnel destination 203.0.113.50
+ tunnel protection ipsec profile PROF-NORMAL
+!
+interface GigabitEthernet0/0
+ description wan
+ ip address 203.0.113.41 255.255.255.248
+ ipv6 address dhcp
+ ipv6 dhcp client pd PD-NORMAL
+ crypto map CMAP-NORMAL
+ service-policy output PM-NORMAL-OUT
+!
+interface GigabitEthernet0/1
+ description lan
+ ip address 198.51.100.1 255.255.255.0
+ ipv6 address 2001:DB8:10::1/64
+ ipv6 dhcp server POOL-NORMAL
+ ipv6 ospf 1 area 0
+!
+interface GigabitEthernet0/2
+ description lan of the vrf
+ vrf forwarding vrf-sample
+ ip address 198.51.100.1 255.255.255.0
+!
+interface Port-channel1
+ switchport mode trunk
+!
+interface GigabitEthernet1/0/1
+ switchport mode trunk
+ channel-group 1 mode active
+!
+router ospf 1
+ router-id 192.0.2.1
+ passive-interface default
+ no passive-interface GigabitEthernet0/1
+ network 198.51.100.0 0.0.0.255 area 0
+ network 192.0.2.1 0.0.0.0 area 0
+!
+router ospf 2 vrf vrf-sample
+ network 198.51.100.0 0.0.0.255 area 0
+!
+ipv6 router ospf 1
+ router-id 192.0.2.1
+ passive-interface default
+ no passive-interface GigabitEthernet0/1
+!
+router bgp 64496
+ bgp router-id 192.0.2.1
+ neighbor 203.0.113.42 remote-as 64497
+ neighbor 203.0.113.42 description sample upstream
+ neighbor 2001:DB8:FFFF::2 remote-as 64497
+ neighbor 2001:DB8:FFFF::2 description sample upstream v6
+ !
+ address-family ipv4
+  network 198.51.100.0 mask 255.255.255.0
+  neighbor 203.0.113.42 activate
+  neighbor 203.0.113.42 prefix-list PL-NORMAL-OUT out
+ exit-address-family
+ !
+ address-family ipv6
+  network 2001:DB8:10::/64
+  neighbor 2001:DB8:FFFF::2 activate
+  neighbor 2001:DB8:FFFF::2 prefix-list PL6-NORMAL-OUT out
+ exit-address-family
+!
+ip prefix-list PL-NORMAL-OUT seq 10 permit 198.51.100.0/24
+!
+ip access-list extended ACL-NORMAL-VPN
+ permit ip 198.51.100.0 0.0.0.255 192.0.2.128 0.0.0.127
+ip access-list extended ACL-NORMAL-WEB
+ remark web traffic
+ permit tcp any any eq 443
+!
+ipv6 prefix-list PL6-NORMAL-OUT seq 10 permit 2001:DB8:10::/64
+!
+ipv6 dhcp pool POOL-NORMAL
+ dns-server 2001:DB8::53
+ domain-name example.com
+!
+ipv6 access-list V6-NORMAL-IN
+ remark sample filter
+ permit icmp any any
+ permit tcp any 2001:DB8:10::/64 eq 443
+ deny ipv6 any any log
+!
+line con 0
+ exec-timeout 5 0
+line vty 0 4
+ exec-timeout 10 0
+ login local
+ transport input ssh
+line vty 5 15
+ exec-timeout 10 0
+ login local
+ transport input ssh
+!
+end

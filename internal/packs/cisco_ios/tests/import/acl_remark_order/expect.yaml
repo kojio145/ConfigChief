@@ -1,0 +1,27 @@
+# The place of a remark (made-up values). A remark without a number takes
+# the next place in steps of 10. Where a line after it has a smaller number
+# ("10 permit", "remark", "15 permit"), the counted place is not its place:
+# the remark stays unknown and the entries keep their numbers. In an IPv6
+# list a remark never goes into the row of an entry with the same number
+# (the entry had the text of the remark as its note before), and an entry
+# without a number that would turn the order of the list stays unknown.
+tables:
+  acl_entries:
+    - {acl: ACL-SAMPLE-LATE, seq: 10, action: permit, src: 192.0.2.4, comment: "", remark: ""}
+    - {acl: ACL-SAMPLE-LATE, seq: 15, action: permit, src: 192.0.2.5, comment: "", remark: ""}
+    - {acl: ACL-SAMPLE-LATE, seq: 30, action: deny, comment: "", remark: ""}
+  ipv6_acl_entries:
+    - {acl: V6-SAMPLE-CLASH, seq: 10, action: permit, src: "2001:db8:2::/48", remark: ""}
+    - {acl: V6-SAMPLE-CLASH, seq: 20, action: deny, remark: ""}
+    - {acl: V6-SAMPLE-LATE, seq: 10, action: permit, src: "2001:db8:3::/48", remark: ""}
+    - {acl: V6-SAMPLE-LATE, seq: 15, action: permit, src: "2001:db8:4::/48", remark: ""}
+    - {acl: V6-SAMPLE-PLAIN, seq: 10, action: remark, remark: plain note}
+    - {acl: V6-SAMPLE-PLAIN, seq: 20, action: permit, src: "2001:db8:5::/48", remark: ""}
+    - {acl: V6-SAMPLE-PLAIN, seq: 30, action: remark, remark: second note}
+    - {acl: V6-SAMPLE-PLAIN, seq: 40, action: deny, remark: ""}
+    - {acl: V6-SAMPLE-TURN, seq: 30, action: permit, src: "2001:db8:6::/48"}
+unknown:
+  - remark before a line with a smaller number
+  - remark first note
+  - remark between
+  - deny ipv6 any any

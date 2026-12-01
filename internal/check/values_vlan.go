@@ -164,7 +164,8 @@ func sorted(set map[int]bool) []int {
 }
 
 // switchports looks at the rows of the ports one by one: the list of the
-// allowed VLANs can be read (V-257), the native VLAN is among them (V-252),
+// allowed VLANs and the lists of a hybrid port can be read (V-257), the
+// native VLAN is among the allowed ones (V-252),
 // and a routed port has no VLAN (V-258).
 func (x *values) switchports(dev string) {
 	sp := x.in.Schema.Table("switchports")
@@ -179,6 +180,19 @@ func (x *values) switchports(dev string) {
 			if !all && !set[native] {
 				x.add("V-252", sp, r, "native_vlan", fmt.Sprintf("%s のネイティブ VLAN %d が、許可 VLAN に入っていません（タグなしの通信が通りません）", name, native),
 					model.KV{Name: "ネイティブ VLAN", Value: strconv.Itoa(native)}, model.KV{Name: "許可 VLAN", Value: strings.Join(r.Cells["allowed_vlans"].Values, ",")})
+			}
+		}
+		// The lists of a hybrid port are numbers and ranges only: a template
+		// turns them into numbers (tmpl.Ranges) and would stop at a word,
+		// without naming the cell.
+		for _, col := range []string{"hybrid_tagged", "hybrid_untagged"} {
+			c := r.Cells[col]
+			if sp.Column(col) == nil || c == nil || len(c.Values) == 0 {
+				continue
+			}
+			if set, _, ok := vlanSet(c); !ok || len(set) == 0 {
+				x.add("V-257", sp, r, col, fmt.Sprintf("%s の「%s」の「%s」が読めません（10,20,30-40 の形で書きます。番号は 1〜4094。all・none は書けません）", name, sp.Column(col).Title.JA, strings.Join(c.Values, ",")),
+					model.KV{Name: "値", Value: strings.Join(c.Values, ",")})
 			}
 		}
 		if r.Get("mode") == "routed" {

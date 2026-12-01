@@ -1,0 +1,26 @@
+# A policy whose only class is class-default with one of the newer actions
+# (appendix A 3.26; made-up values): the row is a row, and is written. A
+# policer by percent with no action writes "exceed-action drop" and reads
+# back the same. "No" in a cell that only switches a line on is no line.
+tables:
+  devices:
+    - hostname: rt-q32
+      vendor: cisco_ios
+  interfaces:
+    - {name: GigabitEthernet0/0, enabled: true, ipv4: 203.0.113.37/30}
+    - {name: GigabitEthernet0/1, enabled: true, ipv4: 198.51.100.129/25}
+  qos_classes:
+    - {name: cm-d-any, match: any}
+  qos_class_matches:
+    - {class: cm-d-any, seq: 10, dscp: [26], negate: false}
+  qos_policies:
+    - {policy: pm-d-wred, class: default, seq: 10, random_detect: dscp}
+    - {policy: pm-d-shape, class: default, seq: 10, shape_percent: 50}
+    - {policy: pm-d-cos, class: default, seq: 10, set_cos: 3}
+    - {policy: pm-d-police, class: default, seq: 10, police_percent: 20}
+    - {policy: pm-d-group, class: default, seq: 10, set_qos_group: 4}
+    - {policy: pm-d-off, class: cm-d-any, seq: 10, priority: false, bandwidth_percent: 10, fair_queue: false}
+    - {policy: pm-d-off, class: default, seq: 20}
+  qos_bindings:
+    - {if_name: GigabitEthernet0/0, direction: output, policy: pm-d-wred}
+    - {if_name: GigabitEthernet0/1, direction: input, policy: pm-d-police}

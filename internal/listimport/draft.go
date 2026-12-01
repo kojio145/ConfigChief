@@ -93,7 +93,9 @@ func Draft(s *sheet.Sheet, file string) string {
 	sb.WriteString("  # IF の行の例（要るものだけ、見出しを書き換えて使います）:\n")
 	sb.WriteString("  # - table: interfaces\n  #   label: WAN 側\n  #   columns:\n")
 	fmt.Fprintf(&sb, "  #     - {to: device, column: %s, steps: [{type: trim}]}\n", yamlText(host))
-	sb.WriteString("  #     - {to: name, value: GigabitEthernet0/0}\n")
+	// The name of an interface is written the way the vendor of the device
+	// writes it: the draft shows no vendor's form.
+	sb.WriteString("  #     - {to: name, value: \"（IF の名前。パラメータブックの「インタフェース」のシートの書き方で）\"}\n")
 	sb.WriteString("  #     - {to: ipv4, template: \"{アドレスの見出し}/{マスクの見出し}\", steps: [{type: cidr}]}\n")
 	return sb.String()
 }

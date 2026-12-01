@@ -51,10 +51,15 @@ rules:
         match: '^ipv6 address autoconfig(?P<def> default)?$'
         row: {table: ipv6_interfaces, key: {if_name: "{{ parent.name | ifname }}"}}
         set: {autoconfig: true, autoconfig_default: "{{ 'true' if def else '' }}"}
+      # "rapid-commit" stands on each of the two lines by itself ("ipv6
+      # address dhcp" and "ipv6 dhcp client pd", IPv6 Command Reference), and
+      # the dataset has one column for both, which the template writes on
+      # both lines. An interface whose two lines differ cannot be kept as it
+      # is: the second of the two lines stays unknown, with the reason.
       - id: if.ipv6.dhcp
         match: '^ipv6 address dhcp(?P<rc> rapid-commit)?$'
         row: {table: ipv6_interfaces, key: {if_name: "{{ parent.name | ifname }}"}}
-        set: {dhcp_address: true, rapid_commit: "{{ 'true' if rc else '' }}"}
+        set: {dhcp_address: true, rapid_commit: "{{ fail('この IF の ipv6 dhcp client pd の行と、rapid-commit の有無が違います（表の「DHCPv6 の Rapid Commit」は IF に 1 つで、2 つの行の両方に付けて書きます。違う形は持てません）') if row.pd_request and ((row.rapid_commit | string | lower) == 'true') != (true if rc else false) else ('true' if rc else '') }}"}
       # An address made from a prefix that has a name (a delegated prefix).
       - id: if.ipv6.pd.address
         match: '^ipv6 address (?P<pn>[A-Za-z][\w.-]*) (?P<sfx>[0-9A-Fa-f:]+/\d+)$'
@@ -66,7 +71,7 @@ rules:
         match: '^ipv6 dhcp client pd (?P<pn>[^\s/:]+)(?P<rc> rapid-commit)?$'
         when: "pn != 'hint'"
         row: {table: ipv6_interfaces, key: {if_name: "{{ parent.name | ifname }}"}}
-        set: {pd_request: "{{ pn }}", rapid_commit: "{{ 'true' if rc else '' }}"}
+        set: {pd_request: "{{ pn }}", rapid_commit: "{{ fail('この IF の ipv6 address dhcp の行と、rapid-commit の有無が違います（表の「DHCPv6 の Rapid Commit」は IF に 1 つで、2 つの行の両方に付けて書きます。違う形は持てません）') if (row.dhcp_address | string | lower) == 'true' and ((row.rapid_commit | string | lower) == 'true') != (true if rc else false) else ('true' if rc else '') }}"}
       - id: if.ipv6.mtu
         match: '^ipv6 mtu (?P<n>\d+)$'
         row: {table: ipv6_interfaces, key: {if_name: "{{ parent.name | ifname }}"}}
@@ -520,8 +525,12 @@ rules:
         when: "parent.name is startingwith('Tunnel')"
         row: {table: tunnels, key: {if_name: "{{ parent.name | ifname }}"}}
         set: {keepalive_interval: "{{ period }}", keepalive_retry: "{{ retries }}"}
+      # One map on one interface: the row of IPsec has one "local interface".
+      # The same map on a second interface (redundant interfaces that share
+      # a map) stays unknown, and is not dropped without a word.
       - id: if.crypto_map
         match: '^crypto map (?P<map>\S+)$'
+        when: "not rows('x_crypto_map_if', map=map)"
         emit:
           - table: x_crypto_map_if
             key: {if_name: "{{ parent.name | ifname }}"}
@@ -586,7 +595,7 @@ rules:
       # it, and the template always writes it.
       - id: if.pppoe.enable
         match: '^pppoe enable(?: group global)?$'
-        ignore: PPPoE を使う印（表に列がありません。書き出しでは必ず付けます）
+        ignore: PPPoE を使う印（表に列がありません。生成では必ず付けます）
       - id: if.dialer.encap
         match: '^encapsulation ppp$'
         emit:
@@ -825,8 +834,8 @@ rules:
         match: '^spanning-tree bpduguard (?P<how>enable|disable)$'
         row: {table: switchports, key: {if_name: "{{ parent.name | ifname }}"}}
         set: {stp_bpdu_guard: "{{ 'true' if how == 'enable' else 'false' }}"}
-      # One level, as a share of the bandwidth; bps, pps and a second level
-      # stay unknown.
+      # One level, as a share of the bandwidth; a second level and the rates
+      # (bps, pps) are read by the rules further down.
       - id: if.sw.storm
         match: '^storm-control (?P<what>broadcast|multicast|unicast) level (?P<level>\d+(?:\.\d+)?)$'
         row: {table: switchports, key: {if_name: "{{ parent.name | ifname }}"}}
@@ -847,7 +856,8 @@ rules:
         match: '^switchport port-security violation (?P<how>protect|restrict|shutdown)$'
         row: {table: switchports, key: {if_name: "{{ parent.name | ifname }}"}}
         set: {port_security_violation: "{{ how }}"}
-      # The addresses the port has learnt ("… sticky <MAC>") stay unknown.
+      # The addresses the port has learnt ("… sticky <MAC>") are read by
+      # if.sw.psec.mac.sticky, further down.
       - id: if.sw.psec.sticky
         match: '^switchport port-security mac-address sticky$'
         row: {table: switchports, key: {if_name: "{{ parent.name | ifname }}"}}

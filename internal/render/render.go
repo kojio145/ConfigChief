@@ -53,8 +53,17 @@ type Output struct {
 	Device string
 	Text   string // the lines, each ended by "\n"
 	Lines  []Line
-	// Failed tells that a template failed: the text is what there is of it.
+	// Failed tells that a template failed (the text is what there is of
+	// it), or that a step of adapt.yaml did (Unfit): either way the text
+	// is not the configuration that was meant.
 	Failed bool
+	// Unfit tells that a step of adapt.yaml failed: rows could not be put
+	// the way of the pack, and the text is made from them as they were.
+	Unfit bool
+	// Sought tells that the cells no template read were looked for
+	// (G-602): not after a template failed, which did not read what it
+	// would have.
+	Sought bool
 	// Data is the rows of the device as the templates saw them.
 	Data *model.Dataset
 
@@ -338,9 +347,18 @@ func (r *Renderer) Render(ds *model.Dataset, device string, project map[string]a
 		if t := r.sc.Table(n.Table); t != nil {
 			ref = check.RefOf(t, n.Row, "")
 		}
-		findings = append(findings, check.New("G-614", check.Warning, device, ref, n.Text))
+		// The text is in the evidence: a step tells what it did in its own
+		// words, and two things told of one row (two steps, or one step
+		// for two VLANs of a port) are two findings (appendix C 3.1).
+		findings = append(findings, check.New("G-614", check.Warning, device, ref, n.Text, model.KV{Name: "知らせ", Value: n.Text}))
 	}
 	for _, w := range warns {
+		// A step that could not put the rows the way of the pack: the text
+		// is made from rows that are not what was meant, so it is not a
+		// whole configuration (spec 9.6, as with a template that failed).
+		// The templates still read what they read, so what they did not
+		// read is told as ever: Failed is set at the end.
+		out.Unfit = true
 		findings = append(findings, check.New("G-601", check.Error, device, model.Ref{}, "パック "+r.p.ID+" の置き換え（adapt.yaml）: "+w))
 	}
 	for _, w := range importer.FillDefaults(r.p, r.sc, data, device, true) {
@@ -450,8 +468,10 @@ func (r *Renderer) Render(ds *model.Dataset, device string, project map[string]a
 	if !out.Failed {
 		// A section that failed did not read what it would have (spec 9.6).
 		findings = append(findings, r.unusedCells(out)...)
+		out.Sought = true
 	}
 	findings = append(findings, r.doubled(out)...)
+	out.Failed = out.Failed || out.Unfit
 	return out, findings
 }
 

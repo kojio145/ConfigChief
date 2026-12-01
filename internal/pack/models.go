@@ -54,7 +54,9 @@ type modelsY struct {
 	Names struct {
 		VlanOf   string `yaml:"vlan_of"`
 		ParentIf string `yaml:"parent_if"`
+		LocalVID string `yaml:"local_access_vlan"`
 	} `yaml:"names"`
+	Traits   Traits `yaml:"traits"`
 	Families []struct {
 		ID    string `yaml:"id"`
 		Title string `yaml:"title"`
@@ -90,6 +92,15 @@ func (l *loader) models() {
 		return
 	}
 	l.ifNames(y.Names.VlanOf, y.Names.ParentIf)
+	l.p.Traits = y.Traits
+	if y.Names.LocalVID != "" {
+		if re := l.re("models.yaml names.local_access_vlan", y.Names.LocalVID); re != nil {
+			if l.p.Names == nil {
+				l.p.Names = &IfNames{}
+			}
+			l.p.Names.LocalAccessVLAN = re
+		}
+	}
 	families := map[string]bool{}
 	for _, f := range y.Families {
 		families[f.ID] = true
@@ -188,6 +199,23 @@ type IfNames struct {
 	// {parent} for the parent interfaces.subif of pack.yaml gives ("" = the
 	// parent as it is).
 	ParentIf string
+	// LocalAccessVLAN fits the name of a port whose access VLAN is a number
+	// of the device only, not the VLAN ID of a frame (checks X-384, X-389).
+	LocalAccessVLAN *regexp.Regexp
+}
+
+// Traits are what the devices of a vendor do that a check of the tool has
+// to know (models.yaml, traits; appendix B 6.1).
+type Traits struct {
+	// ACLConditionIgnoresAction: a list used as a condition of QoS or of
+	// policy routing matches by its deny lines too (check V-292).
+	ACLConditionIgnoresAction bool `yaml:"acl_condition_ignores_action"`
+}
+
+// LocalAccessVLAN tells whether the access VLAN of the port of that name is
+// a number of the device only (false if the pack does not say).
+func (p *Pack) LocalAccessVLAN(name string) bool {
+	return p != nil && p.Names != nil && p.Names.LocalAccessVLAN != nil && p.Names.LocalAccessVLAN.MatchString(strings.TrimSpace(name))
 }
 
 // ifNames reads the names of models.yaml.

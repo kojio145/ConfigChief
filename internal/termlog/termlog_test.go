@@ -284,16 +284,23 @@ func TestUnmark(t *testing.T) {
 
 // A line of the configuration that starts with the prompt of the device
 // itself (a line of a banner) does not end the output where the vendor has
-// an end mark: the output goes on to the prompt after the mark (C10).
+// an end mark and the pack tells what a banner is: the output goes on to the
+// prompt after the banner (C10).
 func TestCutPromptBeforeEndMark(t *testing.T) {
 	s := session(`^\s*--More--`)
 	text := read(t, "testdata/sameprompt.txt")
-	// Without an end mark the first line that starts with the prompt ends
-	// the output, as before.
+	banner := []conftree.Block{{ID: "banner", Start: regexp.MustCompile(`^banner (?P<kind>\S+) (?P<delim>\^C|.)`), EndBy: "delim"}}
+	// Without an end mark, or without the blocks of the pack, the first
+	// line that starts with the prompt ends the output.
+	s.Blocks = banner
 	if c := s.Cut(text); c.First != 5 || c.Last != 6 || c.Stretched != 0 {
 		t.Errorf("without an end mark: lines %d-%d, stretched %d", c.First, c.Last, c.Stretched)
 	}
-	s.EndMark = regexp.MustCompile(`^end$`)
+	s.Blocks, s.EndMark = nil, regexp.MustCompile(`^end$`)
+	if c := s.Cut(text); c.First != 5 || c.Last != 6 || c.Stretched != 0 {
+		t.Errorf("without blocks: lines %d-%d, stretched %d", c.First, c.Last, c.Stretched)
+	}
+	s.Blocks = banner
 	c := s.Cut(text)
 	if !c.Log || c.Command() != 4 || c.First != 5 || c.Last != 10 || c.Stretched != 7 {
 		t.Fatalf("lines %d-%d, command %d, stretched %d", c.First, c.Last, c.Command(), c.Stretched)
@@ -312,5 +319,52 @@ func TestCutPromptBeforeEndMark(t *testing.T) {
 	c = s.Cut(read(t, "testdata/sameprompt_cut.txt"))
 	if c.First != 2 || c.Last != 3 || c.Stretched != 0 {
 		t.Errorf("no mark at all: lines %d-%d, stretched %d", c.First, c.Last, c.Stretched)
+	}
+}
+
+// A display that was stopped half way has no end mark. The mark of another
+// display after it (one of a part of the configuration, which is no command
+// of show_config) is not its own: the output ends at the prompt (4-7).
+func TestCutStoppedDisplay(t *testing.T) {
+	s := session(`^\s*--More--`)
+	s.EndMark = regexp.MustCompile(`^end$`)
+	s.Blocks = []conftree.Block{{ID: "banner", Start: regexp.MustCompile(`^banner (?P<kind>\S+) (?P<delim>\^C|.)`), EndBy: "delim"}}
+	c := s.Cut(read(t, "testdata/stopped.txt"))
+	if c.Command() != 1 || c.First != 2 || c.Last != 3 || c.Stretched != 0 {
+		t.Errorf("lines %d-%d, command %d, stretched %d", c.First, c.Last, c.Command(), c.Stretched)
+	}
+	if c.Skip[3] != ReasonOutside || c.Skip[7] != ReasonOutside {
+		t.Errorf("skip = %q", c.Skip)
+	}
+	// Stopped inside a banner: the banner is not closed before the mark of
+	// the other display, so its lines are not taken for a banner.
+	c = s.Cut(read(t, "testdata/stopped_in_banner.txt"))
+	if c.First != 2 || c.Last != 3 || c.Stretched != 0 {
+		t.Errorf("in a banner: lines %d-%d, stretched %d", c.First, c.Last, c.Stretched)
+	}
+}
+
+// The pack tells which command shows the saved configuration: the last one
+// that shows the configuration in use goes first, wherever it stands (4-7).
+func TestCutRunningFirst(t *testing.T) {
+	s := session(`^\s*--More--`)
+	s.EndMark = regexp.MustCompile(`^end$`)
+	text := read(t, "testdata/running_first.txt")
+	// The pack does not tell: the last command, as before.
+	if c := s.Cut(text); c.Command() != 5 || c.First != 6 || c.Last != 8 || c.UsedSaved() {
+		t.Errorf("not told: command %d, lines %d-%d", c.Command(), c.First, c.Last)
+	}
+	s.Saved = []bool{false, true}
+	c := s.Cut(text)
+	if c.Command() != 1 || c.First != 2 || c.Last != 4 || c.UsedSaved() {
+		t.Errorf("command %d, lines %d-%d, saved %v", c.Command(), c.First, c.Last, c.UsedSaved())
+	}
+	if !reflect.DeepEqual(c.SavedShown, []bool{false, true}) || c.Skip[5] != ReasonOutside {
+		t.Errorf("saved %v, skip %q", c.SavedShown, c.Skip)
+	}
+	// Only the saved configuration is in the log: it is used, and said.
+	c = s.Cut(read(t, "testdata/saved_only.txt"))
+	if c.Command() != 1 || c.First != 2 || c.Last != 3 || !c.UsedSaved() {
+		t.Errorf("saved only: command %d, lines %d-%d, saved %v", c.Command(), c.First, c.Last, c.UsedSaved())
 	}
 }

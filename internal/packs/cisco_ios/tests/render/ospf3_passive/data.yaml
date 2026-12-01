@@ -1,0 +1,22 @@
+# "Passive" of an OSPFv3 interface, with and without "passive by default"
+# (made-up values): the row is written as it says, as for OSPF. Before, a
+# row that said what the default says already was not written, and the text
+# did not read back into the same rows (G-604).
+tables:
+  devices:
+    - {hostname: rt-v12, vendor: cisco_ios, ipv6_routing: true}
+  interfaces:
+    - {name: GigabitEthernet0/0, enabled: true, ipv6: ["2001:db8:0:20::1/64"]}
+    - {name: GigabitEthernet0/1, enabled: true, ipv6: ["2001:db8:0:21::1/64"]}
+    - {name: GigabitEthernet0/2, enabled: true, ipv6: ["2001:db8:0:22::1/64"]}
+    - {name: GigabitEthernet0/3, enabled: true, ipv6: ["2001:db8:0:23::1/64"]}
+    - {name: GigabitEthernet0/4, enabled: true, ipv6: ["2001:db8:0:24::1/64"]}
+  ospfv3_processes:
+    - {process_id: 1, passive_default: true}
+    - {process_id: 2}
+  ospfv3_interfaces:
+    - {process_id: 1, if_name: GigabitEthernet0/0, area: "0", passive: true}
+    - {process_id: 1, if_name: GigabitEthernet0/1, area: "0", passive: false}
+    - {process_id: 1, if_name: GigabitEthernet0/4, area: "0"}
+    - {process_id: 2, if_name: GigabitEthernet0/2, area: "0", passive: true}
+    - {process_id: 2, if_name: GigabitEthernet0/3, area: "0", passive: false}

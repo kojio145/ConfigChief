@@ -78,7 +78,7 @@ func TestCrossVendorSite(t *testing.T) {
 				"回線監視 wg1: Cisco の監視は 1〜1000 の番号なので、1 番として書きます",
 				"GigabitEthernet0/0: 「NAT の向き」が空なので、outside として書きます",
 				"GigabitEthernet0/1: 「NAT の向き」が空なので、inside として書きます",
-				"「断と判断する回数」（6 回）は Cisco に無いので、「断の反映の待ち」25 秒（間隔 5 秒 × 5）にして書きます",
+				"「断と判断する回数」（6 回）は Cisco にないので、「断の反映の待ち」25 秒（間隔 5 秒 × 5）にして書きます",
 			},
 		},
 	}
@@ -141,6 +141,15 @@ func crossSites(t *testing.T, dir string, ways []site) {
 			}
 			if o, err = e.Generate(GenOptions{}, at); err != nil {
 				t.Fatal(err)
+			}
+			// Two things told of one row are two findings: an approval of
+			// the one is none of the other (appendix C 3.1).
+			keys := map[string]string{}
+			for _, f := range o.Items {
+				if other, ok := keys[f.Key]; ok && other != f.Message {
+					t.Errorf("two findings with one key: %s %q and %q", f.RuleID, other, f.Message)
+				}
+				keys[f.Key] = f.Message
 			}
 			var left, noted []string
 			for _, l := range unsettled(o) {

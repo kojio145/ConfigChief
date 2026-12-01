@@ -1,0 +1,38 @@
+!
+hostname rt-w12
+!
+interface GigabitEthernet0/0
+ description sample both with rapid commit
+ ipv6 address dhcp rapid-commit
+ ipv6 dhcp client pd pd-sample-a rapid-commit
+ ipv6 enable
+!
+interface GigabitEthernet0/1
+ description sample prefix only with rapid commit
+ ipv6 address dhcp
+ ipv6 dhcp client pd pd-sample-b rapid-commit
+ ipv6 enable
+!
+interface GigabitEthernet0/2
+ description sample address only with rapid commit
+ ipv6 dhcp client pd pd-sample-c
+ ipv6 address dhcp rapid-commit
+ ipv6 enable
+!
+interface GigabitEthernet0/3
+ description sample both without
+ ipv6 address dhcp
+ ipv6 dhcp client pd pd-sample-d
+ ipv6 enable
+!
+interface GigabitEthernet0/4
+ description sample prefix alone
+ ipv6 dhcp client pd pd-sample-e rapid-commit
+ ipv6 enable
+!
+interface GigabitEthernet0/5
+ description sample address alone
+ ipv6 address dhcp rapid-commit
+ ipv6 enable
+!
+end

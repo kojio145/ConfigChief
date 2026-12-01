@@ -1,0 +1,14 @@
+# Two interfaces name one DHCPv6 pool and say different things of what it
+# hands out (made-up values): one name cannot stand for two pools, and the
+# pack stops (G-601). Before, the pool was written from one of the two rows
+# and what the other said was left out.
+tables:
+  devices:
+    - {hostname: rt-w14, vendor: cisco_ios, ipv6_routing: true}
+  interfaces:
+    - {name: GigabitEthernet0/9, enabled: true, ipv6: ["2001:db8:0:9::1/64"]}
+    - {name: GigabitEthernet0/10, enabled: true, ipv6: ["2001:db8:0:10::1/64"]}
+  ipv6_interfaces:
+    - {if_name: GigabitEthernet0/9, dhcp_server: pool-sample-lan, dhcp_dns: ["2001:db8::53"], dhcp_domain: example.com}
+    - {if_name: GigabitEthernet0/10, dhcp_server: pool-sample-lan}
+findings: [G-601]

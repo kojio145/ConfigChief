@@ -1,0 +1,35 @@
+# The queue of a condition (another vendor; made-up values), where the split
+# of adapt.yaml has to keep what the class says: every column of a condition
+# goes into the class of its queue; a class with an action of its own (here a
+# rate in percent, a single queue limit) and a class with a queue that is not
+# of the four (sub_a) are not split, and their queues are told (G-602).
+tables:
+  devices:
+    - hostname: rt-q33
+      vendor: cisco_ios
+  interfaces:
+    - {name: GigabitEthernet0/0, enabled: true, ipv4: 203.0.113.41/30}
+    - {name: GigabitEthernet0/1, enabled: true, ipv4: 198.51.100.1/25}
+  qos_classes:
+    - {name: cm-s-split, match: any}
+    - {name: cm-s-rate, match: any}
+    - {name: cm-s-limit, match: any}
+    - {name: cm-s-sub, match: any}
+  qos_class_matches:
+    - {class: cm-s-split, seq: 10, input_if: GigabitEthernet0/1, queue: high}
+    - {class: cm-s-split, seq: 20, cos: [3, 4], negate: true, queue: low}
+    - {class: cm-s-split, seq: 30, qos_group: 7, queue: low}
+    - {class: cm-s-rate, seq: 10, dscp: [46], queue: high}
+    - {class: cm-s-rate, seq: 20, queue: low}
+    - {class: cm-s-limit, seq: 10, dscp: [34], queue: high}
+    - {class: cm-s-limit, seq: 20, queue: low}
+    - {class: cm-s-sub, seq: 10, dscp: [26], queue: sub_a}
+    - {class: cm-s-sub, seq: 20, queue: low}
+  qos_policies:
+    - {policy: pm-s-out, class: cm-s-split, seq: 10}
+    - {policy: pm-s-out, class: cm-s-rate, seq: 20, shape_percent: 50}
+    - {policy: pm-s-out, class: cm-s-limit, seq: 30, queue_limit: [64]}
+    - {policy: pm-s-out, class: cm-s-sub, seq: 40, bandwidth_percent: 10}
+  qos_bindings:
+    - {if_name: GigabitEthernet0/0, direction: output, policy: pm-s-out}
+findings: [G-614, G-602]

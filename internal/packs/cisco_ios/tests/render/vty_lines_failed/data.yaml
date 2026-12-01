@@ -1,0 +1,7 @@
+# A range of the lines that is no range of numbers stops (made-up values).
+tables:
+  devices:
+    - {hostname: rt-d07, vendor: cisco_ios}
+  remote_access:
+    - {protocols: [ssh], auth: local, lines: [0-4, vty5]}
+findings: [G-601]

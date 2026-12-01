@@ -1,0 +1,85 @@
+!
+hostname rt-r03
+!
+crypto ikev2 proposal PROP-REVIEW
+ encryption aes-cbc-256
+ integrity sha256
+ group 14
+!
+crypto ikev2 policy POL-REVIEW
+ proposal PROP-REVIEW
+!
+crypto ikev2 keyring KR-REVIEW
+ peer site-a
+  address 203.0.113.40
+  hostname rt-x01.example.com
+  pre-shared-key local hex 64756d6d792d6b65792d61
+  pre-shared-key remote hex 64756d6d792d6b65792d62
+ peer site-b
+  hostname rt-x02.example.com
+  pre-shared-key dummy-psk-review-f
+ peer site-c
+  address 203.0.113.42
+  pre-shared-key local hex 64756d6d792d6b65792d61
+  pre-shared-key remote dummy-psk-review-g
+ peer site-any
+  address 0.0.0.0 0.0.0.0
+  pre-shared-key dummy-psk-review-h
+!
+crypto ikev2 profile IKEV2-REVIEW
+ match identity remote any
+ authentication remote pre-share
+ authentication local pre-share
+ keyring local KR-REVIEW
+ dpd 30 5 on-demand
+!
+crypto ipsec transform-set TS-REVIEW esp-aes 256 esp-sha256-hmac
+ mode tunnel
+crypto ipsec profile PROF-REVIEW
+ set transform-set TS-REVIEW
+ set pfs group14
+ set ikev2-profile IKEV2-REVIEW
+!
+interface Tunnel1
+ description to-site-a
+ ip address 192.0.2.209 255.255.255.252
+ tunnel source GigabitEthernet0/0
+ tunnel mode ipsec ipv4
+ tunnel destination 203.0.113.40
+ tunnel protection ipsec profile PROF-REVIEW
+!
+interface Tunnel2
+ description to-site-b
+ ip address 192.0.2.213 255.255.255.252
+ tunnel source GigabitEthernet0/0
+ tunnel mode ipsec ipv4
+ tunnel destination rt-x02.example.com
+ tunnel protection ipsec profile PROF-REVIEW
+!
+interface Tunnel3
+ description to-site-c
+ ip address 192.0.2.217 255.255.255.252
+ tunnel source GigabitEthernet0/0
+ tunnel mode ipsec ipv4
+ tunnel destination 203.0.113.42
+ tunnel protection ipsec profile PROF-REVIEW
+!
+interface Tunnel4
+ description to-site-d
+ ip address 192.0.2.221 255.255.255.252
+ tunnel source GigabitEthernet0/0
+ tunnel mode ipsec ipv4
+ tunnel destination 203.0.113.44
+ tunnel protection ipsec profile PROF-REVIEW
+!
+interface GigabitEthernet0/0
+ description wan
+ ip address 203.0.113.9 255.255.255.248
+!
+interface GigabitEthernet0/1
+ description lan
+ ip address 198.51.100.1 255.255.255.0
+!
+ip route 0.0.0.0 0.0.0.0 203.0.113.10
+!
+end

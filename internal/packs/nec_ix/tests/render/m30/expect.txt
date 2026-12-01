@@ -1,0 +1,32 @@
+hostname ix-m30
+!
+class-map match-any cm-z-v6
+  match ipv6 access-list al-z-v6 cos 3 high
+  match ipv6 access-list al-z-v6 cos 4
+!
+ipv6 access-list al-z-v6 permit ip src any dest any
+!
+watch-group wg-z1 10
+  event 10 ip unreach-host 198.51.100.1 GigaEthernet0.0
+  probe-counter variance 6
+  probe-counter restorer 1
+  probe-timer variance 5
+  probe-timer wait 3
+  action 10 shutdown-interface GigaEthernet0.0
+!
+network-monitor wg-z1 enable
+!
+watch-group wg-z2 10
+  event 10 ip unreach-host 198.51.100.2 GigaEthernet0.0
+  probe-counter variance 6
+  probe-counter restorer 1
+  probe-timer variance 5
+  probe-timer wait msec 500
+  action 10 shutdown-interface GigaEthernet0.0
+!
+network-monitor wg-z2 enable
+!
+interface GigaEthernet0.0
+  ip address 203.0.113.1/30
+  no shutdown
+!

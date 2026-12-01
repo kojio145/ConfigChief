@@ -1,0 +1,35 @@
+hostname rt-q32
+!
+class-map match-any cm-d-any
+ match dscp 26
+!
+policy-map pm-d-cos
+ class class-default
+  set cos 3
+policy-map pm-d-group
+ class class-default
+  set qos-group 4
+policy-map pm-d-off
+ class cm-d-any
+  bandwidth percent 10
+policy-map pm-d-police
+ class class-default
+  police cir percent 20 conform-action transmit exceed-action drop
+policy-map pm-d-shape
+ class class-default
+  shape average percent 50
+policy-map pm-d-wred
+ class class-default
+  random-detect dscp-based
+!
+interface GigabitEthernet0/0
+ ip address 203.0.113.37 255.255.255.252
+ service-policy output pm-d-wred
+ no shutdown
+!
+interface GigabitEthernet0/1
+ ip address 198.51.100.129 255.255.255.128
+ service-policy input pm-d-police
+ no shutdown
+!
+end

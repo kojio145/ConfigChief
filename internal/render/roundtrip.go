@@ -87,7 +87,7 @@ func (r *Renderer) RoundTrip(out *Output) []check.Finding {
 			continue
 		}
 		f := check.New("G-604", check.Error, device, check.RefOf(r.sc.Table(d.Table), d.Row, ""),
-			"設計データにない行が、生成した文面から読み取られました")
+			"設計データにない行が、生成した文面から読み取られました", model.KV{Name: "設計データ", Value: "（行なし）"})
 		if len(d.Row.Origins) > 0 {
 			f.Line = d.Row.Origins[0].Line
 		}

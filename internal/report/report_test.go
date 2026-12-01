@@ -41,7 +41,7 @@ func TestHTML(t *testing.T) {
 		"<h2 id=\"s1\">行の一覧（3 件）</h2>",
 		"<tr class=\"unknown\"><td>rt-a01</td><td>3</td><td class=\"code\"> sample &lt;b&gt;&amp;&#34;x&#34;</td><td>読めなかった</td></tr>",
 		"<tr class=\"ignored\">",
-		"<p class=\"none\">ありません</p>",
+		"<h2 id=\"s2\">注意（0 件）</h2>\n<p class=\"none\">ありませんでした</p>",
 	} {
 		if !strings.Contains(h, want) {
 			t.Errorf("the HTML lacks %s", want)

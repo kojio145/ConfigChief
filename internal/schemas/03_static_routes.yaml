@@ -13,7 +13,7 @@ columns:
   - {name: description, title: {ja: 説明, en: Description}, type: string}
   - {name: tag, title: {ja: タグ, en: Tag}, type: int, min: 0, note: {ja: "再配布のときに、経路制御の方針の「条件: タグ」で見分ける印", en: "A mark the route policies can match when the route is redistributed"}}
   - {name: metric, title: {ja: メトリック, en: Metric}, type: int, min: 1, max: 255, note: {ja: "NEC IX だけ", en: "NEC IX only"}}
-  - {name: permanent, title: {ja: IF が落ちても残す, en: Permanent}, type: bool, note: {ja: "Cisco だけ", en: "Cisco only"}}
+  - {name: permanent, title: {ja: IF が落ちても残す, en: Permanent}, type: bool, note: {ja: "Cisco と NEC QX", en: "Cisco and NEC QX"}}
   - {name: connected_only, title: {ja: つながっている間だけ有効, en: Only while connected}, type: bool, note: {ja: "NEC IX だけ（つなぎに行く IF の経路）", en: "NEC IX only (a route over a dial-on-demand interface)"}}
   - {name: next_hop_global, title: {ja: ネクストホップを全体の経路表で引く, en: Next hop in the global table}, type: bool, note: {ja: "VRF の経路だけ。Cisco だけ", en: "Routes of a VRF only. Cisco only"}}
   - {name: multicast, title: {ja: マルチキャストの確認だけに使う, en: Multicast only}, type: bool, note: {ja: "Cisco だけ", en: "Cisco only"}}

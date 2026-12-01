@@ -1,6 +1,11 @@
 # The shapes of the switches of the series (appendix B 6). The IDs name the
 # ports, not a product: "qx-24ge-4xge" has 24 Gigabit Ethernet ports and 4
 # ports of 10 Gigabit Ethernet. The names of the ports: README, "機種の定義".
+# traits: a list used as a condition of QoS (if-match acl) or of policy
+# routing matches by its deny rules too (README, "別メーカーと組むとき"): the
+# tool warns of such a list with a deny rule (check V-292).
+traits:
+  acl_condition_ignores_action: true
 models:
   - id: qx-24ge-4xge
     title: {ja: "GE×24 ＋ 10GE×4", en: "24 GE ports and 4 10GE ports"}

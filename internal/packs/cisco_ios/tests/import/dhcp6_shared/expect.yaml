@@ -1,0 +1,31 @@
+# One DHCPv6 pool bound to two interfaces (made-up values): each of the two
+# gets what the pool hands out. Before, only the first interface got the DNS
+# servers, the NTP server and the delegated prefixes, and the template wrote
+# the pool from the interface whose name sorts first as a text
+# (GigabitEthernet0/10 before GigabitEthernet0/9): the pool came out empty.
+tables:
+  ipv6_interfaces:
+    - if_name: GigabitEthernet0/9
+      dhcp_server: pool-sample-lan
+      dhcp_dns: ["2001:db8::53", dhcp]
+      dhcp_domain: example.com
+      dhcp_ntp: ["2001:db8::123"]
+      dhcp_pd_pool: "2001:db8:1000::/40"
+      dhcp_pd_length: 56
+      dhcp_pd_valid: 1800
+      dhcp_pd_preferred: 600
+    - if_name: GigabitEthernet0/10
+      dhcp_server: pool-sample-lan
+      dhcp_dns: ["2001:db8::53", dhcp]
+      dhcp_domain: example.com
+      dhcp_ntp: ["2001:db8::123"]
+      dhcp_pd_pool: "2001:db8:1000::/40"
+      dhcp_pd_length: 56
+      dhcp_pd_valid: 1800
+      dhcp_pd_preferred: 600
+    - if_name: GigabitEthernet0/11
+      dhcp_server: pool-sample-one
+      dhcp_dns: ["2001:db8::54"]
+      dhcp_domain: ""
+      dhcp_address_prefix: ["2001:db8:0:11::/64"]
+ignored_min: 1

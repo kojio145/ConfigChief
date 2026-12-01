@@ -50,12 +50,14 @@ hostname: '^sysname (?P<name>\S+)$'
 # cut from the view: the name is only taken from the user-view form, and
 # "mode" is all that stands in the square brackets. Keywords may be shortened
 # (Operation Manual, the chapter on the command line); "---- More ----" is
-# the pager mark of the manuals' examples.
+# the pager mark of the manuals' examples. "display saved-configuration"
+# shows what is kept for the next start: its output is used only in a log
+# without "display current-configuration".
 session:
   prompt: '^(?:<(?P<host>[\w.\-]+)>|\[(?P<mode>[\w.\-/:]+)\])'
   show_config:
     - '^dis\w*\s+cu\S*$'
-    - '^dis\w*\s+sa\S*$'
+    - {match: '^dis\w*\s+sa\S*$', saved: true}
   pager: ['^\s*---- More ----']
 
 # The saved text has the full names. The short names are what the display

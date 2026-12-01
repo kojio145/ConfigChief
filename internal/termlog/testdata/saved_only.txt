@@ -1,0 +1,4 @@
+rt-b07#show startup-config
+hostname rt-b07
+end
+rt-b07#

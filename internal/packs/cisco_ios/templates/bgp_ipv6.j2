@@ -20,7 +20,7 @@
 {{ fail('BGP IPv6 ネイバー ' ~ n.neighbor ~ (' （VRF ' ~ n.vrf ~ '）は、このパックでは書けません（VRF の中の IPv6 の BGP）' if n.vrf else ' は、BGP の表に VRF が空の行（AS 番号）が要ります')) }}
 {% else %}
 {% set nb = ' neighbor ' ~ n.neighbor %}
-{{ nb }} remote-as {{ n.remote_as }}
+{{ nb }} remote-as {{ n.remote_as | required('BGP IPv6 ネイバー ' ~ n.neighbor ~ ' の相手 AS 番号') }}
 {% if n.description %}
 {{ nb }} description {{ n.description }}
 {% endif %}

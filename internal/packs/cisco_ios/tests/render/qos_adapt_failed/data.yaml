@@ -1,0 +1,19 @@
+# A condition this pack cannot write (an IPv6 access list; made-up values)
+# that has a queue: the split of adapt.yaml keeps the condition, and the
+# template stops on it. It is not turned into "match any".
+tables:
+  devices:
+    - hostname: rt-q34
+      vendor: cisco_ios
+  interfaces:
+    - {name: GigabitEthernet0/0, enabled: true, ipv4: 203.0.113.45/30}
+  qos_classes:
+    - {name: cm-f-pq, match: any}
+  qos_class_matches:
+    - {class: cm-f-pq, seq: 10, ipv6_acl: al6-f-sample, queue: high}
+    - {class: cm-f-pq, seq: 20, queue: low}
+  qos_policies:
+    - {policy: pm-f-out, class: cm-f-pq, seq: 10}
+  qos_bindings:
+    - {if_name: GigabitEthernet0/0, direction: output, policy: pm-f-out}
+findings: [G-614, G-601]

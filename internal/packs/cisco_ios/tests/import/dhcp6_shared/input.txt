@@ -1,0 +1,34 @@
+!
+hostname rt-w11
+!
+ipv6 unicast-routing
+!
+ipv6 local pool PD-pool-sample-lan 2001:DB8:1000::/40 56
+!
+ipv6 dhcp pool pool-sample-lan
+ prefix-delegation pool PD-pool-sample-lan lifetime 1800 600
+ dns-server 2001:DB8::53
+ import dns-server
+ domain-name example.com
+ sntp address 2001:DB8::123
+!
+ipv6 dhcp pool pool-sample-one
+ address prefix 2001:DB8:0:11::/64
+ dns-server 2001:DB8::54
+!
+interface GigabitEthernet0/9
+ description sample lan 9
+ ipv6 address 2001:DB8:0:9::1/64
+ ipv6 dhcp server pool-sample-lan
+!
+interface GigabitEthernet0/10
+ description sample lan 10
+ ipv6 address 2001:DB8:0:10::1/64
+ ipv6 dhcp server pool-sample-lan
+!
+interface GigabitEthernet0/11
+ description sample lan 11
+ ipv6 address 2001:DB8:0:11::1/64
+ ipv6 dhcp server pool-sample-one
+!
+end

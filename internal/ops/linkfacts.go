@@ -3,14 +3,18 @@ package ops
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"io/fs"
+	"os"
 	"path/filepath"
 	"strings"
 	"sync"
 
 	"github.com/kojio145/configchief/internal/book"
 	"github.com/kojio145/configchief/internal/convert"
+	"github.com/kojio145/configchief/internal/fsx"
+	"github.com/kojio145/configchief/internal/packs"
 )
 
 // names gives what the pack of a vendor tells of the names of its
@@ -54,11 +58,51 @@ var linkOld struct {
 	rows      map[string]map[string]LinkRow
 }
 
+// LinkFile keeps the VLANs of the old interfaces as the last import of the
+// old configurations read them, with the mark of what they were read from
+// (spec 14.31.7): the table of the ports does not read the configurations
+// again when the tool is started anew. It is made again from the inputs
+// whenever it is not there or its mark is not the one of now, so a case file
+// does not carry it.
+const LinkFile = "state/link_old.json"
+
+// linkKept is what LinkFile holds.
+type linkKept struct {
+	Mark string                        `json:"mark"`
+	Rows map[string]map[string]LinkRow `json:"rows"` // old host → interface → its values
+}
+
+// bundledMark is a mark of the packs the tool carries: another build of the
+// tool may read other values from the same files.
+var bundledMark = sync.OnceValue(func() string {
+	h := sha256.New()
+	for _, id := range packs.IDs() {
+		fsys, err := packs.FS(id)
+		if err != nil {
+			continue
+		}
+		_ = fs.WalkDir(fsys, ".", func(path string, d fs.DirEntry, err error) error {
+			if err != nil || d.IsDir() {
+				return nil
+			}
+			data, err := fs.ReadFile(fsys, path)
+			if err != nil {
+				return nil
+			}
+			fmt.Fprintf(h, "%s/%s|%d\n", id, path, len(data))
+			h.Write(data)
+			return nil
+		})
+	}
+	return hex.EncodeToString(h.Sum(nil))
+})
+
 // linkMark is a mark of what the old interfaces are read from: the names,
-// sizes and times of the old inputs, the choices of the files and the packs
-// of the case.
+// sizes and times of the old inputs, the choices of the files, the packs of
+// the case and those of the tool.
 func (e *Env) linkMark() string {
 	h := sha256.New()
+	fmt.Fprintf(h, "%s|%s\n", e.Version, bundledMark())
 	for _, rel := range []string{"input/old", "state/sources.yaml", "packs", "project.yaml"} {
 		_ = filepath.WalkDir(e.Proj.Path(rel), func(path string, d fs.DirEntry, err error) error {
 			if err != nil {
@@ -75,25 +119,10 @@ func (e *Env) linkMark() string {
 	return hex.EncodeToString(h.Sum(nil))
 }
 
-// oldVlans reads the VLANs of the interfaces of the old devices (nil: there
-// are no old inputs).
-func (e *Env) oldVlans() (map[string]map[string]LinkRow, error) {
-	paths, err := e.Proj.Inputs("old")
-	if err != nil || len(paths) == 0 {
-		return nil, err
-	}
-	mark := e.linkMark()
-	linkOld.Lock()
-	defer linkOld.Unlock()
-	if linkOld.dir == e.Proj.Dir && linkOld.mark == mark {
-		return linkOld.rows, nil
-	}
-	quiet := *e
-	quiet.Tick = nil
-	src, err := quiet.Import("old", "")
-	if err != nil {
-		return nil, err
-	}
+// linkRows gives the VLANs of the interfaces of an import of the old side:
+// old host → interface → its values. An interface without a VLAN has no
+// entry.
+func linkRows(src *Source) map[string]map[string]LinkRow {
 	rows := map[string]map[string]LinkRow{}
 	if t := src.Data.Tables["interfaces"]; t != nil {
 		for _, r := range t.Rows {
@@ -108,9 +137,78 @@ func (e *Env) oldVlans() (map[string]map[string]LinkRow, error) {
 			rows[host][r.Get("name")] = LinkRow{Vlan: vlan, Access: access}
 		}
 	}
-	// The import may have kept the choice of a pack: the mark is taken after.
-	linkOld.dir, linkOld.mark, linkOld.rows = e.Proj.Dir, e.linkMark(), rows
-	return rows, nil
+	return rows
+}
+
+// keepLinkRows keeps the VLANs an import of the old side read: for this run
+// of the tool, and in LinkFile for the next one. The mark is taken now: the
+// import may have kept the choice of a pack. A file that cannot be written
+// only makes the next run read the configurations again; a case that is
+// only read gets none.
+func (e *Env) keepLinkRows(src *Source) map[string]map[string]LinkRow {
+	rows, mark := linkRows(src), e.linkMark()
+	linkOld.Lock()
+	linkOld.dir, linkOld.mark, linkOld.rows = e.Proj.Dir, mark, rows
+	linkOld.Unlock()
+	if e.Proj.ReadOnly {
+		return rows
+	}
+	if data, err := json.Marshal(linkKept{Mark: mark, Rows: rows}); err == nil {
+		path := e.Proj.Path(LinkFile)
+		if os.MkdirAll(filepath.Dir(path), 0o755) == nil {
+			_ = fsx.WriteAtomic(path, append(data, '\n'), 0o644)
+		}
+	}
+	return rows
+}
+
+// keptLinkRows reads LinkFile (nil: there is none, it cannot be read, or it
+// is not of the inputs as they are now).
+func (e *Env) keptLinkRows(mark string) map[string]map[string]LinkRow {
+	data, err := os.ReadFile(e.Proj.Path(LinkFile))
+	if err != nil {
+		return nil
+	}
+	var k linkKept
+	if json.Unmarshal(data, &k) != nil || k.Mark != mark || k.Rows == nil {
+		return nil
+	}
+	return k.Rows
+}
+
+// linkImports counts how often oldVlans read the old configurations (for the
+// tests).
+var linkImports int
+
+// oldVlans gives the VLANs of the interfaces of the old devices (nil: there
+// are no old inputs): what this run of the tool read last, or what the last
+// import kept in LinkFile, when the inputs are as they were then; if not,
+// the old configurations are read again.
+func (e *Env) oldVlans() (map[string]map[string]LinkRow, error) {
+	paths, err := e.Proj.Inputs("old")
+	if err != nil || len(paths) == 0 {
+		return nil, err
+	}
+	mark := e.linkMark()
+	linkOld.Lock()
+	if linkOld.dir == e.Proj.Dir && linkOld.mark == mark {
+		defer linkOld.Unlock()
+		return linkOld.rows, nil
+	}
+	if rows := e.keptLinkRows(mark); rows != nil {
+		linkOld.dir, linkOld.mark, linkOld.rows = e.Proj.Dir, mark, rows
+		linkOld.Unlock()
+		return rows, nil
+	}
+	linkImports++
+	linkOld.Unlock()
+	quiet := *e
+	quiet.Tick = nil
+	src, err := quiet.Import("old", "")
+	if err != nil {
+		return nil, err
+	}
+	return e.keepLinkRows(src), nil
 }
 
 // LinkFacts tells what the table of the ports needs besides the sheets. It

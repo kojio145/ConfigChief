@@ -21,7 +21,7 @@
  stp bpdu-protection
 {% set any.line = true %}
 {% elif g.stp_bpdu_guard_default == false %}
-{{ fail('「エッジポートの BPDU ガード」の「無効」は書けません（無効は、行が無いのと同じです。セルを空にしてください）') }}
+{{ fail('「エッジポートの BPDU ガード」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）') }}
 {% endif %}
 {% if g.stp_priority != '' %}
 {% if g.stp_priority % 4096 != 0 or g.stp_priority > 61440 %}
@@ -104,13 +104,13 @@
  dhcp snooping enable
 {% set any.line = true %}
 {% elif g.dhcp_snooping == false %}
-{{ fail('「DHCP スヌーピング」の「無効」は書けません（無効は、行が無いのと同じです。セルを空にしてください）') }}
+{{ fail('「DHCP スヌーピング」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）') }}
 {% endif %}
 {% if g.port_security == true %}
  port-security enable
 {% set any.line = true %}
 {% elif g.port_security == false %}
-{{ fail('「ポートセキュリティを使う」の「無効」は書けません（無効は、行が無いのと同じです。セルを空にしてください）') }}
+{{ fail('「ポートセキュリティを使う」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）') }}
 {% endif %}
 {% if g.lacp_system_priority != '' %}
  lacp system-priority {{ g.lacp_system_priority }}

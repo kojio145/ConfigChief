@@ -3,6 +3,8 @@ package check
 import (
 	"fmt"
 	"strconv"
+
+	"github.com/kojio145/configchief/internal/model"
 )
 
 // The checks of how spanning tree is set for a device (appendix C 1.1):
@@ -38,10 +40,10 @@ func (x *values) stpKind(dev string) {
 		x.tally.Look("V-272", dev, 1)
 		if !per {
 			for _, r := range x.of("stp_vlans", dev) {
-				x.add("V-271", sv, r, "vlans", fmt.Sprintf("VLAN %s のスパニングツリーの設定がありますが、方式が %s です（VLAN ごとの設定は、方式が pvst・rapid_pvst のときだけ働きます）", r.Get("vlans"), g.Get("stp_mode")))
+				x.add("V-271", sv, r, "vlans", fmt.Sprintf("VLAN %s のスパニングツリーの設定がありますが、方式が %s です（VLAN ごとの設定は、方式が pvst・rapid_pvst のときだけ働きます）", r.Get("vlans"), g.Get("stp_mode")), model.KV{Name: "方式", Value: g.Get("stp_mode")})
 			}
 		} else if g.Get("stp_priority") != "" {
-			x.add("V-272", l2, g, "stp_priority", fmt.Sprintf("「優先度（機器全体）」%s がありますが、方式が %s です（VLAN ごとの木では、優先度を「VLAN ごとのスパニングツリー」に書きます）", g.Get("stp_priority"), g.Get("stp_mode")))
+			x.add("V-272", l2, g, "stp_priority", fmt.Sprintf("「優先度（機器全体）」%s がありますが、方式が %s です（VLAN ごとの木では、優先度を「VLAN ごとのスパニングツリー」に書きます）", g.Get("stp_priority"), g.Get("stp_mode")), model.KV{Name: "優先度（機器全体）", Value: g.Get("stp_priority")}, model.KV{Name: "方式", Value: g.Get("stp_mode")})
 		}
 	}
 }

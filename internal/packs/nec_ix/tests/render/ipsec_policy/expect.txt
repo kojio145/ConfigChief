@@ -9,15 +9,15 @@ ipsec autokey-proposal ipsec-prop-p1-2 esp-aes esp-sha
 ipsec autokey-proposal ipsec-prop-p1-3 esp-3des esp-sha
 ipsec dynamic-map CMAP-SAMPLE-10 sec-p1 ipsec-prop-p1,ipsec-prop-p1-2,ipsec-prop-p1-3
 !
-ip access-list sec-p2 10 permit ip src 192.0.2.0/25 dest 198.51.100.0/25
-ip access-list sec-p2 20 permit ip src 192.0.2.0/25 dest 198.51.100.128/25
+ip access-list sec-p2 permit ip src 192.0.2.0/25 dest 198.51.100.0/25
+ip access-list sec-p2 permit ip src 192.0.2.0/25 dest 198.51.100.128/25
 ike proposal ike-prop-p2 encryption aes-256 hash sha2-256 group 2048-bit lifetime 28800
 ike policy ike-p2 peer 203.0.113.20 key dummy-psk-sample-b ike-prop-p2
 ike keepalive ike-p2 30 3
 ipsec autokey-proposal ipsec-prop-p2 esp-aes-256 esp-sha
 ipsec autokey-map ipsec-sample-b sec-p2 peer 203.0.113.20 pfs 2048-bit ipsec-prop-p2
 !
-ip access-list sec-p3 10 permit udp src 203.0.113.9/32 sport eq 1701 dest 203.0.113.30/32 dport eq 1701
+ip access-list sec-p3 permit udp src 203.0.113.9/32 sport eq 1701 dest 203.0.113.30/32 dport eq 1701
 ike proposal ike-prop-p3 encryption aes-256 hash sha2-256 group 2048-bit lifetime 28800
 ike policy ike-p3 peer 203.0.113.30 key dummy-psk-sample-c ike-prop-p3
 ipsec autokey-proposal ipsec-prop-p3 esp-aes-256 esp-sha

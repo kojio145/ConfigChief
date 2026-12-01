@@ -1,4 +1,4 @@
-{# Access lists (README, "コンフィグの書き出し"). A list whose name is a
+{# Access lists (README, "コンフィグの生成"). A list whose name is a
    number is written by the number ("acl basic 2000"), any other by its name
    ("acl advanced name <name>"). Every rule carries its number. #}
 {# Time ranges: one line for each statement. #}
@@ -116,7 +116,7 @@ acl {{ kind }} name {{ a.name }}
 {% if x.dscp != '' or x.precedence != '' or x.tos != '' or x.icmp_type or x.dst not in ['', 'any'] or x.src_port or x.dst_port or x.protocol not in ['', 'ip'] %}
 {{ fail(what ~ ': 標準 ACL（basic）に書けるのは送信元だけです（種類を extended にしてください）') }}
 {% endif %}
- rule {{ x.seq }} {{ x.action }}{{ ad.s }}{{ tail.v }}
+ rule {{ x.seq }} {{ x.action | required(what ~ ' の動作') }}{{ ad.s }}{{ tail.v }}
 {% if x.comment %}
  rule {{ x.seq }} comment {{ x.comment }}
 {% endif %}
@@ -189,7 +189,7 @@ acl {{ kind }} name {{ a.name }}
 {% if x.tos != '' %}
 {% set mid.v = mid.v ~ ' tos ' ~ x.tos %}
 {% endif %}
- rule {{ x.seq }} {{ x.action }} {{ proto }}{{ ad.s }}{{ pt.s }}{{ ad.d }}{{ pt.d }}{{ mid.v }}{{ tail.v }}
+ rule {{ x.seq }} {{ x.action | required(what ~ ' の動作') }} {{ proto }}{{ ad.s }}{{ pt.s }}{{ ad.d }}{{ pt.d }}{{ mid.v }}{{ tail.v }}
 {% if x.comment %}
  rule {{ x.seq }} comment {{ x.comment }}
 {% endif %}
@@ -266,7 +266,7 @@ acl ipv6 {{ 'basic' if shape.basic else 'advanced' }} name {{ name }}
 {% set tail.v = tail.v ~ ' logging' %}
 {% endif %}
 {% if shape.basic %}
- rule {{ x.seq }} {{ x.action }}{{ ad.s }}{{ tail.v }}
+ rule {{ x.seq }} {{ x.action | required(what ~ ' の動作') }}{{ ad.s }}{{ tail.v }}
 {% else %}
 {% set proto = x.protocol if x.protocol else 'ip' %}
 {% if proto == 'ip' %}
@@ -316,7 +316,7 @@ acl ipv6 {{ 'basic' if shape.basic else 'advanced' }} name {{ name }}
 {% if x.dscp != '' %}
 {% set mid.v = mid.v ~ ' dscp ' ~ x.dscp %}
 {% endif %}
- rule {{ x.seq }} {{ x.action }} {{ proto }}{{ ad.s }}{{ pt.s }}{{ ad.d }}{{ pt.d }}{{ mid.v }}{{ tail.v }}
+ rule {{ x.seq }} {{ x.action | required(what ~ ' の動作') }} {{ proto }}{{ ad.s }}{{ pt.s }}{{ ad.d }}{{ pt.d }}{{ mid.v }}{{ tail.v }}
 {% endif %}
 {% endif %}
 {% endfor %}
@@ -336,17 +336,22 @@ acl ipv6 {{ 'basic' if shape.basic else 'advanced' }} name {{ name }}
 {% if x.name is not digits %}
 {{ fail('AS パスのリスト「' ~ x.name ~ '」: QX では番号で書きます') }}
 {% endif %}
- ip as-path {{ x.name }} {{ x.action }} {{ x.regex | required('AS パスのリスト ' ~ x.name ~ ' の正規表現') }}
+ ip as-path {{ x.name }} {{ x.action | required('AS パスのリスト ' ~ x.name ~ ' の動作') }} {{ x.regex | required('AS パスのリスト ' ~ x.name ~ ' の正規表現') }}
 {% set any.line = true %}
 {% endfor %}
 {% for x in t.community_lists | sort(attribute='seq') %}
+{% set what = 'コミュニティのリスト ' ~ x.name ~ ' の ' ~ x.seq ~ ' 番' %}
+{# By its number, a basic list is 1 to 99 and an advanced one 100 to 199. #}
+{% if x.name is digits and ((x.type == 'expanded' and (x.name | int < 100 or x.name | int > 199)) or (x.type != 'expanded' and (x.name | int < 1 or x.name | int > 99))) %}
+{{ fail(what ~ ': リストの番号は、QX では 種類 standard（basic）が 1〜99、expanded（advanced）が 100〜199 です（番号を直すか、数字だけでない名前に変えてください。このリストを指す列の値も一緒に直します）') }}
+{% endif %}
 {% if x.type == 'expanded' %}
- ip community-list {{ x.name if x.name is digits else 'advanced ' ~ x.name }} {{ x.action }} {{ x.regex | required('コミュニティのリスト ' ~ x.name ~ ' の正規表現') }}
+ ip community-list {{ x.name if x.name is digits else 'advanced ' ~ x.name }} {{ x.action | required(what ~ ' の動作') }} {{ x.regex | required('コミュニティのリスト ' ~ x.name ~ ' の正規表現') }}
 {% else %}
 {% if not x.communities %}
 {{ fail('コミュニティのリスト ' ~ x.name ~ ' の ' ~ x.seq ~ ' 番: コミュニティが要ります') }}
 {% endif %}
- ip community-list {{ x.name if x.name is digits else 'basic ' ~ x.name }} {{ x.action }} {{ x.communities | join(' ') }}
+ ip community-list {{ x.name if x.name is digits else 'basic ' ~ x.name }} {{ x.action | required(what ~ ' の動作') }} {{ x.communities | join(' ') }}
 {% endif %}
 {% set any.line = true %}
 {% endfor %}
@@ -386,12 +391,16 @@ route-policy {{ r.name }} {{ r.action | required(what ~ ' の動作') }} node {{
 {{ fail(what ~ ': プレフィックスリスト・ACL・タグの条件と、付けるネクストホップは、QX では 1 つずつです（QX は、同じ種類の条件を並べると「すべてに合う」の意味になります。項目を分けてください）') }}
 {% endif %}
 {% if r.match_community or r.set_default_next_hop or r.set_interface or r.set_default_interface %}
-{{ fail(what ~ ': じかに書いたコミュニティの条件と、ポリシールーティング用の値（経路が無いときのネクストホップ・出力 IF）は、QX の route-policy には書けません（コミュニティはリストにして、「条件: コミュニティのリスト」で指してください）') }}
+{{ fail(what ~ ': じかに書いたコミュニティの条件と、ポリシールーティング用の値（経路がないときのネクストホップ・出力 IF）は、QX の route-policy には書けません（コミュニティはリストにして、「条件: コミュニティのリスト」で指してください）') }}
 {% endif %}
 {% for x in r.match_prefix_list %}
  if-match ip address prefix-list {{ x }}
 {% endfor %}
 {% for x in r.match_acl %}
+{# A routing policy names a list by its number only (2000 to 3999). #}
+{% if x is not digits or x | int < 2000 or x | int > 3999 %}
+{{ fail(what ~ ': 条件の ACL「' ~ x ~ '」は書けません（QX の route-policy は、ACL を番号（2000〜3999）でだけ指します。番号の ACL にするか、プレフィックスリストの条件にしてください）') }}
+{% endif %}
  if-match ip address acl {{ x }}
 {% endfor %}
 {% if r.match_next_hop_prefix_list %}

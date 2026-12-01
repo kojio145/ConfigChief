@@ -10,6 +10,7 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode/utf16"
 
 	"github.com/kojio145/configchief/internal/book"
 	"github.com/kojio145/configchief/internal/casefile"
@@ -46,6 +47,7 @@ func leftOut(rel string) bool {
 	case rel == "out" || strings.HasPrefix(rel, "out/"),
 		rel == "state/backup" || strings.HasPrefix(rel, "state/backup/"),
 		rel == project.LockFile,
+		rel == LinkFile,
 		strings.HasPrefix(base, "~$"),
 		base == ".git":
 		return true
@@ -535,6 +537,13 @@ func ImportCase(data []byte, password, parent string) (*CaseImport, error) {
 	if st, err := os.Stat(parent); err != nil || !st.IsDir() {
 		return nil, fmt.Errorf("広げる場所のフォルダがありません: %s", parent)
 	}
+	// The same limit as for a new case and a new name (spec 14.30.5,
+	// 14.31.7): the delivery set of the case must fit in a path of Windows.
+	// Nothing is made when it does not.
+	base := SafeFileName(m.Name, "case")
+	if abs, err := filepath.Abs(parent); err == nil && project.CheckPathLength(abs, longer(base, m.Name)) != nil {
+		return nil, fmt.Errorf("案件「%s」をこの場所に広げると、納品一式のファイルのパスが Windows の上限を超えます。浅いフォルダ（パスの短い場所）に広げてください: %s", m.Name, abs)
+	}
 	clearHalfDone(parent)
 	tmp, err := os.MkdirTemp(parent, halfDone+"*")
 	if err != nil {
@@ -558,7 +567,6 @@ func ImportCase(data []byte, password, parent string) (*CaseImport, error) {
 			return nil, fmt.Errorf("%s を書けません（%s）", f.Path, fsx.Why(err))
 		}
 	}
-	base := SafeFileName(m.Name, "case")
 	dir := filepath.Join(parent, base)
 	for i := 2; ; i++ {
 		if _, err := os.Lstat(dir); errors.Is(err, fs.ErrNotExist) {
@@ -577,4 +585,13 @@ func ImportCase(data []byte, password, parent string) (*CaseImport, error) {
 	}
 	done = true
 	return &CaseImport{Dir: dir, Name: m.Name, Files: len(files), NoSecrets: m.NoSecret, Written: m.Written, Version: m.Version}, nil
+}
+
+// longer gives the one of two names that takes more room in a path of
+// Windows.
+func longer(a, b string) string {
+	if len(utf16.Encode([]rune(b))) > len(utf16.Encode([]rune(a))) {
+		return b
+	}
+	return a
 }

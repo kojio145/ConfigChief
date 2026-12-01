@@ -28,20 +28,32 @@ rules:
   # The line of the list only holds its entries. The device shows the number
   # of an entry at the head ("sequence 10 permit ...") or at the end
   # ("... sequence 10"), or not at all: all three are read, and an entry
-  # without a number gets one in steps of 10. Ports are read as numbers only.
+  # without a number gets one in steps of 10, the remarks counted in. An
+  # entry without a number that would get a number not above the lines before
+  # it (after "sequence 30", the second line would be 20) stays unknown: the
+  # order of the list would turn. Ports are read as numbers only.
   # The other options (flow-label, routing, mobility, reflect, time-range,
   # log-input, the names of DSCP values) stay unknown.
   - id: acl6
     match: '^ipv6 access-list (?P<name>\S+)$'
     children:
+      # A remark is kept aside first (the derive at the end of this file):
+      # the table has one row for a number, and a remark that went into the
+      # row of an entry would stay there as its text. A remark without a
+      # number takes the next place in steps of 10; "stray" marks one whose
+      # lines before it are not 10, 20, 30 …, and "before" (how many lines
+      # stand before it) shows a line after it with a smaller number.
       - id: acl6.remark
         match: '^(?:sequence (?P<seq>\d+) )?remark (?P<text>.+)$'
-        row: {table: ipv6_acl_entries, key: {acl: "{{ parent.name }}", seq: "{{ seq if seq else (rows('ipv6_acl_entries', acl=parent.name) | length + 1) * 10 }}"}}
-        set: {action: remark, remark: "{{ text }}"}
+        when: "rows('x_acl6_remark', acl=parent.name, seq=(seq if seq else (rows('ipv6_acl_entries', acl=parent.name) | length + rows('x_acl6_remark', acl=parent.name) | length + 1) * 10)) | length == 0"
+        emit:
+          - table: x_acl6_remark
+            key: {acl: "{{ parent.name }}", seq: "{{ seq if seq else (rows('ipv6_acl_entries', acl=parent.name) | length + rows('x_acl6_remark', acl=parent.name) | length + 1) * 10 }}"}
+            set: {text: "{{ text }}", numbered: "{{ 'true' if seq else '' }}", before: "{{ '' if seq else (rows('ipv6_acl_entries', acl=parent.name) | length + rows('x_acl6_remark', acl=parent.name) | length) }}", stray: "{{ 'true' if not seq and ((rows('ipv6_acl_entries', acl=parent.name) | map(attribute='seq') | map('int') | list) + (rows('x_acl6_remark', acl=parent.name) | map(attribute='seq') | map('int') | list) + [0]) | max != (rows('ipv6_acl_entries', acl=parent.name) | length + rows('x_acl6_remark', acl=parent.name) | length) * 10 else '' }}"}
       - id: acl6.l4
         match: '^(?:sequence (?P<seq>\d+) )?(?P<action>permit|deny) (?P<proto>tcp|udp) (?:(?P<sany>any)|host (?P<shost>[0-9A-Fa-f:]+)|(?P<snet>[0-9A-Fa-f:]+/\d+))(?: (?P<sop>eq|gt|lt|neq) (?P<sp>[\w-]+)| range (?P<sp1>[\w-]+) (?P<sp2>[\w-]+))? (?:(?P<dany>any)|host (?P<dhost>[0-9A-Fa-f:]+)|(?P<dnet>[0-9A-Fa-f:]+/\d+))(?: (?P<dop>eq|gt|lt|neq) (?P<dp>[\w-]+)| range (?P<dp1>[\w-]+) (?P<dp2>[\w-]+))?(?: dscp (?P<dscp>\d+))?(?:(?P<est> established)|(?P<ack> ack)|(?P<fin> fin)|(?P<psh> psh)|(?P<rst> rst)|(?P<syn> syn)|(?P<urg> urg)|(?P<frag> fragments)|(?P<login> log-input)|(?P<log> log))*(?: sequence (?P<seq2>\d+))?$'
-        when: "(not (est or ack or fin or psh or rst or syn or urg) or proto == 'tcp') and ((1 if ack else 0) + (1 if fin else 0) + (1 if psh else 0) + (1 if rst else 0) + (1 if syn else 0) + (1 if urg else 0)) <= 1"
-        row: {table: ipv6_acl_entries, key: {acl: "{{ parent.name }}", seq: "{{ seq if seq else (seq2 if seq2 else (rows('ipv6_acl_entries', acl=parent.name) | length + 1) * 10) }}"}}
+        when: "(seq or seq2 or ((rows('ipv6_acl_entries', acl=parent.name) | map(attribute='seq') | map('int') | list) + (rows('x_acl6_remark', acl=parent.name) | map(attribute='seq') | map('int') | list) + [0]) | max < (rows('ipv6_acl_entries', acl=parent.name) | length + rows('x_acl6_remark', acl=parent.name) | length + 1) * 10) and (not (est or ack or fin or psh or rst or syn or urg) or proto == 'tcp') and ((1 if ack else 0) + (1 if fin else 0) + (1 if psh else 0) + (1 if rst else 0) + (1 if syn else 0) + (1 if urg else 0)) <= 1"
+        row: {table: ipv6_acl_entries, key: {acl: "{{ parent.name }}", seq: "{{ seq if seq else (seq2 if seq2 else (rows('ipv6_acl_entries', acl=parent.name) | length + rows('x_acl6_remark', acl=parent.name) | length + 1) * 10) }}"}}
         set:
           action: "{{ action }}"
           protocol: "{{ proto }}"
@@ -54,7 +66,8 @@ rules:
       # The kind of message is a number or one of the names of the device.
       - id: acl6.icmp
         match: '^(?:sequence (?P<seq>\d+) )?(?P<action>permit|deny) icmp (?:(?P<sany>any)|host (?P<shost>[0-9A-Fa-f:]+)|(?P<snet>[0-9A-Fa-f:]+/\d+)) (?:(?P<dany>any)|host (?P<dhost>[0-9A-Fa-f:]+)|(?P<dnet>[0-9A-Fa-f:]+/\d+))(?: (?P<type>\d+|echo-request|echo-reply|destination-unreachable|packet-too-big|time-exceeded|parameter-problem|router-solicitation|router-advertisement|nd-ns|nd-na|port-unreachable|no-route))?(?: dscp (?P<dscp>\d+))?(?P<frag> fragments)?(?P<log> log)?(?: sequence (?P<seq2>\d+))?$'
-        row: {table: ipv6_acl_entries, key: {acl: "{{ parent.name }}", seq: "{{ seq if seq else (seq2 if seq2 else (rows('ipv6_acl_entries', acl=parent.name) | length + 1) * 10) }}"}}
+        when: "(seq or seq2 or ((rows('ipv6_acl_entries', acl=parent.name) | map(attribute='seq') | map('int') | list) + (rows('x_acl6_remark', acl=parent.name) | map(attribute='seq') | map('int') | list) + [0]) | max < (rows('ipv6_acl_entries', acl=parent.name) | length + rows('x_acl6_remark', acl=parent.name) | length + 1) * 10)"
+        row: {table: ipv6_acl_entries, key: {acl: "{{ parent.name }}", seq: "{{ seq if seq else (seq2 if seq2 else (rows('ipv6_acl_entries', acl=parent.name) | length + rows('x_acl6_remark', acl=parent.name) | length + 1) * 10) }}"}}
         set:
           action: "{{ action }}"
           protocol: icmp
@@ -66,7 +79,8 @@ rules:
       # "ipv6" is every protocol: the dataset has "ip" for it.
       - id: acl6.ip
         match: '^(?:sequence (?P<seq>\d+) )?(?P<action>permit|deny) (?P<proto>ipv6|esp|ahp|\d+) (?:(?P<sany>any)|host (?P<shost>[0-9A-Fa-f:]+)|(?P<snet>[0-9A-Fa-f:]+/\d+)) (?:(?P<dany>any)|host (?P<dhost>[0-9A-Fa-f:]+)|(?P<dnet>[0-9A-Fa-f:]+/\d+))(?: dscp (?P<dscp>\d+))?(?P<frag> fragments)?(?P<log> log)?(?: sequence (?P<seq2>\d+))?$'
-        row: {table: ipv6_acl_entries, key: {acl: "{{ parent.name }}", seq: "{{ seq if seq else (seq2 if seq2 else (rows('ipv6_acl_entries', acl=parent.name) | length + 1) * 10) }}"}}
+        when: "(seq or seq2 or ((rows('ipv6_acl_entries', acl=parent.name) | map(attribute='seq') | map('int') | list) + (rows('x_acl6_remark', acl=parent.name) | map(attribute='seq') | map('int') | list) + [0]) | max < (rows('ipv6_acl_entries', acl=parent.name) | length + rows('x_acl6_remark', acl=parent.name) | length + 1) * 10)"
+        row: {table: ipv6_acl_entries, key: {acl: "{{ parent.name }}", seq: "{{ seq if seq else (seq2 if seq2 else (rows('ipv6_acl_entries', acl=parent.name) | length + rows('x_acl6_remark', acl=parent.name) | length + 1) * 10) }}"}}
         set:
           action: "{{ action }}"
           protocol: "{{ 'ip' if proto == 'ipv6' else ('ah' if proto == 'ahp' else proto) }}"
@@ -206,6 +220,28 @@ rules:
         set: {prefix: "{{ p | network }}", length: "{{ len }}"}
 
 derive:
+  # The remarks of the access lists. A remark is a line of its own; one that
+  # has the number of an entry, or whose place cannot be told (a line after
+  # it has a smaller number than the counted one), stays unknown.
+  - id: acl6.remark.clash
+    for: x_acl6_remark
+    as: r
+    let:
+      e: "lookup('ipv6_acl_entries', acl=r.acl, seq=r.seq)"
+      late: "not r.numbered and ((rows('ipv6_acl_entries', acl=r.acl) | rejectattr('action', 'equalto', 'remark') | map(attribute='seq') | map('int') | select('lt', r.seq | int) | list | length) + (rows('x_acl6_remark', acl=r.acl) | map(attribute='seq') | map('int') | select('lt', r.seq | int) | list | length) != (r.before | int))"
+    when: "r.stray or late or e.action"
+    row: {table: ipv6_acl_entries, key: {acl: "{{ r.acl }}", seq: "{{ r.seq }}"}}
+    set: {remark: "{{ fail('注記（remark）の行の位置を決められません（同じ番号の行があるか、番号のない注記が、番号を書いた行と同じリストにあります）') }}"}
+  - id: acl6.remark.own
+    for: x_acl6_remark
+    as: r
+    let:
+      e: "lookup('ipv6_acl_entries', acl=r.acl, seq=r.seq)"
+      late: "not r.numbered and ((rows('ipv6_acl_entries', acl=r.acl) | rejectattr('action', 'equalto', 'remark') | map(attribute='seq') | map('int') | select('lt', r.seq | int) | list | length) + (rows('x_acl6_remark', acl=r.acl) | map(attribute='seq') | map('int') | select('lt', r.seq | int) | list | length) != (r.before | int))"
+    when: "not e.action and not r.stray and not late"
+    row: {table: ipv6_acl_entries, key: {acl: "{{ r.acl }}", seq: "{{ r.seq }}"}}
+    set: {action: remark, remark: "{{ r.text }}"}
+
   # An interface runs OSPFv3 when it names the process and the area.
   - id: ospf3.interface
     for: x_ospf3_if
@@ -226,7 +262,9 @@ derive:
       auth_spi: "{{ o.auth_spi }}"
       auth_key: "{{ o.auth_key }}"
 
-  # The DHCPv6 server of an interface, with what its pool hands out.
+  # The DHCPv6 server of an interface, with what its pool hands out. A pool
+  # may be bound to several interfaces: every one of them gets what the pool
+  # hands out (the template writes the pool once, ipv6_global.j2).
   - id: dhcp6.server
     for: x_dhcp6_bind
     as: b
@@ -237,25 +275,19 @@ derive:
   - id: dhcp6.server.dns
     for: x_dhcp6_dns
     as: d
-    let:
-      b: "lookup('x_dhcp6_bind', pool=d.pool)"
-    when: "b.if_name"
+    each: {b: "rows('x_dhcp6_bind', pool=d.pool)"}
     row: {table: ipv6_interfaces, key: {if_name: "{{ b.if_name }}"}}
     append: {dhcp_dns: "{{ d.addr }}"}
   - id: dhcp6.server.ntp
     for: x_dhcp6_ntp
     as: d
-    let:
-      b: "lookup('x_dhcp6_bind', pool=d.pool)"
-    when: "b.if_name"
+    each: {b: "rows('x_dhcp6_bind', pool=d.pool)"}
     row: {table: ipv6_interfaces, key: {if_name: "{{ b.if_name }}"}}
     append: {dhcp_ntp: "{{ d.addr }}"}
   - id: dhcp6.server.address
     for: x_dhcp6_addr
     as: d
-    let:
-      b: "lookup('x_dhcp6_bind', pool=d.pool)"
-    when: "b.if_name"
+    each: {b: "rows('x_dhcp6_bind', pool=d.pool)"}
     row: {table: ipv6_interfaces, key: {if_name: "{{ b.if_name }}"}}
     append: {dhcp_address_prefix: "{{ d.prefix }}"}
   # The prefixes it delegates: the local pool gives where they are cut from
@@ -264,8 +296,8 @@ derive:
     for: x_dhcp6_pd
     as: d
     let:
-      b: "lookup('x_dhcp6_bind', pool=d.pool)"
       l: "lookup('x_local_pool6', name=d.lpool)"
-    when: "b.if_name and l.prefix and l.length"
+    each: {b: "rows('x_dhcp6_bind', pool=d.pool)"}
+    when: "l.prefix and l.length"
     row: {table: ipv6_interfaces, key: {if_name: "{{ b.if_name }}"}}
     set: {dhcp_pd_pool: "{{ l.prefix }}", dhcp_pd_length: "{{ l.length }}", dhcp_pd_valid: "{{ d.valid }}", dhcp_pd_preferred: "{{ d.pref }}"}

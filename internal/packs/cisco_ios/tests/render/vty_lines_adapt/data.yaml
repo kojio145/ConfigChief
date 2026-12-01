@@ -1,0 +1,8 @@
+# One range for all the lines, as a device of another vendor has it or as a
+# person writes it (made-up values): this device shows the first five lines
+# as a block of their own, so the range is cut at 4.
+tables:
+  devices:
+    - {hostname: rt-d08, vendor: cisco_ios}
+  remote_access:
+    - {protocols: [ssh], auth: local, idle_timeout: 10, lines: [0-15]}

@@ -1,0 +1,11 @@
+# The console lines of a stack (made-up values): one AUX line for each
+# member. The block of line 0 fills the cells of the device; the block of
+# line 1 has the same line below it and is read as the same setting; the
+# block of line 2 is set in another way and stays unknown (it took the place
+# of the value of line 0 before, with a warning only).
+tables:
+  devices:
+    - {hostname: sw-q23, console_timeout: 5, console_timeout_sec: 30}
+unknown:
+  - line aux 2
+  - idle-timeout 9 0

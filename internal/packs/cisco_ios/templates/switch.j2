@@ -30,12 +30,12 @@ spanning-tree mode {{ g.stp_mode | replace('_', '-') }}
 {% if g.stp_edge_default == true %}
 spanning-tree portfast default
 {% elif g.stp_edge_default == false %}
-{{ fail('「アクセスポートをすぐ転送にする」の「無効」は書けません（無効は、行が無いのと同じです。セルを空にしてください）') }}
+{{ fail('「アクセスポートをすぐ転送にする」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）') }}
 {% endif %}
 {% if g.stp_bpdu_guard_default == true %}
 spanning-tree portfast bpduguard default
 {% elif g.stp_bpdu_guard_default == false %}
-{{ fail('「エッジポートの BPDU ガード」の「無効」は書けません（無効は、行が無いのと同じです。セルを空にしてください）') }}
+{{ fail('「エッジポートの BPDU ガード」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）') }}
 {% endif %}
 {% if g.stp_extend_system_id == true %}
 spanning-tree extend system-id
@@ -75,12 +75,12 @@ vlan {{ v.vlan_id }}
 {% if v.shutdown == true %}
  shutdown
 {% elif v.shutdown == false %}
-{{ fail('VLAN ' ~ v.vlan_id ~ ' の「この機器で止める」の「無効」は書けません（無効は、行が無いのと同じです。セルを空にしてください）') }}
+{{ fail('VLAN ' ~ v.vlan_id ~ ' の「この機器で止める」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）') }}
 {% endif %}
 {% if v.remote_span == true %}
  remote-span
 {% elif v.remote_span == false %}
-{{ fail('VLAN ' ~ v.vlan_id ~ ' の「遠隔ミラー用」の「無効」は書けません（無効は、行が無いのと同じです。セルを空にしてください）') }}
+{{ fail('VLAN ' ~ v.vlan_id ~ ' の「遠隔ミラー用」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）') }}
 {% endif %}
 {% if v.private_vlan %}
  private-vlan {{ v.private_vlan }}
@@ -91,15 +91,15 @@ vlan {{ v.vlan_id }}
 !
 {% endfor %}
 {# Bridging: the BVI of a group routes IP ("bridge <n> route ip"). The
-   spanning tree of a group ("bridge <n> protocol …") has no column and is
-   not written (README). #}
+   spanning tree of a group ("bridge <n> protocol …") is written further
+   down, from the rows of the bridge groups. #}
 {% set br = namespace(any=false) %}
 {% for g in t.l2_settings %}
 {% if g.bridge_irb == true %}
 bridge irb
 {% set br.any = true %}
 {% elif g.bridge_irb == false %}
-{{ fail('「ブリッジと L3 の併用」の「無効」は書けません（無効は、行が無いのと同じです。セルを空にしてください）') }}
+{{ fail('「ブリッジと L3 の併用」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）') }}
 {% endif %}
 {% endfor %}
 {% for i in t.interfaces %}

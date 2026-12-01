@@ -232,13 +232,13 @@
 {{ fail(what ~ ' の「（追加）」の列は、IKE の版 2 の行だけに書けます（版 1 の候補は、IPsec 追加の提案の表に 1 行ずつ書きます）') }}
 {% endif %}
 {% if r.nat_traversal == false %}
-{{ fail(what ~ ' の NAT 越え「無効」は書けません（NEC IX の IKE 版 1 では、行が無いことが無効です。セルを空にしてください）') }}
+{{ fail(what ~ ' の NAT 越え「無効」は書けません（NEC IX の IKE 版 1 では、行がないことが無効です。セルを空にしてください）') }}
 {% endif %}
 {% if r.ipsec_mode == 'transport' and r.style == 'tunnel_if' and not x.eip %}
 {{ fail(what ~ ' の IPsec のモード「transport」は書けません（このパックが IKE 版 1 のトンネル IF 型で書くのは、トンネルモードです。トランスポートモードは、方式 policy の行か、EtherIP のトンネルを守る行にしてください）') }}
 {% endif %}
 {% if r.dpd_mode and r.dpd_mode != 'on_demand' %}
-{{ fail(what ~ ' の相手監視の送り方「' ~ r.dpd_mode ~ '」は書けません（NEC IX の IKE 版 1 は、通信が無いときだけ聞きます）') }}
+{{ fail(what ~ ' の相手監視の送り方「' ~ r.dpd_mode ~ '」は書けません（NEC IX の IKE 版 1 は、通信がないときだけ聞きます）') }}
 {% endif %}
 {% for a in t.acls %}
 {% if a.name == 'sec-' ~ num %}
@@ -257,17 +257,34 @@
 {# The list of the map: the selectors of a row of the style "policy" (none:
    everything), and everything for a tunnel interface, as the routes choose
    what goes into the tunnel. #}
+{# The device numbers the lines of a list only in its sequence mode (FD
+   2.52.1, "sequence numbers"; policy.j2 does the same): selectors numbered 10, 20, 30 ... are
+   written without numbers, in their order (the import counts them so);
+   other numbers get the line of the sequence mode first. #}
+{% set sq = namespace(i=0, plain=true, mode=false) %}
+{% for s in t.ipsec_selectors %}
+{% if s.tunnel == r.name %}
+{% set sq.i = sq.i + 1 %}
+{% if s.seq != sq.i * 10 %}
+{% set sq.plain = false %}
+{% endif %}
+{% endif %}
+{% endfor %}
 {% for s in t.ipsec_selectors %}
 {% if s.tunnel == r.name %}
 {% set x.sel = x.sel + 1 %}
 {% if r.style == 'policy' %}
+{% if not sq.plain and not sq.mode %}
+{% set sq.mode = true %}
+ip access-list sec-{{ num }} sequence-mode 10
+{% endif %}
 {% set proto = s.protocol if s.protocol else 'ip' %}
 {% if proto not in ['ip', 'udp', 'tcp'] %}
 {{ fail(what ~ ' の対象通信 ' ~ s.seq ~ ' 番のプロトコル「' ~ s.protocol ~ '」は書けません（このパックが書くのは ip・udp・tcp です）') }}
 {% elif proto == 'ip' and (s.local_port != '' or s.remote_port != '') %}
 {{ fail(what ~ ' の対象通信 ' ~ s.seq ~ ' 番のポートは、プロトコルが udp か tcp のときだけ書けます') }}
 {% endif %}
-ip access-list sec-{{ num }} {{ s.seq }} permit {{ proto }} src {{ 'any' if s.local_net == '0.0.0.0/0' else s.local_net }}{{ ' sport eq ' ~ s.local_port if s.local_port != '' else '' }} dest {{ 'any' if s.remote_net == '0.0.0.0/0' else s.remote_net }}{{ ' dport eq ' ~ s.remote_port if s.remote_port != '' else '' }}
+ip access-list sec-{{ num }}{{ '' if sq.plain else ' ' ~ s.seq }} permit {{ proto }} src {{ 'any' if s.local_net == '0.0.0.0/0' else s.local_net }}{{ ' sport eq ' ~ s.local_port if s.local_port != '' else '' }} dest {{ 'any' if s.remote_net == '0.0.0.0/0' else s.remote_net }}{{ ' dport eq ' ~ s.remote_port if s.remote_port != '' else '' }}
 {% endif %}
 {% endif %}
 {% endfor %}

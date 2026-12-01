@@ -255,6 +255,8 @@ const (
 	// failedWhy tells why a configuration is in configs/_failed (spec
 	// 14.30.6).
 	failedWhy = "コンフィグを最後まで作れませんでした（パックのテンプレートの誤り。G-601 の指摘を見てください）"
+	// unfitWhy: a step of adapt.yaml failed, and no template did.
+	unfitWhy = "コンフィグを最後まで作れませんでした（このメーカーの書き方に置き換えられない設定があります。G-601 の指摘を見てください）"
 )
 
 // Generate reads the parameter book, checks the values, generates the
@@ -410,8 +412,11 @@ func (e *Env) Generate(opt GenOptions, now time.Time) (*GenerateOutcome, error) 
 			for _, id := range []string{"G-601", "G-603", "G-606", "G-608", "G-609", "G-613"} {
 				tally.Look(id, h, 1)
 			}
+			// G-602 is looked at unless a template failed (after a step of
+			// adapt.yaml that failed the templates still read what they
+			// read); the round trip is for a whole configuration only.
 			for _, id := range []string{"G-602", "G-604", "G-605"} {
-				if o.Failed {
+				if o.Failed && !(id == "G-602" && o.Sought) {
 					tally.Skip(id, h, notWhole)
 				} else {
 					tally.Look(id, h, 1)
@@ -454,6 +459,9 @@ func (e *Env) Generate(opt GenOptions, now time.Time) (*GenerateOutcome, error) 
 				run.State = GenFailed
 				if run.Why == "" {
 					run.Why = failedWhy
+					if o.Unfit && o.Sought {
+						run.Why = unfitWhy
+					}
 				}
 			case opt.CheckOnly || opt.Dry:
 				run.State = GenChecked
@@ -542,8 +550,10 @@ func (e *Env) packModels(id string) *check.PackModels {
 		return nil
 	}
 	pm := &check.PackModels{
-		Fits:   func(m, name string) bool { return p.FitsModel(p.Model(m), name) },
-		IfKind: p.IfKind,
+		Fits:                      func(m, name string) bool { return p.FitsModel(p.Model(m), name) },
+		IfKind:                    p.IfKind,
+		LocalAccessVLAN:           p.LocalAccessVLAN,
+		ACLConditionIgnoresAction: p.Traits.ACLConditionIgnoresAction,
 		Unsupported: func(m string) []check.Unsupported {
 			var out []check.Unsupported
 			if md := p.Model(m); md != nil {

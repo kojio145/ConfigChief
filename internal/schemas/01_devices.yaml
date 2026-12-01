@@ -16,7 +16,7 @@ columns:
   - {name: secret_form, title: {ja: パスワードの形, en: Secret form}, type: enum, values: [plain, hashed, encrypted], note: {ja: "取り込んだ値がハッシュのとき hashed、機器が戻せる形で暗号化した値のとき encrypted。別メーカーへは引き継げない", en: "hashed when the imported value is a hash, encrypted when the device saved it in a form it can turn back; neither can go to another vendor"}}
   - {name: snmp_location, title: {ja: SNMP 設置場所, en: SNMP location}, type: string}
   - {name: snmp_contact, title: {ja: SNMP 連絡先, en: SNMP contact}, type: string}
-  - {name: ipv6_routing, title: {ja: IPv6 の転送, en: IPv6 routing}, type: bool, note: {ja: "IPv6 のパケットを転送する（ルータとして動かす）。メーカーによっては書く行が無い", en: "Forwards IPv6 packets (works as a router). Some vendors have no line for it"}}
+  - {name: ipv6_routing, title: {ja: IPv6 の転送, en: IPv6 routing}, type: bool, note: {ja: "IPv6 のパケットを転送する（ルータとして動かす）。メーカーによっては書く行がない", en: "Forwards IPv6 packets (works as a router). Some vendors have no line for it"}}
   - {name: banner, title: {ja: バナー, en: Banner}, type: text, note: {ja: "ログインの前に出す文", en: "The text shown before login"}}
   - {name: local_policy_route, title: {ja: 機器自身の通信のポリシールーティング, en: Local policy routing}, type: string, note: {ja: "機器が自分で出す通信に当てる、経路制御の方針の名前", en: "The name of the route policy for the packets the device itself sends"}}
   - {name: banner_motd, title: {ja: バナー（接続したとき）, en: Banner (on connect)}, type: text, note: {ja: "つないだ端末に、ログインの前に出す文（motd）", en: "The text every terminal gets before the login (motd)"}}

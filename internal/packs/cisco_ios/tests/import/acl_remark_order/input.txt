@@ -1,0 +1,68 @@
+hostname rt-v03
+!
+ipv6 unicast-routing
+!
+interface GigabitEthernet0/0
+ description sample port 0
+ ip address 198.51.100.1 255.255.255.248
+ no shutdown
+!
+interface GigabitEthernet0/1
+ description sample port 1
+ ip address 198.51.100.9 255.255.255.248
+ no shutdown
+!
+interface GigabitEthernet0/2
+ description sample port 2
+ ip address 198.51.100.17 255.255.255.248
+ no shutdown
+!
+interface GigabitEthernet0/3
+ description sample port 3
+ ip address 198.51.100.25 255.255.255.248
+ no shutdown
+!
+interface GigabitEthernet0/4
+ description sample port 4
+ ip address 198.51.100.33 255.255.255.248
+ no shutdown
+!
+interface GigabitEthernet0/5
+ description sample port 5
+ ip address 198.51.100.41 255.255.255.248
+ no shutdown
+!
+interface GigabitEthernet0/6
+ description sample port 6
+ ip address 198.51.100.49 255.255.255.248
+ no shutdown
+!
+interface GigabitEthernet0/7
+ description sample port 7
+ ip address 198.51.100.57 255.255.255.248
+ no shutdown
+!
+ip access-list extended ACL-SAMPLE-LATE
+ 10 permit ip host 192.0.2.4 any
+ remark before a line with a smaller number
+ 15 permit ip host 192.0.2.5 any
+ 30 deny ip any any
+!
+ipv6 access-list V6-SAMPLE-CLASH
+ remark first note
+ permit ipv6 2001:DB8:2::/48 any sequence 10
+ deny ipv6 any any sequence 20
+ipv6 access-list V6-SAMPLE-LATE
+ permit ipv6 2001:DB8:3::/48 any sequence 10
+ remark between
+ permit ipv6 2001:DB8:4::/48 any sequence 15
+ipv6 access-list V6-SAMPLE-PLAIN
+ remark plain note
+ permit ipv6 2001:DB8:5::/48 any
+ remark second note
+ deny ipv6 any any
+ipv6 access-list V6-SAMPLE-TURN
+ permit ipv6 2001:DB8:6::/48 any sequence 30
+ deny ipv6 any any
+!
+end

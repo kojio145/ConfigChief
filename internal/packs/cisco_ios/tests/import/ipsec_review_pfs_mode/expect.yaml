@@ -1,0 +1,18 @@
+# Made-up values. "set pfs group21" / "group24" are read (IOS XE Catalyst
+# SD-WAN Qualified Command Reference, "set pfs"; the configuration guide
+# "Security for VPNs with IPsec", IOS XE 16.11, lists group24). The "mode"
+# line of a second and a later transform set is read where it says what the
+# row says (ipsec_proposals has no mode: the row has one mode for all its
+# candidates; no line means tunnel); another mode stays unknown.
+tables:
+  ipsec_tunnels:
+    - {name: Tunnel1, style: tunnel_if, pfs: dh24, ipsec_mode: "", esp_encryption: aes256, esp_hash: sha1}
+    - {name: CMAP-REVIEW/10, style: policy, pfs: dh21, ipsec_mode: transport, esp_encryption: aes256, esp_hash: sha256}
+    - {name: CMAP-REVIEW/20, style: policy, peer_address: any, pfs: dh24, ipsec_mode: transport}
+  ipsec_proposals:
+    - {tunnel: Tunnel1, phase: ipsec, seq: 20, encryption: aes128, hash: sha1}
+    - {tunnel: CMAP-REVIEW/10, phase: ipsec, seq: 20, encryption: aes128, hash: sha1}
+    - {tunnel: CMAP-REVIEW/10, phase: ipsec, seq: 30, encryption: 3des, hash: sha1}
+    - {tunnel: CMAP-REVIEW/20, phase: ipsec, seq: 20, encryption: aes128, hash: sha1}
+unknown:
+  - " mode tunnel"

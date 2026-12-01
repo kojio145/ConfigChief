@@ -46,11 +46,14 @@ ipv6 router ospf {{ p.process_id }}
 {% if p.passive_default == true %}
  passive-interface default
 {% endif %}
+{# What the row says is written as it is, as for OSPF (ospf.j2): a line that
+   says what "passive-interface default" says already does no harm, and the
+   text reads back into the same rows. #}
 {% for o in t.ospfv3_interfaces %}
 {% if o.process_id == p.process_id %}
-{% if o.passive == true and p.passive_default != true %}
+{% if o.passive == true %}
  passive-interface {{ o.if_name }}
-{% elif o.passive == false and p.passive_default == true %}
+{% elif o.passive == false %}
  no passive-interface {{ o.if_name }}
 {% endif %}
 {% endif %}

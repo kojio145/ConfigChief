@@ -268,10 +268,19 @@ func (x *run) session(cut *termlog.Cut) {
 	x.res.Notes = append(x.res.Notes, fmt.Sprintf("端末ログとして読みました。%d 行目（%s）の出力（%d〜%d 行目）を設定として取り込み、ほかの行は「設定の外」にしました",
 		cmd, typed, cut.First, cut.Last))
 	if n := len(cut.Commands); n > 1 {
-		x.warnf("設定を表示するコマンドが %d 回あります（%s）。最後のもの（%d 行目「%s」）の出力を使いました", n, lineList(cut.Commands), cmd, use.Command)
+		which := "最後のもの"
+		if cmd != cut.Commands[n-1] {
+			// A later command shows the saved configuration: the one in
+			// use goes first, wherever it stands in the log.
+			which = "動いている設定を表示するもののうち最後のもの"
+		}
+		x.warnf("設定を表示するコマンドが %d 回あります（%s）。%s（%d 行目「%s」）の出力を使いました", n, lineList(cut.Commands), which, cmd, use.Command)
+	}
+	if cut.UsedSaved() {
+		x.warnf("%d 行目「%s」は、保存された設定（次の起動で使う設定）を表示するコマンドです。動いている設定と違うことがあります", cmd, use.Command)
 	}
 	if cut.Stretched > 0 {
-		x.res.Notes = append(x.res.Notes, fmt.Sprintf("設定の途中に、プロンプトと同じ形で始まる行がありました（%d 行目）。終わりの印の行まで続けて読みました", cut.Stretched))
+		x.res.Notes = append(x.res.Notes, fmt.Sprintf("複数行の設定（バナーなど）の中に、プロンプトと同じ形で始まる行がありました（%d 行目）。設定の行として読みました", cut.Stretched))
 	}
 	if len(cut.Loose) > 0 {
 		x.warnf("ページ送りの跡と設定が同じ行にありました（%s）。跡を取り除き、字下げは同じログのほかの行に合わせました。元と違うおそれがあります（ページ送りを止めて取り直すと確実です）",
@@ -482,14 +491,20 @@ type write struct {
 func (x *run) fire(n *conftree.Node, r *pack.Rule, sc scope, caps, own map[string]string, vars map[string]any) {
 	child := scope{caps: caps, own: own, row: sc.row}
 	if r.SameAs != "" {
-		x.same(n, r)
-		return
-	}
-	if x.took == nil {
-		x.took = map[string]*conftree.Node{}
-	}
-	if x.took[r.ID] == nil {
-		x.took[r.ID] = n
+		// The line says a setting once more: only if the lines below it
+		// are the same does it go on, and then it only writes what the
+		// rule itself has (the range it stands for). What is below it is
+		// not read again.
+		if !x.same(n, r) {
+			return
+		}
+	} else {
+		if x.took == nil {
+			x.took = map[string]*conftree.Node{}
+		}
+		if x.took[r.ID] == nil {
+			x.took[r.ID] = n
+		}
 	}
 	if r.Ignore != "" {
 		x.mark(n, Ignored, r.ID, r.Ignore, nil)
@@ -599,6 +614,11 @@ func (x *run) fire(n *conftree.Node, r *pack.Rule, sc scope, caps, own map[strin
 		refs = append(refs, Ref{row.Table, row.KeyText(), w.col})
 	}
 	x.mark(n, Taken, r.ID, "", refs)
+	if r.SameAs != "" {
+		x.markTree(n.Children, Taken, r.ID, "")
+		x.twins = append(x.twins, [2]*conftree.Node{x.took[r.SameAs], n})
+		return
+	}
 	child.row = target
 	x.below(n, r, child)
 }
@@ -628,11 +648,11 @@ func (x *run) below(n *conftree.Node, r *pack.Rule, sc scope) {
 	}
 }
 
-// same deals with a line a rule with same_as hit: it says the same as the
-// first line the named rule took if the lines below the two are the same.
-// Then it is read (the same setting, written once more); if not, it stays
-// unknown with everything below it, and nothing of it goes into the data.
-func (x *run) same(n *conftree.Node, r *pack.Rule) {
+// same tells whether a line a rule with same_as hit says the same as the
+// first line the named rule took: the lines below the two are the same. Then
+// it is read (the same setting, written once more); if not, it stays unknown
+// with everything below it, and nothing of it goes into the data.
+func (x *run) same(n *conftree.Node, r *pack.Rule) bool {
 	first := x.took[r.SameAs]
 	switch {
 	case first == nil:
@@ -641,10 +661,9 @@ func (x *run) same(n *conftree.Node, r *pack.Rule) {
 		x.unknown(n, r.ID, fmt.Sprintf("%d 行目（%s）と下の行が違います。同じ設定として取り込めるのは、下の行が同じときだけです",
 			first.Line, conftree.Normalize(first.Text)))
 	default:
-		x.mark(n, Taken, r.ID, "", nil)
-		x.markTree(n.Children, Taken, r.ID, "")
-		x.twins = append(x.twins, [2]*conftree.Node{first, n})
+		return true
 	}
+	return false
 }
 
 // sameBelow tells whether the lines below two lines are the same, line by
@@ -689,7 +708,8 @@ func (x *run) twin() {
 			l.State, l.Reason = head.State, head.Reason
 			continue
 		}
-		l.Refs = append([]Ref(nil), head.Refs...)
+		// What the line itself wrote (the range it stands for) goes first.
+		l.Refs = append(append([]Ref(nil), l.Refs...), head.Refs...)
 		l.Reason = fmt.Sprintf("%d 行目と同じ設定", first.Line)
 		x.res.Notes = append(x.res.Notes, fmt.Sprintf("%d 行目（%s）は、下の行が %d 行目（%s）と同じなので、同じ設定として取り込みました",
 			n.Line, conftree.Normalize(n.Text), first.Line, conftree.Normalize(first.Text)))
@@ -844,14 +864,19 @@ func (x *run) touch(r *model.Row, col string) {
 	}
 }
 
-func (x *run) match(args []any, kwargs map[string]any) ([]*model.Row, error) {
+// match gives the rows of a table that have the asked values, and the
+// columns that were asked. It marks nothing as read: the caller does, for
+// the rows it hands out. A row that was hit and not handed out (the second
+// row of a lookup) is not used by the step, and its lines must not count as
+// read because of it.
+func (x *run) match(args []any, kwargs map[string]any) ([]*model.Row, []string, error) {
 	if len(args) != 1 {
-		return nil, fmt.Errorf("表の名前を 1 つ書いてください")
+		return nil, nil, fmt.Errorf("表の名前を 1 つ書いてください")
 	}
 	name, _ := args[0].(string)
 	t := x.ds.Tables[name]
 	if t == nil {
-		return nil, nil
+		return nil, nil, nil
 	}
 	cols := make([]string, 0, len(kwargs))
 	for c := range kwargs {
@@ -912,12 +937,15 @@ func (x *run) match(args []any, kwargs map[string]any) ([]*model.Row, error) {
 	if by, _ := kwargs["sort"].(string); by != "" {
 		sort.SliceStable(out, func(i, j int) bool { return lessNum(out[i].Get(by), out[j].Get(by)) })
 	}
-	for _, r := range out {
-		for _, c := range cols {
-			x.touch(r, c)
-		}
+	return out, cols, nil
+}
+
+// asked marks a row as read by the columns it was looked up by.
+func (x *run) asked(r *model.Row, cols []string) {
+	x.touch(r, "")
+	for _, c := range cols {
+		x.touch(r, c)
 	}
-	return out, nil
 }
 
 func lessNum(a, b string) bool {
@@ -930,23 +958,23 @@ func lessNum(a, b string) bool {
 }
 
 func (x *run) fnLookup(args []any, kwargs map[string]any) (any, error) {
-	rows, err := x.match(args, kwargs)
+	rows, cols, err := x.match(args, kwargs)
 	if err != nil || len(rows) == 0 {
 		return nil, err
 	}
 	if len(rows) > 1 {
 		x.warnf("lookup(%v): %d 行が当たりました。最初の 1 行を使います", args[0], len(rows))
 	}
-	x.touch(rows[0], "")
+	x.asked(rows[0], cols)
 	return workRec{rows[0], x}, nil
 }
 
 func (x *run) fnFirst(args []any, kwargs map[string]any) (any, error) {
-	rows, err := x.match(args, kwargs)
+	rows, cols, err := x.match(args, kwargs)
 	if err != nil || len(rows) == 0 {
 		return nil, err
 	}
-	x.touch(rows[0], "")
+	x.asked(rows[0], cols)
 	if by, _ := kwargs["sort"].(string); by != "" {
 		x.touch(rows[0], by)
 	}
@@ -954,13 +982,13 @@ func (x *run) fnFirst(args []any, kwargs map[string]any) (any, error) {
 }
 
 func (x *run) fnRows(args []any, kwargs map[string]any) (any, error) {
-	rows, err := x.match(args, kwargs)
+	rows, cols, err := x.match(args, kwargs)
 	if err != nil {
 		return nil, err
 	}
 	out := make([]any, len(rows))
 	for i, r := range rows {
-		x.touch(r, "")
+		x.asked(r, cols)
 		out[i] = workRec{r, x}
 	}
 	return out, nil
@@ -968,7 +996,9 @@ func (x *run) fnRows(args []any, kwargs map[string]any) (any, error) {
 
 // fnCovering gives the row whose column holds the most specific network that
 // has the address inside: covering('x_ospf_networks', 'prefix', i.ipv4).
-func (x *run) fnCovering(args []any, _ map[string]any) (any, error) {
+// Named arguments narrow the rows to those whose column has the value
+// (vrf=i.vrf); an empty value asks for an empty column.
+func (x *run) fnCovering(args []any, kwargs map[string]any) (any, error) {
 	if len(args) != 3 {
 		return nil, fmt.Errorf("covering には、表・列・アドレスの 3 つを書いてください")
 	}
@@ -982,9 +1012,24 @@ func (x *run) fnCovering(args []any, _ map[string]any) (any, error) {
 	if _, err := netx.IP(addr); err != nil {
 		return nil, nil // "dhcp", "negotiated" …: no address to compare
 	}
+	conds := make([]string, 0, len(kwargs))
+	for c := range kwargs {
+		conds = append(conds, c)
+	}
+	sort.Strings(conds)
 	var best *model.Row
 	bestLen := -1
+rows:
 	for _, r := range t.Rows {
+		for _, c := range conds {
+			want := ""
+			if kwargs[c] != nil {
+				want = fmt.Sprint(kwargs[c])
+			}
+			if r.Get(c) != want {
+				continue rows
+			}
+		}
 		net := r.Get(col)
 		if ok, err := netx.InNet(addr, net); err != nil || !ok {
 			continue
@@ -997,6 +1042,9 @@ func (x *run) fnCovering(args []any, _ map[string]any) (any, error) {
 		return nil, nil
 	}
 	x.touch(best, col)
+	for _, c := range conds {
+		x.touch(best, c)
+	}
 	return workRec{best, x}, nil
 }
 
@@ -1527,12 +1575,43 @@ func Adapt(p *pack.Pack, sc *schema.Set, ds *model.Dataset, device string) ([]No
 			continue
 		}
 		for _, src := range append([]*model.Row{}, t.Rows...) {
-			if err := x.deriveOne(d, src); err != nil {
-				x.warnf("adapt %s（%s の %s）: %v", d.ID, d.For, src.KeyText(), err)
+			told := len(x.notes)
+			err := x.deriveOne(d, src)
+			if err == nil {
+				continue
 			}
+			// A step that failed did nothing: it does not tell that it did.
+			x.notes = x.notes[:told]
+			// What the step said itself (fail(…)) is for the person who
+			// reads the finding: the table and the row, and the reason.
+			// The expression it stood in, and the id of the step, are not.
+			if msg, ok := said(err); ok {
+				x.warnf("%s: %s", x.rowName(d.For, src), msg)
+				continue
+			}
+			x.warnf("adapt %s（%s の %s）: %v", d.ID, d.For, src.KeyText(), err)
 		}
 	}
 	return x.notes, x.res.Warnings
+}
+
+// rowName names a row for a person: the title of its table, and its key
+// without the device (the finding has the device).
+func (x *run) rowName(table string, r *model.Row) string {
+	name := table
+	if t, _ := x.table(table); t != nil && t.Title.JA != "" {
+		name = t.Title.JA
+	}
+	var key []string
+	for _, k := range r.Key {
+		if k.Name != "device" && k.Value != "" {
+			key = append(key, k.Name+"="+k.Value)
+		}
+	}
+	if len(key) == 0 {
+		return "表「" + name + "」"
+	}
+	return "表「" + name + "」の行（" + strings.Join(key, ",") + "）"
 }
 
 // ---- defaults (appendix B 3.7) ----

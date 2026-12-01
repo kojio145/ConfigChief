@@ -41,7 +41,7 @@
 
 - exe には電子署名がありません。初めて起動するとき、Microsoft Defender SmartScreen の警告が出ることがあります（「詳細情報」→「実行」で起動できます）
 - 取った exe は、リリースのページの SHA-256 と比べて確かめられます。PowerShell で `Get-FileHash ConfigChief.exe` と打ちます
-- 公開のたびに、exe を VirusTotal で検査しています。結果はリリースのページか作者に確かめてください。署名の無い exe は、機械学習の検出で誤検知が出ることがあります
+- 公開のたびに、exe を VirusTotal で検査しています。結果はリリースのページか作者に確かめてください。署名のない exe は、機械学習の検出で誤検知が出ることがあります
 - ソースコードはすべて公開しています（[GitHub](https://github.com/kojio145/ConfigChief)）。同じソースからは同じ exe ができます（公開側の自動ビルドで、Release の exe と SHA-256 が一致することを確かめています）
 
 ## ライセンス

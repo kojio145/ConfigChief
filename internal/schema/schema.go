@@ -34,8 +34,13 @@ func (t Text) In(lang string) string {
 
 // Column is one column of a table (appendix A 1.1).
 type Column struct {
-	Name     string
-	Title    Text
+	Name  string
+	Title Text
+	// Was are the headings the column had in the books of versions before
+	// (in any language): a sheet with one of them is read as this column,
+	// and gets the heading of now when the tool writes the book (appendix A
+	// 1.3).
+	Was      []string
 	Type     string // the type of one value: of each item for a list
 	List     bool   // list<Type>
 	Required bool
@@ -162,6 +167,7 @@ var (
 type columnY struct {
 	Name      string    `yaml:"name"`
 	Title     Text      `yaml:"title"`
+	Was       []*string `yaml:"was"`
 	Type      string    `yaml:"type"`
 	Required  bool      `yaml:"required"`
 	Default   string    `yaml:"default"`
@@ -246,6 +252,14 @@ func Load(fsys fs.FS) (*Set, error) {
 			for _, h := range []string{c.Name, c.Title.JA, c.Title.EN} {
 				if prev, dup := titles[fold(h)]; dup && prev != c.Name {
 					errf("%s: 見出し「%s」が列 %s と %s の両方に当たります", f, h, prev, c.Name)
+				}
+				titles[fold(h)] = c.Name
+			}
+			// A heading of before is the heading of no column of now, its
+			// own neither, and of no other column of before.
+			for _, h := range c.Was {
+				if prev, dup := titles[fold(h)]; dup {
+					errf("%s: 列 %s の前の見出し（was）「%s」は、列 %s の見出しか前の見出しと同じです", f, c.Name, h, prev)
 				}
 				titles[fold(h)] = c.Name
 			}
@@ -337,6 +351,12 @@ func column(y *columnY) (*Column, error) {
 			return nil, errors.New("also に空の語があります（null・yes などの語は引用符で囲みます）")
 		}
 		c.Also = append(c.Also, *v)
+	}
+	for _, v := range y.Was {
+		if v == nil || strings.TrimSpace(*v) == "" {
+			return nil, errors.New("was に空の見出しがあります（null・yes などの語は引用符で囲みます）")
+		}
+		c.Was = append(c.Was, strings.TrimSpace(*v))
 	}
 	if !reName.MatchString(c.Name) {
 		return nil, errors.New("name は英小文字・数字・_ で書きます")

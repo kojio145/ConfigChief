@@ -55,7 +55,7 @@ snmp-agent ipv6 enable
 {% set done.names = done.names + [h.community] %}
 {% for c in comms if c.community == h.community %}
 {% if c.acl %}
-{{ fail('SNMP 通知先 ' ~ h.host ~ ': コミュニティに「接続元の制限」があります。NEC IX の IPv6 のコミュニティには IPv6 のリストを当てるので、IPv4 の ACL のままでは書けません（制限の無いコミュニティを使うか、追加コンフィグに書いてください）') }}
+{{ fail('SNMP 通知先 ' ~ h.host ~ ': コミュニティに「接続元の制限」があります。NEC IX の IPv6 のコミュニティには IPv6 のリストを当てるので、IPv4 の ACL のままでは書けません（制限のないコミュニティを使うか、追加コンフィグに書いてください）') }}
 {% endif %}
 snmp-agent ipv6 community {{ c.community }}{{ ' ' ~ c.access if c.access else '' }}
 {% endfor %}

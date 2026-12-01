@@ -1,0 +1,21 @@
+rt-b08#show running-config
+Building configuration...
+
+Current configuration : 100 bytes
+!
+hostname rt-b08
+!
+ntp server 198.51.100.24
+!
+end
+
+rt-b08#show startup-config
+Using 100 out of 262144 bytes
+!
+hostname rt-b08
+!
+ntp server 198.51.100.25
+!
+end
+
+rt-b08#

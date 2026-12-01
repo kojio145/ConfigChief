@@ -42,17 +42,23 @@ type ExcelBook struct {
 	File    string        `json:"file"` // the name of the file
 	Sheets  []string      `json:"sheets"`
 	Sheet   string        `json:"sheet"`  // the sheet shown
-	Header  int           `json:"header"` // the header row, 1-based
+	Header  int           `json:"header"` // the header row, 1-based; NoHeader = the sheet has none
 	Rows    int           `json:"rows"`   // the rows of the sheet
 	Columns []ExcelColumn `json:"columns"`
 }
+
+// NoHeader is the header row of a sheet without one: the configurations
+// begin in the first row (spec 14.16.4).
+const NoHeader = -1
 
 // sampleLines is how many filled cells a column shows.
 const sampleLines = 3
 
 // ReadExcel reads an Excel file for the choice of the columns. An empty
 // sheet takes the first one; header 0 takes the row that looks most like a
-// header.
+// header, and NoHeader says the sheet has none (the book then tells NoHeader
+// as its header row, and every column is named after the sheet and its
+// letter).
 func ReadExcel(path, sheetName string, header int) (*ExcelBook, error) {
 	bk, s, err := openExcel(path, sheetName)
 	if err != nil {
@@ -61,6 +67,11 @@ func ReadExcel(path, sheetName string, header int) (*ExcelBook, error) {
 	out := &ExcelBook{Path: path, File: filepath.Base(path), Sheet: s.Name, Rows: len(s.Rows), Columns: []ExcelColumn{}}
 	for _, x := range bk.Sheets {
 		out.Sheets = append(out.Sheets, x.Name)
+	}
+	if header == NoHeader {
+		out.Header = NoHeader
+		out.Columns = excelColumns(s, 0)
+		return out, nil
 	}
 	if header <= 0 {
 		header = listimport.GuessHeaderRow(s.Rows)
@@ -106,7 +117,9 @@ func cell(s *sheet.Sheet, r, c int) string {
 }
 
 // excelColumns lists the columns that have a header or a value under it,
-// with the name of the file each would be made into.
+// with the name of the file each would be made into. header is the header
+// row, 1-based; 0 = the sheet has none, and the values begin in its first
+// row.
 func excelColumns(s *sheet.Sheet, header int) []ExcelColumn {
 	width := 0
 	for _, row := range s.Rows {
@@ -114,7 +127,8 @@ func excelColumns(s *sheet.Sheet, header int) []ExcelColumn {
 			width = len(row)
 		}
 	}
-	var out []ExcelColumn
+	// Never nil: the page reads the list of a sheet with nothing on it too.
+	out := []ExcelColumn{}
 	for c := 0; c < width; c++ {
 		lines := columnLines(s, header, c)
 		head := strings.TrimSpace(cell(s, header-1, c))
@@ -203,7 +217,11 @@ func (e *Env) AddExcelColumns(source, path, sheetName string, header int, cols [
 	if err != nil {
 		return nil, err
 	}
-	if header < 1 || header > len(s.Rows) {
+	headWord := fmt.Sprintf("見出し %d 行目", header)
+	switch {
+	case header == NoHeader:
+		header, headWord = 0, "見出しの行なし"
+	case header < 1 || header > len(s.Rows):
 		return nil, fmt.Errorf("見出しの行 %d はシートにありません（1〜%d）", header, len(s.Rows))
 	}
 	all := excelColumns(s, header)
@@ -237,8 +255,8 @@ func (e *Env) AddExcelColumns(source, path, sheetName string, header int, cols [
 	}
 	sort.Strings(out.Copied)
 	if len(out.Copied) > 0 {
-		e.Proj.Log(now, "add: %s のシート「%s」（見出し %d 行目）の列 %s から、%s に %d ファイルを作りました（上書き %d）",
-			filepath.Base(path), s.Name, header, strings.Join(letters, ","), rel, len(out.Copied), len(out.Backups))
+		e.Proj.Log(now, "add: %s のシート「%s」（%s）の列 %s から、%s に %d ファイルを作りました（上書き %d）",
+			filepath.Base(path), s.Name, headWord, strings.Join(letters, ","), rel, len(out.Copied), len(out.Backups))
 	}
 	return out, nil
 }

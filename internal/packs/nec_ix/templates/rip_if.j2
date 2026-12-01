@@ -33,11 +33,11 @@
 {{ fail(what ~ ': NEC IX の RIP の認証は、平文の鍵（text）だけです（md5 は書けません。両端を text にするか、追加コンフィグで別の守り方にしてください）') }}
 {% elif r.auth_key %}
 {% if r.auth_key | length > 16 %}
-{{ fail(what ~ ': NEC IX の RIP の認証キーは 16 字までです') }}
+{{ fail(what ~ ': NEC IX の RIP の認証の鍵は 16 字までです') }}
 {% endif %}
   ip rip authentication text {{ r.auth_key }}
 {% elif r.auth_mode %}
-{{ fail(what ~ ': 「認証」には、「認証キー」が要ります') }}
+{{ fail(what ~ ': 「認証」には、「認証の鍵」が要ります') }}
 {% endif %}
 {% endif %}
 {% if r.metric_offset %}

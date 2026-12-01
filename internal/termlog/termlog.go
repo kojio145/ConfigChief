@@ -19,11 +19,18 @@ type Session struct {
 	Prompt     *regexp.Regexp   // the prompt at the start of a line; may have a group "host"
 	ShowConfig []*regexp.Regexp // tried on what was typed after the prompt
 	Pager      []*regexp.Regexp // the mark a pager leaves in a line
+	// Saved has one entry per ShowConfig: true for a command that shows the
+	// configuration kept for the next start, not the one in use. Its output
+	// is used only when the log has no command of the other kind. Shorter
+	// than ShowConfig: the rest is false.
+	Saved []bool
 	// EndMark matches the line that ends a configuration (the pack's
-	// end_marker), as the rules see a line; nil: the vendor has none. With
-	// it, a line of the configuration that starts like the prompt (a line
-	// of a banner: "rt-a01# notice") does not end the output.
+	// end_marker), as the rules see a line; nil: the vendor has none.
 	EndMark *regexp.Regexp
+	// Blocks are the pack's lines that belong together whatever they hold
+	// (a banner). With EndMark, a line inside one that starts like the
+	// prompt ("rt-a01# notice") does not end the output.
+	Blocks []conftree.Block
 }
 
 // Cut is a text split into its lines, and, if it is a terminal log, the part
@@ -38,9 +45,17 @@ type Cut struct {
 	Commands []int // the lines of the commands that show the configuration
 	// Typed holds what was typed on each of Commands, without the prompt.
 	Typed []string
+	// SavedShown has one entry per Commands: the command shows the saved
+	// configuration (Session.Saved).
+	SavedShown []bool
+	// Used is the line of the command whose output was taken (0: no log).
+	// It is the last command that shows the configuration in use, or, if
+	// the log has none, the last one of all.
+	Used int
 	// Stretched: the output did not end at its first line that starts with
-	// the prompt (this is its number), because the end mark of the
-	// configuration came only after it. 0: it ended there.
+	// the prompt (this is its number), because the line stands inside a
+	// block (a banner) that is closed before the end mark of the
+	// configuration. 0: it ended there.
 	Stretched int
 	// The lines of the configuration (First > Last: there are none). Only
 	// in a log.
@@ -57,7 +72,18 @@ func (c *Cut) Command() int {
 	if !c.Log {
 		return 0
 	}
-	return c.Commands[len(c.Commands)-1]
+	return c.Used
+}
+
+// UsedSaved tells that the output that was taken is the saved configuration
+// (the log has no command that shows the one in use).
+func (c *Cut) UsedSaved() bool {
+	for i, n := range c.Commands {
+		if n == c.Used {
+			return c.SavedShown[i]
+		}
+	}
+	return false
 }
 
 // Section gives the lines of the configuration: in a log the range that was
@@ -98,10 +124,11 @@ func (s *Session) Cut(text string) *Cut {
 			host[i] = clean[i][m[2*hostAt]:m[2*hostAt+1]]
 		}
 		typed := strings.TrimSpace(clean[i][m[1]:])
-		for _, re := range s.ShowConfig {
+		for k, re := range s.ShowConfig {
 			if re.MatchString(typed) {
 				c.Commands = append(c.Commands, i+1)
 				c.Typed = append(c.Typed, typed)
+				c.SavedShown = append(c.SavedShown, k < len(s.Saved) && s.Saved[k])
 				break
 			}
 		}
@@ -110,33 +137,39 @@ func (s *Session) Cut(text string) *Cut {
 		return c
 	}
 
-	// The output of the last command, up to the next prompt of the device.
-	// Where the vendor ends a configuration with a mark and the output has
-	// none up to there, the line was not a prompt but a line of the
-	// configuration that looks like one: the output goes on to the first
-	// prompt that has the mark before it. Without a mark anywhere, the
-	// first prompt stays the end.
+	// The command: the last one that shows the configuration in use; one
+	// that shows the saved configuration only if there is no other.
 	c.Log = true
-	start := c.Commands[len(c.Commands)-1] - 1
+	c.Used = c.Commands[len(c.Commands)-1]
+	for i := len(c.Commands) - 1; i >= 0; i-- {
+		if !c.SavedShown[i] {
+			c.Used = c.Commands[i]
+			break
+		}
+	}
+
+	// Its output, up to the next prompt of the device. A line that starts
+	// like the prompt is not one where it stands inside a block of the
+	// pack (the text of a banner) that is closed before the end mark of
+	// the configuration: the output goes on to the first prompt outside a
+	// block. Everything else that starts like the prompt ends the output:
+	// a display that was stopped half way has no end mark, and the mark of
+	// a later display is not its own.
+	start := c.Used - 1
 	end := len(lines)
-	ended := false
-	for i := start + 1; i <= len(lines); i++ {
-		if i < len(lines) && !(prompt[i] && (host[i] == host[start] || host[i] == "" || host[start] == "")) {
-			ended = ended || (s.EndMark != nil && s.EndMark.MatchString(conftree.Normalize(clean[i])))
+	inside := s.insideBlocks(clean, start+1)
+	for i := start + 1; i < len(lines); i++ {
+		if !(prompt[i] && (host[i] == host[start] || host[i] == "" || host[start] == "")) {
 			continue
 		}
-		if end == len(lines) {
-			end = i
-		}
-		if s.EndMark == nil {
-			break
-		}
-		if ended {
-			if i != end {
-				c.Stretched, end = end+1, i
+		if inside[i] {
+			if c.Stretched == 0 {
+				c.Stretched = i + 1
 			}
-			break
+			continue
 		}
+		end = i
+		break
 	}
 	c.First, c.Last = start+2, end
 	c.Config = make([]string, len(lines))
@@ -187,6 +220,56 @@ func (s *Session) Cut(text string) *Cut {
 		c.Loose = append(c.Loose, m.line+1)
 	}
 	return c
+}
+
+// insideBlocks tells, for the lines from index from on, which of them stand
+// inside a block of the pack that is closed before the end mark of the
+// configuration. Without an end mark or without blocks, none does: nothing
+// tells such a line from a prompt then.
+func (s *Session) insideBlocks(clean []string, from int) []bool {
+	inside := make([]bool, len(clean))
+	if s.EndMark == nil || len(s.Blocks) == 0 {
+		return inside
+	}
+	for i := from; i < len(clean); i++ {
+		body := strings.TrimLeft(clean[i], " 	")
+		if s.EndMark.MatchString(conftree.Normalize(clean[i])) {
+			break
+		}
+		for _, b := range s.Blocks {
+			m := b.Start.FindStringSubmatchIndex(body)
+			di := b.Start.SubexpIndex("delim")
+			if m == nil || di < 0 || m[2*di] < 0 {
+				continue
+			}
+			delim := body[m[2*di]:m[2*di+1]]
+			if strings.Contains(body[m[2*di+1]:], delim) {
+				break // opened and closed on the same line
+			}
+			// The body: up to the line that holds the delimiter. A body
+			// that is not closed before the end mark (or at all) is not
+			// taken for one: the display was stopped inside it.
+			close := -1
+			for j := i + 1; j < len(clean); j++ {
+				if strings.Contains(clean[j], delim) {
+					close = j
+					break
+				}
+				if s.EndMark.MatchString(conftree.Normalize(clean[j])) {
+					break
+				}
+			}
+			if close < 0 {
+				return inside
+			}
+			for j := i + 1; j <= close; j++ {
+				inside[j] = true
+			}
+			i = close
+			break
+		}
+	}
+	return inside
 }
 
 // unmark takes the pager marks out of a line. It gives what stands before the

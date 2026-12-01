@@ -28,7 +28,7 @@
 {% if all %}
  port trunk permit vlan all
 {% else %}
-{% if nothing or 1 not in (av | ranges) %}
+{% if nothing or 1 not in (av | ranges(what ~ ' の「許可 VLAN」')) %}
  undo port trunk permit vlan 1
 {% endif %}
 {% if not nothing %}
@@ -45,7 +45,7 @@
 {% if s.access_vlan != '' or s.allowed_vlans %}
 {{ fail(what ~ ': hybrid のポートに、アクセス VLAN・許可 VLAN は書けません（「タグ付きで通す VLAN」「タグなしで通す VLAN」に書いてください）') }}
 {% endif %}
-{% if 1 not in (s.hybrid_tagged | ranges) and 1 not in (s.hybrid_untagged | ranges) %}
+{% if 1 not in (s.hybrid_tagged | ranges(what ~ ' の「タグ付きで通す VLAN（hybrid）」')) and 1 not in (s.hybrid_untagged | ranges(what ~ ' の「タグなしで通す VLAN（hybrid）」')) %}
  undo port hybrid vlan 1
 {% endif %}
 {% for part in s.hybrid_tagged | batch(10) %}
@@ -130,7 +130,7 @@
 {% if s.dhcp_snooping_trust == true %}
  dhcp snooping trust
 {% elif s.dhcp_snooping_trust == false %}
-{{ fail(what ~ ': 「DHCP スヌーピングで信頼する」の「無効」は書けません（無効は、行が無いのと同じです。セルを空にしてください）') }}
+{{ fail(what ~ ': 「DHCP スヌーピングで信頼する」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）') }}
 {% endif %}
 {% if s.port_security == true %}
 {% if agg %}
@@ -151,5 +151,5 @@
 {{ fail(what ~ ': 違反のときの動作 ' ~ s.port_security_violation ~ ' は、QX では書けません（protect = blockmac、shutdown = disableport）') }}
 {% endif %}
 {% elif s.port_security_max != '' or s.port_security_violation or s.port_security == false or s.port_security_sticky != '' %}
-{{ fail(what ~ ': ポートセキュリティの「覚える MAC の数」「違反のときの動作」は、「ポートセキュリティ」が有効のときだけ書けます（無効は、行が無いのと同じです。セルを空にしてください）') }}
+{{ fail(what ~ ': ポートセキュリティの「覚える MAC の数」「違反のときの動作」は、「ポートセキュリティ」が有効のときだけ書けます（無効は、行がないのと同じです。セルを空にしてください）') }}
 {% endif %}

@@ -39,16 +39,25 @@ ipv6 unicast-routing
 {{ fail('OSPFv3 インタフェースの IF ' ~ o.if_name ~ ' が、インタフェースの表にありません') }}
 {% endif %}
 {% endfor %}
-{# A DHCPv6 pool is written once: by the first interface that names it. #}
+{# A DHCPv6 pool is written once, from the first interface that names it (a
+   pool may serve several interfaces; the import gives every one of them what
+   the pool hands out). One name cannot stand for two pools: every interface
+   that names the pool has to say the same. "sig" is what a row says, in one
+   text. #}
 {% for v in t.ipv6_interfaces %}
 {% if v.dhcp_server %}
-{% set n = namespace(first=true) %}
+{% set sig = (v.dhcp_address_prefix | join(',')) ~ '|' ~ v.dhcp_pd_pool ~ '|' ~ v.dhcp_pd_length ~ '|' ~ v.dhcp_pd_valid ~ '|' ~ v.dhcp_pd_preferred ~ '|' ~ (v.dhcp_dns | join(',')) ~ '|' ~ v.dhcp_domain ~ '|' ~ (v.dhcp_ntp | join(',')) ~ '|' ~ v.dhcp_pd_from %}
+{% set own = namespace(name='', sig='') %}
 {% for w in t.ipv6_interfaces %}
-{% if w.dhcp_server == v.dhcp_server and w.if_name < v.if_name %}
-{% set n.first = false %}
+{% if w.dhcp_server == v.dhcp_server and not own.name %}
+{% set own.name = w.if_name %}
+{% set own.sig = (w.dhcp_address_prefix | join(',')) ~ '|' ~ w.dhcp_pd_pool ~ '|' ~ w.dhcp_pd_length ~ '|' ~ w.dhcp_pd_valid ~ '|' ~ w.dhcp_pd_preferred ~ '|' ~ (w.dhcp_dns | join(',')) ~ '|' ~ w.dhcp_domain ~ '|' ~ (w.dhcp_ntp | join(',')) ~ '|' ~ w.dhcp_pd_from %}
 {% endif %}
 {% endfor %}
-{% if n.first %}
+{% if sig != own.sig %}
+{{ fail(v.if_name ~ ' の DHCPv6 サーバ「' ~ v.dhcp_server ~ '」: 同じ名前を書いた ' ~ own.name ~ ' の行と、配るもの（DNS サーバ・ドメイン名・NTP サーバ・端末へ配るアドレス・下流へ配るプレフィックス）が違います（Cisco のプールは名前ごとに 1 つで、名前を書いた IF のどれにも同じものを配ります。同じ内容にそろえるか、名前を分けてください）') }}
+{% endif %}
+{% if v.if_name == own.name %}
 {% set what = v.if_name ~ ' の DHCPv6 サーバ' %}
 {% if v.dhcp_pd_from %}
 {{ fail(what ~ ': 上流からもらったプレフィックスを下流へ配り直す設定（「上流からもらったプレフィックスから配る」）は、Cisco の公開資料に当たる書き方がありません。「下流へ配るプレフィックスの元」に決まったプレフィックスを書くか、追加コンフィグに書いてください') }}

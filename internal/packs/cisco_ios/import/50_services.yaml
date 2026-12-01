@@ -314,6 +314,10 @@ rules:
   # A keyring holds the keys by peer: by its address, for every address, or
   # by its name. One key for both ways, or one each way ("local" is the own
   # key, "remote" the one of the peer); "hex" marks a key in hexadecimal.
+  # A peer may have an address and a host name at once (the name is what an
+  # initiator looks the key up by): each has its own column, so that the one
+  # does not take the place of the other. The form of a key ("hex") is kept
+  # for each way: a row has one form, and two ways in two forms make no row.
   - id: ikev2.keyring
     match: '^crypto ikev2 keyring (?P<kr>\S+)$'
     children:
@@ -330,11 +334,11 @@ rules:
             set: {address: any}
           - id: ikev2.keyring.hostname
             match: '^hostname (?P<host>[A-Za-z][\w.\-]*)$'
-            set: {address: "{{ host }}"}
+            set: {host: "{{ host }}"}
           - id: ikev2.keyring.key
             match: '^pre-shared-key (?:(?P<way>local|remote) )?(?:(?P<hex>hex) |0 )?(?P<key>6 \S+|\S+)$'
             when: "key not in ['local', 'remote', 'hex', '0', '6']"
-            set: {"psk{{ '_' ~ way if way else '' }}": "{{ key }}", form: "{{ 'hex' if hex else 'text' }}"}
+            set: {"psk{{ '_' ~ way if way else '' }}": "{{ key }}", "form{{ '_' ~ way if way else '' }}": "{{ 'hex' if hex else 'text' }}"}
 
   # A profile: who the peer is, how both sides prove themselves (a
   # pre-shared key only), the keyring, the lifetime and the watch. The first
@@ -479,7 +483,7 @@ rules:
         match: '^set transform-set (?P<ts>\S+)(?: (?P<more>\S+(?: \S+){0,4}))?$'
         set: {transform_set: "{{ ts }}", ts_more: "{{ more }}"}
       - id: ipsec.profile.pfs
-        match: '^set pfs group(?P<g>1|2|5|14|15|16|19|20)$'
+        match: '^set pfs group(?P<g>1|2|5|14|15|16|19|20|21|24)$'
         set: {pfs: "dh{{ g }}"}
       - id: ipsec.profile.lifetime
         match: '^set security-association lifetime seconds (?P<s>\d+)$'
@@ -526,7 +530,7 @@ rules:
         match: '^set transform-set (?P<ts>\S+)(?: (?P<more>\S+(?: \S+){0,4}))?$'
         set: {transform_set: "{{ ts }}", ts_more: "{{ more }}"}
       - id: ipsec.map.pfs
-        match: '^set pfs group(?P<g>1|2|5|14|15|16|19|20)$'
+        match: '^set pfs group(?P<g>1|2|5|14|15|16|19|20|21|24)$'
         set: {pfs: "dh{{ g }}"}
       - id: ipsec.map.lifetime
         match: '^set security-association lifetime seconds (?P<s>\d+)$'
@@ -564,7 +568,7 @@ rules:
         match: '^set transform-set (?P<ts>\S+)(?: (?P<more>\S+(?: \S+){0,4}))?$'
         set: {transform_set: "{{ ts }}", ts_more: "{{ more }}"}
       - id: ipsec.dynamic.pfs
-        match: '^set pfs group(?P<g>1|2|5|14|15|16|19|20)$'
+        match: '^set pfs group(?P<g>1|2|5|14|15|16|19|20|21|24)$'
         set: {pfs: "dh{{ g }}"}
       - id: ipsec.dynamic.lifetime
         match: '^set security-association lifetime seconds (?P<s>\d+)$'
@@ -697,7 +701,7 @@ derive:
   # A tunnel interface with "tunnel protection": the profile names the
   # transform set, the key is found by the address of the peer (or is the
   # key for every address), and the IKE values come from the policy with the
-  # smallest number (the next three become rows of ipsec_proposals).
+  # smallest number (the later ones become rows of ipsec_proposals).
   - id: ipsec.tunnel_if
     for: x_tunnel_protection
     as: t
@@ -723,7 +727,8 @@ derive:
       good: "ents | selectattr('action', 'eq', 'permit') | selectattr('protocol', 'in', ['ip', 'udp', 'tcp']) | rejectattr('flags') | rejectattr('icmp_type') | rejectattr('dscp') | rejectattr('precedence') | list"
       badp: "(ents | selectattr('src_port') | rejectattr('src_port', 'digits') | list | length) + (ents | selectattr('dst_port') | rejectattr('dst_port', 'digits') | list | length)"
       sel: "not t.policy_acl or (lookup('acls', name=t.policy_acl).type == 'extended' and (ents | length) > 0 and (ents | length) == (good | length) and badp == 0)"
-    when: "not (prof.ikev2 or t.ikev2) and peer and (not isvt or (vtp.name and vtp.name == ipf.name)) and (not ipfn or ipf.name) and (ipf.self != 'fqdn' or dev.domain_name) and (idn.kind != 'hostname' or dev.domain_name) and ts.encryption and key.psk and key.vrf == t.vrf and (not ipf.fvrf or ipf.fvrf == t.vrf) and tun.type == 'ipsec' and pol.auth == 'pre-share' and sel"
+      shr: "first('x_tunnel_protection', policy_acl=t.policy_acl)"
+    when: "not (prof.ikev2 or t.ikev2) and peer and (not isvt or (vtp.name and vtp.name == ipf.name)) and (not ipfn or ipf.name) and (ipf.self != 'fqdn' or dev.domain_name) and (idn.kind != 'hostname' or dev.domain_name) and ts.encryption and key.psk and key.vrf == t.vrf and (not ipf.fvrf or ipf.fvrf == t.vrf) and tun.type == 'ipsec' and pol.auth == 'pre-share' and sel and (not t.policy_acl or shr.if_name == t.if_name)"
     row: {table: ipsec_tunnels, key: {name: "{{ t.if_name }}"}}
     set:
       style: tunnel_if
@@ -767,7 +772,8 @@ derive:
       ipn: "prof.ikev2 or t.ikev2 or vtp.name"
       ip: "lookup('x_ikev2_profile', name=ipn)"
       peer: "tun.destination or tun.destination_fqdn or ('any' if isvt else '')"
-      key: "lookup('x_ikev2_key', keyring=ip.keyring, address=peer) or lookup('x_ikev2_key', keyring=ip.keyring, address='any')"
+      key: "lookup('x_ikev2_key', keyring=ip.keyring, address=peer) or lookup('x_ikev2_key', keyring=ip.keyring, host=peer) or lookup('x_ikev2_key', keyring=ip.keyring, address='any')"
+      form: "key.form if key.psk else (key.form_local if key.form_local == key.form_remote else '')"
       gp: "rows('x_ikev2_policy') | rejectattr('fvrf') | list"
       pol: "(first('x_ikev2_policy', fvrf=t.vrf) or first('x_ikev2_policy', fvrf='any')) if t.vrf else ((gp[0] if gp else none) or first('x_ikev2_policy', fvrf='any'))"
       pp1: "lookup('x_ikev2_pp', policy=pol.name, n='1')"
@@ -779,7 +785,8 @@ derive:
       good: "ents | selectattr('action', 'eq', 'permit') | selectattr('protocol', 'in', ['ip', 'udp', 'tcp']) | rejectattr('flags') | rejectattr('icmp_type') | rejectattr('dscp') | rejectattr('precedence') | list"
       badp: "(ents | selectattr('src_port') | rejectattr('src_port', 'digits') | list | length) + (ents | selectattr('dst_port') | rejectattr('dst_port', 'digits') | list | length)"
       sel: "not t.policy_acl or (lookup('acls', name=t.policy_acl).type == 'extended' and (ents | length) > 0 and (ents | length) == (good | length) and badp == 0)"
-    when: "ipn and peer and (not isvt or (vtp.name and vtp.name == ip.name)) and not (prof.isakmp_profile or t.isakmp_profile) and ip.auth_local == 'pre-share' and ip.auth_remote == 'pre-share' and (ip.fvrf == 'any' or ip.fvrf == t.vrf) and ts.encryption and tun.type == 'ipsec' and own and theirs and not pol.limited and (not pp1.proposal or (pp.encryption and pp.hash and pp.dh)) and sel"
+      shr: "first('x_tunnel_protection', policy_acl=t.policy_acl)"
+    when: "ipn and peer and (not isvt or (vtp.name and vtp.name == ip.name)) and not (prof.isakmp_profile or t.isakmp_profile) and ip.auth_local == 'pre-share' and ip.auth_remote == 'pre-share' and (ip.fvrf == 'any' or ip.fvrf == t.vrf) and ts.encryption and tun.type == 'ipsec' and own and theirs and form and not pol.limited and (not pp1.proposal or (pp.encryption and pp.hash and pp.dh)) and sel and (not t.policy_acl or shr.if_name == t.if_name)"
     row: {table: ipsec_tunnels, key: {name: "{{ t.if_name }}"}}
     set:
       style: tunnel_if
@@ -791,7 +798,7 @@ derive:
       remote_id: "{{ '' if ip.peer_id in ['any', 'address:' ~ peer] else ip.peer_id }}"
       psk: "{{ own }}"
       psk_remote: "{{ theirs if theirs != own else '' }}"
-      psk_form: "{{ 'hex' if key.form == 'hex' else '' }}"
+      psk_form: "{{ 'hex' if form == 'hex' else '' }}"
       ike_encryption: "{{ pp.encryption }}"
       ike_hash: "{{ pp.hash }}"
       ike_dh: "{{ pp.dh }}"
@@ -837,6 +844,7 @@ derive:
       ka: "lookup('x_isakmp_keepalive')"
       nat: "lookup('x_isakmp_nat')"
       acl: "lookup('acls', name=e.acl)"
+      sha: "first('x_crypto_map', acl=e.acl)"
       ents: "rows('acl_entries', acl=e.acl) | rejectattr('action', 'eq', 'remark') | list"
       good: "ents | selectattr('action', 'eq', 'permit') | selectattr('protocol', 'in', ['ip', 'udp', 'tcp']) | rejectattr('flags') | rejectattr('icmp_type') | rejectattr('dscp') | rejectattr('precedence') | list"
       badp: "(ents | selectattr('src_port') | rejectattr('src_port', 'digits') | list | length) + (ents | selectattr('dst_port') | rejectattr('dst_port', 'digits') | list | length)"
@@ -844,7 +852,7 @@ derive:
       idn: "lookup('x_isakmp_identity')"
       lif: "lookup('interfaces', name=bind.if_name)"
       own: "(lif.ipv4 | ip) if (lif.ipv4 is cidr) else ''"
-    when: "not e.ikev2 and peer and bind.if_name and ts.encryption and key.psk and key.vrf == lif.vrf and (not ipf.fvrf or ipf.fvrf == lif.vrf) and pol.auth == 'pre-share' and ((acl.type == 'extended' and (ents | length) == (good | length) and badp == 0) or (m.dynamic and not e.acl)) and (not e.isakmp_profile or ipf.name) and (ipf.self != 'fqdn' or dev.domain_name) and (idn.kind != 'hostname' or dev.domain_name)"
+    when: "not e.ikev2 and peer and bind.if_name and ts.encryption and key.psk and key.vrf == lif.vrf and (not ipf.fvrf or ipf.fvrf == lif.vrf) and pol.auth == 'pre-share' and ((acl.type == 'extended' and (ents | length) == (good | length) and badp == 0) or (m.dynamic and not e.acl)) and (m.dynamic or (sha.name == m.name and sha.seq == m.seq)) and (not e.isakmp_profile or ipf.name) and (ipf.self != 'fqdn' or dev.domain_name) and (idn.kind != 'hostname' or dev.domain_name)"
     row: {table: ipsec_tunnels, key: {name: "{{ m.name }}/{{ m.seq }}"}}
     set:
       style: policy
@@ -886,7 +894,8 @@ derive:
       bind: "lookup('x_crypto_map_if', map=m.name)"
       ts: "lookup('x_transform_set', name=e.transform_set)"
       ip: "lookup('x_ikev2_profile', name=e.ikev2)"
-      key: "lookup('x_ikev2_key', keyring=ip.keyring, address=peer) or lookup('x_ikev2_key', keyring=ip.keyring, address='any')"
+      key: "lookup('x_ikev2_key', keyring=ip.keyring, address=peer) or lookup('x_ikev2_key', keyring=ip.keyring, host=peer) or lookup('x_ikev2_key', keyring=ip.keyring, address='any')"
+      form: "key.form if key.psk else (key.form_local if key.form_local == key.form_remote else '')"
       lif: "lookup('interfaces', name=bind.if_name)"
       gp: "rows('x_ikev2_policy') | rejectattr('fvrf') | list"
       pol: "(first('x_ikev2_policy', fvrf=lif.vrf) or first('x_ikev2_policy', fvrf='any')) if lif.vrf else ((gp[0] if gp else none) or first('x_ikev2_policy', fvrf='any'))"
@@ -896,10 +905,11 @@ derive:
       own: "key.psk or key.psk_local"
       theirs: "key.psk or key.psk_remote"
       acl: "lookup('acls', name=e.acl)"
+      sha: "first('x_crypto_map', acl=e.acl)"
       ents: "rows('acl_entries', acl=e.acl) | rejectattr('action', 'eq', 'remark') | list"
       good: "ents | selectattr('action', 'eq', 'permit') | selectattr('protocol', 'in', ['ip', 'udp', 'tcp']) | rejectattr('flags') | rejectattr('icmp_type') | rejectattr('dscp') | rejectattr('precedence') | list"
       badp: "(ents | selectattr('src_port') | rejectattr('src_port', 'digits') | list | length) + (ents | selectattr('dst_port') | rejectattr('dst_port', 'digits') | list | length)"
-    when: "e.ikev2 and peer and bind.if_name and ip.auth_local == 'pre-share' and ip.auth_remote == 'pre-share' and (ip.fvrf == 'any' or ip.fvrf == lif.vrf) and not (ip.ivrf == 'global' and lif.vrf) and ts.encryption and own and theirs and not pol.limited and (not pp1.proposal or (pp.encryption and pp.hash and pp.dh)) and ((acl.type == 'extended' and (ents | length) == (good | length) and badp == 0) or (m.dynamic and not e.acl))"
+    when: "e.ikev2 and peer and bind.if_name and ip.auth_local == 'pre-share' and ip.auth_remote == 'pre-share' and (ip.fvrf == 'any' or ip.fvrf == lif.vrf) and not (ip.ivrf == 'global' and lif.vrf) and ts.encryption and own and theirs and form and not pol.limited and (not pp1.proposal or (pp.encryption and pp.hash and pp.dh)) and ((acl.type == 'extended' and (ents | length) == (good | length) and badp == 0) or (m.dynamic and not e.acl)) and (m.dynamic or (sha.name == m.name and sha.seq == m.seq))"
     row: {table: ipsec_tunnels, key: {name: "{{ m.name }}/{{ m.seq }}"}}
     set:
       style: policy
@@ -912,7 +922,7 @@ derive:
       remote_id: "{{ '' if ip.peer_id in ['any', 'address:' ~ peer] else ip.peer_id }}"
       psk: "{{ own }}"
       psk_remote: "{{ theirs if theirs != own else '' }}"
-      psk_form: "{{ 'hex' if key.form == 'hex' else '' }}"
+      psk_form: "{{ 'hex' if form == 'hex' else '' }}"
       ike_encryption: "{{ pp.encryption }}"
       ike_hash: "{{ pp.hash }}"
       ike_dh: "{{ pp.dh }}"
@@ -995,6 +1005,28 @@ derive:
       encryption: "{{ lookup('x_transform_set', name=name).encryption }}"
       hash: "{{ lookup('x_transform_set', name=name).hash }}"
       ah_hash: "{{ lookup('x_transform_set', name=name).ah }}"
+  # The mode of such a further transform set: the row has one mode for all
+  # its candidates (ipsec_proposals has none). A "mode" line that says what
+  # the row says is read; another mode stays unknown.
+  - id: ipsec.more.tunnel_if.mode
+    for: x_tunnel_protection
+    as: t
+    let:
+      prof: "lookup('x_ipsec_profile', name=t.profile)"
+      own: "lookup('ipsec_tunnels', name=t.if_name)"
+    each: {name: "prof.ts_more | split(' ')"}
+    when: "own.style == 'tunnel_if' and name and rows('ipsec_proposals', tunnel=t.if_name, phase='ipsec', seq=(name_n + 1) * 10) and (lookup('x_transform_set', name=name).mode or 'tunnel') == (own.ipsec_mode or 'tunnel')"
+    row: {table: ipsec_proposals, key: {tunnel: "{{ t.if_name }}", phase: ipsec, seq: "{{ (name_n + 1) * 10 }}"}}
+  - id: ipsec.more.policy.mode
+    for: x_crypto_map
+    as: m
+    let:
+      dyn: "first('x_dynamic_map', name=m.dynamic, sort='seq')"
+      e: "dyn if m.dynamic else m"
+      own: "lookup('ipsec_tunnels', name=m.name ~ '/' ~ m.seq)"
+    each: {name: "e.ts_more | split(' ')"}
+    when: "own.style == 'policy' and name and rows('ipsec_proposals', tunnel=m.name ~ '/' ~ m.seq, phase='ipsec', seq=(name_n + 1) * 10) and (lookup('x_transform_set', name=name).mode or 'tunnel') == (own.ipsec_mode or 'tunnel')"
+    row: {table: ipsec_proposals, key: {tunnel: "{{ m.name }}/{{ m.seq }}", phase: ipsec, seq: "{{ (name_n + 1) * 10 }}"}}
   - id: ipsec.more.ike
     for: ipsec_tunnels
     as: r
@@ -1025,7 +1057,10 @@ derive:
   # "ip", or "udp" /
   # "tcp" with one port or none on each side (1701 of UDP is L2TP); a
   # network, a host or "any" on both sides. A list with another kind of
-  # line makes no row above.
+  # line makes no row above. The lines of a list go to one row: of two
+  # tunnel interfaces, or of two entries, that name the same list, the first
+  # makes a row, and the other stays unknown (it would be a row that protects
+  # nothing, or everything).
   - id: ipsec.selector
     for: acl_entries
     only_if: "rows('x_crypto_map') or rows('x_tunnel_protection')"
@@ -1046,7 +1081,9 @@ derive:
 
   # A line that became a selector leaves the access lists, and so does the
   # list once it is empty: the template makes the list from the selectors.
-  # A list that a filter, NAT, a login line or SNMP names as well stays whole.
+  # A list that a filter, NAT, a login line, SNMP, a class of QoS, a route
+  # map or a distribute list of OSPF or BGP names as well stays whole (the
+  # columns of this pack that name an access list).
   - id: ipsec.selector.taken
     for: acl_entries
     only_if: "rows('ipsec_selectors')"
@@ -1061,7 +1098,13 @@ derive:
       u3: "first('nat_rules', match_acl=e.acl)"
       u4: "first('remote_access', acl=e.acl)"
       u5: "first('snmp_communities', acl=e.acl)"
-    when: "s.local_net and not (u1.name or u2.name or u3.name or u4.acl or u5.acl)"
+      u6: "first('qos_class_matches', acl=e.acl)"
+      u7: "first('route_policies', match_acl=e.acl)"
+      u8: "first('route_policies', match_next_hop_acl=e.acl)"
+      u9: "first('ospf_processes', filter_in_acl=e.acl)"
+      u10: "first('bgp_neighbors', acl_in=e.acl)"
+      u11: "first('bgp_neighbors', acl_out=e.acl)"
+    when: "s.local_net and not (u1.name or u2.name or u3.name or u4.acl or u5.acl or u6.acl or u7.name or u8.name or u9.filter_in_acl or u10.acl_in or u11.acl_out)"
     remove: true
   - id: ipsec.acl.taken
     for: acls
@@ -1077,7 +1120,13 @@ derive:
       u3: "first('nat_rules', match_acl=a.name)"
       u4: "first('remote_access', acl=a.name)"
       u5: "first('snmp_communities', acl=a.name)"
-    when: "t.name and not rest.seq and not (u1.name or u2.name or u3.name or u4.acl or u5.acl)"
+      u6: "first('qos_class_matches', acl=a.name)"
+      u7: "first('route_policies', match_acl=a.name)"
+      u8: "first('route_policies', match_next_hop_acl=a.name)"
+      u9: "first('ospf_processes', filter_in_acl=a.name)"
+      u10: "first('bgp_neighbors', acl_in=a.name)"
+      u11: "first('bgp_neighbors', acl_out=a.name)"
+    when: "t.name and not rest.seq and not (u1.name or u2.name or u3.name or u4.acl or u5.acl or u6.acl or u7.name or u8.name or u9.filter_in_acl or u10.acl_in or u11.acl_out)"
     remove: true
 
   # An excluded range goes to the pool whose network has its first address.

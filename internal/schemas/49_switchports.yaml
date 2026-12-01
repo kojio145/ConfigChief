@@ -12,11 +12,11 @@ columns:
   - {name: trunk_encapsulation, title: {ja: トランクのタグ方式, en: Trunk encapsulation}, type: enum, values: [dot1q, isl, negotiate], note: {ja: "方式を選べる機器だけ", en: "Only where the device lets it be chosen"}}
   - {name: nonegotiate, title: {ja: モードの自動交渉を止める, en: No negotiation}, type: bool}
   - {name: voice_vlan, title: {ja: 音声 VLAN, en: Voice VLAN}, type: int, min: 1, max: 4094}
-  - {name: stp_edge, title: {ja: すぐ転送にする（エッジポート）, en: Edge port (PortFast)}, type: enum, values: ["on", trunk, "off"], note: {ja: "on = 端末をつなぐポートとして、つないですぐ転送にする（PortFast）。trunk = トランクでも同じにする。off = 全体の既定を、このポートでは止める", en: "on = forwards at once, for a port to a host (PortFast). trunk = the same on a trunk. off = switches the global default off on this port"}}
+  - {name: stp_edge, title: {ja: すぐ転送にする（エッジポート）, en: Edge port}, was: [Edge port (PortFast)], type: enum, values: ["on", trunk, "off"], note: {ja: "on = 端末をつなぐポートとして、つないですぐ転送にする（PortFast）。trunk = トランクでも同じにする。off = 全体の既定を、このポートでは止める", en: "on = forwards at once, for a port to a host (PortFast). trunk = the same on a trunk. off = switches the global default off on this port"}}
   - {name: stp_bpdu_guard, title: {ja: BPDU ガード, en: BPDU guard}, type: bool, note: {ja: "BPDU を受けたらポートを止める", en: "Stops the port when a BPDU comes in"}}
-  - {name: storm_broadcast, title: {ja: ストーム制御・ブロードキャスト（%）, en: Storm control broadcast (%)}, type: string, note: {ja: "帯域に対する割合。例 10.00。速さで書くときは 500pps（1 秒あたりのパケット数）、64kbps、1500bps", en: "Share of the bandwidth, e.g. 10.00. As a rate: 500pps (packets a second), 64kbps, 1500bps"}}
-  - {name: storm_multicast, title: {ja: ストーム制御・マルチキャスト（%）, en: Storm control multicast (%)}, type: string}
-  - {name: storm_unicast, title: {ja: ストーム制御・ユニキャスト（%）, en: Storm control unicast (%)}, type: string}
+  - {name: storm_broadcast, title: {ja: ストーム制御・ブロードキャスト, en: Storm control broadcast}, was: [ストーム制御・ブロードキャスト（%）, Storm control broadcast (%)], type: string, note: {ja: "帯域に対する割合。例 10.00。速さで書くときは 500pps（1 秒あたりのパケット数）、64kbps、1500bps", en: "Share of the bandwidth, e.g. 10.00. As a rate: 500pps (packets a second), 64kbps, 1500bps"}}
+  - {name: storm_multicast, title: {ja: ストーム制御・マルチキャスト, en: Storm control multicast}, was: [ストーム制御・マルチキャスト（%）, Storm control multicast (%)], type: string}
+  - {name: storm_unicast, title: {ja: ストーム制御・ユニキャスト, en: Storm control unicast}, was: [ストーム制御・ユニキャスト（%）, Storm control unicast (%)], type: string}
   - {name: storm_action, title: {ja: ストームのときの動作, en: Storm action}, type: enum, values: [shutdown, trap], note: {ja: "空 = 超えた分を捨てるだけ", en: "Empty = only drops what is over"}}
   - {name: port_security, title: {ja: ポートセキュリティ, en: Port security}, type: bool}
   - {name: port_security_max, title: {ja: 覚える MAC の数, en: Maximum MAC addresses}, type: int, min: 1}
@@ -38,7 +38,7 @@ columns:
   - {name: port_security_macs, title: {ja: 許可する MAC アドレス, en: Secure MAC addresses}, type: "list<string>", note: {ja: "手で決めた MAC アドレス。0000.5e00.5301 の形。VLAN を限るときは 0000.5e00.5301/10（トランクの VLAN 10）、0000.5e00.5301/access、0000.5e00.5301/voice", en: "Addresses set by hand, as 0000.5e00.5301. For one VLAN: 0000.5e00.5301/10 (VLAN 10 of a trunk), 0000.5e00.5301/access, 0000.5e00.5301/voice"}}
   - {name: port_security_sticky_macs, title: {ja: 覚えた MAC アドレス, en: Learnt MAC addresses}, type: "list<string>", note: {ja: "機器が覚えて設定に残したアドレス。書き方は「許可する MAC アドレス」と同じ", en: "Addresses the device learnt and kept in its configuration; written as the secure ones"}}
   - {name: port_security_aging_time, title: {ja: MAC を忘れるまでの時間（分）, en: Port security aging (min)}, type: int, min: 0, max: 1440, note: {ja: "0 = 忘れない", en: "0 = never"}}
-  - {name: port_security_aging_type, title: {ja: MAC の忘れ方, en: Port security aging type}, type: enum, values: [absolute, inactivity], note: {ja: "absolute = 覚えてからの時間。inactivity = 通信が無くなってからの時間", en: "absolute = since it was learnt. inactivity = since it was last seen"}}
+  - {name: port_security_aging_type, title: {ja: MAC の忘れ方, en: Port security aging type}, type: enum, values: [absolute, inactivity], note: {ja: "absolute = 覚えてからの時間。inactivity = 通信がなくなってからの時間", en: "absolute = since it was learnt. inactivity = since it was last seen"}}
   - {name: port_security_aging_static, title: {ja: 手で決めた MAC も忘れる, en: Aging of static addresses}, type: bool}
   - {name: protected, title: {ja: 保護ポート, en: Protected port}, type: bool, note: {ja: "保護ポートどうしは、同じ VLAN でも通信させない", en: "Protected ports do not talk to each other, even in one VLAN"}}
   - {name: stp_bpdu_filter, title: {ja: BPDU フィルタ, en: BPDU filter}, type: bool, note: {ja: "BPDU を送らず、受けても捨てる。有効・無効のどちらも書ける", en: "Sends no BPDUs and drops those that come in. Both on and off can be written"}}

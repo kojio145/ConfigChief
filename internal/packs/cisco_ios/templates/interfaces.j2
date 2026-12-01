@@ -160,7 +160,7 @@ interface {{ i.name }}{{ ' type tunnel' if vt.tunnel else '' }}
 {% if av | length > 1 and ('all' in av or 'none' in av) %}
 {{ fail(what ~ ' の許可 VLAN: all・none は、番号と一緒には書けません') }}
 {% endif %}
-{% set _ = av | ranges %}
+{% set _ = av | ranges(what ~ ' の「許可 VLAN」') %}
  switchport trunk allowed vlan {{ av | join(',') }}
 {% endif %}
 {% if s.mode is startingwith('pvlan_') %}
@@ -171,7 +171,7 @@ interface {{ i.name }}{{ ' type tunnel' if vt.tunnel else '' }}
 {% if s.nonegotiate == true %}
  switchport nonegotiate
 {% elif s.nonegotiate == false %}
-{{ fail(what ~ ' の「モードの自動交渉を止める」の「無効」は書けません（無効は、行が無いのと同じです。セルを空にしてください）') }}
+{{ fail(what ~ ' の「モードの自動交渉を止める」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）') }}
 {% endif %}
 {% if s.voice_vlan != '' %}
  switchport voice vlan {{ s.voice_vlan }}
@@ -185,12 +185,12 @@ interface {{ i.name }}{{ ' type tunnel' if vt.tunnel else '' }}
 {% if s.port_security_sticky == true %}
  switchport port-security mac-address sticky
 {% elif s.port_security_sticky == false %}
-{{ fail(what ~ ' の「覚えた MAC を設定に残す」の「無効」は書けません（無効は、行が無いのと同じです。セルを空にしてください）') }}
+{{ fail(what ~ ' の「覚えた MAC を設定に残す」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）') }}
 {% endif %}
 {% if s.port_security == true %}
  switchport port-security
 {% elif s.port_security == false %}
-{{ fail(what ~ ' の「ポートセキュリティ」の「無効」は書けません（無効は、行が無いのと同じです。セルを空にしてください）') }}
+{{ fail(what ~ ' の「ポートセキュリティ」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）') }}
 {% endif %}
 {# Storm control: a share of the bandwidth ("10.00"), or a rate ("500pps",
    "64kbps", "1500bps"); the falling level after it, in the same unit. #}
@@ -258,9 +258,9 @@ interface {{ i.name }}{{ ' type tunnel' if vt.tunnel else '' }}
 {% if l.non_silent == true and l.mode not in ['auto', 'desirable'] %}
 {{ fail('LAG のメンバー ' ~ l.if_name ~ ': 「PAgP を黙らない相手として扱う」は、束ね方が auto か desirable のときだけ書けます') }}
 {% elif l.non_silent == false %}
-{{ fail('LAG のメンバー ' ~ l.if_name ~ ' の「PAgP を黙らない相手として扱う」の「無効」は書けません（無効は、行が無いのと同じです。セルを空にしてください）') }}
+{{ fail('LAG のメンバー ' ~ l.if_name ~ ' の「PAgP を黙らない相手として扱う」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）') }}
 {% endif %}
- channel-group {{ l.group }}{{ ' mode ' ~ l.mode if l.mode else '' }}{{ ' non-silent' if l.non_silent == true else '' }}
+ channel-group {{ l.group | required('LAG のメンバー ' ~ l.if_name ~ ' の「LAG の番号」') }}{{ ' mode ' ~ l.mode if l.mode else '' }}{{ ' non-silent' if l.non_silent == true else '' }}
 {% if l.lacp_port_priority != '' %}
  lacp port-priority {{ l.lacp_port_priority }}
 {% endif %}
@@ -334,7 +334,7 @@ interface {{ i.name }}{{ ' type tunnel' if vt.tunnel else '' }}
 {% if i.speed_nonegotiate == true %}
  speed nonegotiate
 {% elif i.speed_nonegotiate == false %}
-{{ fail(i.name ~ ' の「速度の自動交渉を止める」の「無効」は書けません（無効は、行が無いのと同じです。セルを空にしてください）') }}
+{{ fail(i.name ~ ' の「速度の自動交渉を止める」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）') }}
 {% endif %}
 {% if i.cdp == true %}
  cdp enable
@@ -357,17 +357,17 @@ interface {{ i.name }}{{ ' type tunnel' if vt.tunnel else '' }}
  ip ospf {{ o.process_id }} area {{ o.area | required(what ~ ' のエリア') }}
 {% if o.auth_type == 'md5' %}
  ip ospf authentication message-digest
- ip ospf message-digest-key {{ o.auth_key_id | required(what ~ ' の鍵番号') }} md5 {{ o.auth_key | required(what ~ ' の鍵') }}
+ ip ospf message-digest-key {{ o.auth_key_id | required(what ~ ' の認証の鍵番号') }} md5 {{ o.auth_key | required(what ~ ' の認証の鍵') }}
 {% elif o.auth_type == 'simple' %}
  ip ospf authentication
- ip ospf authentication-key {{ o.auth_key | required(what ~ ' の鍵') }}
+ ip ospf authentication-key {{ o.auth_key | required(what ~ ' の認証の鍵') }}
 {% elif o.auth_type == 'none' %}
  ip ospf authentication null
 {% endif %}
 {% if o.auth_type in ['', 'none'] and (o.auth_key or o.auth_key_id != '') %}
 {{ fail(what ~ ' に鍵がありますが、認証が simple でも md5 でもありません') }}
 {% elif o.auth_type == 'simple' and o.auth_key_id != '' %}
-{{ fail(what ~ ' の鍵番号は、認証が md5 のときだけ書けます') }}
+{{ fail(what ~ ' の認証の鍵番号は、認証が md5 のときだけ書けます') }}
 {% endif %}
 {% if o.network_type %}
  ip ospf network {{ o.network_type | lex('ospf_network') }}
@@ -552,7 +552,7 @@ interface {{ i.name }}{{ ' type tunnel' if vt.tunnel else '' }}
  {{ g }} timers {{ f.advert_interval | required(what ~ ' の Hello 間隔（Hold と組で書きます）') }} {{ f.hold | required(what ~ ' の Hold（Hello 間隔と組で書きます）') }}
 {% endif %}
 {% if f.auth_type == 'simple' %}
- {{ g }} authentication text {{ f.auth_key | required(what ~ ' の鍵') }}
+ {{ g }} authentication text {{ f.auth_key | required(what ~ ' の認証の鍵') }}
 {% elif f.auth_type == 'md5' %}
 {{ fail(what ~ ' の認証 md5 は、このパックでは書けません（書き方を確かめていません。追加コンフィグに書いてください）') }}
 {% elif f.auth_key %}

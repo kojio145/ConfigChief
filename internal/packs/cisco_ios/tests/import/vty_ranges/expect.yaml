@@ -2,9 +2,10 @@
 # 0 to 4 fills the one row of the table; the block 5 to 15 has the same lines
 # below it and is read as the same setting; the block 16 to 31 is set in
 # another way and stays unknown, so that nothing of it is mixed into the row.
+# "lines" holds the ranges that have the setting of the row.
 tables:
   remote_access:
-    - {auth: local, protocols: [ssh], acl: "10", idle_timeout: 10, line_password: ""}
+    - {auth: local, protocols: [ssh], acl: "10", idle_timeout: 10, line_password: "", lines: [0-4, 5-15]}
 unknown:
   - line vty 16 31
   - exec-timeout 10 0

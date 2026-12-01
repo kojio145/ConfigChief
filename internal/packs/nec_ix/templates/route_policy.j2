@@ -132,7 +132,7 @@ route-map {{ p.name }} {{ p.action }} {{ p.seq }}
 {{ fail(what ~ ': コミュニティの none（すべて外す）と「外すコミュニティ」は、一緒には書けません') }}
 {% endif %}
 {% if p.set_default_interface | length > 1 %}
-{{ fail(what ~ ': 経路が無いときの出力 IF は 1 つだけ書けます（NEC IX）') }}
+{{ fail(what ~ ': 経路がないときの出力 IF は 1 つだけ書けます（NEC IX）') }}
 {% endif %}
 {% for x in p.set_default_interface %}
   set default interface {{ x }}
@@ -153,7 +153,7 @@ route-map {{ p.name }} {{ p.action }} {{ p.seq }}
   set interface {{ x }}
 {% endfor %}
 {% if p.set_default_next_hop | length > 1 %}
-{{ fail(what ~ ': 経路が無いときのネクストホップは 1 つだけ書けます（NEC IX）') }}
+{{ fail(what ~ ': 経路がないときのネクストホップは 1 つだけ書けます（NEC IX）') }}
 {% endif %}
 {% for x in p.set_default_next_hop %}
   set ip default next-hop {{ x }}

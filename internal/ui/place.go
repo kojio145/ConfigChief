@@ -74,7 +74,7 @@ func (s *Session) placeView() PlaceView {
 	if why := project.SharedPlace(dir); why != "" {
 		v.Shared = why
 	}
-	list := func() []Recent { return s.casesIn(dir) }
+	list := func() []Recent { return listCases(s, dir) }
 	if !networkPlace(dir) {
 		v.Cases = list()
 		return v
@@ -91,6 +91,10 @@ func (s *Session) placeView() PlaceView {
 	}
 	return v
 }
+
+// listCases lists the cases of a place. (A variable: a test puts a place
+// that does not answer in its stead.)
+var listCases = (*Session).casesIn
 
 // casesIn lists the cases right under dir, by the name of their folder. A
 // folder with a project.yaml that cannot be read is listed with the reason
@@ -122,6 +126,7 @@ func (s *Session) casesIn(dir string) []Recent {
 		if p.Config.Kind == "new" {
 			row.Kind = "新規"
 		}
+		row.Step = ops.ReadNow(sub)
 		// One look at one file: the list counts nothing of a case.
 		for _, f := range []string{p.Config.Book, project.ConfigFile} {
 			if st, err := os.Stat(filepath.Join(sub, f)); err == nil {

@@ -33,10 +33,10 @@ func TestCrossVendorAclNat(t *testing.T) {
 			notes: []string{
 				"GigabitEthernet0/0: 「NAT の向き」が空なので、outside として書きます",
 				"GigabitEthernet0/1: 「NAT の向き」が空なので、inside として書きます",
-				"「断と判断する回数」（6 回）は Cisco に無いので、「断の反映の待ち」25 秒（間隔 5 秒 × 5）にして書きます",
+				"「断と判断する回数」（6 回）は Cisco にないので、「断の反映の待ち」25 秒（間隔 5 秒 × 5）にして書きます",
 				"行を順につないだリスト Gi0-0-in を作って当てます",
 				"外側 IF GigabitEthernet0/0 のネットワークの長さ（27）で書きます",
-				"「断の間の監視間隔」（30 秒）は Cisco に無いので、書きません",
+				"「断の間の監視間隔」（30 秒）は Cisco にないので、書きません",
 			},
 		},
 	}

@@ -1,0 +1,16 @@
+# "rapid-commit" stands on "ipv6 address dhcp" and on "ipv6 dhcp client pd"
+# by itself, and the dataset has one column for both (made-up values). When
+# the two lines of an interface differ, the second one stays unknown: before,
+# the column became true and the template wrote the word on both lines.
+tables:
+  ipv6_interfaces:
+    - {if_name: GigabitEthernet0/0, dhcp_address: true, pd_request: pd-sample-a, rapid_commit: true}
+    - {if_name: GigabitEthernet0/1, dhcp_address: true, pd_request: "", rapid_commit: ""}
+    - {if_name: GigabitEthernet0/2, dhcp_address: "", pd_request: pd-sample-c, rapid_commit: ""}
+    - {if_name: GigabitEthernet0/3, dhcp_address: true, pd_request: pd-sample-d, rapid_commit: ""}
+    - {if_name: GigabitEthernet0/4, dhcp_address: "", pd_request: pd-sample-e, rapid_commit: true}
+    - {if_name: GigabitEthernet0/5, dhcp_address: true, pd_request: "", rapid_commit: true}
+unknown:
+  - "ipv6 dhcp client pd pd-sample-b rapid-commit"
+  - "ipv6 address dhcp rapid-commit"
+ignored_min: 1

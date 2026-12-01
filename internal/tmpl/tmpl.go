@@ -193,8 +193,14 @@ func New(opt Options) *Engine {
 	})
 	// {{ p.allowed_vlans | ranges }}: "10,20,30-32" (or a list of such items)
 	// as the numbers it stands for, in order and once each. The words all and
-	// none stand for no number; another word stops the template.
-	env.AddFilter("ranges", func(_ mj.FilterState, v mjv.Value, _ []mjv.Value, _ map[string]mjv.Value) (mjv.Value, error) {
+	// none stand for no number; another word stops the template. A check of
+	// the values stops such a word before the generation only in the columns
+	// it knows, so the filter takes what the value is, as "required" does,
+	// for the message: {{ p.hybrid_tagged | ranges(p.if_name ~ ' の「…」') }}.
+	env.AddFilter("ranges", func(_ mj.FilterState, v mjv.Value, args []mjv.Value, _ map[string]mjv.Value) (mjv.Value, error) {
+		if len(args) > 1 {
+			return e.stop("ranges に書ける引数は、値の呼び名 1 つだけです")
+		}
 		var items []string
 		if l, ok := v.AsSlice(); ok {
 			for _, x := range l {
@@ -205,6 +211,9 @@ func New(opt Options) *Engine {
 		}
 		nums, err := Ranges(items)
 		if err != nil {
+			if len(args) == 1 && text(args[0]) != "" {
+				return e.stop("%s: %s", text(args[0]), err.Error())
+			}
 			return e.stop("%s", err.Error())
 		}
 		out := make([]mjv.Value, len(nums))

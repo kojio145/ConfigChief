@@ -136,13 +136,16 @@ rules:
 
   # ---- remote access ----
   # The device shows its virtual lines in more than one block ("line vty 0
-  # 4", "line vty 5 15": the first five are kept apart), and each block may
-  # be set in its own way. The table has one row for the device: the block
-  # that starts at line 0 fills it, and a later block is the same setting
-  # only if the lines below it are the same; if not, it stays unknown.
+  # 4", "line vty 5 15": the first five are there by default, the others are
+  # made by naming them), and each block may be set in its own way. The table
+  # has one row for the device: the block that starts at line 0 fills it,
+  # and a later block is the same setting only if the lines below it are the
+  # same; if not, it stays unknown. "lines" keeps the ranges that have the
+  # setting of the row, so that they are written again.
   - id: vty
     match: '^line vty 0(?: (?P<last>\d+))?$'
     row: {table: remote_access, key: {}}
+    append: {lines: "0{{ ('-' ~ last) if last and last != '0' else '' }}"}
     children:
       - id: vty.transport.all
         match: '^transport input all$'
@@ -173,8 +176,10 @@ rules:
         set: {line_password: "{{ value }}"}
 
   - id: vty.more
-    match: '^line vty [1-9]\d*(?: \d+)?$'
+    match: '^line vty (?P<first>[1-9]\d*)(?: (?P<last>\d+))?$'
     same_as: vty
+    row: {table: remote_access, key: {}}
+    append: {lines: "{{ first }}{{ ('-' ~ last) if last and last != first else '' }}"}
 
   - id: ssh.version
     match: '^ip ssh version (?P<v>1|2)$'

@@ -1,0 +1,17 @@
+# What the pack refuses to write of LAG members and private VLAN ports
+# (made-up values): a member with no LAG number ("channel-group" needs it), a
+# host port with more than one secondary VLAN.
+tables:
+  devices:
+    - hostname: sw-m04
+      vendor: cisco_ios
+  interfaces:
+    - {name: GigabitEthernet1/0/1, enabled: true}
+    - {name: GigabitEthernet1/0/2, enabled: true}
+    - {name: GigabitEthernet1/0/3, enabled: true}
+  switchports:
+    - {if_name: GigabitEthernet1/0/2, mode: pvlan_host, pvlan_primary: 500, pvlan_secondaries: [501, 502]}   # one for a host port
+    - {if_name: GigabitEthernet1/0/3, mode: pvlan_host, pvlan_primary: 500, pvlan_secondaries: [501-502]}    # no range either
+  lags:
+    - {if_name: GigabitEthernet1/0/1, protocol: lacp, lacp_short: true}      # no number
+findings: [G-601, G-606]

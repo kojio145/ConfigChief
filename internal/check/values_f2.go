@@ -152,13 +152,13 @@ func (x *values) qosConditions() {
 			for _, k := range set {
 				names = append(names, t.Column(k).Title.JA)
 			}
-			x.add("V-286", t, r, set[1], fmt.Sprintf("%s: 1 行に条件が 2 つ以上あります（%s）。行を分けます", what, strings.Join(names, "・")))
+			x.add("V-286", t, r, set[1], fmt.Sprintf("%s: 1 行に条件が 2 つ以上あります（%s）。行を分けます", what, strings.Join(names, "・")), model.KV{Name: "条件", Value: strings.Join(names, "・")})
 		}
 		if r.Get("negate") == "true" && len(set) == 0 {
 			x.add("V-286", t, r, "negate", fmt.Sprintf("%s: 「%s」が有効ですが、逆にする条件がありません", what, t.Column("negate").Title.JA))
 		}
 		if ref := r.Get("class_ref"); ref != "" && ref == r.Get("class") {
-			x.add("V-286", t, r, "class_ref", fmt.Sprintf("%s: 「%s」が自分自身です", what, t.Column("class_ref").Title.JA))
+			x.add("V-286", t, r, "class_ref", fmt.Sprintf("%s: 「%s」が自分自身です", what, t.Column("class_ref").Title.JA), model.KV{Name: "値", Value: ref})
 		}
 		if has(r, "rtp_port_range") != has(r, "rtp_port_start") {
 			x.add("V-286", t, r, "rtp_port_start", fmt.Sprintf("%s: RTP のポートは、先頭と幅を組で書きます", what))
@@ -186,7 +186,7 @@ func (x *values) etherIP() {
 		}
 		grp := i.Get("bridge_group")
 		if grp == "" {
-			x.add("V-287", t, r, "type", fmt.Sprintf("トンネル %s は種類が etherip ですが、インタフェースの表の「%s」が空です（延伸する IF と同じ番号を書きます）", name, it.Column("bridge_group").Title.JA))
+			x.add("V-287", t, r, "type", fmt.Sprintf("トンネル %s は種類が etherip ですが、インタフェースの表の「%s」が空です（延伸する IF と同じ番号を書きます）", name, it.Column("bridge_group").Title.JA), model.KV{Name: "ブリッジグループ", Value: orNone("")})
 			continue
 		}
 		others := 0
@@ -196,7 +196,7 @@ func (x *values) etherIP() {
 			}
 		}
 		if others == 0 {
-			x.add("V-287", t, r, "type", fmt.Sprintf("トンネル %s（EtherIP）のブリッジグループ %s に、延伸する IF がありません", name, grp))
+			x.add("V-287", t, r, "type", fmt.Sprintf("トンネル %s（EtherIP）のブリッジグループ %s に、延伸する IF がありません", name, grp), model.KV{Name: "ブリッジグループ", Value: grp})
 		}
 	}
 }
@@ -241,7 +241,7 @@ func (x *values) deviceBasics() {
 			}
 		}
 		if has(r, "console_timeout_sec") && !has(r, "console_timeout") {
-			tell("console_timeout_sec", fmt.Sprintf("「%s」がありますが、「%s」が空です（分が無ければ 0 と書きます）", title("console_timeout_sec"), title("console_timeout")))
+			tell("console_timeout_sec", fmt.Sprintf("「%s」がありますが、「%s」が空です（分がなければ 0 と書きます）", title("console_timeout_sec"), title("console_timeout")))
 		}
 		if has(r, "name_servers_vrf") && !has(r, "name_servers") {
 			tell("name_servers_vrf", fmt.Sprintf("「%s」がありますが、「%s」が空です", title("name_servers_vrf"), title("name_servers")))
@@ -250,7 +250,7 @@ func (x *values) deviceBasics() {
 	if rt := x.in.Schema.Table("remote_access"); rt != nil && rt.Column("idle_timeout_sec") != nil {
 		for _, r := range x.rows("remote_access") {
 			if has(r, "idle_timeout_sec") && !has(r, "idle_timeout") {
-				x.add("V-289", rt, r, "idle_timeout_sec", fmt.Sprintf("「%s」がありますが、「%s」が空です（分が無ければ 0 と書きます）", rt.Column("idle_timeout_sec").Title.JA, rt.Column("idle_timeout").Title.JA))
+				x.add("V-289", rt, r, "idle_timeout_sec", fmt.Sprintf("「%s」がありますが、「%s」が空です（分がなければ 0 と書きます）", rt.Column("idle_timeout_sec").Title.JA, rt.Column("idle_timeout").Title.JA))
 			}
 		}
 	}

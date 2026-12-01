@@ -18,7 +18,7 @@ var crossIDs = []string{"X-300", "X-301", "X-302", "X-303", "X-304", "X-305", "X
 	"X-311", "X-312", "X-313", "X-314", "X-321", "X-322", "X-323", "X-324", "X-325",
 	"X-331", "X-332", "X-333", "X-334", "X-335", "X-336", "X-337", "X-338",
 	"X-341", "X-342", "X-343", "X-344", "X-345", "X-346", "X-351", "X-361", "X-362",
-	"X-365", "X-366", "X-381", "X-382", "X-383", "X-384", "X-385", "X-386", "X-387", "X-388"}
+	"X-365", "X-366", "X-381", "X-382", "X-383", "X-384", "X-385", "X-386", "X-387", "X-388", "X-389"}
 
 // xIf is an interface with the addresses written on it.
 type xIf struct {
@@ -38,6 +38,11 @@ type cross struct {
 	*values
 	ifs   []*xIf
 	byDev map[string]map[string]*xIf
+	// saved is the pairs of secrets that could not be compared, by the
+	// device whose row they are told on; savedOrder is the devices in the
+	// order they came (X-365, tellSaved).
+	saved      map[string][]savedPair
+	savedOrder []string
 }
 
 // Cross runs the checks of the pairs. The values are those of in.Filled: the
@@ -47,7 +52,7 @@ func Cross(in Input, tally *Tally) []Finding {
 	if in.Filled != nil {
 		in.Data = in.Filled
 	}
-	c := &cross{values: &values{in: in, tally: tally}, byDev: map[string]map[string]*xIf{}}
+	c := &cross{values: &values{in: in, tally: tally}, byDev: map[string]map[string]*xIf{}, saved: map[string][]savedPair{}}
 	for _, id := range append(append(append([]string{}, crossIDs...), l2tpCrossIDs...), basicsCrossIDs...) {
 		tally.Look(id, "", 0)
 	}
@@ -91,6 +96,7 @@ func Cross(in Input, tally *Tally) []Finding {
 	c.l2()
 	c.ipv6()
 	c.l3()
+	c.tellSaved()
 	return c.out
 }
 
@@ -202,7 +208,7 @@ func (c *cross) bgp() {
 		}
 		if asn == "" {
 			c.add("X-322", t, r, "neighbor", fmt.Sprintf("相手の %s（%s）に、BGP の行がありません", peer.device, peer.name),
-				model.KV{Name: "ネイバー", Value: addr.String()}, model.KV{Name: "相手", Value: where(peer.device, peer.name)})
+				model.KV{Name: "ネイバー", Value: addr.String()}, model.KV{Name: "相手", Value: where(peer.device, peer.name)}, model.KV{Name: "相手の BGP の行", Value: "（なし）"})
 			continue
 		}
 		if ras := r.Get("remote_as"); ras != "" && ras != asn {
@@ -247,7 +253,7 @@ func (c *cross) bgp() {
 		}
 		if rev == nil {
 			c.add("X-322", t, r, "neighbor", fmt.Sprintf("相手の %s に、この機器を指すネイバーの行がありません", peer.device),
-				model.KV{Name: "ネイバー", Value: addr.String()}, model.KV{Name: "相手", Value: where(peer.device, peer.name)})
+				model.KV{Name: "ネイバー", Value: addr.String()}, model.KV{Name: "相手", Value: where(peer.device, peer.name)}, model.KV{Name: "相手のネイバーの行", Value: "（なし）"})
 			continue
 		}
 		c.tally.Look("X-324", dev, 1)

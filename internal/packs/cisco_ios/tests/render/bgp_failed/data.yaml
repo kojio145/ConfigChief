@@ -1,0 +1,15 @@
+# A BGP neighbor without its AS number (made-up values): the line "neighbor
+# <address> remote-as <AS>" cannot be written, and the pack stops (G-606).
+# Before, the line was written without the number.
+tables:
+  devices:
+    - {hostname: rt-b12, vendor: cisco_ios, ipv6_routing: true}
+  interfaces:
+    - {name: GigabitEthernet0/0, enabled: true, ipv4: 192.0.2.1/30, ipv6: ["2001:db8:0:1::1/64"]}
+  bgp_processes:
+    - {vrf: "", asn: 64496}
+  bgp_neighbors:
+    - {neighbor: 192.0.2.2, description: sample peer}
+  bgp_ipv6_neighbors:
+    - {neighbor: "2001:db8:0:1::2", description: sample v6 peer}
+findings: [G-606]

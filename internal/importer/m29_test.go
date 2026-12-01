@@ -179,3 +179,30 @@ func TestLogPromptInBanner(t *testing.T) {
 		t.Errorf("a text that is no log: %+v", plain.Log)
 	}
 }
+
+// A lookup that hits two rows uses the first: the line of the other row is
+// not read because of it (it stays unknown, with the warning). covering
+// looks only among the rows that have the named value (M30).
+func TestLookupTakesOneRow(t *testing.T) {
+	res := loadM29(t, "lookup.txt")
+	if l := lineAt(t, res, 3, "tag sample 7"); l.State != Taken {
+		t.Errorf("the row that was used: %s, %q", l.State, l.Reason)
+	}
+	if l := lineAt(t, res, 4, "tag sample 8"); l.State != Unknown {
+		t.Errorf("the row that was hit and not used: %s, %q", l.State, l.Reason)
+	}
+	if got := cell(t, res, "static_routes", "device=rt-m30,vrf=,prefix=192.0.2.7/32,next_hop=192.0.2.1,out_if=", "description"); got != "sample" {
+		t.Errorf("the route of the tag: %q", got)
+	}
+	// The network of the zone of the host, though another zone has a more
+	// specific one; that one is used by nothing.
+	if got := cell(t, res, "static_routes", "device=rt-m30,vrf=,prefix=198.51.100.0/24,next_hop=198.51.100.5,out_if=", "prefix"); got != "198.51.100.0/24" {
+		t.Errorf("the route of the host: %q", got)
+	}
+	if l := lineAt(t, res, 7, "net red 198.51.100.0/24"); l.State != Taken {
+		t.Errorf("the network of the zone: %s, %q", l.State, l.Reason)
+	}
+	if l := lineAt(t, res, 8, "net blue 198.51.100.0/25"); l.State != Unknown {
+		t.Errorf("the network of another zone: %s, %q", l.State, l.Reason)
+	}
+}

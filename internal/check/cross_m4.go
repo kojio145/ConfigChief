@@ -659,10 +659,10 @@ func (c *cross) tunnels(sec [][2]*model.Row) {
 			}
 			c.tally.Look("X-314", dev, 1)
 			if both(ia.mtu, ib.mtu) {
-				c.add("X-314", t, r, "if_name", "トンネル IF の MTU が両端で違います", model.KV{Name: where(dev, r.Get("if_name")), Value: ia.mtu}, model.KV{Name: where(other, rev.Get("if_name")), Value: ib.mtu})
+				c.add("X-314", t, r, "if_name", "トンネル IF の MTU が両端で違います", model.KV{Name: where(dev, r.Get("if_name")) + " の MTU", Value: ia.mtu}, model.KV{Name: where(other, rev.Get("if_name")) + " の MTU", Value: ib.mtu})
 			}
 			if a, b := ia.row.Get("tcp_mss"), ib.row.Get("tcp_mss"); both(a, b) {
-				c.add("X-314", t, r, "if_name", "トンネル IF の TCP MSS 調整が両端で違います", model.KV{Name: where(dev, r.Get("if_name")), Value: a}, model.KV{Name: where(other, rev.Get("if_name")), Value: b})
+				c.add("X-314", t, r, "if_name", "トンネル IF の TCP MSS 調整が両端で違います", model.KV{Name: where(dev, r.Get("if_name")) + " の TCP MSS 調整", Value: a}, model.KV{Name: where(other, rev.Get("if_name")) + " の TCP MSS 調整", Value: b})
 			}
 		}
 		for _, col := range []string{"keepalive_interval", "keepalive_retry"} {

@@ -266,6 +266,10 @@ tr.sel td:first-child { box-shadow: inset 4px 0 0 var(--accent), inset 0 1px 0 v
   z-index: 10;
 }
 .overlay[hidden] { display: none; }
+/* Over the page from the start of a step until its window is seen: over
+   the menus of the page too (spec 14.31.1). */
+#busy-shield { position: fixed; inset: 0; z-index: 70; }
+#busy-shield[hidden] { display: none; }
 .dialog {
   background: #fff;
   border-radius: 8px;
@@ -425,7 +429,10 @@ label.check { white-space: nowrap; margin-right: 10px; }
    band of the next step, whose sentence is the one to read (spec 14.30.5).
    The newest is the lowest; one that opens 詳しく grows upward and scrolls
    inside itself before it leaves the window. */
-#toasts { position: fixed; left: calc(216px + (100% - 216px) / 2); transform: translateX(-50%); bottom: 16px; display: flex; flex-direction: column; align-items: center; gap: 4px; z-index: 50; max-width: min(520px, calc(100% - 248px)); max-height: calc(100% - 32px); }
+/* The toasts lie under the page, not over it: while one is shown, #main
+   ends above it (toastRoom in app.js; spec 14.31.1). A toast of one line is
+   as high as the space under the last line of a page. */
+#toasts { position: fixed; left: calc(216px + (100% - 216px) / 2); transform: translateX(-50%); bottom: 6px; display: flex; flex-direction: column; align-items: center; gap: 4px; z-index: 50; max-width: min(520px, calc(100% - 248px)); max-height: 50%; }
 #toasts .toast { min-height: 0; overflow-y: auto; }
 #toasts .toast { padding: 6px 12px; }
 .toast button.toast-open { color: #cfe0ff; text-decoration: underline; padding: 0 2px; }
@@ -533,7 +540,9 @@ td.pickbox, th.pickbox { width: 28px; text-align: center; }
 
 /* the settings of the checks (spec 14.11.5) */
 .checks-set { max-height: 420px; overflow: auto; }
-.checks-set tr.marked td { background: var(--warn-bg); }
+/* A check set apart from its default: a blue line on the left, not yellow
+   (yellow is a warning; spec 14.30.5, 14.31.1). */
+.checks-set tr.marked td:first-child { box-shadow: inset 4px 0 0 var(--accent); }
 .redo-hosts { flex-wrap: wrap; }
 
 /* M13 (spec 14.12): long texts keep a width, menus of buttons, the steps of a case */
@@ -579,7 +588,13 @@ details.nav-others[open] > summary.nav-group-title::before { content: "▾ "; }
 .next-line { margin: 0 0 14px; }
 .case-title h1 { margin-right: 4px; }
 .rename input { min-width: 20em; font-size: 1.1em; }
-.excel-pick .sample-lines { white-space: pre; font-family: var(--mono, monospace); font-size: 12px; max-width: 32em; overflow: hidden; text-overflow: ellipsis; }
+/* A field of a number is as wide as a number, not as its cell of the form;
+   the first lines of a column are read as the lines of a configuration are
+   elsewhere (spec 14.31.1). */
+.form-grid input[type="number"] { align-self: flex-start; width: 7em; }
+.form-grid .field-err { margin-left: 0; }
+#cx-pws { grid-template-columns: repeat(2, minmax(220px, 280px)); }
+.excel-pick .sample-lines { white-space: pre; font-family: Consolas, "MS Gothic", monospace; line-height: 1.5; font-size: 12px; max-width: 32em; overflow: hidden; text-overflow: ellipsis; }
 /* M16: where the case is, on the menu (spec 14.16.5) */
 #nav .nav-now { display: block; width: 100%; text-align: left; margin: 2px 0 8px; padding: 4px 8px; font-size: 12px; line-height: 1.4;
   color: #cfe0ff; background: #24405f; border: 1px solid #4a7bb8; border-radius: 6px; white-space: normal; cursor: pointer; }
@@ -626,6 +641,10 @@ details.fold-menu[open] { display: block; width: 100%; }
 #link-typed { width: 14em; }
 /* 新旧対照表（機器）をその場で書く (spec 14.21) */
 .dev-filter input[type=search] { width: 14em; }
+/* The row over the table: the filter, the picking, the number (spec 14.31.1). */
+.dev-filter .dev-pickers { display: inline-flex; align-items: center; gap: 8px; padding-left: 12px; border-left: 1px solid var(--line); }
+.dev-filter .dev-left { margin-left: auto; }
+.dev-filter .dev-pickers select { flex: none; width: auto; max-width: 13em; }
 .dev-scroll { max-height: 60vh; overflow: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); margin: 6px 0; }
 .dev-table { border-collapse: collapse; width: 100%; }
 .dev-table th { position: sticky; top: 0; background: #eef1f5; z-index: 1; text-align: left; font-size: 12px; padding: 4px 6px; white-space: nowrap; }
@@ -709,7 +728,8 @@ table.rz-on td.wide { min-width: 0; }
 #main[data-page="edit"] .page-step { display: none; }
 #main[data-page="edit"] h1 { font-size: 16px; margin: 0 0 4px; }
 #main[data-page="edit"] .row { margin: 4px 0; }
-#main[data-page="edit"] > .row { flex-wrap: nowrap; }
+/* One line while it fits; a zoomed screen wraps it, with no scroll sideways (spec 14.31.1). */
+#main[data-page="edit"] > .row { flex-wrap: wrap; }
 #main[data-page="edit"] > .row > * { flex: none; }
 #main[data-page="edit"] #g-filter { flex: 1 1 120px; min-width: 100px; }
 #main[data-page="edit"] #g-sheet, #main[data-page="edit"] #g-dev { max-width: 16em; }
@@ -727,3 +747,6 @@ table.rz-on td.wide { min-width: 0; }
 .dev-table select { max-width: 13em; }
 .dev-table input.dev-host { min-width: 8em; }
 .dev-table td:nth-child(3) { max-width: 11em; overflow: hidden; text-overflow: ellipsis; }
+
+/* The rest of a long list of evidence (spec 14.31.1). */
+.evidence-more summary { cursor: pointer; color: var(--accent); font-size: 12px; }

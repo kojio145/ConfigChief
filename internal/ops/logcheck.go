@@ -337,7 +337,8 @@ func (e *Env) loadDevice(out *LoadOutcome, rule func(id, device string, ref mode
 				x.Finding.Line = x.ConfigLine
 				out.Rejected = append(out.Rejected, x)
 			case logscan.Unknown:
-				x.Finding = rule("L-701", host, ref, "機器がメッセージを返しました。コマンドが弾かれたかどうかを、メーカーパックは知りません（返事を読んで確かめてください）", ev...)
+				x.Finding = rule("L-701", host, ref, "機器がメッセージを返しました。コマンドが弾かれたかどうかを、メーカーパックは知りません（返事を読んで確かめてください）",
+					append(ev[:len(ev):len(ev)], model.KV{Name: "弾かれたか", Value: "メーカーパックは知りません"})...)
 				x.Finding.Line = x.ConfigLine
 				out.Rejected = append(out.Rejected, x)
 			default:

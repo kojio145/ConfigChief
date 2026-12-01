@@ -1,0 +1,17 @@
+hostname rt-q31
+!
+class-map match-any cm-x-data
+ match dscp af21
+!
+policy-map pm-x-out
+ class cm-x-data
+  bandwidth remaining percent 30
+  random-detect precedence-based
+ class class-default
+  police cir percent 20
+!
+interface GigabitEthernet0/0/0
+ ip address 203.0.113.33 255.255.255.252
+ service-policy output pm-x-out
+!
+end

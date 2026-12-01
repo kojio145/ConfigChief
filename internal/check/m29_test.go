@@ -110,17 +110,22 @@ func TestCrossSavedSecrets(t *testing.T) {
 	if fs := cross(sc, build(s1, s1)); len(fs) != 0 {
 		t.Errorf("the same saved secret: %v", told(fs, "X-"))
 	}
-	// Two saved texts: every pair is told once as not comparable, none as
-	// an error.
+	// Two saved texts: every pair is told as not comparable, none as an
+	// error. The pairs of a device are one finding (spec 14.31.3).
 	fs := cross(sc, build(s1, s2))
 	same(t, told(fs, "X-"), []string{
-		"X-365 rt-a01 password", // BGP
-		"X-365 rt-a01 auth_key", // OSPF
-		"X-365 rt-a01 auth_key", // VRRP
-		"X-365 rt-a01 auth_key", // RIP, from rt-a01
+		"X-365 rt-a01 password", // BGP, OSPF, VRRP, RIP from rt-a01 and L2TPv3
 		"X-365 rt-a02 auth_key", // RIP, from rt-a02
-		"X-365 rt-a01 password", // L2TPv3
 	})
+	if f := only(fs, "X-365")[0]; len(f.Evidence) != 5 || !strings.Contains(f.Message, "5 組") {
+		t.Errorf("X-365 of rt-a01: %d pairs in the evidence, want 5: %s", len(f.Evidence), text(f))
+	} else {
+		for _, what := range []string{"BGP のパスワード", "OSPF の認証の鍵", "グループ 1 の認証の鍵", "RIP の認証の鍵", "L2 延伸のトンネルのパスワード"} {
+			if !strings.Contains(text(f), what) {
+				t.Errorf("X-365 of rt-a01 does not name %s: %s", what, text(f))
+			}
+		}
+	}
 	seen := map[string]bool{}
 	for _, f := range fs {
 		if seen[f.Key] {
@@ -239,7 +244,8 @@ func TestCrossIPsecAnyWithoutSelectors(t *testing.T) {
 // nor all/none is told, not taken for "no VLAN".
 func TestAllowedVLANWords(t *testing.T) {
 	sc := defs(t)
-	for v, want := range map[string]int{"ALL": 0, "None": 0, "all": 0, "10|20-30": 0, "10,20": 0, "add|10": 1, "10|except": 1, "all|10": 1, "ALL|10": 1} {
+	for v, want := range map[string]int{"ALL": 0, "None": 0, "all": 0, "10|20-30": 0, "10,20": 0, "add|10": 1, "10|except": 1, "all|10": 1, "ALL|10": 1,
+		"add": 1, "10-x": 1, "any": 1} {
 		ds := good(t, sc)
 		put(t, sc, ds, "interfaces", "device", "rt-a02", "name", "GigabitEthernet0/3", "enabled", "true", "description", "sample trunk")
 		put(t, sc, ds, "switchports", "device", "rt-a02", "if_name", "GigabitEthernet0/3", "mode", "trunk", "allowed_vlans", v)

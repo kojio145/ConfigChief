@@ -223,11 +223,20 @@ func TestImport(t *testing.T) {
 		t.Fatalf("lines = %d of %s, the file has %d", len(lines.Lines), lines.Device, a.Total)
 	}
 	masked, made, blank := 0, 0, 0
+	host := false // the line of the host name tells the device it made (spec 14.31.1)
 	for _, l := range lines.Lines {
 		if strings.Contains(l.Text, "***") {
 			masked++
 		}
 		made += len(l.Made)
+		for _, m := range l.Made {
+			if strings.HasSuffix(m.Where, " の行") || strings.Contains(m.Where, " の ") || !strings.Contains(m.Where, " / ") {
+				t.Errorf("line %d: where %q is not in the form of the screen (value %q)", l.No, m.Where, m.Value)
+			}
+			if m.Where == "機器 / ホスト名" && m.Value == "rt-a01" {
+				host = true
+			}
+		}
 		if l.Blank {
 			blank++
 			if l.Word != "無視（コメント・空行など）" {
@@ -239,6 +248,9 @@ func TestImport(t *testing.T) {
 	}
 	if masked < 3 || made == 0 || blank == 0 {
 		t.Errorf("masked %d, values %d, blank %d", masked, made, blank)
+	}
+	if !host {
+		t.Error("no line tells 機器 / ホスト名 = rt-a01")
 	}
 	// The report follows the case and shows the values; the screen holds
 	// none of the words the report shows where the screen masks.

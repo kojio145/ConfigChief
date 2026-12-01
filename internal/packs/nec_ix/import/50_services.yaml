@@ -60,6 +60,11 @@ rules:
       - id: wg.timer
         match: '^probe-timer (?P<what>variance|restorer) (?P<s>\d+)$'
         set: {"{{ 'interval' if what == 'variance' else 'restore_interval' }}": "{{ s }}"}
+      # How long an answer to a probe is waited for: seconds, or milliseconds
+      # behind "msec" (CRM 17-23). The dataset has milliseconds.
+      - id: wg.timer.wait
+        match: '^probe-timer wait (?:(?P<s>\d+)|msec (?P<ms>\d+))$'
+        set: {timeout: "{{ (s | int * 1000) if s else ms }}"}
       - id: wg.action.route
         match: '^action (?P<an>\d+) ip shutdown-route (?P<prefix>\d+\.\d+\.\d+\.\d+/\d+)(?: (?P<nh>\d+\.\d+\.\d+\.\d+))?$'
         emit:
@@ -402,6 +407,7 @@ derive:
       via_next_hop: "{{ e.via_next_hop }}"
       interval: "{{ w.interval }}"
       restore_interval: "{{ w.restore_interval }}"
+      timeout: "{{ w.timeout }}"
       fail_count: "{{ w.fail_count }}"
       restore_count: "{{ w.restore_count }}"
 
@@ -432,6 +438,7 @@ derive:
       via_next_hop: "{{ e.via_next_hop }}"
       interval: "{{ w.interval }}"
       restore_interval: "{{ w.restore_interval }}"
+      timeout: "{{ w.timeout }}"
       fail_count: "{{ w.fail_count }}"
       restore_count: "{{ w.restore_count }}"
   - id: track.group.list

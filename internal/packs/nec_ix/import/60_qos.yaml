@@ -27,11 +27,11 @@ rules:
             set: {any: "true", queue: "{{ q | replace('-', '_') }}"}
       # ---- the other conditions (CRM 14-17; appendix A 3.26) ----
       - id: qos.class.ipv6_acl
-        match: '^match ipv6 access-list (?P<acl>\S+)(?: (?P<q>high|medium|normal|low|sub-a|sub-b|sub-c|sub-d))?$'
+        match: '^match ipv6 access-list (?P<acl>\S+)(?: cos (?P<cos>[0-7]))?(?: (?P<q>high|medium|normal|low|sub-a|sub-b|sub-c|sub-d))?$'
         emit:
           - table: x_qos_match
             key: {class: "{{ parent.name }}", seq: "{{ (rows('x_qos_match', class=parent.name) | length + 1) * 10 }}"}
-            set: {other: "true", ipv6_acl: "{{ acl }}", queue: "{{ q | replace('-', '_') }}"}
+            set: {other: "true", ipv6_acl: "{{ acl }}", cos: "{{ cos }}", queue: "{{ q | replace('-', '_') }}"}
       - id: qos.class.input_if
         match: '^match input-interface (?P<ifn>\S+)(?: (?P<q>high|medium|normal|low|sub-a|sub-b|sub-c|sub-d))?$'
         emit:
@@ -69,13 +69,16 @@ rules:
             key: {class: "{{ parent.name }}", seq: "{{ (rows('x_qos_match', class=parent.name) | length + 1) * 10 }}"}
             set: {other: "true", ngn_if: "{{ ifn | ifname }}", qos_group: "{{ g }}", queue: "{{ q | replace('-', '_') }}"}
 
-  # A policy has a row per class. The two classes of the device are
-  # "default" (class-default) and "local" (class-local) in the dataset.
+  # A policy has a row per class. The classes of the device are "default"
+  # (class-default), "local" (class-local) and "dynamic" (class-dynamic) in
+  # the dataset. A class map of the user with one of these three names would
+  # share the row of the class of the device: its block stays unknown.
   - id: qos.policy
     match: '^policy-map (?P<name>\S+)$'
     children:
       - id: qos.policy.class
         match: '^class (?P<cls>\S+)$'
+        when: "cls not in ['default', 'local', 'dynamic']"
         row:
           table: qos_policies
           key:

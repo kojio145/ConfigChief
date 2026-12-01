@@ -1,0 +1,15 @@
+# The selectors of a row of the style "policy" whose numbers are not 10, 20,
+# 30 ... (made-up values): the list is written in the sequence mode of the
+# device, with its line first (FD 2.52.1, "sequence numbers of access
+# lists"). Before, numbered lines were written for every such list without
+# that line.
+tables:
+  devices:
+    - {hostname: ix-q05, vendor: nec_ix}
+  interfaces:
+    - {name: GigaEthernet0.0, enabled: true, ipv4: 203.0.113.1/30}
+  ipsec_tunnels:
+    - {name: ipsec-sample-s, style: policy, local_if: GigaEthernet0.0, peer_address: 203.0.113.20, ike_version: 1, psk: sample-key-s, ike_lifetime: 28800, ike_encryption: aes256, ike_hash: sha1, ike_dh: dh14, esp_encryption: aes256, esp_hash: sha1, ipsec_mode: tunnel}
+  ipsec_selectors:
+    - {tunnel: ipsec-sample-s, seq: 5, local_net: 192.0.2.0/25, remote_net: 198.51.100.0/25, protocol: ip}
+    - {tunnel: ipsec-sample-s, seq: 15, local_net: 192.0.2.128/25, remote_net: 198.51.100.0/25, protocol: ip}

@@ -8,6 +8,10 @@ traffic classifier {{ c.name }} operator {{ 'or' if c.match == 'any' else 'and' 
 {% if m.queue or m.input_if or m.qos_group != '' or m.negate == true or m.class_ref or m.local_generated == true or m.rtp_port_start != '' or m.rtp_port_range != '' or m.ngn_if or m.precedence %}
 {{ fail(what ~ ': この条件（キュー・受信 IF・QoS グループ・条件を逆にする・ほかのクラス・機器自身が出す通信・RTP・NGN・precedence）は、QX では書けません（ACL・DSCP・CoS・プロトコルで書いてください）') }}
 {% endif %}
+{% set n = (1 if m.acl else 0) + (1 if m.ipv6_acl else 0) + (1 if m.dscp else 0) + (1 if m.cos else 0) + (1 if m.protocol else 0) %}
+{% if n > 1 %}
+{{ fail(what ~ ': 条件（ACL・IPv6 の ACL・DSCP・CoS・プロトコル）は 1 行に 1 つだけ書きます（行を分けてください）') }}
+{% endif %}
 {% if m.acl %}
  if-match acl {{ '' if m.acl is digits else 'name ' }}{{ m.acl }}
 {% elif m.ipv6_acl %}
@@ -42,7 +46,7 @@ traffic behavior {{ p.policy }}-{{ p.class }}
 {{ fail(what ~ ': 上限・捨てる（bps）' ~ p.police_bps ~ ' は、QX では書けません（kbps で持つので、1000 の倍数にしてください）') }}
 {% endif %}
 {% if p.police_be != '' and p.police_bc == '' %}
-{{ fail(what ~ ': 捨てる側のバーストは、1 つ目（CBS）が無いと 2 つ目（EBS）を書けません') }}
+{{ fail(what ~ ': 捨てる側のバーストは、1 つ目（CBS）がないと 2 つ目（EBS）を書けません') }}
 {% endif %}
 {% set red = '' %}
 {% if p.police_exceed == 'transmit' %}
@@ -52,11 +56,11 @@ traffic behavior {{ p.policy }}-{{ p.class }}
 {% elif p.police_exceed == 'drop' %}
 {% set red = ' red discard' %}
 {% elif p.police_exceed %}
-{{ fail(what ~ ': 超えたときの動作 ' ~ p.police_exceed ~ ' は、QX では書けません（drop・transmit・set_dscp）') }}
+{{ fail(what ~ ': 「超えたとき」の ' ~ p.police_exceed ~ ' は、QX では書けません（drop・transmit・set_dscp）') }}
 {% endif %}
  car cir {{ p.police_bps // 1000 }}{{ ' cbs ' ~ p.police_bc if p.police_bc != '' else '' }}{{ ' ebs ' ~ p.police_be if p.police_be != '' else '' }}{{ red }}
 {% elif p.police_bc != '' or p.police_be != '' or p.police_exceed or p.police_exceed_value != '' %}
-{{ fail(what ~ ': 捨てる側のバースト・超えたときの動作は、「上限・捨てる（bps）」があるときだけ書けます') }}
+{{ fail(what ~ ': 捨てる側のバースト・「超えたとき」・「超えたときに付ける値」は、「上限・捨てる（bps）」があるときだけ書けます') }}
 {% endif %}
 {% if p.set_dscp != '' %}
  remark dscp {{ p.set_dscp }}

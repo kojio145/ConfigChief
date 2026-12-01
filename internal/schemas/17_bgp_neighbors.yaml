@@ -21,7 +21,7 @@ columns:
   - {name: prefix_list_out, title: {ja: 送信フィルタ, en: Prefix list out}, type: ref, ref: prefix_lists.name}
   - {name: filter_in, title: {ja: 受信の経路制御, en: Filter in}, type: string, note: {ja: "経路制御の方針の表の名前。方針を追加コンフィグに書くときは、その名前", en: "A name of the table of route policies, or of a policy written in the extra config"}}
   - {name: filter_out, title: {ja: 送信の経路制御, en: Filter out}, type: string, note: {ja: "経路制御の方針の表の名前。方針を追加コンフィグに書くときは、その名前", en: "A name of the table of route policies, or of a policy written in the extra config"}}
-  - {name: send_community, title: {ja: コミュニティを送る, en: Send communities}, type: bool, note: {ja: "相手にコミュニティを送る。この設定が要るか（無いと送らないか）はメーカーで違う", en: "Sends the communities to the neighbor. Whether a line is needed for it depends on the vendor"}}
+  - {name: send_community, title: {ja: コミュニティを送る, en: Send communities}, type: bool, note: {ja: "相手にコミュニティを送る。この設定が要るか（ないと送らないか）はメーカーで違う", en: "Sends the communities to the neighbor. Whether a line is needed for it depends on the vendor"}}
   - {name: default_originate_filter, title: {ja: デフォルト経路の広告の条件, en: Default originate filter}, type: string, note: {ja: "デフォルト経路を送る条件にする経路制御の方針の名前。Cisco だけ", en: "The route policy that decides when the default route is sent. Cisco only"}}
   - {name: as_path_filter_in, title: {ja: 受信の AS パスのリスト, en: AS path list in}, type: ref, ref: as_path_lists.name, note: {ja: "受け取る経路を AS パスのリストで絞る。Cisco だけ", en: "The routes taken from the neighbor are filtered by an AS path list. Cisco only"}}
   - {name: as_path_filter_out, title: {ja: 送信の AS パスのリスト, en: AS path list out}, type: ref, ref: as_path_lists.name, note: {ja: "送る経路を AS パスのリストで絞る。Cisco だけ", en: "The routes sent to the neighbor are filtered by an AS path list. Cisco only"}}

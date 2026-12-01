@@ -1,4 +1,4 @@
-{# Static routes and OSPF (README, "コンフィグの書き出し"). #}
+{# Static routes and OSPF (README, "コンフィグの生成"). #}
 {% for r in t.static_routes %}
 {% if not r.next_hop and not r.out_if %}
 {{ fail('スタティック経路 ' ~ r.prefix ~ ': ネクストホップか出力 IF が要ります') }}
@@ -22,7 +22,7 @@ ospf {{ p.process_id }}{{ ' router-id ' ~ p.router_id if p.router_id else '' }}{
 {% if p.default_originate in ['when_present', 'always'] %}
  default-route-advertise{{ ' always' if p.default_originate == 'always' else '' }}{{ ' cost ' ~ p.default_metric if p.default_metric != '' else '' }}
 {% elif p.default_metric != '' %}
-{{ fail('OSPF ' ~ p.process_id ~ ': 「デフォルト経路のメトリック」は、「デフォルト経路の広告」があるときだけ書けます') }}
+{{ fail('OSPF ' ~ p.process_id ~ ': 「広告のメトリック」は、「デフォルト経路の広告」があるときだけ書けます') }}
 {% endif %}
 {% for r in t.ospf_redistribute %}
 {% if r.process_id == p.process_id %}
@@ -35,7 +35,7 @@ ospf {{ p.process_id }}{{ ' router-id ' ~ p.router_id if p.router_id else '' }}{
 {% if p.passive_default == true %}
  silent-interface all
 {% elif p.passive_default == false %}
-{{ fail('OSPF ' ~ p.process_id ~ ': 「既定で受動」の「無効」は書けません（無効は、行が無いのと同じです。セルを空にしてください）') }}
+{{ fail('OSPF ' ~ p.process_id ~ ': 「既定を受動にする」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）') }}
 {% endif %}
 {% set areas = namespace(ids=[]) %}
 {% for o in t.ospf_interfaces %}
@@ -122,7 +122,7 @@ ospfv3 {{ p.process_id }}
 {% if p.passive_default == true %}
  silent-interface all
 {% elif p.passive_default == false %}
-{{ fail('OSPFv3 ' ~ p.process_id ~ ': 「既定で受動」の「無効」は書けません（セルを空にしてください）') }}
+{{ fail('OSPFv3 ' ~ p.process_id ~ ': 「既定を受動にする」の「無効」は書けません（セルを空にしてください）') }}
 {% endif %}
 {% for o in t.ospfv3_interfaces %}
 {% if o.process_id == p.process_id and o.passive == true and p.passive_default != true %}

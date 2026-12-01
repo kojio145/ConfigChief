@@ -31,6 +31,12 @@ ip access-list {{ name }} permit ip src any dest any precedence {{ v }}
 !
 {% endif %}
 {% for c in t.qos_classes %}
+{# The names of the classes of the device: a class of this name could not be
+   told from them in a policy ("class default" and "class class-default"
+   are the same row of the dataset). #}
+{% if c.name in ['default', 'local', 'dynamic'] %}
+{{ fail('QoS のクラス ' ~ c.name ~ ': この名前は、ポリシーの表で機器の決まったクラス（class-default・class-local・class-dynamic）を指す語です（クラスを別の名前にしてください）') }}
+{% endif %}
 class-map match-{{ c.match | required('QoS のクラス ' ~ c.name ~ ' の合わせ方') }} {{ c.name }}
 {% set k = namespace(i=0) %}
 {% for m in t.qos_class_matches %}
@@ -44,9 +50,9 @@ class-map match-{{ c.match | required('QoS のクラス ' ~ c.name ~ ' の合わ
 {% if m.protocol or m.class_ref or m.negate == true %}
 {{ fail(what ~ ': プロトコル・ほかのクラス・「条件を逆にする」の条件は NEC IX にありません（ACL などで書き直してください）') }}
 {% endif %}
-{% set kinds = (1 if m.acl else 0) + (1 if m.dscp else 0) + (1 if m.precedence else 0) + (1 if m.ipv6_acl else 0) + (1 if m.input_if else 0) + (1 if m.local_generated == true else 0) + (1 if m.rtp_port_start != '' else 0) + (1 if m.ngn_if else 0) + (1 if (m.cos and not m.acl) else 0) + (1 if (m.qos_group != '' and not m.ngn_if) else 0) %}
+{% set kinds = (1 if m.acl else 0) + (1 if m.dscp else 0) + (1 if m.precedence else 0) + (1 if m.ipv6_acl else 0) + (1 if m.input_if else 0) + (1 if m.local_generated == true else 0) + (1 if m.rtp_port_start != '' else 0) + (1 if m.ngn_if else 0) + (1 if (m.cos and not m.acl and not m.ipv6_acl) else 0) + (1 if (m.qos_group != '' and not m.ngn_if) else 0) %}
 {% if kinds > 1 %}
-{{ fail(what ~ ': 条件は 1 行に 1 つだけ書きます（一緒に書けるのは「ACL と CoS」「NGN のトンネル IF と QoS グループ」だけです。行を分けてください）') }}
+{{ fail(what ~ ': 条件は 1 行に 1 つだけ書きます（一緒に書けるのは「ACL と CoS」「IPv6 の ACL と CoS」「NGN のトンネル IF と QoS グループ」だけです。行を分けてください）') }}
 {% endif %}
 {% if m.cos | length > 1 %}
 {{ fail(what ~ ': CoS は、NEC IX では 1 行に 1 つです（行を分けてください）') }}
@@ -58,7 +64,7 @@ class-map match-{{ c.match | required('QoS のクラス ' ~ c.name ~ ' の合わ
 {{ fail(what ~ ': DSCP・precedence と CoS は一緒に書けません（行を分けてください）') }}
 {% endif %}
 {% if m.ipv6_acl %}
-  match ipv6 access-list {{ m.ipv6_acl }}{{ q }}
+  match ipv6 access-list {{ m.ipv6_acl }}{{ ' cos ' ~ m.cos[0] if m.cos else '' }}{{ q }}
 {% elif m.input_if %}
   match input-interface {{ m.input_if }}{{ q }}
 {% elif m.local_generated == true %}

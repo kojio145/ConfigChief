@@ -1,5 +1,5 @@
 {# DHCP: the switch for the device, the addresses kept back and the pools
-   (README, "コンフィグの書き出し"). The relay stands under its interface. #}
+   (README, "コンフィグの生成"). The relay stands under its interface. #}
 {% set need = namespace(dhcp=false) %}
 {% for i in t.interfaces %}
 {% if i.dhcp_relay %}
@@ -12,7 +12,7 @@
 {% for e in p.excluded %}
 {% set ends = e | split('-') %}
 {% if ends | length != 2 %}
-{{ fail('DHCP プール ' ~ p.name ~ ' の除外範囲「' ~ e ~ '」は、192.0.2.1-192.0.2.10 の形で書きます') }}
+{{ fail('DHCP プール ' ~ p.name ~ ' の「配らないアドレス」の値「' ~ e ~ '」は、192.0.2.1-192.0.2.10 の形で書きます') }}
 {% endif %}
  dhcp server forbidden-ip {{ ends[0] }}{{ ' ' ~ ends[1] if ends[1] != ends[0] else '' }}
 {% endfor %}
@@ -23,7 +23,7 @@
 dhcp server ip-pool {{ p.name }}
  network {{ p.network | required('DHCP プール ' ~ p.name ~ ' のネットワーク') | ip }} mask {{ p.network | mask }}
 {% if p.range_start or p.range_end %}
- address range {{ p.range_start | required('DHCP プール ' ~ p.name ~ ' の範囲の始まり') }} {{ p.range_end | required('DHCP プール ' ~ p.name ~ ' の範囲の終わり') }}
+ address range {{ p.range_start | required('DHCP プール ' ~ p.name ~ ' の「配る範囲の先頭」') }} {{ p.range_end | required('DHCP プール ' ~ p.name ~ ' の「配る範囲の末尾」') }}
 {% endif %}
 {% if p.default_router %}
  gateway-list {{ p.default_router }}{{ ' ' ~ (p.default_routers_more | join(' ')) if p.default_routers_more else '' }}
@@ -41,7 +41,7 @@ dhcp server ip-pool {{ p.name }}
 {% if p.lease == 'infinite' %}
  expired unlimited
 {% elif n is not digits or p.lease | length != n | length + 1 %}
-{{ fail('DHCP プール ' ~ p.name ~ ' のリース「' ~ p.lease ~ '」は、1d・12h・90m・100s・infinite の形で書きます') }}
+{{ fail('DHCP プール ' ~ p.name ~ ' の「貸し出し時間」の値「' ~ p.lease ~ '」は、1d・12h・90m・100s・infinite の形で書きます') }}
 {% elif p.lease is endingwith('d') %}
  expired day {{ n }}
 {% elif p.lease is endingwith('h') %}

@@ -1,0 +1,39 @@
+hostname rt-q33
+!
+class-map match-any cm-s-limit
+ match dscp 34
+ match any
+class-map match-any cm-s-rate
+ match dscp 46
+ match any
+class-map match-any cm-s-sub
+ match dscp 26
+ match any
+class-map match-any cm-s-split-high
+ match input-interface GigabitEthernet0/1
+class-map match-any cm-s-split-low
+ match not cos 3 4
+ match qos-group 7
+!
+policy-map pm-s-out
+ class cm-s-split-high
+  priority level 1
+ class cm-s-split-low
+  bandwidth remaining percent 25
+ class cm-s-rate
+  shape average percent 50
+ class cm-s-limit
+  queue-limit 64 packets
+ class cm-s-sub
+  bandwidth percent 10
+!
+interface GigabitEthernet0/0
+ ip address 203.0.113.41 255.255.255.252
+ service-policy output pm-s-out
+ no shutdown
+!
+interface GigabitEthernet0/1
+ ip address 198.51.100.1 255.255.255.128
+ no shutdown
+!
+end

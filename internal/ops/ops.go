@@ -28,6 +28,9 @@ type Env struct {
 	PackIDs []string
 	// PackProblems tells why a pack of the case folder was not loaded.
 	PackProblems []string
+	// StateNotes tells of the state files that are there and hold nothing
+	// (spec 14.31.7): they read as "none".
+	StateNotes []string
 	// Version is the version of the tool, for the reports ("" = not shown).
 	Version string
 	// Tick, if set, is called before each file of an import and before each
@@ -100,5 +103,6 @@ func Open(dir string) (*Env, error) {
 		e.PackIDs = append(e.PackIDs, id)
 	}
 	sort.Strings(e.PackIDs)
+	e.StateNotes = proj.EmptyState()
 	return e, nil
 }

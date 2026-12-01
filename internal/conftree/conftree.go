@@ -128,7 +128,7 @@ func Parse(kind, text string, opt Options) (*Tree, error) {
 			n.Block = b.ID
 			di := b.Start.SubexpIndex("delim")
 			if b.EndBy != "delim" || di < 0 || m[2*di] < 0 {
-				return nil, fmt.Errorf("かたまり「%s」の終わり方（end_by）が読めません", b.ID)
+				return nil, fmt.Errorf("まとまり「%s」の終わり方（end_by）が読めません", b.ID)
 			}
 			delim := body[m[2*di]:m[2*di+1]]
 			rest := body[m[2*di+1]:]

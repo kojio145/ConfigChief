@@ -333,7 +333,7 @@ func (e *Env) verifyDevice(out *VerifyOutcome, rule func(id, device string, ref 
 		if extra[pathKey(parents, text)] {
 			continue
 		}
-		f := rule("R-805", host, model.Ref{}, "機器の設定に、パックが読めず、追加コンフィグにも無い行があります",
+		f := rule("R-805", host, model.Ref{}, "機器の設定に、パックが読めず、追加コンフィグにもない行があります",
 			model.KV{Name: "行", Value: text}, model.KV{Name: "親の行", Value: strings.Join(parents, " > ")}, model.KV{Name: "ログ", Value: fmt.Sprintf("%s の %d 行目", path, l.Line)})
 		f.Line = l.Line
 		out.Unknown = append(out.Unknown, ExtraLine{Device: host, Path: path, Line: l.Line, Parents: parents, Text: text, Finding: f})

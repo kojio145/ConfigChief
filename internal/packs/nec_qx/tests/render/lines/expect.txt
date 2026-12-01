@@ -1,0 +1,11 @@
+#
+ sysname sw-q21
+#
+ ssh server enable
+#
+line vty 0 63
+ authentication-mode scheme
+ protocol inbound ssh
+ idle-timeout 10
+#
+return

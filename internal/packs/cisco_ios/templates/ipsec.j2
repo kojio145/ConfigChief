@@ -225,7 +225,7 @@
 {% endif %}
 {% if r.peer_backup %}
 {% if two or r.style == 'tunnel_if' or r.local_id or r.remote_id or isany or r.outer_vrf or r.inner_vrf %}
-{{ fail(what ~ ' の「予備の相手」は書けません（このパックが書くのは、IKE の版 1・方式 policy・ID の無い行の、2 つ目以降の set peer です。相手ごとに行を分けるか、追加コンフィグに書いてください）') }}
+{{ fail(what ~ ' の「予備の相手」は書けません（このパックが書くのは、IKE の版 1・方式 policy・ID のない行の、2 つ目以降の set peer です。相手ごとに行を分けるか、追加コンフィグに書いてください）') }}
 {% endif %}
 {% for b in r.peer_backup %}
 {% if ' ' in b or b == 'any' or b == r.peer_address %}
@@ -304,7 +304,7 @@
 {% endfor %}
 {% set parts = [me.map, me.seq] %}
 {% if ' ' in r.name %}
-{{ fail(what ~ ' の名前は書けません（空白の無い名前にしてください。Cisco の方式 policy の行は、クリプトマップの 1 項目です。「マップ名/番号」の形の名前なら、その項目として書きます。例: CMAP-A/10）') }}
+{{ fail(what ~ ' の名前は書けません（空白のない名前にしてください。Cisco の方式 policy の行は、クリプトマップの 1 項目です。「マップ名/番号」の形の名前なら、その項目として書きます。例: CMAP-A/10）') }}
 {% else %}
 {% set lif = r.local_if | required(what ~ ' の自分側 IF（クリプトマップを当てるインタフェース）') %}
 {% set n = namespace(seen=false, sel=0, acl=false) %}
@@ -692,6 +692,11 @@ crypto ipsec transform-set TS-{{ tag }}{{ ' ' ~ (r.ah_hash | lex('ah_hash')) if 
 {{ fail(what ~ ' の追加の提案 ' ~ x.seq ~ ' 番の AH ハッシュ「' ~ x.ah_hash ~ '」は書けません（このパックが書けるのは md5 と sha1 です）') }}
 {% endif %}
 crypto ipsec transform-set TS-{{ tag }}-{{ ts.n }}{{ ' ' ~ (x.ah_hash | lex('ah_hash')) if x.ah_hash else '' }} {{ x.encryption | required(what ~ ' の追加の提案 ' ~ x.seq ~ ' 番の暗号') | lex('esp_encryption') }}{{ ' ' ~ (x.hash | lex('esp_hash')) if x.hash else '' }}
+{# The mode is that of the row: a further candidate has no mode of its
+   own, and without the line the device would offer it in tunnel mode. #}
+{% if r.ipsec_mode %}
+ mode {{ r.ipsec_mode }}
+{% endif %}
 !
 {% endif %}
 {% endfor %}
@@ -846,13 +851,13 @@ crypto map {{ parts[0] }} {{ parts[1] }} ipsec-isakmp dynamic DYN-{{ tag }}
 crypto isakmp aggressive-mode disable
 {% set gs.any = true %}
 {% elif g.aggressive_mode == true %}
-{{ fail('IPsec の全体設定の「アグレッシブモードを受け付ける」の「有効」は書けません（有効は、行が無いのと同じです。セルを空にしてください）') }}
+{{ fail('IPsec の全体設定の「アグレッシブモードを受け付ける」の「有効」は書けません（有効は、行がないのと同じです。セルを空にしてください）') }}
 {% endif %}
 {% if g.invalid_spi_recovery == true %}
 crypto isakmp invalid-spi-recovery
 {% set gs.any = true %}
 {% elif g.invalid_spi_recovery == false %}
-{{ fail('IPsec の全体設定の「知らない SPI を受けたら IKE をつなぎ直す」の「無効」は書けません（無効は、行が無いのと同じです。セルを空にしてください）') }}
+{{ fail('IPsec の全体設定の「知らない SPI を受けたら IKE をつなぎ直す」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）') }}
 {% endif %}
 {% if g.anti_replay == false %}
 {% if g.replay_window != '' %}
@@ -861,7 +866,7 @@ crypto isakmp invalid-spi-recovery
 crypto ipsec security-association replay disable
 {% set gs.any = true %}
 {% elif g.anti_replay == true %}
-{{ fail('IPsec の全体設定の「再送攻撃の検出」の「有効」は書けません（有効は、行が無いのと同じです。セルを空にしてください）') }}
+{{ fail('IPsec の全体設定の「再送攻撃の検出」の「有効」は書けません（有効は、行がないのと同じです。セルを空にしてください）') }}
 {% endif %}
 {% if g.replay_window != '' %}
 {% if (g.replay_window | string) not in ['64', '128', '256', '512', '1024'] %}

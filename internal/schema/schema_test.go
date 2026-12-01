@@ -146,6 +146,11 @@ func TestLoadErrors(t *testing.T) {
 		{"twice", head + "  - {name: device, title: {ja: い, en: I}, type: string}\n", "列 device が 2 つ"},
 		{"heading", head + "  - {name: a, title: {ja: 機器, en: A}, type: string}\n", "見出し「機器」が列 device と a の両方"},
 		{"key", strings.Replace(head, "key: [device]", "key: [device, b]", 1), "key の列 b がありません"},
+		{"was of another column", head + "  - {name: a, title: {ja: あ, en: A}, type: string, was: [機器]}\n", "列 a の前の見出し（was）「機器」は、列 device の見出しか前の見出しと同じです"},
+		{"was of itself", head + "  - {name: a, title: {ja: あ, en: A}, type: string, was: [\" a \"]}\n", "列 a の前の見出し（was）「a」は、列 a の見出しか前の見出しと同じです"},
+		{"was twice", head + "  - {name: a, title: {ja: あ, en: A}, type: string, was: [前の名]}\n  - {name: b, title: {ja: い, en: B}, type: string, was: [前の名]}\n", "列 b の前の見出し（was）「前の名」は、列 a の見出しか前の見出しと同じです"},
+		{"title of a was", head + "  - {name: a, title: {ja: あ, en: A}, type: string, was: [前の名]}\n  - {name: b, title: {ja: 前の名, en: B}, type: string}\n", "見出し「前の名」が列 a と b の両方"},
+		{"empty was", head + "  - {name: a, title: {ja: あ, en: A}, type: string, was: [\"\"]}\n", "was に空の見出し"},
 		{"unknown field", head + "  - {name: a, title: {ja: あ, en: A}, type: string, requierd: true}\n", "requierd"},
 		{"default", head + "  - {name: a, title: {ja: あ, en: A}, type: int, default: x}\n", "default: 「x」は整数ではありません"},
 		{"work", strings.Replace(head, "table: t", "table: x_t", 1), "作業用の表"},
@@ -158,5 +163,22 @@ func TestLoadErrors(t *testing.T) {
 		if err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: error %v, want one with %q", c.name, err, c.want)
 		}
+	}
+}
+
+// A column may name the headings it had in the books of versions before.
+func TestLoadWas(t *testing.T) {
+	text := "table: devices\ntitle: {ja: 機器, en: Devices}\nkey: [hostname]\ncolumns:\n" +
+		"  - {name: hostname, title: {ja: ホスト名, en: Hostname}, type: string, required: true}\n" +
+		"  - {name: site, title: {ja: 設置場所, en: Site}, was: [拠点, \"Location \"], type: string}\n"
+	s, err := load(t, map[string]string{"01_devices.yaml": text})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := s.Table("devices").Column("site").Was; len(got) != 2 || got[0] != "拠点" || got[1] != "Location" {
+		t.Errorf("was = %q", got)
+	}
+	if got := s.Table("devices").Column("hostname").Was; got != nil {
+		t.Errorf("a column without was: %q", got)
 	}
 }

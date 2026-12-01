@@ -1,0 +1,8 @@
+# The virtual lines in the ranges of the old device (made-up values): the
+# same setting is written below each range. A device with the first five
+# lines only has "0-4", which is also what an empty cell stands for.
+tables:
+  devices:
+    - {hostname: rt-d06, vendor: cisco_ios}
+  remote_access:
+    - {protocols: [ssh], auth: local, idle_timeout: 10, lines: [0-4, 5-15]}

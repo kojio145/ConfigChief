@@ -44,8 +44,7 @@ func (a *App) beforeClose(ctx context.Context) bool {
 // working behind (spec 14.30.5).
 func (a *App) shutdown(ctx context.Context) {
 	defer recoverGo("shutdown")
-	a.s.Cancel()
-	a.s.Close()
+	a.s.Shutdown()
 }
 
 func (a *App) openAtStart(dir string) {

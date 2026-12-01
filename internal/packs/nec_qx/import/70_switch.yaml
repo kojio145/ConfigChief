@@ -169,7 +169,7 @@ derive:
   - id: vlan.list.each
     for: x_vlan_list
     as: x
-    each: {v: "x.list | ranges"}
+    each: {v: "x.list | ranges('vlan の行の番号の並び')"}
     when: "x.made"
     row: {table: vlans, key: {vlan_id: "{{ v }}"}}
   # The ports of a local mirroring group.
@@ -222,7 +222,7 @@ derive:
     as: p
     let:
       out: "lookup('x_trunk_no1', if_name=p.if_name)"
-    when: "p.mode == 'trunk' and not out.out and 'all' not in p.allowed_vlans and 1 not in (p.allowed_vlans | ranges)"
+    when: "p.mode == 'trunk' and not out.out and 'all' not in p.allowed_vlans and 1 not in (p.allowed_vlans | ranges(p.if_name ~ ' の「許可 VLAN」'))"
     row: {table: switchports, key: {if_name: "{{ p.if_name }}"}}
     append: {allowed_vlans: "1"}
   - id: sw.trunk.none
@@ -240,7 +240,7 @@ derive:
     as: p
     let:
       out: "lookup('x_hybrid_no1', if_name=p.if_name)"
-    when: "p.mode == 'hybrid' and not out.out and 1 not in (p.hybrid_untagged | ranges) and 1 not in (p.hybrid_tagged | ranges)"
+    when: "p.mode == 'hybrid' and not out.out and 1 not in (p.hybrid_untagged | ranges(p.if_name ~ ' の「タグなしで通す VLAN（hybrid）」')) and 1 not in (p.hybrid_tagged | ranges(p.if_name ~ ' の「タグ付きで通す VLAN（hybrid）」'))"
     row: {table: switchports, key: {if_name: "{{ p.if_name }}"}}
     append: {hybrid_untagged: "1"}
   - id: sw.hybrid.no1

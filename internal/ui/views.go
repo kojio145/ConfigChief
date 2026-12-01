@@ -332,13 +332,16 @@ func (s *Session) Lines(source, path string) (*LinesView, error) {
 			return nil, fmt.Errorf("%s は取り込めていません（%s）", path, f.Err)
 		}
 		v := &LinesView{Path: path, Device: f.Result.Device, Lines: []LineView{}}
-		for _, l := range s.env.Lines(f) {
+		for i, l := range s.env.Lines(f) {
 			lv := LineView{No: l.No, Text: l.Text, State: l.State, Word: l.Word, Blank: l.Blank, Rule: l.Rule, Reason: l.Reason, Made: []Made{}}
 			if l.Blank && l.State == importer.Ignored {
 				lv.Word = "無視（コメント・空行など）"
 			}
 			for _, m := range l.Made {
 				lv.Made = append(lv.Made, Made{m.Where, m.Value})
+			}
+			if i < len(f.Result.Lines) {
+				s.madeForScreen(lv.Made, f.Result.Lines[i].Refs, f.Result.Device)
 			}
 			if l.State == importer.Unknown {
 				lv.Open = true
@@ -351,6 +354,47 @@ func (s *Session) Lines(source, path string) (*LinesView, error) {
 		return v, nil
 	}
 	return nil, fmt.Errorf("%s は、取り込んだファイルにありません。取り込み直してください", path)
+}
+
+// madeForScreen puts where the values of a line went into the form the
+// screen shows (spec 14.31.1): "表（行） / 列" with the value beside it. A
+// line that opened a row tells the row: by the device when nothing else of
+// its key tells it apart ("機器 / ホスト名" and the host name), else by the
+// rest of its key ("表 / 列=値"), or as "表 / 行" when it has no key to
+// tell. refs are the places of the line as the
+// import kept them; a text that is not in the form the reports use
+// ("表 の 列", "表 の行") is left as it is.
+func (s *Session) madeForScreen(made []Made, refs []importer.Ref, device string) {
+	lang := s.env.Proj.Config.Language
+	for _, ref := range refs {
+		// A table the schema does not have (a work table of a pack) goes by
+		// its own names, as in the reports.
+		t := s.env.Schema.Table(ref.Table)
+		title, col := ref.Table, ref.Column
+		if t != nil {
+			title = t.Title.In(lang)
+			if c := t.Column(ref.Column); c != nil {
+				col = c.Title.In(lang)
+			}
+		}
+		for i := range made {
+			w := made[i].Where
+			switch {
+			case ref.Column == "" && w == title+" の行":
+				made[i].Where = title + " / 行"
+				if t == nil || device == "" || made[i].Value != "" {
+					continue
+				}
+				if dc := t.Column(t.DeviceColumn()); dc != nil {
+					made[i] = Made{title + " / " + dc.Title.In(lang), device}
+				}
+			case ref.Column == "" && strings.HasPrefix(w, title+"（") && strings.HasSuffix(w, "） の行"):
+				made[i].Where = title + " / " + strings.TrimSuffix(strings.TrimPrefix(w, title+"（"), "） の行")
+			case ref.Column != "" && strings.HasPrefix(w, title) && strings.HasSuffix(w, " の "+col):
+				made[i].Where = strings.TrimSuffix(w, " の "+col) + " / " + col
+			}
+		}
+	}
 }
 
 // MappingView is the mapping of the book (spec 14.1 対応). The page only

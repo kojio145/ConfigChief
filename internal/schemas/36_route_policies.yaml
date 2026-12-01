@@ -27,9 +27,9 @@ columns:
   - {name: set_origin, title: {ja: "付ける値: オリジン", en: "Set: origin"}, type: enum, values: [igp, incomplete]}
   - {name: set_tag, title: {ja: "付ける値: タグ", en: "Set: tag"}, type: int, min: 0}
   - {name: set_next_hop, title: {ja: "付ける値: ネクストホップ", en: "Set: next hop"}, type: "list<ip4>", also: [self], note: {ja: "経路ではネクストホップの属性、ポリシールーティングでは送り先。self = 自分のアドレス（BGP）", en: "The next hop attribute of a route, or where policy routing sends. self = the own address (BGP)"}}
-  - {name: set_default_next_hop, title: {ja: 経路が無いときのネクストホップ, en: Default next hop}, type: "list<ip4>", note: {ja: "ポリシールーティング。経路表に宛先が無いときだけ使う", en: "Policy routing: used only when the routing table has no route"}}
+  - {name: set_default_next_hop, title: {ja: 経路がないときのネクストホップ, en: Default next hop}, was: [経路が無いときのネクストホップ], type: "list<ip4>", note: {ja: "ポリシールーティング。経路表に宛先がないときだけ使う", en: "Policy routing: used only when the routing table has no route"}}
   - {name: set_interface, title: {ja: "付ける値: 出力 IF", en: "Set: out interface"}, type: "list<ifname>", also: ["Null*"], note: {ja: "ポリシールーティング", en: "Policy routing"}}
-  - {name: set_default_interface, title: {ja: 経路が無いときの出力 IF, en: Default out interface}, type: "list<ifname>", also: ["Null*"], note: {ja: "ポリシールーティング。経路表に宛先が無いときだけ使う", en: "Policy routing: used only when the routing table has no route"}}
+  - {name: set_default_interface, title: {ja: 経路がないときの出力 IF, en: Default out interface}, was: [経路が無いときの出力 IF], type: "list<ifname>", also: ["Null*"], note: {ja: "ポリシールーティング。経路表に宛先がないときだけ使う", en: "Policy routing: used only when the routing table has no route"}}
   - {name: match_ipv6_prefix_list, title: {ja: "条件: IPv6 の宛先（プレフィックスリスト）", en: "Match: IPv6 prefix list"}, type: "list<ref>", ref: ipv6_prefix_lists.name, note: {ja: "IPv6 の経路の宛先がリストに合う", en: "The destination of an IPv6 route is in the list"}}
   - {name: match_ipv6_acl, title: {ja: "条件: IPv6 フィルタ", en: "Match: IPv6 access list"}, type: "list<ref>", ref: ipv6_acl_entries.acl, note: {ja: "ポリシールーティングでは、IPv6 の通信をフィルタで見る", en: "Policy routing: the IPv6 packets the list permits"}}
   - {name: match_ipv6_next_hop_prefix_list, title: {ja: "条件: IPv6 のネクストホップ（プレフィックスリスト）", en: "Match: IPv6 next hop (prefix list)"}, type: ref, ref: ipv6_prefix_lists.name, note: {ja: "IPv6 の経路のネクストホップがリストに合う", en: "The next hop of an IPv6 route is in the list"}}
@@ -41,4 +41,4 @@ columns:
   - {name: set_extcommunity_rt_additive, title: {ja: ルートターゲットを足す, en: Route targets additive}, type: bool, note: {ja: "有効 = 今のルートターゲットに足す", en: "On = added to the route targets the route has"}}
   - {name: set_extcommunity_soo, title: {ja: "付ける値: 拡張コミュニティ（Site of Origin）", en: "Set: extended community (site of origin)"}, type: string, note: {ja: "64496:100 の形。Cisco だけ", en: "Like 64496:100. Cisco only"}}
   - {name: set_ipv6_next_hop, title: {ja: "付ける値: IPv6 のネクストホップ", en: "Set: IPv6 next hop"}, type: "list<ip6>", note: {ja: "IPv6 のポリシールーティングの送り先（経路ではネクストホップの属性）", en: "Where IPv6 policy routing sends the packets (for routes: the next hop)"}}
-  - {name: set_ipv6_default_next_hop, title: {ja: 経路が無いときの IPv6 のネクストホップ, en: "Set: IPv6 default next hop"}, type: "list<ip6>", note: {ja: "IPv6 のポリシールーティング。経路表に宛先が無いときだけ使う", en: "IPv6 policy routing: used only when the routing table has no route"}}
+  - {name: set_ipv6_default_next_hop, title: {ja: 経路がないときの IPv6 のネクストホップ, en: "Set: IPv6 default next hop"}, was: [経路が無いときの IPv6 のネクストホップ], type: "list<ip6>", note: {ja: "IPv6 のポリシールーティング。経路表に宛先がないときだけ使う", en: "IPv6 policy routing: used only when the routing table has no route"}}

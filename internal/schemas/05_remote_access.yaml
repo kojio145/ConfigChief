@@ -13,3 +13,4 @@ columns:
   - {name: auth, title: {ja: 認証, en: Authentication}, type: enum, values: [local, password, aaa], note: {ja: "aaa の中身は追加コンフィグに書く", en: "What aaa does goes into the extra config"}}
   - {name: line_password, title: {ja: 回線パスワード, en: Line password}, type: secret}
   - {name: idle_timeout_sec, title: {ja: 無操作切断（秒の端数）, en: Idle timeout (extra s)}, type: int, min: 0, max: 59}
+  - {name: lines, title: {ja: 線の範囲, en: Lines}, type: "list<string>", note: {ja: "この設定を入れる遠隔ログインの線（仮想端末）の番号の範囲。0-4、5-15 のように書く。空 = メーカーの既定の範囲。線を番号で持たないメーカーは使わない", en: "The numbers of the virtual lines that get this setting, e.g. 0-4, 5-15. Empty = the range the vendor writes by default. Not used by a vendor without numbered lines"}}

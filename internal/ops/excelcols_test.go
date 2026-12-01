@@ -89,7 +89,7 @@ func TestReadExcel(t *testing.T) {
 	if b, err := ReadExcel(path, "", 0); err != nil || b.Sheet != "表紙" {
 		t.Errorf("first sheet: %v %+v", err, b)
 	}
-	if _, err := ReadExcel(path, "無い", 0); err == nil || !strings.Contains(err.Error(), "シート「無い」") {
+	if _, err := ReadExcel(path, "ない", 0); err == nil || !strings.Contains(err.Error(), "シート「ない」") {
 		t.Errorf("no sheet: %v", err)
 	}
 	if _, err := ReadExcel(filepath.Join(dir, "a.txt"), "", 0); err == nil {

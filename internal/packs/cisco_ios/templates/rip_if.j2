@@ -20,7 +20,7 @@
  ip rip authentication mode {{ r.auth_mode | required(what ~ ' の「認証」') }}
  ip rip authentication key-chain RIP-{{ i.name | ifshort | replace('/', '-') | replace('.', '-') }}
 {% elif r.auth_mode or r.auth_key_id or r.auth_key_id == 0 %}
-{{ fail(what ~ ': 「認証」「認証キーの番号」は、「認証キー」を書いた行にだけ書けます') }}
+{{ fail(what ~ ': 「認証」「認証の鍵番号」は、「認証の鍵」を書いた行にだけ書けます') }}
 {% endif %}
 {% for s in r.summary %}
 {% if ':' in s %}

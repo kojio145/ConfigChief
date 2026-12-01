@@ -15,7 +15,7 @@ adapt:
     when: "ports > 0 and (not g or g.stp_enabled | string == '')"
     row: {table: l2_settings, key: {}}
     set: {stp_enabled: true}
-    note: "「スパニングツリーを使う」が空なので、有効にして書きます（stp global enable。QX は、この行が無いとスパニングツリーが働きません。使わないなら「無効」と書いてください）"
+    note: "「スパニングツリーを使う」が空なので、有効にして書きます（stp global enable。QX は、この行がないとスパニングツリーが働きません。使わないなら「無効」と書いてください）"
   # The device's PVST runs RSTP in every VLAN.
   - id: adapt.stp.mode.pvst
     for: l2_settings
@@ -33,7 +33,7 @@ adapt:
     when: "g.stp_edge_default | string == 'true' and p.mode in ['access', ''] and not p.stp_edge"
     row: {table: switchports, key: {if_name: "{{ p.if_name }}"}}
     set: {stp_edge: "on"}
-    note: "{{ p.if_name }}: 「アクセスポートをすぐ転送にする」（全体の既定）は QX に無いので、このポートに stp edged-port を書きます"
+    note: "{{ p.if_name }}: 「アクセスポートをすぐ転送にする」（全体の既定）は QX にないので、このポートに stp edged-port を書きます"
   - id: adapt.stp.edge.default.clear
     for: l2_settings
     as: g
@@ -95,7 +95,7 @@ adapt:
     when: "not p and (i.name is startingwith('GigabitEthernet') or i.name is startingwith('Ten-GigabitEthernet') or i.name is startingwith('FortyGigE') or i.name is startingwith('Bridge-Aggregation') or i.name is startingwith('Ethernet'))"
     row: {table: switchports, key: {if_name: "{{ i.name }}"}}
     set: {mode: access}
-    note: "{{ i.name }}: スイッチポートの行が無いので、アクセスポートとして書きます（QX のポートは、何も書かなければ VLAN 1 のアクセスポートです）"
+    note: "{{ i.name }}: スイッチポートの行がないので、アクセスポートとして書きます（QX のポートは、何も書かなければ VLAN 1 のアクセスポートです）"
   - id: adapt.sw.mode
     for: switchports
     as: p
@@ -181,7 +181,7 @@ adapt:
     when: "not agg and first.if_name == l.if_name"
     row: {table: interfaces, key: {name: "Bridge-Aggregation{{ l.group }}"}}
     set: {enabled: true}
-    note: "LAG {{ l.group }} の IF の行が無いので、interface Bridge-Aggregation{{ l.group }} を足して書きます（QX は、LAG の IF を作ってからポートを入れます）"
+    note: "LAG {{ l.group }} の IF の行がないので、interface Bridge-Aggregation{{ l.group }} を足して書きます（QX は、LAG の IF を作ってからポートを入れます）"
   # The aggregate interface carries the VLANs of its members: a new one
   # takes what the first member says.
   - id: adapt.lag.interface.port
@@ -226,7 +226,7 @@ adapt:
     when: "not u.services"
     row: {table: users, key: {name: "{{ u.name }}"}}
     append: {services: "terminal ssh telnet"}
-    note: "ユーザ {{ u.name }}: 「使える接続方式」が空なので、terminal・ssh・telnet で書きます（QX のユーザは、service-type の行が無いとログインできません）"
+    note: "ユーザ {{ u.name }}: 「使える接続方式」が空なので、terminal・ssh・telnet で書きます（QX のユーザは、service-type の行がないとログインできません）"
   # The numbered levels are roles named level-0 to level-15.
   - id: adapt.user.level
     for: users
@@ -235,6 +235,17 @@ adapt:
     row: {table: users, key: {name: "{{ u.name }}"}}
     set: {privilege: "level-{{ u.privilege }}"}
     note: "ユーザ {{ u.name }}: 権限 {{ u.privilege }} を、ロール level-{{ u.privilege }} として書きます（QX のロールの名前です。できることの範囲は、元の機器の同じ番号と同じとは限りません）"
+  # The lines of this device are 0 to 63, and the setting goes onto all of
+  # them in one block, whatever ranges the old device had (one with fewer
+  # lines, or the same lines in more than one block): the count of the lines
+  # of another device says nothing here.
+  - id: adapt.ra.lines
+    for: remote_access
+    as: r
+    when: "(r.lines | join(',')) != '0-63'"
+    row: {table: remote_access, key: {}}
+    replace: {lines: "0-63"}
+    note: "{{ '' }}"
   - id: adapt.ra.ssh2
     for: remote_access
     as: r
@@ -405,7 +416,7 @@ adapt:
     let:
       later: "rows('acl_entries', acl=e.acl) | rejectattr('action', 'equalto', 'remark') | map(attribute='seq') | map('int') | select('gt', e.seq | int) | list"
     when: "e.action == 'remark' and not later"
-    note: "ACL {{ e.acl }} の {{ e.seq }} 番: 注記の行は書きません（後ろに行が無いので、付ける rule がありません）"
+    note: "ACL {{ e.acl }} の {{ e.seq }} 番: 注記の行は書きません（後ろに行がないので、付ける rule がありません）"
   - id: adapt.acl.remark
     for: acl_entries
     as: e
@@ -416,6 +427,24 @@ adapt:
   # matches (README, "IF に当てた ACL"); in the dataset such a packet is
   # dropped (appendix A 3.25). A list on an interface that does not end with
   # a rule for everything gets one that drops the rest.
+  # The rule that drops the rest must not reach a traffic class or
+  # policy-based routing: both take every rule of a list, permit or deny
+  # (Command Reference, "if-match" of the traffic class view: "the
+  # permit/deny actions in ACL rules are ignored"; Operation Manual, the
+  # chapter on policy-based routing), so with that rule they would take
+  # every packet. A list that is used both ways stops the run.
+  - id: adapt.acl.unmatched.shared
+    for: acls
+    as: a
+    let:
+      used: "(rows('interfaces', acl_in=a.name) | length) + (rows('interfaces', acl_out=a.name) | length)"
+      n: "rows('acl_entries', acl=a.name) | length"
+      last: "lookup('acl_entries', acl=a.name, seq=(rows('acl_entries', acl=a.name) | map(attribute='seq') | map('int') | max))"
+      whole: "last.action in ['permit', 'deny'] and last.protocol in ['', 'ip'] and last.src in ['', 'any'] and last.dst in ['', 'any'] and last.dscp | string == '' and last.precedence | string == '' and last.tos | string == '' and not last.flags and not last.time_range"
+      qos: "rows('qos_class_matches', acl=a.name) | length"
+      pbr: "rows('route_policies', match_acl=a.name) | selectattr('name', 'in', (rows('interfaces') | map(attribute='policy_route') | list) + (rows('devices') | map(attribute='local_policy_route') | list)) | list | length"
+    when: "used > 0 and not (n > 0 and whole) and (qos > 0 or pbr > 0)"
+    note: "{{ fail('ACL ' ~ a.name ~ ' を、IF のフィルタと、' ~ ('QoS の見分け方' if qos > 0 else 'ポリシールーティング') ~ 'の両方に使っています。QX では、IF のフィルタには最後に「残りをすべて止める」行を足す必要がありますが、QoS とポリシールーティングは ACL の行を permit・deny の区別なく条件にするので、足した行ですべての通信が当たってしまいます。ACL を 2 つに分けて（IF 用と条件用）、指している列を直してください') }}"
   - id: adapt.acl.unmatched
     for: acls
     as: a

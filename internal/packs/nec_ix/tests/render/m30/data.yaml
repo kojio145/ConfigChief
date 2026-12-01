@@ -1,0 +1,18 @@
+# What the review of 2026-12-01 found (made-up values).
+# A condition by an IPv6 list with a CoS (CRM, chapter 14), and the time an
+# answer to a probe is waited for (CRM 17-23): whole seconds, or "msec".
+tables:
+  devices:
+    - {hostname: ix-m30, vendor: nec_ix}
+  interfaces:
+    - {name: GigaEthernet0.0, enabled: true, ipv4: 203.0.113.1/30}
+  tracks:
+    - {id: wg-z1, type: icmp, target: 198.51.100.1, via_if: GigaEthernet0.0, interval: 5, fail_count: 6, restore_count: 1, timeout: 3000, shutdown_ifs: [GigaEthernet0.0]}
+    - {id: wg-z2, type: icmp, target: 198.51.100.2, via_if: GigaEthernet0.0, interval: 5, fail_count: 6, restore_count: 1, timeout: 500, shutdown_ifs: [GigaEthernet0.0]}
+  ipv6_acl_entries:
+    - {acl: al-z-v6, seq: 10, action: permit, protocol: ip, src: any, dst: any}
+  qos_classes:
+    - {name: cm-z-v6, match: any}
+  qos_class_matches:
+    - {class: cm-z-v6, seq: 10, ipv6_acl: al-z-v6, cos: [3], queue: high}
+    - {class: cm-z-v6, seq: 20, ipv6_acl: al-z-v6, cos: [4]}

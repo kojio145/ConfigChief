@@ -1,0 +1,34 @@
+# An ordinary configuration (made-up values) with the shapes that the rules
+# of 2026-12-01 look at more closely: nothing of it may stay unknown. One
+# crypto map on one interface, a list for each entry, an IPv6 neighbor of
+# BGP that is activated, OSPF in the global table and in a VRF with the same
+# network, a DHCPv6 pool on one interface, "ipv6 address dhcp" and "ipv6 dhcp
+# client pd" without rapid-commit, remarks without numbers, the virtual lines
+# in two blocks with the same setting.
+tables:
+  devices:
+    - {hostname: rt-n01}
+  ipsec_tunnels:
+    - {name: Tunnel1, style: tunnel_if, peer_address: 203.0.113.50, pfs: dh14}
+    - {name: CMAP-NORMAL/10, style: policy, local_if: GigabitEthernet0/0, peer_address: 203.0.113.60}
+  ipsec_selectors:
+    - {tunnel: CMAP-NORMAL/10, seq: 10, local_net: 198.51.100.0/24, remote_net: 192.0.2.128/25}
+  bgp_ipv6_neighbors:
+    - {neighbor: "2001:db8:ffff::2", remote_as: 64497, description: sample upstream v6, prefix_list_out: PL6-NORMAL-OUT}
+  ospf_interfaces:
+    - {process_id: 1, if_name: GigabitEthernet0/1, area: 0}
+    - {process_id: 1, if_name: Loopback0, area: 0}
+    - {process_id: 2, if_name: GigabitEthernet0/2, area: 0}
+  ipv6_interfaces:
+    - {if_name: GigabitEthernet0/1, dhcp_server: POOL-NORMAL, dhcp_dns: ["2001:db8::53"], dhcp_domain: example.com}
+    - {if_name: GigabitEthernet0/0, dhcp_address: true, pd_request: PD-NORMAL, rapid_commit: ""}
+  acl_entries:
+    - {acl: ACL-NORMAL-WEB, seq: 10, action: remark, remark: web traffic}
+    - {acl: ACL-NORMAL-WEB, seq: 20, action: permit, protocol: tcp, dst_port: "443"}
+  ipv6_acl_entries:
+    - {acl: V6-NORMAL-IN, seq: 10, action: remark, remark: sample filter}
+    - {acl: V6-NORMAL-IN, seq: 40, action: deny}
+  remote_access:
+    - {auth: local, protocols: [ssh], lines: [0-4, 5-15]}
+  lags:
+    - {if_name: GigabitEthernet1/0/1, group: 1, mode: active}

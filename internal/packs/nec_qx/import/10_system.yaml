@@ -26,16 +26,17 @@ rules:
     match: '^dns domain (?P<name>\S+)$'
     row: {table: devices, key: {}}
     set: {domain_name: "{{ name }}"}
+  # The dataset has one VPN instance for all the servers (or none): a
+  # server that stands in another one than the servers before it stays
+  # unknown, with the reason (it would be written back into their instance).
   - id: sys.name_server
     match: '^dns server (?P<addr>\d+\.\d+\.\d+\.\d+)$'
     row: {table: devices, key: {}}
-    append: {name_servers: "{{ addr }}"}
-  # The servers of a VPN instance (the dataset has one instance for all of
-  # them; a second one is a warning of the import).
+    append: {name_servers: "{{ addr if not row.name_servers_vrf else fail('前の DNS サーバは VPN インスタンス ' ~ row.name_servers_vrf ~ ' の中にあります。表の「DNS サーバの VRF」は機器に 1 つなので、VPN インスタンスの外のサーバは一緒に持てません（追加コンフィグに書いてください）') }}"}
   - id: sys.name_server.vrf
     match: '^dns server (?P<addr>\d+\.\d+\.\d+\.\d+) vpn-instance (?P<vrf>\S+)$'
     row: {table: devices, key: {}}
-    append: {name_servers: "{{ addr }}"}
+    append: {name_servers: "{{ addr if (not row.name_servers or row.name_servers_vrf == vrf) else fail('前の DNS サーバと VPN インスタンスが違います（' ~ (row.name_servers_vrf if row.name_servers_vrf else 'なし') ~ ' と ' ~ vrf ~ '）。表の「DNS サーバの VRF」は機器に 1 つなので、一緒に持てません（追加コンフィグに書いてください）') }}"}
     set: {name_servers_vrf: "{{ vrf }}"}
 
   # Three banners have a column: "login" (before the login), "motd" (when
@@ -133,9 +134,11 @@ rules:
   # 63"), each set in its own way, and the table has one row: the block that
   # starts at line 0 fills it, and a later block is the same setting only if
   # the lines below it are the same (vty.more); if not, it stays unknown.
+  # "lines" keeps the ranges that have the setting of the row.
   - id: vty
     match: '^(?:line|user-interface) vty 0(?: (?P<last>\d+))?$'
     row: {table: remote_access, key: {}}
+    append: {lines: "0{{ ('-' ~ last) if last and last != '0' else '' }}"}
     children:
       # "scheme" asks the AAA of the device, which is the local users unless
       # a domain says otherwise (README). "none" has no word in the dataset.
@@ -162,17 +165,26 @@ rules:
         set: {line_password: "{{ form }} {{ value }}"}
 
   - id: vty.more
-    match: '^(?:line|user-interface) vty [1-9]\d*(?: \d+)?$'
+    match: '^(?:line|user-interface) vty (?P<first>[1-9]\d*)(?: (?P<last>\d+))?$'
     same_as: vty
+    row: {table: remote_access, key: {}}
+    append: {lines: "{{ first }}{{ ('-' ~ last) if last and last != first else '' }}"}
 
-  # The console (the AUX line of the device): how long it waits.
+  # The console (the AUX line of the device): how long it waits. A stack has
+  # one AUX line for each member (0 to 9), and they may stand in more than
+  # one block: the block that starts at line 0 fills the cells, and a later
+  # block is the same setting only if the lines below it are the same
+  # (con.more); if not, it stays unknown.
   - id: con
-    match: '^(?:line|user-interface) aux (?P<first>\d+)(?: (?P<last>\d+))?$'
+    match: '^(?:line|user-interface) aux 0(?: (?P<last>\d+))?$'
     row: {table: devices, key: {}}
     children:
       - id: con.timeout
         match: '^idle-timeout (?P<min>\d+)(?: (?P<sec>\d+))?$'
         set: {console_timeout: "{{ min }}", console_timeout_sec: "{{ sec if sec and sec | int != 0 else '' }}"}
+  - id: con.more
+    match: '^(?:line|user-interface) aux [1-9]\d*(?: \d+)?$'
+    same_as: con
 
   # ---- NTP (NTP commands). The form with "vpn-instance" stays unknown. ----
   # "source-interface" is the word of the generation before Version 7.

@@ -75,12 +75,19 @@ func openCase(dir string, out, errOut io.Writer) (*ops.Env, bool) {
 		fmt.Fprintln(errOut, err)
 		return nil, false
 	}
-	if newer := project.NoteTool(dir, Version); newer != "" && writing {
+	newer := project.NoteTool(dir, Version)
+	if newer != "" && writing {
 		fmt.Fprintln(errOut, (&project.ReadOnlyError{Newer: newer, Mine: Version}).Error())
 		return nil, false
 	}
+	// A case that is only read: the steps write nothing but under out/, the
+	// log neither, as in the window (spec 14.8.3, 14.31.7).
+	e.Proj.ReadOnly = newer != ""
 	e.Version = Version
 	for _, p := range e.PackProblems {
+		fmt.Fprintln(out, "注意: "+p)
+	}
+	for _, p := range e.StateNotes {
 		fmt.Fprintln(out, "注意: "+p)
 	}
 	return e, true
@@ -113,7 +120,7 @@ func cmdInit(args []string, out, errOut io.Writer) int {
 	if on["--sample"] {
 		// The sample case (spec 14.12.7).
 		if entries, err := os.ReadDir(dir); err == nil && len(entries) > 0 {
-			fmt.Fprintf(errOut, "%s は空のフォルダではありません。見本の案件は、空のフォルダか、まだ無いフォルダに作ります\n", dir)
+			fmt.Fprintf(errOut, "%s は空のフォルダではありません。見本の案件は、空のフォルダか、まだないフォルダに作ります\n", dir)
 			return 2
 		}
 		n, err := ops.MakeSampleCase(dir)

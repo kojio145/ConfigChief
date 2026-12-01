@@ -1,0 +1,23 @@
+# Made-up values. A row in transport mode with more candidates than one: the
+# mode of the row goes under every transform set of the row (a transform set
+# without the line is in tunnel mode: Security Command Reference M to R,
+# "mode (IPSec)"). PFS with the groups 21 and 24 ("set pfs group21" /
+# "group24": IOS XE Catalyst SD-WAN Qualified Command Reference, "set pfs")
+# is read back as it was written. expect.txt is the configuration the tables
+# must turn into.
+tables:
+  devices:
+    - hostname: rt-r04
+      vendor: cisco_ios
+  interfaces:
+    - {name: GigabitEthernet0/0, enabled: true, ipv4: 203.0.113.9/29}
+    - {name: Tunnel1, enabled: true, ipv4: 192.0.2.209/30}
+  tunnels:
+    - {if_name: Tunnel1, type: ipsec, source: GigabitEthernet0/0, destination: 203.0.113.20}
+  ipsec_tunnels:
+    - {name: Tunnel1, style: tunnel_if, tunnel_if: Tunnel1, peer_address: 203.0.113.20, psk: dummy-psk-review-a, ike_version: 1, ike_encryption: aes256, ike_hash: sha256, ike_dh: dh14, ike_lifetime: 86400, esp_encryption: aes256, esp_hash: sha1, pfs: dh24, ipsec_lifetime: 3600}
+    - {name: CMAP-REVIEW/10, style: policy, local_if: GigabitEthernet0/0, peer_address: any, psk: dummy-psk-review-c, ike_version: 1, ike_encryption: aes256, ike_hash: sha256, ike_dh: dh14, ike_lifetime: 86400, esp_encryption: aes256, esp_hash: sha256, ipsec_mode: transport, pfs: dh21, ipsec_lifetime: 3600}
+  ipsec_proposals:
+    - {tunnel: Tunnel1, phase: ipsec, seq: 20, encryption: aes128, hash: sha1}
+    - {tunnel: CMAP-REVIEW/10, phase: ipsec, seq: 20, encryption: aes128, hash: sha1}
+    - {tunnel: CMAP-REVIEW/10, phase: ipsec, seq: 30, encryption: 3des, hash: sha1}

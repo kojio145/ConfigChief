@@ -34,12 +34,13 @@ hostname: '^hostname (?P<name>\S+)$'
 # "#"; a command may be shortened as long as it stays unique; " --More-- " is
 # what the pager shows (Configuration Fundamentals Configuration Guide, "Using
 # the Cisco IOS Command-Line Interface"). "do" runs an EXEC command from a
-# configuration mode.
+# configuration mode. "show startup-config" shows what is kept for the next
+# start: its output is used only in a log without "show running-config".
 session:
   prompt: '^(?P<host>[\w.\-]+)(\((?P<mode>[^)]+)\))?[>#]'
   show_config:
     - '^(do\s+)?sh(o|ow)?\s+run\S*$'
-    - '^(do\s+)?sh(o|ow)?\s+start\S*$'
+    - {match: '^(do\s+)?sh(o|ow)?\s+start\S*$', saved: true}
   pager: ['^\s*--More--']
 
 interfaces:

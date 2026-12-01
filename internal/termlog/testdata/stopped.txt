@@ -1,0 +1,10 @@
+rt-b04#show running-config
+hostname rt-b04
+ntp server 198.51.100.21
+rt-b04#show running-config interface GigabitEthernet0/0
+Building configuration...
+interface GigabitEthernet0/0
+ description sample port
+end
+rt-b04#show clock
+12:00:00

@@ -62,6 +62,8 @@ type Pack struct {
 	// Names is what the names of interfaces tell (models.yaml, names); nil:
 	// the pack does not say.
 	Names *IfNames
+	// Traits is what the devices of the vendor do (models.yaml, traits).
+	Traits Traits
 
 	// Change is how a change is put in (appendix B 2.5); nil: the pack
 	// makes no change commands.
@@ -102,7 +104,8 @@ type Rule struct {
 	// SameAs is the id of another rule: a line this rule hits is read as the
 	// same setting written once more if the lines below it are the same as
 	// those below the first line that rule took; if they differ it stays
-	// unknown (appendix B 3.2). The rule itself puts no value anywhere.
+	// unknown (appendix B 3.2). The rule may write what the line itself
+	// says (the range it stands for), and only when the lines are the same.
 	SameAs string
 
 	// Scope holds the captured names in sight where the rule is written: its
@@ -237,6 +240,30 @@ func strict(n *yaml.Node, into any) error {
 	return n.Decode(into)
 }
 
+// showY is one command of session.show_config: its pattern alone, or the
+// pattern with what the command shows ({match: '…', saved: true}).
+type showY struct {
+	Match string `yaml:"match"`
+	// Saved: the command shows the configuration kept for the next start,
+	// not the one in use.
+	Saved bool `yaml:"saved"`
+}
+
+func (s *showY) UnmarshalYAML(n *yaml.Node) error {
+	if n.Kind == yaml.ScalarNode {
+		s.Match = n.Value
+		return nil
+	}
+	type plain showY
+	if err := strict(n, (*plain)(s)); err != nil {
+		return err
+	}
+	if s.Match == "" {
+		return fmt.Errorf("%d 行目: show_config の項目に match（コマンドに当たる式）がありません", n.Line)
+	}
+	return nil
+}
+
 func (r *rowY) UnmarshalYAML(n *yaml.Node) error {
 	type plain rowY
 	return strict(n, (*plain)(r))
@@ -338,7 +365,7 @@ type packY struct {
 	} `yaml:"interfaces"`
 	Session struct {
 		Prompt     string   `yaml:"prompt"`
-		ShowConfig []string `yaml:"show_config"`
+		ShowConfig []showY  `yaml:"show_config"`
 		Pager      []string `yaml:"pager"`
 	} `yaml:"session"`
 	Change *struct {
@@ -506,9 +533,10 @@ func Load(fsys fs.FS) (*Pack, error) {
 		if len(s.ShowConfig) == 0 {
 			l.errf("pack.yaml session: show_config がありません")
 		}
-		for _, src := range s.ShowConfig {
-			if re := l.re("pack.yaml session.show_config", src); re != nil {
+		for _, sh := range s.ShowConfig {
+			if re := l.re("pack.yaml session.show_config", sh.Match); re != nil {
 				ses.ShowConfig = append(ses.ShowConfig, re)
+				ses.Saved = append(ses.Saved, sh.Saved)
 			}
 		}
 		for _, src := range s.Pager {
@@ -523,6 +551,7 @@ func Load(fsys fs.FS) (*Pack, error) {
 			ses.Pager = append(ses.Pager, re)
 		}
 		ses.EndMark = p.EndMark
+		ses.Blocks = p.Options.Blocks
 		if ses.Prompt != nil {
 			p.Session = ses
 		}
@@ -693,8 +722,8 @@ func (l *loader) rule(file string, y *ruleY, hasRow bool, scope []string) *Rule 
 		}
 	}
 	r := &Rule{ID: y.ID, File: file, Line: y.Line, Match: re, When: y.When, Set: toKV(y.Set), Append: toKV(y.Append), From: y.ChildrenFrom, Ignore: y.Ignore, IgnoreChildren: y.IgnoreChildren, SameAs: y.SameAs}
-	if r.SameAs != "" && (y.Row != nil || len(r.Set)+len(r.Append)+len(y.Emit)+len(y.Children) > 0 || y.ChildrenFrom != "" || r.Ignore != "" || r.IgnoreChildren) {
-		l.errf("%s: same_as の規則に書けるのは id・match・when だけです（値は、比べる相手の規則が入れます）", where)
+	if r.SameAs != "" && (len(y.Children) > 0 || y.ChildrenFrom != "" || r.Ignore != "" || r.IgnoreChildren) {
+		l.errf("%s: same_as の規則に書けるのは id・match・when と、その行そのものが言う値（row・set・append・emit）だけです（下の行の値は、比べる相手の規則が入れます）", where)
 	}
 	r.Scope = append([]string{}, scope...)
 	for _, n := range re.SubexpNames() {
@@ -878,7 +907,7 @@ func (l *loader) adapt(file string, y *deriveY) {
 		return
 	}
 	if y.Drop != nil {
-		l.errf("%s: drop は、row も remove も無い手順にだけ書けます", where)
+		l.errf("%s: drop は、row も remove もない手順にだけ書けます", where)
 	}
 	l.step(file, y)
 	if len(l.p.Derives) > n {

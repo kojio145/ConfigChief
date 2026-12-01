@@ -1030,6 +1030,11 @@ func Apply(old []byte, file string, sc *schema.Set, lang string, d *Draft, choic
 // so that the numbers of the rows above stay), then the free columns.
 func (p *plan) write(f *excelize.File, st styles, sc *schema.Set, lang string, sum *EditSummary) error {
 	es, info := p.es, p.es.place
+	if t := sc.Table(es.ID); t != nil && !es.Missing {
+		if err := headingsOfNow(f, info, t, lang); err != nil {
+			return err
+		}
+	}
 	p.had = map[string]bool{}
 	for k := range info.Cols {
 		p.had[k] = true

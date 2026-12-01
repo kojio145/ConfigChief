@@ -75,7 +75,7 @@ func TestMigrationApproveFinding(t *testing.T) {
 	if _, err := e.Approve(ApproveRequest{Finding: f.Key, Reason: "もう一度", By: "試験"}, at); err == nil || !strings.Contains(err.Error(), "すでに承認されています") {
 		t.Errorf("approving twice: %v", err)
 	}
-	if _, err := e.Approve(ApproveRequest{Finding: "0123456789abcdef", Reason: "無い指摘", By: "試験"}, at); err == nil || !strings.Contains(err.Error(), "今の結果にありません") {
+	if _, err := e.Approve(ApproveRequest{Finding: "0123456789abcdef", Reason: "ない指摘", By: "試験"}, at); err == nil || !strings.Contains(err.Error(), "今の結果にありません") {
 		t.Errorf("approving what is not there: %v", err)
 	}
 

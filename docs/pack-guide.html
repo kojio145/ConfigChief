@@ -40,14 +40,14 @@
   pack.yaml        基本の情報、メーカーの判定、文面の形、IF 名、端末ログの切り出し
   ignore.yaml      無視する行
   import/*.yaml    取り込みの規則（ファイル名の順に読む）
-  defaults.yaml    行が無いときの機器の動き（既定値）
+  defaults.yaml    行がないときの機器の動き（既定値）
   lexicon.yaml     語の対応（中立の語 ↔ メーカーの語）
   render.yaml      コンフィグを書く順番
   templates/*.j2   テンプレート
   adapt.yaml       このメーカーの書き方への置き換え（要るときだけ）
-  models.yaml      機種とポートの並び（新旧対照表（ポート）の案に使う。無くてもよい）
+  models.yaml      機種とポートの並び（新旧対照表（ポート）の案に使う。なくてもよい）
   errors.yaml      機器のエラーメッセージの形（検証機のログのチェック用）
-  words.txt        コマンドの語（読めなかった行の持ち出し用レポートで残す語。無くてもよい）
+  words.txt        コマンドの語（読めなかった行の持ち出し用レポートで残す語。なくてもよい）
   tests/import/&lt;名前&gt;/input.txt, expect.yaml
   tests/render/&lt;名前&gt;/data.yaml, expect.txt
   README.md        対応の一覧、参照した資料、確かめていないこと</code></pre>
@@ -65,7 +65,7 @@ schema: 1
 syntax: indent                  # indent = 字下げで親子が決まる。flat = すべての行が同じ階層
 comment_prefixes: [&#34;!&#34;]
 output: {encoding: utf-8, newline: lf, indent: &#34; &#34;}
-end_marker: &#39;^end$&#39;             # 無ければ「途中で切れている疑い」と知らせる
+end_marker: &#39;^end$&#39;             # なければ「途中で切れている疑い」と知らせる
 
 detect:                         # 当たった行の点を足し、合計の高いパックを選ぶ
   - {match: &#39;^interface GigabitEthernet\d&#39;, score: 2}
@@ -88,7 +88,7 @@ session:                        # 端末ログから、設定の部分だけを�
 <li><b>判定</b>: 文面の先頭 500 行に <code>detect</code> を当てます。合計が 3 点未満か、1 位と 2 位の差が 2 点未満なら、人が選びます</li>
 <li><b>区切りの行で階層を閉じる</b>: <code>comment_closes: true</code> と書くと、<code>comment_prefixes</code> で始まる行が、開いている階層をすべて閉じます（区切りの次の行は、字下げがあっても一番上の階層）。設定の部分ごとに <code>#</code> の行で区切り、機器全体の 1 行の設定を 1 字下げて保存するメーカー（同梱の <code>nec_qx</code>）のためのものです。字下げのある区切りの行（<code> #</code>）は、その字下げと同じか、それより深い階層だけを閉じます。書かなければ、区切りの行は階層に関わりません</li>
 <li><b>IF 名</b>: フィルタ <code>ifname</code> が省略形を正式な名前に直します。<code>Null</code>・<code>on</code>・<code>yes</code>・<code>no</code> のような名前は、YAML が別の値として読むので引用符で囲みます（<code>name: &#34;Null&#34;</code>）</li>
-<li><b>端末ログ</b>: <code>show_config</code> は行の終わり（<code>$</code>）まで書きます（<code>show running-config interface …</code> のような一部の表示を、全体として拾わないため）。<code>pager</code> は跡そのものだけを書きます。設定の表示は次のプロンプトの行で終わりますが、<code>end_marker</code> のあるパックでは、終わりの印より前の「プロンプトと同じ形で始まる行」（バナーの文面など）では切りません</li>
+<li><b>端末ログ</b>: <code>show_config</code> は行の終わり（<code>$</code>）まで書きます（<code>show running-config interface …</code> のような一部の表示を、全体として拾わないため）。保存された設定（次の起動で使う設定）を表示するコマンドは <code>{match: &#39;^show startup-config$&#39;, saved: true}</code> の形で書きます（式だけの項目と混ぜて並べられます）。1 つのログに表示が複数あれば、<code>saved</code> の印のない表示（動いている設定）のうち最後のものを読み、それが 1 つもないときだけ、保存された設定の最後の表示を読んで注意を出します。<code>saved</code> を 1 つも書かないパックでは、最後の表示を読みます。<code>pager</code> は跡そのものだけを書きます。設定の表示は次のプロンプトの行で終わりますが、<code>end_marker</code> のあるパックでは、終わりの印より前の「プロンプトと同じ形で始まる行」（バナーの文面など）では切りません</li>
 <li><b>複数行のまとまり</b>（<code>blocks</code>。バナーなど）: 終わりの印が出てこないまま文面が終わったら、先頭の行から後ろはすべて「読めなかった」（理由「終わりの印がありません」）になります</li>
 <li><b>変更の投入</b>（<code>change</code>。書かなくてもよい）: 「ひな形から作る」で、今のコンフィグとの差から投入を作るときの書き方です（使い方 8 章）。書かないパックの機器には、差の投入を作りません</li>
 </ul>
@@ -135,7 +135,7 @@ session:                        # 端末ログから、設定の部分だけを�
 <tr><td>children</td><td>子の行に当てる規則</td></tr>
 <tr><td>children_from</td><td>別の規則の ID。その規則の <code>children</code> を、ここでも使います</td></tr>
 <tr><td>ignore</td><td>理由の文。この行を「無視」にします（子の行の中で使います）</td></tr>
-<tr><td>same_as</td><td>別の規則の ID。機器に 1 行の設定を、機器が 2 つ以上のまとまりで出すとき（<code>line vty 0 4</code> と <code>line vty 5 15</code> など）に使います。下の行が、その規則が最初に取り込んだ行の下の行と同じなら「同じ設定」として取り込み済みに、1 行でも違えば「読めなかった」にします（値は入れません）。一緒に書けるのは <code>id</code>・<code>match</code>・<code>when</code> だけです</td></tr>
+<tr><td>same_as</td><td>別の規則の ID。機器に 1 行の設定を、機器が 2 つ以上のまとまりで出すとき（<code>line vty 0 4</code> と <code>line vty 5 15</code> など）に使います。下の行が、その規則が最初に取り込んだ行の下の行と同じなら「同じ設定」として取り込み済みに、1 行でも違えば「読めなかった」にします（下の行の値は入れません）。一緒に書けるのは <code>id</code>・<code>match</code>・<code>when</code> と、その行そのものが言う値（<code>row</code>・<code>set</code>・<code>append</code>・<code>emit</code>）です。たとえば <code>row: {table: remote_access, key: {}}</code> と <code>append: {lines: &#34;{{ first }}-{{ last }}&#34;}</code> を書くと、同じ設定だったときだけ、その範囲が「線の範囲」に足されます（生成で同じ範囲に書き戻すため）。<code>children</code>・<code>children_from</code>・<code>ignore</code> は書けません</td></tr>
 </table>
 <p>当て方の決まり:</p>
 <ul>
@@ -167,26 +167,27 @@ session:                        # 端末ログから、設定の部分だけを�
     row: {table: nat_rules, key: {name: &#34;{{ u.name }}&#34;}}
     set: {pool_start: &#34;{{ pool.start }}&#34;, pool_end: &#34;{{ pool.end }}&#34;}</code></pre>
 <ul>
-<li><code>lookup(表, 列=値, …)</code> は 1 行、<code>first(表, …)</code> は最初の 1 行、<code>rows(表, …)</code> はすべての行を返します。<code>covering(表, 列, アドレス)</code> は、アドレスを含むいちばん細かいネットワークの行を返します</li>
+<li><code>lookup(表, 列=値, …)</code> は 1 行、<code>first(表, …)</code> は最初の 1 行、<code>rows(表, …)</code> はすべての行を返します。<code>covering(表, 列, アドレス)</code> は、アドレスを含むいちばん細かいネットワークの行を返します。<code>covering</code> は名前付きの引数で行を絞れます（<code>covering(&#39;x_ospf_net&#39;, &#39;prefix&#39;, i.ipv4, vrf=i.vrf)</code>。その列の値が同じ行だけを見ます。空の値は「その列が空の行」。VRF ごとに同じネットワークがあるときのためです）</li>
+<li><code>lookup</code>・<code>first</code> が 2 行以上に当たったときは、最初の 1 行を使います（<code>lookup</code> は注意も出します）。「使った」ことになるのは返したその 1 行だけです。作業用の表の行は、どの手順にも使われなければ「読めなかった」に戻るので、当たったのに使われなかった行の元の行は「読めなかった」に出ます。<code>rows</code> は、返したすべての行を使ったことにします</li>
 <li><b>どの derive にも使われなかった作業用の行は、元の行が「読めなかった」に戻ります。</b> 使われなかった値も同じです。作業用の表に入れただけでは「取り込み済み」になりません</li>
 <li><code>remove: true</code> の derive は、別の表に写し終えた行を表から外します（例: IPsec が通信を選ぶためだけに使うアクセスリスト）。<code>when</code> に「写し終えたこと」と「ほかの設定が使っていないこと」を必ず書きます</li>
 <li><code>each</code> の手順は、途中の項目で失敗すると、先の項目が作った行も元に戻します（全部作るか、1 つも作らないか）</li>
 <li><code>each: {名前: 式}</code> を書くと、式が返す並びの 1 つずつについて行を作ります（1 行から複数の行。例: <code>each: {p: &#34;g.ports | split(&#39; &#39;)&#34;}</code>）。並びの中身は <code>名前</code>、1 から数えた順番は <code>名前_n</code> で読めます。<code>let</code> は先に 1 度だけ実行されます（<code>let</code> から <code>名前</code> は読めません）。書けるのは 1 組だけで、<code>remove</code> の手順には書けません</li>
-<li>値を並べる列を <code>列=値</code> で引くと、並びの中にその値を持つ行に当たります（<code>rows(&#39;tracks&#39;, members=&#39;5&#39;)</code>）。行が無いときに <code>lookup(…).列</code> を式の中でじかに読むと誤りになるので、<code>let</code> に受けるか、<code>rows(…) | length</code> で数えます</li>
-<li><code>let</code> の値が空（行が見つからない）なら、その列を読んでも空の文字です。<code>when</code> があって <code>each</code> が無い手順では、<code>when</code> が読む <code>let</code> だけが先に評価され、<code>when</code> が偽ならそこで終わります</li>
-<li><b><code>only_if: 式</code></b>: その手順を、機器ごとに 1 度だけ聞き、偽ならその機器ではまるごと飛ばします（<code>for</code> の表の行を 1 つも見ません）。行の多い表（アクセスリストの行など）を回る手順を、関係する設定の無い機器で動かさないための、速さのための指定です。例: <code>only_if: &#34;rows(&#39;x_crypto_map&#39;) or rows(&#39;x_tunnel_protection&#39;)&#34;</code>。式から見えるのは <code>device</code> と、行を引く関数（<code>rows</code>・<code>lookup</code>・<code>first</code>・<code>covering</code>）だけです。<b>手順が動く機器での結果を変えてはいけません</b>（<code>when</code> が必ず偽になる機器を先に見分けるだけで、<code>when</code> の代わりではありません）。derive にも adapt にも書けます</li>
+<li>値を並べる列を <code>列=値</code> で引くと、並びの中にその値を持つ行に当たります（<code>rows(&#39;tracks&#39;, members=&#39;5&#39;)</code>）。行がないときに <code>lookup(…).列</code> を式の中でじかに読むと誤りになるので、<code>let</code> に受けるか、<code>rows(…) | length</code> で数えます</li>
+<li><code>let</code> の値が空（行が見つからない）なら、その列を読んでも空の文字です。<code>when</code> があって <code>each</code> がない手順では、<code>when</code> が読む <code>let</code> だけが先に評価され、<code>when</code> が偽ならそこで終わります</li>
+<li><b><code>only_if: 式</code></b>: その手順を、機器ごとに 1 度だけ聞き、偽ならその機器ではまるごと飛ばします（<code>for</code> の表の行を 1 つも見ません）。行の多い表（アクセスリストの行など）を回る手順を、関係する設定のない機器で動かさないための、速さのための指定です。例: <code>only_if: &#34;rows(&#39;x_crypto_map&#39;) or rows(&#39;x_tunnel_protection&#39;)&#34;</code>。式から見えるのは <code>device</code> と、行を引く関数（<code>rows</code>・<code>lookup</code>・<code>first</code>・<code>covering</code>）だけです。<b>手順が動く機器での結果を変えてはいけません</b>（<code>when</code> が必ず偽になる機器を先に見分けるだけで、<code>when</code> の代わりではありません）。derive にも adapt にも書けます</li>
 <li>決まった書き方でしか意味を持たない行（Cisco の <code>ip sla schedule 1 life forever start-time now</code> など）は、作業用の表の列に入れて <code>when</code> で読みます。その行が欠けた設定では行を作らず、関係する行がすべて「読めなかった」に戻ります</li>
 </ul>
 <h3>4.3 既定値（defaults.yaml）</h3>
 <pre><code>defaults:
   - {table: interfaces, column: enabled, value: true}
   - {table: ospf_interfaces, column: hello, value: 10, when: &#34;row.network_type in [&#39;broadcast&#39;, &#39;&#39;]&#34;}</code></pre>
-<p>行が無いときの機器の動きを書きます。取り込みでは空の列を埋め、書き出しでは「明示」の列が空のときに使います。<b>コマンドリファレンスで確かめた値だけ</b>を書きます。</p>
+<p>行がないときの機器の動きを書きます。取り込みでは空の列を埋め、書き出しでは「明示」の列が空のときに使います。<b>コマンドリファレンスで確かめた値だけ</b>を書きます。</p>
 <h3>4.4 語の対応（lexicon.yaml）</h3>
 <pre><code>ike_encryption:          # 種類の名前
   aes256: &#34;aes 256&#34;      # 中立の語: メーカーの語
   aes128: aes</code></pre>
-<p>テンプレートでは <code>{{ r.ike_encryption | lex(&#39;ike_encryption&#39;) }}</code>（中立 → メーカー）、取り込みでは <code>{{ v | unlex(&#39;ike_encryption&#39;) }}</code>（メーカー → 中立）と書きます。対応が無い語は、取り込みでは「読めなかった」、書き出しではエラー（G-603）になります。</p>
+<p>テンプレートでは <code>{{ r.ike_encryption | lex(&#39;ike_encryption&#39;) }}</code>（中立 → メーカー）、取り込みでは <code>{{ v | unlex(&#39;ike_encryption&#39;) }}</code>（メーカー → 中立）と書きます。対応がない語は、取り込みでは「読めなかった」、書き出しではエラー（G-603）になります。</p>
 <h2>5. 書き出し（render.yaml と templates/）</h2>
 <pre><code># render.yaml
 sections:
@@ -217,7 +218,7 @@ interface {{ i.name }}
 <tr><td>version_ge(版)</td><td>版の比較（<code>device.os_version | version_ge(&#39;16.9&#39;)</code>）</td></tr>
 <tr><td>ifname / ifshort</td><td>IF 名を正式な形／省略形にする</td></tr>
 <tr><td>natural / natural(attribute=&#39;列&#39;)</td><td>番号を数として並べる／行の並びをその列の値で並べる</td></tr>
-<tr><td>ranges</td><td><code>10,20,30-32</code> の形の文字（またはその並び）を、番号の並びにする</td></tr>
+<tr><td>ranges / ranges(&#39;呼び名&#39;)</td><td><code>10,20,30-32</code> の形の文字（またはその並び）を、番号の並びにする（小さい順・重複なし。<code>all</code>・<code>none</code> は「番号なし」）。ほかの語・読めない範囲ではテンプレートが止まります。値の呼び名を渡すと、止まったときの文の頭に付きます（どの IF のどの列かを言うため）。例 <code>{{ p.allowed_vlans | ranges(p.if_name ~ &#39; の「許可 VLAN」&#39;) }}</code></td></tr>
 <tr><td>lex(種類) / unlex(種類)</td><td>語の対応</td></tr>
 <tr><td>required(文)</td><td>空ならエラーにする（G-606）。例 <code>{{ r.outside_if | required(&#39;外側 IF&#39;) }}</code></td></tr>
 <tr><td>fail(文)</td><td>エラーにして止める（G-601）。文には、理由と直し方を書きます</td></tr>
@@ -231,7 +232,7 @@ interface {{ i.name }}
 <li>割り算 <code>/</code> は小数になります。整数にするなら <code>//</code> を使います</li>
 <li><code>default</code> フィルタは使いません（空の値を黙って別の値にするため）</li>
 </ul>
-<p><b>読まなかった値は、G-602 として指摘されます。</b> 表に値があるのに、どのテンプレートも読まなかったセルです。別メーカーから来た値を、このパックが書けないときに出ます。「このメーカーには無い設定」と宣言して黙らせる仕組みは、わざと作っていません。</p>
+<p><b>読まなかった値は、G-602 として指摘されます。</b> 表に値があるのに、どのテンプレートも読まなかったセルです。別メーカーから来た値を、このパックが書けないときに出ます。「このメーカーにはない設定」と宣言して黙らせる仕組みは、わざと作っていません。</p>
 <h3>5.1 このメーカーの書き方への置き換え（adapt.yaml）</h3>
 <p>表にある設定を、このメーカーが<b>別の形でなら書ける</b>とき、パックが書き出しの前に行を置き換えられます。置き換えたことは、必ず G-614（警告）で知らせます。</p>
 <pre><code>adapt:
@@ -242,10 +243,10 @@ interface {{ i.name }}
     row: {table: qos_policies, key: {policy: &#34;{{ p.policy }}&#34;, class: &#34;{{ p.class }}&#34;}}
     set: {bandwidth_percent: &#34;{{ p.bandwidth_remaining }}&#34;}
     clear: [bandwidth_remaining]
-    note: &#34;「帯域（残りの %）」はこの機種に無いので、「帯域（%）」として書きます&#34;</code></pre>
+    note: &#34;「帯域（残りの %）」はこの機種にないので、「帯域（%）」として書きます&#34;</code></pre>
 <ul>
-<li>書き方は derive と同じです（<code>for</code>・<code>as</code>・<code>let</code>・<code>when</code>・<code>each</code>・<code>only_if</code>・<code>row</code>・<code>set</code>・<code>append</code>・<code>remove</code>）。adapt だけの項目は次のとおりです<ul><li><code>note</code>: 知らせる文（必須）。空の文になった回は知らせません（<code>note: &#34;{{ &#39;&#39; }}&#34;</code>）。知らせずに置き換えてよいのは、置き換えた後も設定の意味が何も変わらず、人が確かめることも無い場合だけです</li><li><code>clear: [列, …]</code>: <code>for</code> の行の列を空にします。<code>row</code> も <code>remove</code> も無い手順は、<code>clear</code> だけ、または知らせるだけの手順になります</li><li><code>replace: {列: 値}</code>: <code>row</code> の行の、値を並べる列の中身を入れ替えます（区切りは <code>append</code> と同じ。空の値なら列が空になります）。並びの中の 1 つの名前を付け替えるときに使います。<code>row</code> のある手順にだけ書けます</li><li><code>drop: {table: 表, key: {…}}</code>: 手順の終わりに、その行を設計データから外します（行が無ければ何もしません）。<code>row</code> も <code>remove</code> も無い手順にだけ書けます。<code>each</code> で並びを回しながら、並びの名前が指す行を外すときに使います。外すのは、別の行に写し終えて、どこからも指されていない行だけです（<code>when</code> に書きます）</li><li><code>remove: true</code>: <code>for</code> の行を外します（derive と同じ）</li></ul></li>
-<li>置き換えができない組み合わせは、式の中で <code>fail(&#39;文&#39;)</code> を呼んで知らせます（その手順は行を作らず、文が G-601 のエラーになります）</li>
+<li>書き方は derive と同じです（<code>for</code>・<code>as</code>・<code>let</code>・<code>when</code>・<code>each</code>・<code>only_if</code>・<code>row</code>・<code>set</code>・<code>append</code>・<code>remove</code>）。adapt だけの項目は次のとおりです<ul><li><code>note</code>: 知らせる文（必須）。空の文になった回は知らせません（<code>note: &#34;{{ &#39;&#39; }}&#34;</code>）。知らせずに置き換えてよいのは、置き換えた後も設定の意味が何も変わらず、人が確かめることもない場合だけです</li><li><code>clear: [列, …]</code>: <code>for</code> の行の列を空にします。<code>row</code> も <code>remove</code> もない手順は、<code>clear</code> だけ、または知らせるだけの手順になります</li><li><code>replace: {列: 値}</code>: <code>row</code> の行の、値を並べる列の中身を入れ替えます（区切りは <code>append</code> と同じ。空の値なら列が空になります）。並びの中の 1 つの名前を付け替えるときに使います。<code>row</code> のある手順にだけ書けます</li><li><code>drop: {table: 表, key: {…}}</code>: 手順の終わりに、その行を設計データから外します（行がなければ何もしません）。<code>row</code> も <code>remove</code> もない手順にだけ書けます。<code>each</code> で並びを回しながら、並びの名前が指す行を外すときに使います。外すのは、別の行に写し終えて、どこからも指されていない行だけです（<code>when</code> に書きます）</li><li><code>remove: true</code>: <code>for</code> の行を外します（derive と同じ）</li></ul></li>
+<li>置き換えができない組み合わせは、式の中で <code>fail(&#39;文&#39;)</code> を呼んで知らせます（その手順は行を作らず、文が G-601 のエラーになります）。指摘の文は「パック &lt;ID&gt; の置き換え（adapt.yaml）: 表「&lt;表の名前&gt;」の行（&lt;キー&gt;）: &lt;fail の文&gt;」の形で、式と手順の ID は出ません。後ろの手順とテンプレートは続けて調べます（ほかの誤りもまとめて出すため）が、置き換えられなかった行から作った文面は思ったコンフィグではないので、その機器のコンフィグは <code>configs/</code> ではなく <code>configs/_failed/</code> に出ます（納品物には入りません）</li>
 <li>見えるのは、その機器の行（<code>*</code>・<code>@グループ</code>・共通値を当てた後）だけです。作業用の表は使えません</li>
 <li>値のチェック（V）と対向のチェック（X）は、置き換える前の行（パラメータブックの値）を見ます。テンプレート・G-602・往復の確認は、置き換えた後の行を見ます</li>
 <li>足した行は表の終わりに付きます。並びが要るテンプレートは <code>t.interfaces | natural(attribute=&#39;name&#39;)</code> のように自分で並べます</li>
@@ -269,13 +270,14 @@ interface {{ i.name }}
 <table>
 <tr><th>列の指定</th><th>意味</th></tr>
 <tr><td><code>auto_name</code></td><td>取り込みでパックが振る名前（コンフィグに書かれていない名前。NAT の規則・PPPoE・IPsec の行の名前など）。往復の確認と比較は、名前ではなく中身で行を突き合わせます。その名前を指すほかの表の行も、指している行が同じなら同じとみなします。だから、パックは別メーカーの形の名前の行を、自分の決まりの名前で書いてかまいません</td></tr>
-<tr><td><code>order_only</code></td><td>行の順番を決めるだけの番号（IPsec の追加の提案の順番）。コンフィグに番号そのものが無いので、往復の確認と比較は「何番目か」で行を突き合わせます。書き出しは、番号の小さい順に並べるだけで、番号は書きません</td></tr>
+<tr><td><code>order_only</code></td><td>行の順番を決めるだけの番号（IPsec の追加の提案の順番）。コンフィグに番号そのものがないので、往復の確認と比較は「何番目か」で行を突き合わせます。書き出しは、番号の小さい順に並べるだけで、番号は書きません</td></tr>
 <tr><td><code>compare: false</code></td><td>比較で見ない列（人だけが書く列。インタフェースの対向の機器・IF）。コンフィグからは分からないので、取り込みの規則は書きません</td></tr>
 <tr><td><code>generate: false</code></td><td>生成に使わない列（管理のための列）。G-602 と往復の確認の対象になりません</td></tr>
+<tr><td><code>was</code></td><td>前の版での見出しの並び。パラメータブックにその見出しの列があれば、今の列として読みます（見出しを変えても、前の版のブックの値が自由列になりません）。パックが書くものではありませんが、エラーの文や README で列を見出しで呼ぶときは、今の見出しで書きます</td></tr>
 <tr><td>「明示」の列</td><td>空のとき、書き出し先のパックの既定値（<code>defaults.yaml</code>）を埋めて必ず書く列</td></tr>
 </table>
 <h2>6. 機種の定義（models.yaml）と 新旧対照表（ポート）の案</h2>
-<p><code>models.yaml</code> に機種のポートの並びを書くと、「新旧対照表（機器）」の「新機種」にその ID を書いた機器について、新旧対照表（ポート）の新 IF 名の案を、機種のポートから作ります。無くてもパックは動きます（案が入らないだけです）。</p>
+<p><code>models.yaml</code> に機種のポートの並びを書くと、「新旧対照表（機器）」の「新機種」にその ID を書いた機器について、新旧対照表（ポート）の新 IF 名の案を、機種のポートから作ります。なくてもパックは動きます（案が入らないだけです）。</p>
 <pre><code>models:
   - id: sample-2wan-8sw            # 機種の ID。製品の名前ではなく、ポートの並びを言う名前にする
     title: {ja: &#34;WAN×2 ＋ スイッチ×8&#34;, en: &#34;2 WAN ports and an 8-port switch&#34;}
@@ -292,25 +294,35 @@ interface {{ i.name }}
       vlan:     &#34;Vlan{vlan}&#34;
       lag:      &#34;Port-channel{n}&#34;
     other_names: []                # ほかに、この機種にあってよい IF の名前の形（チェック V-111）
-    unsupported:                   # この機種に無い機能（チェック G-607）。資料で確かめたものだけ
+    unsupported:                   # この機種にない機能（チェック G-607）。資料で確かめたものだけ
       - {name: 内蔵スイッチ, table: switchports, when: &#34;row.mode != &#39;routed&#39;&#34;}</code></pre>
 <ul>
 <li><code>ports</code>: <code>name</code> は 1 つのポート、<code>range</code> は終わりの <code>[a-b]</code> を番号に広げた並び。<code>role</code> は <code>wan</code>・<code>lan</code>・<code>switch</code>（内蔵スイッチのポート）</li>
 <li>ポートの指定 <code>sub</code>: サブ IF の親としての名前（NEC IX の <code>GigaEthernet0.0</code> のサブ IF は <code>GigaEthernet0.1</code> なので <code>sub: GigaEthernet0</code>）。<code>vlan_if</code>: 内蔵スイッチのポートで、そのポートがいちばん若いアクセスポートである VLAN の IF の名前（<code>range</code> では <code>{p}</code> がポートの番号。NEC IX の <code>&#34;GigaEthernet2:{p}.0&#34;</code>）</li>
 <li><code>logical</code> の印: <code>{n}</code>（旧 IF 名の番号）、<code>{parent}</code>（親のポートの新しい名前）、<code>{vlan}</code>（VLAN の番号）、<code>{i}</code>（1 から、まだ使っていない番号）、<code>{j}</code>（0 から、まだ使っていない番号）。印の値が決まらないときは、案を出しません</li>
-<li>テンプレートからは <code>model.id</code>・<code>model.family</code>・<code>model.ports</code>・<code>model.limits.名前</code> で読めます。機種が空か定義に無い機器では、どれも空です。機種が分かるときだけ確かめる書き方にします（<code>{% if model.ports %}</code>）</li>
+<li>テンプレートからは <code>model.id</code>・<code>model.family</code>・<code>model.ports</code>・<code>model.limits.名前</code> で読めます。機種が空か定義にない機器では、どれも空です。機種が分かるときだけ確かめる書き方にします（<code>{% if model.ports %}</code>）</li>
 <li>機器の「機種」がこの ID の機器では、インタフェースの表の IF 名を確かめます（チェック V-111）。当たってよいのは、<code>ports</code> のポートと <code>vlan_if</code>、<code>logical</code> と <code>other_names</code> の名前の形、<code>pack.yaml</code> の <code>interfaces.types</code> で種類が physical でない IF（ループバック・トンネル・VLAN の IF など）、それらのサブ IF です。ほかに、その機種だけの名前（内蔵スイッチの基本 IF など）があれば <code>other_names</code> に書きます（印は <code>{n}</code> = 数字の並び、<code>{parent}</code> = ポートの <code>sub</code> か名前）</li>
-<li><code>unsupported</code>: その機種に無い機能。<code>name</code>（指摘に出す名前）・<code>table</code>（設計データの表）・<code>when</code>（行ごとの式。<code>row.列名</code> で値を読む。無ければすべての行）。生成のとき、当たる行があればエラー（G-607）にします。書いていない機種では G-607 は「未実施」です。資料で「無い」と確かめた機能だけを書きます（使える設定を止めないため）</li>
-<li>機種が空か、定義に無い機器は、情報（V-114）を出すだけです。定義の ID に似た打ち間違い（英字と数字だけで 2 字以内の違い）は警告（V-116）にします</li>
+<li><code>unsupported</code>: その機種にない機能。<code>name</code>（指摘に出す名前）・<code>table</code>（設計データの表）・<code>when</code>（行ごとの式。<code>row.列名</code> で値を読む。なければすべての行）。生成のとき、当たる行があればエラー（G-607）にします。書いていない機種では G-607 は「未実施」です。資料で「ない」と確かめた機能だけを書きます（使える設定を止めないため）</li>
+<li><code>names</code>・<code>traits</code>（<code>models:</code> と同じ段に書く。機種ごとではなく、パックに 1 つ。<code>models</code> が空でも書けます）: プログラムは IF の名前の形もメーカーの機器の動きも知らないので、チェックと画面が要ることをパックがここで言います</li>
+</ul>
+<pre><code>  names:
+    vlan_of: &#39;^Sample\d+:(?P&lt;vlan&gt;\d+)\.0$&#39;    # 名前が VLAN の番号を言う IF の形（「足すポート」の VLAN を名前から決める）
+    parent_if: &#34;{parent}.0&#34;                     # サブ IF の親の IF の、機器での名前（書かなければ {parent} のまま）
+    local_access_vlan: &#39;^Sample\d+:port\d+$&#39;   # 「アクセス VLAN」の番号が、機器の中だけの番号であるポートの形
+  traits:
+    acl_condition_ignores_action: true          # QoS・ポリシールーティングの条件の ACL で、permit・deny を区別しない</code></pre>
+<p>- <code>names.local_access_vlan</code>: 「アクセス VLAN」の番号が、フレームに付く VLAN ID ではなく機器の中だけの番号であるポートの名前の形（正規表現）。対向のチェック X-384 は、どちらかの端がこの形に当たる組ではアクセス VLAN の番号を比べず、番号が違えば情報の X-389 を出します（モードは比べます） - <code>traits.acl_condition_ignores_action: true</code>: QoS の条件・ポリシールーティングの条件に使う ACL の行の permit・deny を、機器が区別しない（deny の行の通信も条件に合う）ことを言います。チェック V-292 が、このメーカーの機器で、条件に使う ACL に deny の行があれば警告します。書かなければ「区別する」です。公開の資料で確かめたときだけ書き、根拠を README に書きます - 正規表現として読めない式、<code>names</code>・<code>traits</code> の知らないキーは、パックの読み込みで誤りになります</p>
+<ul>
+<li>機種が空か、定義にない機器は、情報（V-114）を出すだけです。定義の ID に似た打ち間違い（英字と数字だけで 2 字以内の違い）は警告（V-116）にします</li>
 <li>ID の重なり、空の <code>ports</code>、<code>range</code> の形、知らない <code>role</code>・<code>logical</code> の名前、<code>other_names</code> の知らない印、<code>unsupported</code> の空の <code>name</code>・<code>table</code> は、パックの検査で誤りになります。<code>unsupported</code> の知らない表と読めない <code>when</code> は、パックの試験（<code>ConfigChief pack test &lt;フォルダ&gt;</code>）で誤りになります</li>
 <li>同梱のパックの機種は、それぞれの README の「機種の定義」の節にあります。案件フォルダのパックに <code>models.yaml</code> を置けば、機種を足せます</li>
 </ul>
 <p>案の作り方:</p>
 <ol>
-<li>物理ポート: 旧機器の使っているポート（「有効」が無効でないもの）を名前の順に並べ、新しい機種の <code>ports</code> の順に割り当てます。旧機器のポートは「内蔵スイッチのポート」と「L3 のポート」に分け、スイッチのポートは <code>role: switch</code> のポートへ、L3 のポートはそれ以外へ割り当てます。新しい機種に同じ名前のポートがあれば、その名前のままにします。無効のポートは <code>-</code>（持っていかない）です。新しい機種に <code>role: switch</code> のポートしか無いとき（スイッチ本体）は、分けずに全部を名前の順に割り当てます</li>
+<li>物理ポート: 旧機器の使っているポート（「有効」が無効でないもの）を名前の順に並べ、新しい機種の <code>ports</code> の順に割り当てます。旧機器のポートは「内蔵スイッチのポート」と「L3 のポート」に分け、スイッチのポートは <code>role: switch</code> のポートへ、L3 のポートはそれ以外へ割り当てます。新しい機種に同じ名前のポートがあれば、その名前のままにします。無効のポートは <code>-</code>（持っていかない）です。新しい機種に <code>role: switch</code> のポートしかないとき（スイッチ本体）は、分けずに全部を名前の順に割り当てます</li>
 <li>PPPoE の論理 IF・サブ IF・ループバック・トンネル・LAG の IF は <code>logical</code> の形で作ります</li>
 <li>VLAN の IF は、その VLAN がどのトランクにも通っておらず、アクセスポートがあり、その新しいポートのうちいちばん若いものに <code>vlan_if</code> があれば、その名前。そうでなければ <code>logical.vlan</code> の形です</li>
-<li>ポートが足りない、当たる形が無いときは、空のままにします</li>
+<li>ポートが足りない、当たる形がないときは、空のままにします</li>
 </ol>
 <h2>7. 試験</h2>
 <pre><code># tests/import/basic/expect.yaml
@@ -334,9 +346,9 @@ findings: []             # 出るはずの指摘の ID（例 [G-601]）。書か
 <h2>8. パックの検査</h2>
 <p><code>pack test</code> と起動のときに、次を確かめます。誤りがあるパックは読み込みません。</p>
 <ul>
-<li>YAML として読める。正規表現が読める（<code>^</code> <code>$</code> の無い規則は警告。<code>ignore.yaml</code> は誤り）</li>
+<li>YAML として読める。正規表現が読める（<code>^</code> <code>$</code> のない規則は警告。<code>ignore.yaml</code> は誤り）</li>
 <li>式とテンプレート（規則の <code>when</code>・値、derive と adapt の <code>let</code>・<code>when</code>・<code>each</code>・<code>only_if</code>・値・<code>note</code>、既定値の <code>when</code>）が読める</li>
-<li>使われない項目が無い（derive に <code>clear</code>・<code>note</code>・<code>replace</code>・<code>drop</code>、<code>remove</code> の手順に <code>each</code>、<code>row</code> の無い adapt の手順に <code>set</code>・<code>append</code>）</li>
+<li>使われない項目がない（derive に <code>clear</code>・<code>note</code>・<code>replace</code>・<code>drop</code>、<code>remove</code> の手順に <code>each</code>、<code>row</code> のない adapt の手順に <code>set</code>・<code>append</code>）</li>
 <li><code>same_as</code> が指す規則があり、値を入れる規則である</li>
 <li>規則・derive・既定値が指す表と列が、定義にある。キーの列がその表のキーである。複数の値の列に <code>append</code>、1 つの値の列に <code>set</code> を使っている</li>
 <li>決まった値（<code>set: {speed: auto}</code>）と既定値が、列の型に合う</li>
@@ -351,9 +363,9 @@ findings: []             # 出るはずの指摘の ID（例 [G-601]）。書か
 <li>対応の一覧（読める行と、入る表）。取り込みだけで書き出せないものは、そう書く</li>
 <li>参照した資料の名前と版、確かめた機種と版</li>
 <li><b>値を入れない規則</b>と、その理由</li>
-<li><b>読んで、表には入れない語</b>（行は「取り込み済み」になるが、行の一部を入れる列が無いもの）</li>
+<li><b>読んで、表には入れない語</b>（行は「取り込み済み」になるが、行の一部を入れる列がないもの）</li>
 <li><b>読まない行</b>（見本で「読めなかった」になる行と、その理由）</li>
-<li><b>確かめていないこと</b>（資料に決まりが無かった点。実機の出力が手に入ったら、ここから確かめる）</li>
+<li><b>確かめていないこと</b>（資料に決まりがなかった点。実機の出力が手に入ったら、ここから確かめる）</li>
 </ul>
 <footer>ConfigChief (MIT License) by KJO. このページは docs/ の Markdown から作っています。</footer>
 </main>

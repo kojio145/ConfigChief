@@ -65,7 +65,7 @@ func (x *values) dhcp6Delegation() {
 		}
 		x.tally.Look("V-227", dev, 1)
 		if r.Get("dhcp_server") == "" {
-			x.add("V-227", t, r, set[0], fmt.Sprintf("「%s」は、「DHCPv6 サーバ（名前）」のある行にだけ書けます", t.Column(set[0]).Title.JA))
+			x.add("V-227", t, r, set[0], fmt.Sprintf("「%s」は、「DHCPv6 サーバ（名前）」のある行にだけ書けます", t.Column(set[0]).Title.JA), model.KV{Name: "DHCPv6 サーバ（名前）", Value: orNone("")})
 			continue
 		}
 		pool, length := r.Get("dhcp_pd_pool"), r.Get("dhcp_pd_length")
@@ -81,7 +81,8 @@ func (x *values) dhcp6Delegation() {
 			p, err := netip.ParsePrefix(pool)
 			n, err2 := strconv.Atoi(length)
 			if err == nil && err2 == nil && n < p.Bits() {
-				x.add("V-227", t, r, "dhcp_pd_length", fmt.Sprintf("「下流へ配る長さ」%d が、元のプレフィックス %s の長さより短くなっています", n, pool))
+				x.add("V-227", t, r, "dhcp_pd_length", fmt.Sprintf("「下流へ配る長さ」%d が、元のプレフィックス %s の長さより短くなっています", n, pool),
+					model.KV{Name: "元", Value: pool}, model.KV{Name: "長さ", Value: length})
 			}
 		}
 		if from := r.Get("dhcp_pd_from"); from != "" {
@@ -100,9 +101,11 @@ func (x *values) dhcp6Delegation() {
 			if valid != "" {
 				col = "dhcp_pd_preferred"
 			}
-			x.add("V-227", t, r, col, "「配るプレフィックスの有効時間」と「推奨時間」は、組で書きます")
+			x.add("V-227", t, r, col, "「配るプレフィックスの有効時間」と「推奨時間」は、組で書きます",
+				model.KV{Name: "有効時間", Value: orNone(valid)}, model.KV{Name: "推奨時間", Value: orNone(pref)})
 		case valid != "" && pool == "":
-			x.add("V-227", t, r, "dhcp_pd_valid", "有効時間・推奨時間は、下流へプレフィックスを配る行にだけ書けます")
+			x.add("V-227", t, r, "dhcp_pd_valid", "有効時間・推奨時間は、下流へプレフィックスを配る行にだけ書けます",
+				model.KV{Name: "下流へ配るプレフィックスの元", Value: orNone("")})
 		case valid != "" && valid != "infinite":
 			v, err := strconv.Atoi(valid)
 			p, err2 := strconv.Atoi(pref)
@@ -159,12 +162,12 @@ func (x *values) rip() {
 			mode, key := r.Get("auth_mode"), r.Get("auth_key")
 			switch {
 			case mode != "" && key == "":
-				x.add("V-228", t, r, "auth_key", "「認証」があるのに、「認証キー」がありません")
+				x.add("V-228", t, r, "auth_key", "「認証」があるのに、「認証の鍵」がありません")
 			case mode == "" && key != "":
-				x.add("V-228", t, r, "auth_mode", "「認証キー」があるのに、「認証」（text・md5）がありません")
+				x.add("V-228", t, r, "auth_mode", "「認証の鍵」があるのに、「認証」（text・md5）がありません")
 			}
 			if r.Get("auth_key_id") != "" && mode != "md5" {
-				x.add("V-228", t, r, "auth_key_id", "「認証キーの番号」は、認証が md5 の行にだけ書けます")
+				x.add("V-228", t, r, "auth_key_id", "「認証の鍵番号」は、認証が md5 の行にだけ書けます")
 			}
 			if r.Get("v2_broadcast") == "true" {
 				if vs := ripVersions(r, procs[dev+"\x00"+fam], "send_version"); len(vs) > 0 && !(len(vs) == 1 && vs[0] == "2") {
@@ -242,10 +245,10 @@ func (c *cross) ripPairs() {
 				c.add("X-364", t, ra, "auth_mode", fmt.Sprintf("RIP の認証が、相手の %s（%s）と違います", b.device, b.name),
 					model.KV{Name: a.device, Value: none(ma)}, model.KV{Name: b.device, Value: none(mb)})
 			case ma != "" && both(ra.Get("auth_key"), rb.Get("auth_key")):
-				c.secrets("X-364", t, ra, "auth_key", "RIP の認証キー", fmt.Sprintf("RIP の認証キーが、相手の %s（%s）と違います", b.device, b.name),
+				c.secrets("X-364", t, ra, "auth_key", "RIP の認証の鍵", fmt.Sprintf("RIP の認証の鍵が、相手の %s（%s）と違います", b.device, b.name),
 					where(a.device, a.name), ra.Get("auth_key"), where(b.device, b.name), rb.Get("auth_key"))
 			case ma == "md5" && ripKeyID(ra) != ripKeyID(rb):
-				c.add("X-364", t, ra, "auth_key_id", fmt.Sprintf("RIP の認証キーの番号が、相手の %s（%s）と違います", b.device, b.name),
+				c.add("X-364", t, ra, "auth_key_id", fmt.Sprintf("RIP の認証の鍵番号が、相手の %s（%s）と違います", b.device, b.name),
 					model.KV{Name: a.device, Value: ripKeyID(ra)}, model.KV{Name: b.device, Value: ripKeyID(rb)})
 			}
 		}

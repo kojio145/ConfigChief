@@ -1,0 +1,5 @@
+hostname sw-m04
+!
+interface GigabitEthernet1/0/1
+ channel-protocol lacp
+end

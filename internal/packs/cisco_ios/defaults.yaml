@@ -37,7 +37,7 @@ defaults:
   - {table: devices, column: secret_form, value: plain, when: "row.enable_secret"}
   - {table: users, column: secret_form, value: plain, when: "row.secret"}
   - {table: qos_classes, column: match, value: all}            # 7.16 (1)
-  - {table: qos_policies, column: police_exceed, value: drop, when: "row.police_bps"}  # 7.16 (3)
+  - {table: qos_policies, column: police_exceed, value: drop, when: "row.police_bps or row.police_percent"}  # 7.16 (3)
   # "L2TP tunnel authentication is enabled" (VPDN Command Reference).
   - {table: l2tp_groups, column: tunnel_auth, value: true}
   # IPv6 Command Reference, "ipv6 nd prefix": 30 days and 7 days, with both flags set.

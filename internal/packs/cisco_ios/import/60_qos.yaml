@@ -165,10 +165,12 @@ rules:
           - id: qos.policy.fair_queue
             match: '^fair-queue$'
             set: {fair_queue: true}
-          # WRED; the lines with thresholds per value stay unknown.
+          # WRED; the lines with thresholds per value stay unknown. The command
+          # reference writes "prec-based", the configuration guide of IOS XE
+          # 17 "precedence-based": both are read (README).
           - id: qos.policy.random_detect
-            match: '^random-detect(?: (?P<by>dscp-based|prec-based))?$'
-            set: {random_detect: "{{ 'dscp' if by == 'dscp-based' else ('precedence' if by == 'prec-based' else 'on') }}"}
+            match: '^random-detect(?: (?P<by>dscp-based|prec-based|precedence-based))?$'
+            set: {random_detect: "{{ 'dscp' if by == 'dscp-based' else ('precedence' if by else 'on') }}"}
           # A child policy: joined below.
           - id: qos.policy.child
             match: '^service-policy (?P<child>\S+)$'

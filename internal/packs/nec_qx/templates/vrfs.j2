@@ -1,4 +1,4 @@
-{# VPN instances (README, "コンフィグの書き出し"). #}
+{# VPN instances (README, "コンフィグの生成"). #}
 {% for v in t.vrfs %}
 ip vpn-instance {{ v.name }}
 {% if v.rd %}

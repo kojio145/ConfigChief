@@ -48,7 +48,7 @@ License: [MIT](LICENSE). Third-party notices: [THIRD-PARTY-NOTICES.md](THIRD-PAR
 
 同梱のパック: Cisco IOS / IOS-XE（ルータ、内蔵スイッチ付きの小型ルータ、Catalyst 系のスイッチ）、NEC UNIVERGE IX（ルータ）、NEC QX シリーズ（スイッチ）。
 
-対応している設定: 機器の基本（ユーザ・遠隔ログイン・NTP・syslog・SNMP〈版 3 を含む〉）・インタフェース・VLAN・スイッチポート・LAG・スパニングツリー・ブリッジ・ポートミラー・スタティック経路・VRF・OSPF・BGP・VRRP/HSRP・経路制御の方針（ルートマップ・ポリシールーティング）・ACL・プレフィックスリスト・NAT・回線監視・PPPoE・DHCP・IPsec（IKEv1・IKEv2）・GRE・EtherIP・L2TP・QoS・IPv6（アドレス・RA・経路・フィルタ・OSPFv3・BGP・IPoE のトンネル）。メーカーによって、機能が無くて書けないものや、パックが読まない書き方があります（[使い方](docs/manual.md) の 12 章と、各パックの README）。
+対応している設定: 機器の基本（ユーザ・遠隔ログイン・NTP・syslog・SNMP〈版 3 を含む〉）・インタフェース・VLAN・スイッチポート・LAG・スパニングツリー・ブリッジ・ポートミラー・スタティック経路・VRF・OSPF・BGP・VRRP/HSRP・経路制御の方針（ルートマップ・ポリシールーティング）・ACL・プレフィックスリスト・NAT・回線監視・PPPoE・DHCP・IPsec（IKEv1・IKEv2）・GRE・EtherIP・L2TP・QoS・IPv6（アドレス・RA・経路・フィルタ・OSPFv3・BGP・IPoE のトンネル）。メーカーによって、機能がなくて書けないものや、パックが読まない書き方があります（[使い方](docs/manual.md) の 12 章と、各パックの README）。
 
 ## 守っていること
 
@@ -68,7 +68,7 @@ License: [MIT](LICENSE). Third-party notices: [THIRD-PARTY-NOTICES.md](THIRD-PAR
 3. 「2. 新旧対照表」で、旧ホスト名 → 新ホスト名・新メーカー・新機種、旧 IF 名 → 新 IF 名を、画面か Excel で決めて、「パラメータブックに書く」を押します
 4. 「4. 生成とチェック」で、全機器のコンフィグとチェック結果表が出ます
 
-署名の無い exe なので、初めて起動するときに Microsoft Defender SmartScreen の警告が出ることがあります。「詳細情報」→「実行」で起動できます。取った exe が本物かどうかは、リリースのページにある SHA-256 と比べて確かめられます（PowerShell: `Get-FileHash ConfigChief.exe`）。
+署名のない exe なので、初めて起動するときに Microsoft Defender SmartScreen の警告が出ることがあります。「詳細情報」→「実行」で起動できます。取った exe が本物かどうかは、リリースのページにある SHA-256 と比べて確かめられます（PowerShell: `Get-FileHash ConfigChief.exe`）。
 
 くわしくは:
 

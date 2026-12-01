@@ -149,6 +149,9 @@ func (e *Env) ProgressMark() string {
 	return hex.EncodeToString(h.Sum(nil))
 }
 
+// doneText is the next thing to do of a case whose steps are through.
+const doneText = "ひととおり済みました"
+
 // partialText tells that the last generation was of some devices only (spec
 // 14.30.2).
 const partialText = "前回は一部の機器だけ生成しました。「生成とチェック」を押してください"
@@ -393,12 +396,12 @@ func (e *Env) Progress(open OpenCount) (*Progress, error) {
 	var work, after time.Time
 	if fresh {
 		work, after = e.logTimes()
-		logs.Text = "任意: 検証機に 1 台分を流したら、端末ログを置いて「調べる」を押してください"
+		logs.Text = "任意: 検証機に 1 台分を流したら、端末ログを置いて「ログを調べる」を押してください"
 		checked := e.newestReport("load_logs.xlsx")
 		switch {
 		case work.IsZero():
 		case checked.IsZero() || work.After(checked):
-			logs.State, logs.Text = StepTodo, "置いた端末ログを、まだ調べていません。「調べる」を押してください"
+			logs.State, logs.Text = StepTodo, "置いた端末ログを、まだ調べていません。「ログを調べる」を押してください"
 		default:
 			logs.State = StepDone
 		}
@@ -416,11 +419,11 @@ func (e *Env) Progress(open OpenCount) (*Progress, error) {
 	}
 	add(del)
 	if del.State == StepDone {
-		ver.Text = "任意: 投入の後に、設定全体を表示したログを置いて「比べる」を押してください"
+		ver.Text = "任意: 投入の後に、設定全体を表示したログを置いて「ログとパラメータブックを比べる」を押してください"
 		switch at := e.newestReport("verify.xlsx"); {
 		case !after.IsZero() && (at.IsZero() || after.After(at)):
 			// A log of after the work that was not compared yet.
-			ver.State, ver.Text = StepTodo, "投入後のログを、まだ比べていません。「比べる」を押してください"
+			ver.State, ver.Text = StepTodo, "投入後のログを、まだ比べていません。「ログとパラメータブックを比べる」を押してください"
 		case !at.IsZero() && at.After(delivered):
 			ver.State = StepDone
 		}
@@ -450,7 +453,7 @@ func (e *Env) Progress(open OpenCount) (*Progress, error) {
 		}
 	}
 	if del.State == StepDone {
-		p.Next = &Next{"ひととおり済みました", "", ""}
+		p.Next = &Next{doneText, "", ""}
 	}
 	return p, nil
 }

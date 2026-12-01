@@ -402,7 +402,7 @@ func TestProgressLogKinds(t *testing.T) {
 		t.Fatal(err)
 	}
 	p, _ = e.Progress(OpenCount{Known: true})
-	if s := stepOf(t, p, "verify"); s.State != StepTodo || !strings.Contains(s.Text, "「比べる」") {
+	if s := stepOf(t, p, "verify"); s.State != StepTodo || !strings.Contains(s.Text, "「ログとパラメータブックを比べる」") {
 		t.Fatalf("a log of after the work not compared yet: %+v", s)
 	}
 	later()

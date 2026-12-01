@@ -1,0 +1,17 @@
+hostname ix-q07
+!
+ip access-list sec-p1 permit ip src 192.0.2.0/25 dest 198.51.100.0/25
+ike proposal ike-prop-p1 encryption aes-256 hash sha group 2048-bit lifetime 28800
+ike policy ike-p1 peer 203.0.113.20 key sample-key-a ike-prop-p1
+ipsec autokey-proposal ipsec-prop-p1 esp-aes-256 esp-sha
+ipsec autokey-map map-a sec-p1 peer 203.0.113.20 ipsec-prop-p1
+!
+ip access-list sec-p2 permit ip src 192.0.2.0/25 dest 198.51.100.128/25
+ike proposal ike-prop-p2 encryption aes-256 hash sha group 2048-bit lifetime 28800
+ike policy ike-p2 peer 203.0.113.30 key sample-key-b ike-prop-p2
+ipsec autokey-proposal ipsec-prop-p2 esp-aes-256 esp-sha
+ipsec autokey-map map-b sec-p2 peer 203.0.113.30 ipsec-prop-p2
+!
+interface GigaEthernet0.0
+  ip address 203.0.113.1/30
+  ipsec policy transport map-a

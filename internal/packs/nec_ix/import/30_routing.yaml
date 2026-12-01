@@ -35,6 +35,11 @@ rules:
           table: ospf_ranges
           key: {process_id: "{{ pid }}", area: "{{ area }}", prefix: "{{ prefix | network }}"}
         set: {advertise: "{{ 'true' if adv == 'advertise' else 'false' }}"}
+      # An area with nothing set on it (CRM 10-25, "area AID"): the same as
+      # no row. A "network" line registers its area by itself (CRM 10-33), so
+      # the templates do not write the line.
+      - id: ospf.area
+        match: '^area (?P<area>\S+)$'
       # The AS number after "bgp" is read and not kept.
       - id: ospf.redistribute
         match: '^redistribute (?P<src>connected|static|rip|bgp(?: \d+)?)(?: metric (?P<metric>\d+))?(?: metric-type (?P<mtype>1|2))?(?: tag (?P<tag>\d+))?(?: route-map (?P<map>\S+))?$'

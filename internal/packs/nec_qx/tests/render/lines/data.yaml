@@ -1,0 +1,8 @@
+# The ranges of the virtual lines of another device (made-up values: one of
+# another vendor with 16 lines). The lines of this device are 0 to 63, and
+# the setting is written onto all of them in one block, without a word.
+tables:
+  devices:
+    - {hostname: sw-q21, vendor: nec_qx}
+  remote_access:
+    - {protocols: [ssh], auth: local, idle_timeout: 10, lines: [0-4, 5-15]}

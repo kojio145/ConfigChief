@@ -1,0 +1,8 @@
+# A terminal log with both displays (made-up values): the configuration in
+# use is read, although the saved one is shown after it (pack.yaml marks
+# "show startup-config" as the saved one).
+tables:
+  devices:
+    - {hostname: rt-b08}
+  ntp_servers:
+    - {server: 198.51.100.24}

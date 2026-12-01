@@ -32,7 +32,7 @@ func TestCrossVendorQX(t *testing.T) {
 				"「拡張システム ID」は書きません",
 				"VTP の設定（transparent）は書きません",
 				"「デフォルトゲートウェイ」192.0.2.126 を、デフォルト経路として書きます",
-				"GigabitEthernet1/0/2: 「アクセスポートをすぐ転送にする」（全体の既定）は QX に無いので、このポートに stp edged-port を書きます",
+				"GigabitEthernet1/0/2: 「アクセスポートをすぐ転送にする」（全体の既定）は QX にないので、このポートに stp edged-port を書きます",
 				"GigabitEthernet1/0/2: ストーム制御 5.00% を、5% として書きます",
 				"GigabitEthernet1/0/3: トランクの「許可 VLAN」が空なので、all として書きます",
 				"ユーザ admin: 「使える接続方式」が空なので、terminal・ssh・telnet で書きます",
@@ -93,10 +93,13 @@ func TestCrossVendorQX(t *testing.T) {
 			// to an entry of a list has one: a remark with the number of the
 			// entry.)
 			unused: []string{"版", "断と判断する回数"},
-			first:  13,
+			// The two steps that stop make the configuration one that is
+			// not whole: it is not read back, so the round trip tells
+			// nothing of the lines written from the rows as they were.
+			first: 11,
 			mend: [][5]string{
 				{"SNMP コミュニティ", "コミュニティ", "cipher $c$3$sampleSampleSampleSampleSample", "コミュニティ", "example-ro"},
-				{"冗長化（VRRP・HSRP）", "グループ番号", "10", "鍵", ""},
+				{"冗長化（VRRP・HSRP）", "グループ番号", "10", "認証の鍵", ""},
 				{"冗長化（VRRP・HSRP）", "グループ番号", "10", "認証", ""},
 				{"冗長化（VRRP・HSRP）", "グループ番号", "10", "版", ""},
 				{"回線監視", "番号・名前", "1", "断と判断する回数", ""},

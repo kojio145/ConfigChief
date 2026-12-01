@@ -30,7 +30,7 @@ tables:
   ospf_processes:
     - {process_id: "1", router_id: "198.51.100.6"}
   remote_access:
-    - {acl_ssh: "2000", acl_telnet: "2001", auth: "local", idle_timeout: "10", idle_timeout_sec: "30", line_password: "hash $h$6$dummyDummyDummyDummyDummyDummyDummy", protocols: ["ssh", "telnet"]}
+    - {acl_ssh: "2000", acl_telnet: "2001", auth: "local", idle_timeout: "10", idle_timeout_sec: "30", line_password: "hash $h$6$dummyDummyDummyDummyDummyDummyDummy", protocols: ["ssh", "telnet"], lines: ["0-63"]}
   snmp_communities:
     - {community: "cipher $c$3$sampleSampleSampleSampleSampleSampleSample", access: "ro", acl: "2000"}
   snmp_hosts:

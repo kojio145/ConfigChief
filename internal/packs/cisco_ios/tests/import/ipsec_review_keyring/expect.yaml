@@ -1,0 +1,23 @@
+# Made-up values. A peer of an IKEv2 keyring may hold an address and a host
+# name at once (Security Command Reference A to C, "crypto ikev2 keyring":
+# an initiator looks the key up by the host name or the address, in that
+# order). The name does not take the place of the address: Tunnel1 has the
+# key of its own peer (it had the key for every address before), and the
+# "hostname" line, which no column holds beside the address, stays unknown.
+# A peer by its name alone is found by the name (Tunnel2). The form "hex" is
+# kept for each way: both ways in hexadecimal make "hex" (Tunnel1); one way
+# in hexadecimal and the other in text has no form in a row, and makes none
+# (Tunnel3: its key was read as text before). Tunnel4 has no peer of its
+# own, and takes the key for every address.
+tables:
+  ipsec_tunnels:
+    - {name: Tunnel1, style: tunnel_if, ike_version: 2, peer_address: 203.0.113.40, psk: 64756d6d792d6b65792d61, psk_remote: 64756d6d792d6b65792d62, psk_form: hex}
+    - {name: Tunnel2, style: tunnel_if, ike_version: 2, peer_address: rt-x02.example.com, psk: dummy-psk-review-f, psk_remote: "", psk_form: ""}
+    - {name: Tunnel4, style: tunnel_if, ike_version: 2, peer_address: 203.0.113.44, psk: dummy-psk-review-h, psk_remote: "", psk_form: ""}
+unknown:
+  - "  hostname rt-x01.example.com"
+  - " peer site-c"
+  - "  address 203.0.113.42"
+  - "  pre-shared-key local hex 64756d6d792d6b65792d61"
+  - "  pre-shared-key remote dummy-psk-review-g"
+  - " tunnel protection ipsec profile PROF-REVIEW"

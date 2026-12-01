@@ -1,0 +1,9 @@
+rt-b06#show running-config
+hostname rt-b06
+banner login ^
+rt-b06# sample notice, the display was stopped here
+rt-b06#show running-config interface GigabitEthernet0/0
+interface GigabitEthernet0/0
+ description sample port
+end
+rt-b06#

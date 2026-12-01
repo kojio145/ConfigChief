@@ -1,0 +1,11 @@
+hostname rt-m30
+!
+tag sample 7
+tag sample 8
+use sample
+!
+net red 198.51.100.0/24
+net blue 198.51.100.0/25
+host red 198.51.100.5
+!
+end

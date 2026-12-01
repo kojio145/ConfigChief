@@ -74,7 +74,13 @@ func (s *Session) progress(e *ops.Env, mark string) (*ops.Progress, error) {
 	if s.opens.dir == e.Proj.Dir && s.opens.mark == mark {
 		count = s.opens.count
 	}
-	return e.Progress(count)
+	p, err := e.Progress(count)
+	if err == nil {
+		// For the list of the cases (spec 14.31.7): the step the case
+		// stands at, kept as one line.
+		e.NoteNow(p)
+	}
+	return p, err
 }
 
 // DeliveryPlanView is what the screen shows before the whole set is made.

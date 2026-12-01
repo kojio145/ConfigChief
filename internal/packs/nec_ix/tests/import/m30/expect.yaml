@@ -1,0 +1,27 @@
+# What the review of 2026-12-01 found (made-up values).
+# - "area <id>" alone registers an area and says nothing more: read, no row.
+# - "match ipv6 access-list <list> cos <n>" (CRM, chapter 14).
+# - "class default" is a class map of the user; in the dataset "default" is
+#   class-default of the device. The block stays unknown, so that the two do
+#   not share a row.
+# - "probe-timer wait" (CRM 17-23): the timeout of a probe, in seconds or in
+#   milliseconds. The dataset has milliseconds.
+tables:
+  tracks:
+    - {id: wg-z1, type: icmp, target: 198.51.100.1, via_if: GigaEthernet0.0, timeout: 3000}
+    - {id: wg-z2, type: icmp, target: 198.51.100.2, via_if: GigaEthernet0.0, timeout: 500}
+  ospf_areas:
+    - {process_id: 1, area: "0.0.0.1", type: stub}
+  ospf_interfaces:
+    - {process_id: 1, if_name: GigaEthernet0.0, area: "0"}
+    - {process_id: 1, if_name: GigaEthernet1.0, area: "0.0.0.1"}
+  qos_class_matches:
+    - {class: cm-z-v6, seq: 10, ipv6_acl: al-z-v6, cos: [3], queue: high}
+    - {class: cm-z-v6, seq: 20, ipv6_acl: al-z-v6, cos: [4]}
+    - {class: default, seq: 10}
+  qos_policies:
+    - {policy: pm-z, class: cm-z-v6, bandwidth_kbps: 300}
+    - {policy: pm-z, class: default, bandwidth_kbps: 200}
+unknown:
+  - "class default"
+  - "bandwidth 100"

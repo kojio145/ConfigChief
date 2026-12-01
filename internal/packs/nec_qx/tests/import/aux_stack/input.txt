@@ -1,0 +1,71 @@
+#
+ version 7.1.070, Release 1201
+#
+ sysname sw-q23
+#
+interface GigabitEthernet1/0/1
+ description sample port 1
+ port access vlan 10
+#
+interface GigabitEthernet1/0/2
+ description sample port 2
+ port access vlan 10
+#
+interface GigabitEthernet1/0/3
+ description sample port 3
+ port access vlan 10
+#
+interface GigabitEthernet1/0/4
+ description sample port 4
+ port access vlan 10
+#
+interface GigabitEthernet1/0/5
+ description sample port 5
+ port access vlan 10
+#
+interface GigabitEthernet1/0/6
+ description sample port 6
+ port access vlan 10
+#
+interface GigabitEthernet1/0/7
+ description sample port 7
+ port access vlan 10
+#
+interface GigabitEthernet1/0/8
+ description sample port 8
+ port access vlan 10
+#
+interface GigabitEthernet1/0/9
+ description sample port 9
+ port access vlan 10
+#
+interface GigabitEthernet1/0/10
+ description sample port 10
+ port access vlan 10
+#
+interface GigabitEthernet1/0/11
+ description sample port 11
+ port access vlan 10
+#
+interface GigabitEthernet1/0/12
+ description sample port 12
+ port access vlan 10
+#
+vlan 10
+#
+ ssh server enable
+#
+line aux 0
+ idle-timeout 5 30
+#
+line aux 1
+ idle-timeout 5 30
+#
+line aux 2
+ idle-timeout 9 0
+#
+line vty 0 63
+ authentication-mode scheme
+ idle-timeout 10 30
+#
+return

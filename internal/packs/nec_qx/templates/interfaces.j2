@@ -1,4 +1,4 @@
-{# Interfaces (README, "コンフィグの書き出し"). The aggregate interfaces
+{# Interfaces (README, "コンフィグの生成"). The aggregate interfaces
    come first: a port can only join a group that exists. #}
 {% for pass in [1, 2] %}
 {% for i in t.interfaces | natural(attribute='name') %}
@@ -135,7 +135,7 @@ interface {{ i.name }}
 {% if v.enabled == true %}
  ipv6 address auto link-local
 {% elif v.enabled == false %}
-{{ fail(what ~ ': 「IPv6 を使う」の「無効」は書けません（無効は、行が無いのと同じです。セルを空にしてください）') }}
+{{ fail(what ~ ': 「IPv6 を使う」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）') }}
 {% endif %}
 {% if v.autoconfig == true %}
  ipv6 address auto
@@ -165,7 +165,7 @@ interface {{ i.name }}
  ipv6 nd autoconfig other-flag
 {% endif %}
 {% if v.ra_managed == false or v.ra_other == false %}
-{{ fail(what ~ ': RA の M フラグ・O フラグの「無効」は書けません（無効は、行が無いのと同じです。セルを空にしてください）') }}
+{{ fail(what ~ ': RA の M フラグ・O フラグの「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）') }}
 {% endif %}
 {% for x in t.ipv6_ra_prefixes %}
 {% if x.if_name == i.name %}

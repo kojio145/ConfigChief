@@ -102,6 +102,11 @@ func (x *values) routePolicies() {
 		}
 	}
 
+	x.conditionLists(func(dev, name string) bool {
+		u := uses[dev+"\x00"+name]
+		return u != nil && u.packets
+	})
+
 	type policy struct {
 		first   *model.Row
 		permits int
@@ -375,6 +380,76 @@ func (c *cross) redistLoops() {
 			c.add("X-361", ot, b.toOSPF, "filter", fmt.Sprintf("%s は BGP と OSPF の間で互いに再配布していて、BGP → OSPF に経路制御の条件がありません。同じことをする機器（%s）がほかにもあるので、経路が回るおそれがあります", dev, strings.Join(others, "、")), ev)
 		case b.toBGP.Get("filter") == "":
 			c.add("X-361", bt, b.toBGP, "filter", fmt.Sprintf("%s は BGP と OSPF の間で互いに再配布していて、OSPF → BGP に経路制御の条件がありません。同じことをする機器（%s）がほかにもあるので、経路が回るおそれがあります", dev, strings.Join(others, "、")), ev)
+		}
+	}
+}
+
+// conditionLists looks at the lists that are used as a condition, of a
+// class of QoS or of a policy for policy routing (V-292). By the tables a
+// deny line takes its traffic out of the condition; on a device whose pack
+// says that such a list matches by its deny lines too, the list means
+// something else. forPackets tells whether a policy routes packets.
+func (x *values) conditionLists(forPackets func(dev, policy string) bool) {
+	at := x.in.Schema.Table("acls")
+	if at == nil {
+		return
+	}
+	ignores := map[string]bool{}
+	for _, r := range x.rows("devices") {
+		if pm := x.packOf(r.Get("hostname")); pm != nil && pm.ACLConditionIgnoresAction {
+			ignores[r.Get("hostname")] = true
+		}
+	}
+	if len(ignores) == 0 {
+		return
+	}
+	used := map[string][]string{} // device + NUL + list: where it is used
+	note := func(dev, list, where string) {
+		if list == "" || !ignores[dev] {
+			return
+		}
+		k := dev + "\x00" + list
+		for _, w := range used[k] {
+			if w == where {
+				return
+			}
+		}
+		used[k] = append(used[k], where)
+	}
+	if qt := x.in.Schema.Table("qos_class_matches"); qt != nil && qt.Column("acl") != nil {
+		for _, r := range x.rows("qos_class_matches") {
+			note(device(qt, r), r.Get("acl"), "QoS のクラス "+r.Get("class"))
+		}
+	}
+	if pt := x.in.Schema.Table("route_policies"); pt != nil && pt.Column("match_acl") != nil {
+		for _, r := range x.rows("route_policies") {
+			if dev := device(pt, r); forPackets(dev, r.Get("name")) {
+				for _, l := range list(r, "match_acl") {
+					note(dev, l, "ポリシールーティングの方針 "+r.Get("name"))
+				}
+			}
+		}
+	}
+	for _, r := range x.rows("acls") {
+		dev, name := device(at, r), r.Get("name")
+		if !ignores[dev] {
+			continue
+		}
+		x.tally.Look("V-292", dev, 1)
+		where := used[dev+"\x00"+name]
+		if len(where) == 0 {
+			continue
+		}
+		denies := 0
+		for _, e := range x.of("acl_entries", dev) {
+			if e.Get("acl") == name && e.Get("action") == "deny" {
+				denies++
+			}
+		}
+		if denies > 0 {
+			x.add("V-292", at, r, "name", fmt.Sprintf("ACL「%s」は条件（%s）に使われていて、deny の行が %d 行あります。この機器は、条件に使う ACL の permit・deny を区別しないので、deny の行の通信も条件に合います",
+				name, strings.Join(where, "、"), denies),
+				model.KV{Name: "使っている所", Value: strings.Join(where, "、")}, model.KV{Name: "deny の行の数", Value: fmt.Sprint(denies)})
 		}
 	}
 }

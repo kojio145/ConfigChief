@@ -204,13 +204,18 @@ derive:
   # matches (README, "IF に当てた ACL"); the dataset means that such a packet
   # is dropped (appendix A 3.25). A list that is only used as a packet
   # filter and does not end with a rule for everything gets that rule said
-  # in full: "permit" for all, behind the last rule.
+  # in full: "permit" for all, behind the last rule. A list that something
+  # else names as well is left alone: a traffic class and policy-based
+  # routing take every rule of the list, permit or deny (Command Reference,
+  # "if-match" of the traffic class view; Operation Manual, the chapter on
+  # policy-based routing), and a routing policy takes what the list permits,
+  # so the added rule would make them match everything.
   - id: acl.filter.default
     for: acls
     as: a
     let:
       used: "rows('x_pf', acl=a.name) | length"
-      other: "(rows('x_remote_acl', ssh=a.name) | length) + (rows('x_remote_acl', telnet=a.name) | length) + (rows('snmp_communities', acl=a.name) | length) + (rows('snmp_users', acl=a.name) | length) + (rows('x_snmp_group', acl=a.name) | length)"
+      other: "(rows('x_remote_acl', ssh=a.name) | length) + (rows('x_remote_acl', telnet=a.name) | length) + (rows('snmp_communities', acl=a.name) | length) + (rows('snmp_users', acl=a.name) | length) + (rows('x_snmp_group', acl=a.name) | length) + (rows('qos_class_matches', acl=a.name) | length) + (rows('route_policies', match_acl=a.name) | length)"
       top: "rows('acl_entries', acl=a.name) | map(attribute='seq') | map('int') | max"
       last: "lookup('acl_entries', acl=a.name, seq=(rows('acl_entries', acl=a.name) | map(attribute='seq') | map('int') | max))"
       whole: "last.action in ['permit', 'deny'] and last.protocol in ['', 'ip'] and last.src in ['', 'any'] and last.dst in ['', 'any'] and last.dscp | string == '' and last.precedence | string == '' and last.tos | string == '' and not last.flags and not last.time_range"

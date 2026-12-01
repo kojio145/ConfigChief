@@ -1,0 +1,5 @@
+hostname ix-d21
+!
+ssh-server ip enable
+terminal timeout 10
+!

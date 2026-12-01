@@ -1,0 +1,20 @@
+# Made-up values. An access list that IPsec names, and that a class of QoS
+# ("match access-group name") or a route map ("match ip address") names as
+# well, stays in the access lists: its lines are copied to the selectors,
+# and the list is not taken away from under the class and the route map
+# (it was: the class and the route map named a list that was gone).
+tables:
+  ipsec_selectors:
+    - {tunnel: CMAP-REVIEW/10, seq: 10, local_net: 198.51.100.0/24, remote_net: 192.0.2.0/25}
+    - {tunnel: CMAP-REVIEW/20, seq: 10, local_net: 198.51.100.0/24, remote_net: 192.0.2.128/25}
+  acls:
+    - {name: ACL-REVIEW-QOS, type: extended}
+    - {name: ACL-REVIEW-PBR, type: extended}
+  acl_entries:
+    - {acl: ACL-REVIEW-QOS, seq: 10, action: permit, protocol: ip, src: 198.51.100.0/24, dst: 192.0.2.0/25}
+    - {acl: ACL-REVIEW-PBR, seq: 10, action: permit, protocol: ip, src: 198.51.100.0/24, dst: 192.0.2.128/25}
+  qos_class_matches:
+    - {class: CM-REVIEW, acl: ACL-REVIEW-QOS}
+  route_policies:
+    - {name: RM-REVIEW, seq: 10, match_acl: ACL-REVIEW-PBR}
+unknown: []

@@ -74,5 +74,8 @@ ntp server 192.0.2.10
 line vty 0 4
  login local
  transport input ssh
+line vty 5 63
+ login local
+ transport input ssh
 !
 end

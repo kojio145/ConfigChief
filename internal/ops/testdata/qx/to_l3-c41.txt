@@ -73,5 +73,10 @@ line vty 0 4
  exec-timeout 10 0
  login local
  transport input ssh
+line vty 5 63
+ access-class ACL-2000 in
+ exec-timeout 10 0
+ login local
+ transport input ssh
 !
 end

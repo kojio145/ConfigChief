@@ -23,7 +23,7 @@ tables:
   ospf_processes:
     - {process_id: "1"}
   remote_access:
-    - {auth: "local", line_password: "cipher $c$3$sampleSampleSampleSampleSampleSample", protocols: ["telnet"]}
+    - {auth: "local", line_password: "cipher $c$3$sampleSampleSampleSampleSampleSample", protocols: ["telnet"], lines: ["0-15"]}
   snmp_communities:
     - {community: "example-ro5", access: "ro", acl: "2000"}
   switchports:

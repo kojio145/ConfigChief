@@ -34,11 +34,29 @@ adapt:
     as: m
     let:
       prs: "rows('qos_policies', class=m.class)"
-      busy: "(prs | selectattr('priority') | list | length) + (prs | selectattr('bandwidth_kbps') | list | length) + (prs | selectattr('bandwidth_percent') | list | length) + (prs | selectattr('bandwidth_remaining') | list | length) + (prs | selectattr('shape_bps') | list | length) + (prs | selectattr('police_bps') | list | length) + (prs | selectattr('set_dscp') | list | length) + (prs | selectattr('set_precedence') | list | length) + (prs | selectattr('fair_queue') | list | length)"
-    when: "m.queue and busy == 0"
+      # Every action a row of a policy can have. A queue limit counts unless
+      # it is the four numbers of the queues, which the split hands out.
+      busy: "(prs | selectattr('priority') | list | length) + (prs | selectattr('priority_level') | list | length) + (prs | selectattr('bandwidth_kbps') | list | length) + (prs | selectattr('bandwidth_percent') | list | length) + (prs | selectattr('bandwidth_remaining') | list | length) + (prs | selectattr('priority_burst') | list | length) + (prs | selectattr('shape_bps') | list | length) + (prs | selectattr('shape_bc') | list | length) + (prs | selectattr('shape_be') | list | length) + (prs | selectattr('shape_mode') | list | length) + (prs | selectattr('shape_percent') | list | length) + (prs | selectattr('police_bps') | list | length) + (prs | selectattr('police_bc') | list | length) + (prs | selectattr('police_be') | list | length) + (prs | selectattr('police_exceed') | list | length) + (prs | selectattr('police_exceed_value') | list | length) + (prs | selectattr('police_percent') | list | length) + (prs | selectattr('police_pir_bps') | list | length) + (prs | selectattr('police_violate') | list | length) + (prs | selectattr('police_violate_value') | list | length) + (prs | selectattr('set_dscp') | list | length) + (prs | selectattr('set_precedence') | list | length) + (prs | selectattr('set_cos') | list | length) + (prs | selectattr('set_qos_group') | list | length) + (prs | selectattr('set_ipv6_dscp') | list | length) + (prs | selectattr('set_ipv6_precedence') | list | length) + (prs | selectattr('fair_queue') | list | length) + (prs | selectattr('random_detect') | list | length) + (prs | selectattr('queue_limit_unit') | list | length) + (prs | map(attribute='queue_limit') | map('length') | reject('in', [0, 4]) | list | length)"
+      # The split knows the four queues of a priority list only. A class
+      # with another queue (sub_a to sub_d) is left alone, as a busy one.
+      other: "rows('qos_class_matches', class=m.class) | selectattr('queue') | rejectattr('queue', 'in', ['high', 'medium', 'normal', 'low']) | list | length"
+    when: "m.queue and busy == 0 and other == 0"
     row: {table: qos_class_matches, key: {class: "{{ m.class }}-{{ m.queue }}", seq: "{{ (rows('qos_class_matches', class=m.class ~ '-' ~ m.queue) | length + 1) * 10 }}"}}
-    set: {acl: "{{ m.acl }}"}
-    append: {dscp: "{{ m.dscp | join(' ') }}", precedence: "{{ m.precedence | join(' ') }}"}
+    # Every column of the condition goes with it: what this device cannot
+    # write is then told by the template, and not turned into "match any".
+    set:
+      acl: "{{ m.acl }}"
+      input_if: "{{ m.input_if }}"
+      qos_group: "{{ m.qos_group }}"
+      protocol: "{{ m.protocol }}"
+      negate: "{{ m.negate }}"
+      class_ref: "{{ m.class_ref }}"
+      ipv6_acl: "{{ m.ipv6_acl }}"
+      local_generated: "{{ m.local_generated }}"
+      rtp_port_start: "{{ m.rtp_port_start }}"
+      rtp_port_range: "{{ m.rtp_port_range }}"
+      ngn_if: "{{ m.ngn_if }}"
+    append: {dscp: "{{ m.dscp | join(' ') }}", precedence: "{{ m.precedence | join(' ') }}", cos: "{{ m.cos | join(' ') }}"}
     note: "{{ '' }}"
   - id: qos.queue.split.class
     for: qos_class_matches
@@ -98,7 +116,7 @@ adapt:
       old: "rows('qos_class_matches', class=p.class) | selectattr('queue') | list | length"
     when: "split > 0 and old > 0"
     remove: true
-    note: "QoS のポリシー {{ p.policy }} のクラス {{ p.class }}: 条件ごとのキュー（high〜low）は MQC に無いので、キューごとのクラス（{{ p.class }}-high など）に分けて書きます。high は priority level 1、medium は priority level 2、normal は残りの帯域の 75%、low は 25% です（動きは近いものの同じではありません。割合は、分けたクラスの行を自分で書けば変えられます）"
+    note: "QoS のポリシー {{ p.policy }} のクラス {{ p.class }}: 条件ごとのキュー（high〜low）は MQC にないので、キューごとのクラス（{{ p.class }}-high など）に分けて書きます。high は priority level 1、medium は priority level 2、normal は残りの帯域の 75%、low は 25% です（動きは近いものの同じではありません。割合は、分けたクラスの行を自分で書けば変えられます）"
   - id: qos.queue.split.old
     for: qos_class_matches
     as: m
@@ -122,7 +140,7 @@ adapt:
     for: qos_policies
     as: p
     let:
-      more: "p.priority or p.priority_level or p.bandwidth_kbps or p.bandwidth_percent or p.bandwidth_remaining or p.priority_burst or p.shape_bps or p.shape_bc or p.shape_be or p.police_bps or p.police_bc or p.police_be or p.police_exceed or p.police_exceed_value or p.set_dscp or p.set_precedence or p.queue_limit or p.fair_queue"
+      more: "p.priority or p.priority_level or p.bandwidth_kbps or p.bandwidth_percent or p.bandwidth_remaining or p.priority_burst or p.shape_bps or p.shape_bc or p.shape_be or p.police_bps or p.police_bc or p.police_be or p.police_exceed or p.police_exceed_value or p.set_dscp or p.set_precedence or p.queue_limit or p.fair_queue or p.set_cos or p.set_qos_group or p.set_ipv6_dscp or p.set_ipv6_precedence or p.shape_mode or p.shape_percent or p.police_percent or p.police_pir_bps or p.police_violate or p.police_violate_value or p.random_detect or p.queue_limit_unit"
     when: "p.class in ['default'] and not more"
     remove: true
     note: "{{ '' }}"
@@ -275,7 +293,7 @@ adapt:
     when: "not d.ipv6_routing and need > 0"
     row: {table: devices, key: {}}
     set: {ipv6_routing: true}
-    note: "IPv6 の経路・OSPFv3・BGP・RA の送信があるので、「IPv6 の転送」を有効にして書きます（ipv6 unicast-routing。Cisco は、この行が無いと IPv6 を転送しません）"
+    note: "IPv6 の経路・OSPFv3・BGP・RA の送信があるので、「IPv6 の転送」を有効にして書きます（ipv6 unicast-routing。Cisco は、この行がないと IPv6 を転送しません）"
   # The line that advertises a DNS server takes its lifetime in seconds.
   - id: ipv6.ra_dns.lifetime
     for: ipv6_interfaces
@@ -294,7 +312,7 @@ adapt:
     when: "d.log_timestamp == 'time'"
     row: {table: devices, key: {}}
     set: {log_timestamp: datetime}
-    note: "ログの時刻の付け方 time（時刻だけ）は Cisco に無いので、datetime（日付と時刻）として書きます"
+    note: "ログの時刻の付け方 time（時刻だけ）は Cisco にないので、datetime（日付と時刻）として書きます"
   - id: sys.adapt.log_buffer.cyclic
     for: devices
     as: d
@@ -328,7 +346,7 @@ adapt:
     when: "i.tcp_mss == 'auto' and base != ''"
     row: {table: interfaces, key: {name: "{{ i.name }}"}}
     set: {tcp_mss: "{{ base | int - 40 }}"}
-    note: "{{ i.name }}: TCP MSS 調整の auto は Cisco に無いので、{{ 'IP MTU' if i.ip_mtu != '' else 'MTU' }} {{ base }} − 40 = {{ base | int - 40 }} として書きます"
+    note: "{{ i.name }}: TCP MSS 調整の auto は Cisco にないので、{{ 'IP MTU' if i.ip_mtu != '' else 'MTU' }} {{ base }} − 40 = {{ base | int - 40 }} として書きます"
   - id: if.adapt.mss.auto.none
     for: interfaces
     as: i
@@ -350,6 +368,29 @@ adapt:
     when: "i.port_description and i.description"
     clear: [port_description]
     note: "{{ i.name }}: 「ポートの説明」（{{ i.port_description }}）は書きません（Cisco は、ポートと IF を分けません。IF の「説明」だけを書きます）"
+
+  # The virtual lines: every device has the five lines 0 to 4 (Terminal
+  # Services Command Reference, "line"). An empty range is these.
+  - id: sys.adapt.lines.empty
+    for: remote_access
+    as: r
+    when: "not r.lines"
+    row: {table: remote_access, key: {}}
+    replace: {lines: "0-4"}
+    note: "{{ '' }}"
+  # The device shows the first five lines as a block of their own ("line vty
+  # 0 4", then "line vty 5 15"): a range that starts at 0 and goes beyond 4
+  # (written by hand, or read from a device that has one block for all its
+  # lines) is cut there, so that the text reads back as the same ranges.
+  - id: sys.adapt.lines.first_five
+    for: remote_access
+    as: r
+    let:
+      f: "(r.lines | first | string | split('-')) if r.lines else []"
+    when: "f | length == 2 and f[0] == '0' and f[1] is digits and f[1] | int > 4"
+    row: {table: remote_access, key: {}}
+    replace: {lines: "0-4,5{{ ('-' ~ f[1]) if f[1] != '5' else '' }}{% for x in r.lines[1:] %},{{ x }}{% endfor %}"}
+    note: "{{ '' }}"
 
   # ---- secrets in the encrypted form of a device (appendix A 3.26) ----
   # The keys of IPsec: "6 <value>" is the form of this device.
@@ -419,6 +460,32 @@ adapt:
     when: "p.shape_mode == 'average'"
     clear: [shape_mode]
     note: "{{ '' }}"
+  # "No" in a cell that only switches a line on is the line left out: the
+  # cell says nothing (the import leaves it empty).
+  - id: qos.adapt.priority.off
+    for: qos_policies
+    as: p
+    when: "(p.priority | string | lower) == 'false'"
+    clear: [priority]
+    note: "{{ '' }}"
+  - id: qos.adapt.fair_queue.off
+    for: qos_policies
+    as: p
+    when: "(p.fair_queue | string | lower) == 'false'"
+    clear: [fair_queue]
+    note: "{{ '' }}"
+  - id: qos.adapt.negate.off
+    for: qos_class_matches
+    as: m
+    when: "(m.negate | string | lower) == 'false'"
+    clear: [negate]
+    note: "{{ '' }}"
+  - id: qos.adapt.local_generated.off
+    for: qos_class_matches
+    as: m
+    when: "(m.local_generated | string | lower) == 'false'"
+    clear: [local_generated]
+    note: "{{ '' }}"
 
   # ---- EtherIP (appendix A 3.26) ----
   # "tunnel mode" of this device has no EtherIP.
@@ -444,7 +511,7 @@ adapt:
     as: r
     when: "r.style == 'tunnel_if' and (r.always_on | string | lower) == 'false'"
     clear: [always_on]
-    note: "IPsec {{ r.name }}: 「いつもつないでおく」の「無効」は Cisco のトンネル IF に書き方が無いので、書きません（Cisco のトンネル IF は、通信が無くてもつなぎに行きます）"
+    note: "IPsec {{ r.name }}: 「いつもつないでおく」の「無効」は Cisco のトンネル IF に書き方がないので、書きません（Cisco のトンネル IF は、通信がなくてもつなぎに行きます）"
   # ---- what a switch of another vendor says in another way (appendix A 3.4
   # and 3.22, the columns of 2026-11-21) ----
   # No line of this pack switches spanning tree on.
@@ -921,7 +988,7 @@ adapt:
     as: k
     when: "k.restore_interval != ''"
     clear: [restore_interval]
-    note: "回線監視 {{ k.id }}: 「断の間の監視間隔」（{{ k.restore_interval }} 秒）は Cisco に無いので、書きません（断の間も「間隔」{{ k.interval }} 秒のまま監視します）"
+    note: "回線監視 {{ k.id }}: 「断の間の監視間隔」（{{ k.restore_interval }} 秒）は Cisco にないので、書きません（断の間も「間隔」{{ k.interval }} 秒のまま監視します）"
   # An IPv6 probe takes its source as an interface here (whether
   # "icmp-echo <IPv6> source-ip <IPv6>" is written so is not confirmed): the
   # interface that has the address (appendix A 3.23, 2026-11-21).
@@ -1019,7 +1086,7 @@ adapt:
     as: r
     when: "(r.ike_bind | string | lower) in ['true', 'false']"
     clear: [ike_bind]
-    note: "{{ ('IPsec ' ~ r.name ~ ': 「この IKE の相手だけに使う」は Cisco に書き方が無いので、書きません（相手を絞るなら、相手の ID を書いてください）') if (r.ike_bind | string | lower) == 'true' else '' }}"
+    note: "{{ ('IPsec ' ~ r.name ~ ': 「この IKE の相手だけに使う」は Cisco に書き方がないので、書きません（相手を絞るなら、相手の ID を書いてください）') if (r.ike_bind | string | lower) == 'true' else '' }}"
   # GCM is encryption and proof in one: this device writes it without an
   # ESP hash, and another vendor may list one beside it.
   - id: ipsec.gcm.hash
@@ -1120,8 +1187,7 @@ adapt:
     for: switchports
     as: p
     let:
-      un: "p.hybrid_untagged | ranges"
-      ok: "p.native_vlan | string != '' and (p.hybrid_untagged | ranges) == [p.native_vlan | int]"
+      ok: "p.native_vlan | string != '' and (p.hybrid_untagged | ranges(p.if_name ~ ' の「タグなしで通す VLAN（hybrid）」')) == [p.native_vlan | int]"
     when: "p.mode == 'hybrid'"
     row: {table: switchports, key: {if_name: "{{ p.if_name }}"}}
     set: {mode: "{{ 'trunk' if ok else fail(p.if_name ~ ': モード hybrid（タグなしで通す VLAN が複数、または「ネイティブ VLAN」と違う）は、このメーカーでは書けません（タグなしで通す VLAN を 1 つにして、それを「ネイティブ VLAN」に書いてください）') }}"}
@@ -1149,7 +1215,7 @@ adapt:
       svi: "rows('interfaces') | selectattr('vlan_id') | map(attribute='vlan_id') | map('int') | list"
     each: {v: "((acc + voice + svi) | unique | sort | reject('eq', 1) | list) if not have and not g.stp_mode and not g.vtp_mode else []"}
     row: {table: vlans, key: {vlan_id: "{{ v }}"}}
-    note: "VLAN {{ v }} を使っているのに「VLAN」の表に行が無いので、定義（vlan {{ v }}）を足して書きます（名前を付けるなら、シート「VLAN」に行を足してください）"
+    note: "VLAN {{ v }} を使っているのに「VLAN」の表に行がないので、定義（vlan {{ v }}）を足して書きます（名前を付けるなら、シート「VLAN」に行を足してください）"
   # "The root of the tree of the device" (a vendor with one tree) is the
   # root of instance 0 here, the common tree of MST.
   - id: sw.adapt.stp.root
@@ -1184,7 +1250,7 @@ adapt:
     as: k
     when: "k.fail_count != '' and k.down_delay != ''"
     clear: [fail_count]
-    note: "回線監視 {{ k.id }}: 「断と判断する回数」（{{ k.fail_count }} 回）は Cisco に無いので、書きません（「断の反映の待ち」{{ k.down_delay }} 秒は、そのまま書きます）"
+    note: "回線監視 {{ k.id }}: 「断と判断する回数」（{{ k.fail_count }} 回）は Cisco にないので、書きません（「断の反映の待ち」{{ k.down_delay }} 秒は、そのまま書きます）"
   - id: track.fail_count.delay
     for: tracks
     as: k
@@ -1195,7 +1261,7 @@ adapt:
     row: {table: tracks, key: {id: "{{ k.id }}"}}
     set: {down_delay: "{{ every * n }}"}
     clear: [fail_count]
-    note: "回線監視 {{ k.id }}: 「断と判断する回数」（{{ k.fail_count }} 回）は Cisco に無いので、「断の反映の待ち」{{ every * n }} 秒（間隔 {{ every }} 秒 × {{ n }}）にして書きます（1 回の失敗では断にせず、その間ずっと届かないときに断にします）"
+    note: "回線監視 {{ k.id }}: 「断と判断する回数」（{{ k.fail_count }} 回）は Cisco にないので、「断の反映の待ち」{{ every * n }} 秒（間隔 {{ every }} 秒 × {{ n }}）にして書きます（1 回の失敗では断にせず、その間ずっと届かないときに断にします）"
   - id: track.restore_count.one
     for: tracks
     as: k
@@ -1207,7 +1273,7 @@ adapt:
     as: k
     when: "k.restore_count != '' and k.up_delay != ''"
     clear: [restore_count]
-    note: "回線監視 {{ k.id }}: 「復旧と判断する回数」（{{ k.restore_count }} 回）は Cisco に無いので、書きません（「復旧の反映の待ち」{{ k.up_delay }} 秒は、そのまま書きます）"
+    note: "回線監視 {{ k.id }}: 「復旧と判断する回数」（{{ k.restore_count }} 回）は Cisco にないので、書きません（「復旧の反映の待ち」{{ k.up_delay }} 秒は、そのまま書きます）"
   - id: track.restore_count.delay
     for: tracks
     as: k
@@ -1218,7 +1284,7 @@ adapt:
     row: {table: tracks, key: {id: "{{ k.id }}"}}
     set: {up_delay: "{{ every * n }}"}
     clear: [restore_count]
-    note: "回線監視 {{ k.id }}: 「復旧と判断する回数」（{{ k.restore_count }} 回）は Cisco に無いので、「復旧の反映の待ち」{{ every * n }} 秒（間隔 {{ every }} 秒 × {{ n }}）にして書きます（1 回届いただけでは戻さず、その間ずっと届くときに戻します）"
+    note: "回線監視 {{ k.id }}: 「復旧と判断する回数」（{{ k.restore_count }} 回）は Cisco にないので、「復旧の反映の待ち」{{ every * n }} 秒（間隔 {{ every }} 秒 × {{ n }}）にして書きます（1 回届いただけでは戻さず、その間ずっと届くときに戻します）"
 
   # ---- BGP (appendix A 3.19) ----
   # The three distances stand on one line ("distance bgp"): an empty one is
@@ -1247,7 +1313,7 @@ adapt:
     when: "v.tcp_mss == 'auto' and base != ''"
     row: {table: ipv6_interfaces, key: {if_name: "{{ v.if_name }}"}}
     set: {tcp_mss: "{{ base | int - 60 }}"}
-    note: "{{ v.if_name }}: IPv6 の TCP MSS 調整の auto は Cisco に無いので、{{ 'IPv6 MTU' if v.mtu != '' else 'MTU' }} {{ base }} − 60 = {{ base | int - 60 }} として書きます"
+    note: "{{ v.if_name }}: IPv6 の TCP MSS 調整の auto は Cisco にないので、{{ 'IPv6 MTU' if v.mtu != '' else 'MTU' }} {{ base }} − 60 = {{ base | int - 60 }} として書きます"
   - id: ipv6.mss.auto.none
     for: ipv6_interfaces
     as: v
@@ -1298,4 +1364,4 @@ adapt:
     when: "d.vrrp_version != '3' and rows('ipv6_fhrp')"
     row: {table: devices, key: {}}
     set: {vrrp_version: "3"}
-    note: "IPv6 の VRRP があるので、機器全体を VRRP の版 3 にして書きます（fhrp version vrrp v3。Cisco は、これが無いと IPv6 の VRRP を書けません）"
+    note: "IPv6 の VRRP があるので、機器全体を VRRP の版 3 にして書きます（fhrp version vrrp v3。Cisco は、これがないと IPv6 の VRRP を書けません）"

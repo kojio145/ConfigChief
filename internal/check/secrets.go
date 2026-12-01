@@ -53,16 +53,72 @@ func orNone(v string) string {
 	return v
 }
 
+// savedPair is a pair of secrets that cannot be compared: one of them is in
+// the form a device saved it.
+type savedPair struct {
+	t            *schema.Table
+	r            *model.Row
+	col, what    string
+	wa, a, wb, b string
+}
+
+// maxSavedPairs is how many pairs one finding of X-365 holds at most: the
+// evidence of a finding has to fit a cell of the report.
+const maxSavedPairs = 50
+
 // secrets compares the secrets of two ends (wa has a, wb has b) and tells
-// what it found: rule with differ when they are known to differ, X-365 when
-// a saved form keeps the tool from knowing. what names the secret.
+// what it found: rule with differ when they are known to differ; when a
+// saved form keeps the tool from knowing, the pair is kept for X-365
+// (tellSaved). what names the secret.
 func (c *cross) secrets(rule string, t *schema.Table, r *model.Row, col, what, differ, wa, a, wb, b string) {
-	c.tally.Look("X-365", device(t, r), 1)
+	dev := device(t, r)
+	c.tally.Look("X-365", dev, 1)
 	switch same, known := sameSecret(a, b); {
 	case same:
 	case !known:
-		c.add("X-365", t, r, col, fmt.Sprintf("%sが、機器が保存した形（種別と値）なので、%s と同じ値かどうかを比べられません", what, wb), sealed(wa, a, wb, b)...)
+		if _, ok := c.saved[dev]; !ok {
+			c.savedOrder = append(c.savedOrder, dev)
+		}
+		c.saved[dev] = append(c.saved[dev], savedPair{t, r, col, what, wa, a, wb, b})
 	default:
 		c.add(rule, t, r, col, differ, sealed(wa, a, wb, b)...)
+	}
+}
+
+// tellSaved tells the pairs of secrets that could not be compared (X-365):
+// one finding for a device, with every pair in its evidence (appendix C,
+// spec 14.31.3). A renewal that keeps the vendor has such a pair wherever
+// two devices share a key, since each device saves the key in its own way:
+// a finding for every pair is more than a person reads. The finding is on
+// the first cell; a pair that comes, goes or changes makes it another
+// finding. A device with one pair is told as that pair.
+func (c *cross) tellSaved() {
+	for _, dev := range c.savedOrder {
+		all := c.saved[dev]
+		if len(all) == 1 {
+			p := all[0]
+			c.add("X-365", p.t, p.r, p.col, fmt.Sprintf("%sが、機器が保存した形（種別と値）なので、%s と同じ値かどうかを比べられません", p.what, p.wb), sealed(p.wa, p.a, p.wb, p.b)...)
+			continue
+		}
+		for len(all) > 0 {
+			part := all
+			if len(part) > maxSavedPairs {
+				part = part[:maxSavedPairs]
+			}
+			all = all[len(part):]
+			var whats []string
+			var ev []model.KV
+			seen := map[string]bool{}
+			for _, p := range part {
+				if !seen[p.what] {
+					seen[p.what] = true
+					whats = append(whats, p.what)
+				}
+				ev = append(ev, model.KV{Name: fmt.Sprintf("%s（%s と %s）", p.what, p.wa, p.wb), Value: orNone(Seal(p.a)) + " と " + orNone(Seal(p.b))})
+			}
+			first := part[0]
+			c.add("X-365", first.t, first.r, first.col, fmt.Sprintf("%s の鍵・パスワード %d 組が、機器が保存した形（種別と値）なので、相手と同じ値かどうかを比べられません（%s）",
+				dev, len(part), strings.Join(whats, "・")), ev...)
+		}
 	}
 }

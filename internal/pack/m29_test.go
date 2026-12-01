@@ -203,14 +203,16 @@ role:
 	}
 }
 
-// same_as names a rule that puts the values, and holds nothing else.
+// same_as names a rule that puts the values; the rule itself may only write
+// what its own line says.
 func TestSameAsRules(t *testing.T) {
 	head := "rules:\n  - id: lines\n    match: '^lines 0$'\n    row: {table: remote_access, key: {}}\n"
 	for _, c := range []struct{ more, want string }{
 		{"  - id: more\n    match: '^lines 5$'\n    same_as: lines\n", ""},
 		{"  - id: more\n    match: '^lines 5$'\n    same_as: nowhere\n", "import/10_rules.yaml:5 more: same_as の規則「nowhere」がありません"},
 		{"  - id: more\n    match: '^lines 5$'\n    same_as: more\n", "same_as には、値を入れる規則を書きます"},
-		{"  - id: more\n    match: '^lines 5$'\n    same_as: lines\n    row: {table: remote_access, key: {}}\n", "same_as の規則に書けるのは id・match・when だけです"},
+		{"  - id: more\n    match: '^lines 5$'\n    same_as: lines\n    row: {table: remote_access, key: {}}\n    append: {lines: '5'}\n", ""},
+		{"  - id: more\n    match: '^lines 5$'\n    same_as: lines\n    ignore: 見本\n", "same_as の規則に書けるのは id・match・when と、その行そのものが言う値"},
 	} {
 		got := loadErr(t, map[string]string{"import/10_rules.yaml": head + c.more})
 		if (c.want == "") != (got == "") || !strings.Contains(got, c.want) {

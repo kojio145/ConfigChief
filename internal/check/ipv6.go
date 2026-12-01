@@ -261,7 +261,7 @@ func (x *values) ipv6() {
 				x.tally.Look("V-268", dev, 1)
 				for _, col := range []string{"destination", "destination_v6", "destination_fqdn"} {
 					if v := r.Get(col); v != "" {
-						x.add("V-268", t, r, col, fmt.Sprintf("種類が %s のトンネルに宛先は書けません（宛先は回線の事業者からもらいます）", typ), model.KV{Name: "値", Value: v})
+						x.add("V-268", t, r, col, fmt.Sprintf("種類が %s のトンネルに宛先は書けません（宛先は回線の事業者からもらいます）", typ), model.KV{Name: "値", Value: v}, model.KV{Name: "種類", Value: typ})
 					}
 				}
 			default:
@@ -279,7 +279,7 @@ func (x *values) ipv6() {
 					if v6 == "" {
 						col = "destination_fqdn"
 					}
-					x.add("V-268", t, r, col, fmt.Sprintf("「宛先（IPv6）」「宛先（名前）」は、種類が ipv4_over_ipv6 のトンネルに書けます（ほかに、ipsec の「宛先（名前）」と etherip の「宛先（IPv6）」。この行の種類は %s）", typ))
+					x.add("V-268", t, r, col, fmt.Sprintf("「宛先（IPv6）」「宛先（名前）」は、種類が ipv4_over_ipv6 のトンネルに書けます（ほかに、ipsec の「宛先（名前）」と etherip の「宛先（IPv6）」。この行の種類は %s）", typ), model.KV{Name: "種類", Value: orNone(typ)})
 				}
 			}
 		}

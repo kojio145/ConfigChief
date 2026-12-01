@@ -1,0 +1,24 @@
+hostname rt-w13
+!
+ipv6 unicast-routing
+!
+ipv6 local pool PD-pool-sample-lan 2001:db8:1000::/40 56
+!
+ipv6 dhcp pool pool-sample-lan
+ prefix-delegation pool PD-pool-sample-lan lifetime 1800 600
+ dns-server 2001:db8::53
+ import dns-server
+ domain-name example.com
+ sntp address 2001:db8::123
+!
+interface GigabitEthernet0/9
+ ipv6 address 2001:db8:0:9::1/64
+ ipv6 dhcp server pool-sample-lan
+ no shutdown
+!
+interface GigabitEthernet0/10
+ ipv6 address 2001:db8:0:10::1/64
+ ipv6 dhcp server pool-sample-lan
+ no shutdown
+!
+end

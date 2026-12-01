@@ -103,7 +103,7 @@
 | パスワードの形 | secret_form | 選択（plain、hashed、encrypted） |  |  |  | 取り込んだ値がハッシュのとき hashed、機器が戻せる形で暗号化した値のとき encrypted。別メーカーへは引き継げない |
 | SNMP 設置場所 | snmp_location | 文字 |  |  |  |  |
 | SNMP 連絡先 | snmp_contact | 文字 |  |  |  |  |
-| IPv6 の転送 | ipv6_routing | 有効・無効 |  |  |  | IPv6 のパケットを転送する（ルータとして動かす）。メーカーによっては書く行が無い |
+| IPv6 の転送 | ipv6_routing | 有効・無効 |  |  |  | IPv6 のパケットを転送する（ルータとして動かす）。メーカーによっては書く行がない |
 | バナー | banner | 文章 |  |  |  | ログインの前に出す文 |
 | 機器自身の通信のポリシールーティング | local_policy_route | 文字 |  |  |  | 機器が自分で出す通信に当てる、経路制御の方針の名前 |
 | バナー（接続したとき） | banner_motd | 文章 |  |  |  | つないだ端末に、ログインの前に出す文（motd） |
@@ -149,7 +149,7 @@
 | ブリッジグループ | bridge_group | 数（1〜65535） |  |  |  | 同じ番号の IF どうしを L2 でつなぐ。BVI の行に書くと、そのグループの L3 の口になる |
 | 対向機器 | peer_device | 文字 |  |  |  | このポートの先につながる機器のホスト名。両端の VLAN・LAG のチェック（X-381〜）に使う。生成には使わない コンフィグには書きません |
 | 対向 IF | peer_if | 文字 |  |  |  | 対向機器の側の IF 名 コンフィグには書きません |
-| 内側の VLAN（二重タグ） | encap_inner_vlans | 文字。複数可 |  |  |  | サブ IF が受ける二重タグの内側の VLAN。例 200、100-199,201-600。any = ほかのサブ IF に無いものすべて。「VLAN 番号（サブ IF）」が外側 |
+| 内側の VLAN（二重タグ） | encap_inner_vlans | 文字。複数可 |  |  |  | サブ IF が受ける二重タグの内側の VLAN。例 200、100-199,201-600。any = ほかのサブ IF にないものすべて。「VLAN 番号（サブ IF）」が外側 |
 | タグ付きフレームの最小の長さ | dot1q_min_frame | 数（64〜1522） |  |  |  | タグ付きで送るフレームの最小の長さ（オクテット） |
 | サブ IF の数の上限 | max_subinterfaces | 数（1〜） |  |  |  | このポートに作れるサブ IF の数を増やす（対応する機種だけ。ポートの基本 IF の行に書く） |
 | ブリッジの保護ポート | bridge_protected | 有効・無効 |  |  |  | 同じブリッジグループの保護ポートどうしは通信させない |
@@ -160,7 +160,7 @@
 | ループ検出 | loop_detect | 有効・無効 |  |  |  | 検出用のフレームを送り、戻ってきたらループとみなす |
 | ループを見つけたときの動作 | loop_detect_action | 選択（shutdown、none） |  |  |  | shutdown = ポートを止める。none = 知らせるだけ |
 | ループ検出からの復帰（秒） | loop_detect_restore | 数（0〜86400） |  |  |  | 止めたポートを自動で戻すまでの秒。0 = 戻さない |
-| タグなしフレームの既定の優先度 | qos_default_priority | 数（0〜7） |  |  |  | 内蔵スイッチのポートが、優先度の無いフレームに付ける優先度（0〜7） |
+| タグなしフレームの既定の優先度 | qos_default_priority | 数（0〜7） |  |  |  | 内蔵スイッチのポートが、優先度のないフレームに付ける優先度（0〜7） |
 | 内蔵スイッチの送信の順序 | switch_qos_scheduler | 選択（strict、wfq） |  |  |  | strict = 優先度の高い順。wfq = 重み付き。内蔵スイッチの基本 IF の行に書く |
 | ルータ側ポートの既定の優先度 | switch_router_priority | 数（0〜7） |  |  |  | 内蔵スイッチとルータの間のポートの、既定の優先度（0〜7）。内蔵スイッチの基本 IF の行に書く |
 | MTU | mtu | 数 |  |  |  |  |
@@ -199,7 +199,7 @@
 | 説明 | description | 文字 |  |  |  |  |
 | タグ | tag | 数（0〜） |  |  |  | 再配布のときに、経路制御の方針の「条件: タグ」で見分ける印 |
 | メトリック | metric | 数（1〜255） |  |  |  | NEC IX だけ |
-| IF が落ちても残す | permanent | 有効・無効 |  |  |  | Cisco だけ |
+| IF が落ちても残す | permanent | 有効・無効 |  |  |  | Cisco と NEC QX |
 | つながっている間だけ有効 | connected_only | 有効・無効 |  |  |  | NEC IX だけ（つなぎに行く IF の経路） |
 | ネクストホップを全体の経路表で引く | next_hop_global | 有効・無効 |  |  |  | VRF の経路だけ。Cisco だけ |
 | マルチキャストの確認だけに使う | multicast | 有効・無効 |  |  |  | Cisco だけ |
@@ -234,6 +234,7 @@
 | 認証 | auth | 選択（local、password、aaa） |  |  |  | aaa の中身は追加コンフィグに書く |
 | 回線パスワード | line_password | 秘密の値 |  |  |  | 画面とレポートでは伏せます |
 | 無操作切断（秒の端数） | idle_timeout_sec | 数（0〜59） |  |  |  |  |
+| 線の範囲 | lines | 文字。複数可 |  |  |  | この設定を入れる遠隔ログインの線（仮想端末）の番号の範囲。0-4、5-15 のように書く。空 = メーカーの既定の範囲。線を番号で持たないメーカーは使わない |
 
 ## NTP サーバ
 
@@ -296,8 +297,8 @@
 | 名前 | name | 文字 | ○ | ○ |  |  |
 | RD | rd | 文字 |  |  |  |  |
 | 説明 | description | 文字 |  |  |  |  |
-| 取り込むルートターゲット | rt_import | 文字。複数可 |  |  |  | 64496:100 の形。Cisco だけ |
-| 付けるルートターゲット | rt_export | 文字。複数可 |  |  |  | 64496:100 の形。Cisco だけ |
+| 取り込むルートターゲット | rt_import | 文字。複数可 |  |  |  | 64496:100 の形。Cisco と NEC QX |
+| 付けるルートターゲット | rt_export | 文字。複数可 |  |  |  | 64496:100 の形。Cisco と NEC QX |
 
 ## OSPF
 
@@ -342,8 +343,8 @@
 | 網の種類 | network_type | 選択（broadcast、point_to_point、nbma、point_to_multipoint） |  |  | ○ |  |
 | 受動 | passive | 有効・無効 |  |  |  |  |
 | 認証 | auth_type | 選択（none、simple、md5、hmac_md5） |  |  | ○ | hmac_md5 は、md5 と別の語として持つ機器だけ（NEC QX の hmac-md5） |
-| 鍵番号 | auth_key_id | 数 |  |  |  |  |
-| 鍵 | auth_key | 秘密の値 |  |  |  | 画面とレポートでは伏せます |
+| 認証の鍵番号 | auth_key_id | 数 |  |  |  |  |
+| 認証の鍵 | auth_key | 秘密の値 |  |  |  | 画面とレポートでは伏せます |
 
 ## OSPF エリア
 
@@ -427,7 +428,7 @@
 | 送信フィルタ | prefix_list_out | 参照（prefix_lists.name） |  |  |  |  |
 | 受信の経路制御 | filter_in | 文字 |  |  |  | 経路制御の方針の表の名前。方針を追加コンフィグに書くときは、その名前 |
 | 送信の経路制御 | filter_out | 文字 |  |  |  | 経路制御の方針の表の名前。方針を追加コンフィグに書くときは、その名前 |
-| コミュニティを送る | send_community | 有効・無効 |  |  |  | 相手にコミュニティを送る。この設定が要るか（無いと送らないか）はメーカーで違う |
+| コミュニティを送る | send_community | 有効・無効 |  |  |  | 相手にコミュニティを送る。この設定が要るか（ないと送らないか）はメーカーで違う |
 | デフォルト経路の広告の条件 | default_originate_filter | 文字 |  |  |  | デフォルト経路を送る条件にする経路制御の方針の名前。Cisco だけ |
 | 受信の AS パスのリスト | as_path_filter_in | 参照（as_path_lists.name） |  |  |  | 受け取る経路を AS パスのリストで絞る。Cisco だけ |
 | 送信の AS パスのリスト | as_path_filter_out | 参照（as_path_lists.name） |  |  |  | 送る経路を AS パスのリストで絞る。Cisco だけ |
@@ -483,7 +484,7 @@
 | 広告・Hello 間隔（秒） | advert_interval | 数 |  |  | ○ |  |
 | Hold（秒） | hold | 数 |  |  |  | hsrp のみ |
 | 認証 | auth_type | 選択（none、simple、md5） |  |  |  |  |
-| 鍵 | auth_key | 秘密の値 |  |  |  | 画面とレポートでは伏せます |
+| 認証の鍵 | auth_key | 秘密の値 |  |  |  | 画面とレポートでは伏せます |
 | 回線監視 | track | 参照（tracks.id） |  |  |  |  |
 | 監視断のときの減点 | track_decrement | 数 |  |  |  |  |
 | 版 2 の相手とも話す | vrrpv2 | 有効・無効 |  |  |  | VRRP の版（IPv4）が 3 の機器の IPv4 のグループを、版 2 だけの機器ともつなぐ |
@@ -580,7 +581,7 @@
 | 復旧の反映待ち（秒） | up_delay | 数 |  |  |  |  |
 | 送信元アドレス | source_ip | IPv4 か IPv6 のアドレス |  |  |  | 送信元 IF とどちらか 1 つ。監視先と同じ種類（IPv4 か IPv6） |
 | 監視の出口の IF | via_if | IF 名 |  |  |  | 経路表によらず、この IF から確かめる（NEC IX） |
-| 監視の出口のネクストホップ | via_next_hop | IPv4 か IPv6 のアドレス |  |  |  | NEC IX。監視先と同じ種類（IPv4 か IPv6） |
+| 監視の出口のネクストホップ | via_next_hop | IPv4 か IPv6 のアドレス |  |  |  | NEC IX と NEC QX。監視先と同じ種類（IPv4 か IPv6） |
 | しきい値（ミリ秒） | threshold | 数 |  |  |  | 応答がこれより遅いと「遅い」とみなす（Cisco） |
 | 正常とみなす条件 | up_when | 選択（reachable、within_threshold） |  |  |  | 空・reachable = 届けば正常。within_threshold = しきい値より遅い応答も断とみなす |
 | 断の間の監視間隔（秒） | restore_interval | 数 |  |  |  | NEC IX |
@@ -595,7 +596,7 @@
 | 見出し | 内部名 | 型 | 必 | キー | 明示 | 説明 |
 |---|---|---|---|---|---|---|
 | 機器 | device | 参照（devices.hostname） | ○ | ○ |  | ホスト名。* は全機器、@グループ名 はそのグループの機器 |
-| 名前 | name | 文字 | ○ | ○ |  | メーカーに名前が無ければ、取り込み時に論理 IF の名前を入れる。比べるときは、名前でなく中身で行を合わせる |
+| 名前 | name | 文字 | ○ | ○ |  | メーカーに名前がなければ、取り込み時に論理 IF の名前を入れる。比べるときは、名前でなく中身で行を合わせる |
 | 物理 IF | physical_if | IF 名 | ○ |  |  | 回線につながる IF |
 | 論理 IF | logical_if | IF 名 | ○ |  |  | アドレスや NAT を設定する IF。インタフェースのシートに行を持つ |
 | 接続 ID | username | 文字 | ○ |  |  |  |
@@ -643,14 +644,14 @@
 | PFS | pfs | 選択（none、dh1、dh2、dh5、dh14、dh15、dh16、dh19、dh20、dh21、dh24） |  |  | ○ |  |
 | IPsec 有効時間（秒） | ipsec_lifetime | 数 |  |  | ○ |  |
 | IPsec 有効量（キロバイト） | ipsec_lifetime_kb | 数 |  |  |  | この量を送ったら鍵を替える |
-| いつもつないでおく | always_on | 有効・無効 |  |  |  | 通信が無くても、切れたらつなぎ直す。空 = 通信があったときにつなぐ |
+| いつもつないでおく | always_on | 有効・無効 |  |  |  | 通信がなくても、切れたらつなぎ直す。空 = 通信があったときにつなぐ |
 | 相手監視の間隔（秒） | dpd_interval | 数 |  |  |  |  |
 | 相手監視の再送回数 | dpd_retry | 数 |  |  |  |  |
-| 相手監視の再送間隔（秒） | dpd_retry_interval | 数 |  |  |  | 返事が無いときに、聞き直す間隔 |
-| 相手監視の送り方 | dpd_mode | 選択（on_demand、periodic） |  |  |  | on_demand = 通信が無いときだけ聞く。periodic = いつも間隔ごとに聞く |
+| 相手監視の再送間隔（秒） | dpd_retry_interval | 数 |  |  |  | 返事がないときに、聞き直す間隔 |
+| 相手監視の送り方 | dpd_mode | 選択（on_demand、periodic） |  |  |  | on_demand = 通信がないときだけ聞く。periodic = いつも間隔ごとに聞く |
 | NAT 越え | nat_traversal | 有効・無効 |  |  |  |  |
 | NAT 越えの維持間隔（秒） | nat_keepalive | 数 |  |  |  |  |
-| NAT 越えを必ず使う | nat_force | 有効・無効 |  |  |  | 途中に NAT が無くても UDP で包む |
+| NAT 越えを必ず使う | nat_force | 有効・無効 |  |  |  | 途中に NAT がなくても UDP で包む |
 | この IKE の相手だけに使う | ike_bind | 有効・無効 |  |  |  | 相手が any のとき、この行の IKE で確かめた相手だけを受け付ける（NEC IX の ike-binding） |
 | IKE 暗号（追加） | ike_encryption_more | 選択（3des、aes128、aes192、aes256、aes128gcm、aes256gcm）。複数可 |  |  |  | 版 2 のみ。同じ提案に並べる 2 つ目以降の値（機器は、並べた値のどの組み合わせでも折り合う） |
 | IKE ハッシュ（追加） | ike_hash_more | 選択（md5、sha1、sha256、sha384、sha512）。複数可 |  |  |  | 版 2 のみ。同じ提案に並べる 2 つ目以降の値 |
@@ -713,7 +714,7 @@
 | 配る範囲の末尾 | range_end | IPv4 アドレス |  |  |  |  |
 | 配らないアドレス | excluded | 文字。複数可 |  |  |  | 192.0.2.1-192.0.2.10 の形。複数はカンマで区切る |
 | デフォルトゲートウェイ | default_router | IPv4 アドレス |  |  |  |  |
-| デフォルトゲートウェイ（2 つ目以降） | default_routers_more | IPv4 アドレス。複数可 |  |  |  | Cisco だけ（8 つまで） |
+| デフォルトゲートウェイ（2 つ目以降） | default_routers_more | IPv4 アドレス。複数可 |  |  |  | Cisco（8 つまで）と NEC QX。NEC IX は 1 つ |
 | DNS サーバ | dns_servers | IPv4 アドレス。複数可 |  |  |  |  |
 | ドメイン名 | domain | 文字 |  |  |  |  |
 | 貸し出し時間 | lease | 文字 |  |  |  | 1d、12h、90m、100s の形か、infinite（無期限） |
@@ -767,7 +768,7 @@
 | 機器 | device | 参照（devices.hostname） | ○ | ○ |  | ホスト名。* は全機器、@グループ名 はそのグループの機器 |
 | クラス名 | class | 参照（qos_classes.name） | ○ | ○ |  |  |
 | 順番 | seq | 数 | ○ | ○ |  | 書いた順に 10 刻みで振る |
-| ACL | acl | 参照（acls.name） |  |  |  | ACL・DSCP・precedence は 1 行に 1 つだけ。3 つとも空 = すべての通信 |
+| ACL | acl | 参照（acls.name） |  |  |  | 条件の列（ACL・DSCP・precedence・CoS・プロトコルなど）は 1 行に 1 つだけ。どれも空 = すべての通信 |
 | DSCP | dscp | 数（0〜63）。複数可 |  |  |  | 数で書く（ef = 46、af41 = 34）。複数はカンマで区切る |
 | precedence | precedence | 数（0〜7）。複数可 |  |  |  | 数で書く。複数はカンマで区切る |
 | キュー | queue | 選択（high、medium、normal、low、sub_a、sub_b、sub_c、sub_d） |  |  |  | この条件に合った通信を入れる優先度のキュー |
@@ -869,9 +870,9 @@
 | 付ける値: オリジン | set_origin | 選択（igp、incomplete） |  |  |  |  |
 | 付ける値: タグ | set_tag | 数（0〜） |  |  |  |  |
 | 付ける値: ネクストホップ | set_next_hop | IPv4 アドレス。ほかに self。複数可 |  |  |  | 経路ではネクストホップの属性、ポリシールーティングでは送り先。self = 自分のアドレス（BGP） |
-| 経路が無いときのネクストホップ | set_default_next_hop | IPv4 アドレス。複数可 |  |  |  | ポリシールーティング。経路表に宛先が無いときだけ使う |
+| 経路がないときのネクストホップ | set_default_next_hop | IPv4 アドレス。複数可 |  |  |  | ポリシールーティング。経路表に宛先がないときだけ使う |
 | 付ける値: 出力 IF | set_interface | IF 名。ほかに Null*。複数可 |  |  |  | ポリシールーティング |
-| 経路が無いときの出力 IF | set_default_interface | IF 名。ほかに Null*。複数可 |  |  |  | ポリシールーティング。経路表に宛先が無いときだけ使う |
+| 経路がないときの出力 IF | set_default_interface | IF 名。ほかに Null*。複数可 |  |  |  | ポリシールーティング。経路表に宛先がないときだけ使う |
 | 条件: IPv6 の宛先（プレフィックスリスト） | match_ipv6_prefix_list | 参照（ipv6_prefix_lists.name）。複数可 |  |  |  | IPv6 の経路の宛先がリストに合う |
 | 条件: IPv6 フィルタ | match_ipv6_acl | 参照（ipv6_acl_entries.acl）。複数可 |  |  |  | ポリシールーティングでは、IPv6 の通信をフィルタで見る |
 | 条件: IPv6 のネクストホップ（プレフィックスリスト） | match_ipv6_next_hop_prefix_list | 参照（ipv6_prefix_lists.name） |  |  |  | IPv6 の経路のネクストホップがリストに合う |
@@ -883,7 +884,7 @@
 | ルートターゲットを足す | set_extcommunity_rt_additive | 有効・無効 |  |  |  | 有効 = 今のルートターゲットに足す |
 | 付ける値: 拡張コミュニティ（Site of Origin） | set_extcommunity_soo | 文字 |  |  |  | 64496:100 の形。Cisco だけ |
 | 付ける値: IPv6 のネクストホップ | set_ipv6_next_hop | IPv6 アドレス。複数可 |  |  |  | IPv6 のポリシールーティングの送り先（経路ではネクストホップの属性） |
-| 経路が無いときの IPv6 のネクストホップ | set_ipv6_default_next_hop | IPv6 アドレス。複数可 |  |  |  | IPv6 のポリシールーティング。経路表に宛先が無いときだけ使う |
+| 経路がないときの IPv6 のネクストホップ | set_ipv6_default_next_hop | IPv6 アドレス。複数可 |  |  |  | IPv6 のポリシールーティング。経路表に宛先がないときだけ使う |
 
 ## AS パスのリスト
 
@@ -939,7 +940,7 @@
 | 再送攻撃の検出 | anti_replay | 有効・無効 |  |  |  | 同じパケットをもう一度受けたら捨てる。空 = 機器の既定（有効） |
 | 再送攻撃の検出の窓 | replay_window | 数（64〜1024） |  |  |  | 順番の入れ替わりを許すパケットの数（64・128・256・512・1024） |
 | 外側の DF ビット | df_bit | 選択（copy、set、clear） |  |  |  | 暗号化したパケットの外側のヘッダの DF ビット。copy = 元のパケットから写す、set = 立てる、clear = 立てない（途中で分割できる） |
-| 通信が無いときに切るまでの時間（秒） | idle_time | 数（60〜86400） |  |  |  | この時間だけ通信が無い相手の IPsec を切る。空 = 切らない |
+| 無通信で切る時間（秒） | idle_time | 数（60〜86400） |  |  |  | この時間だけ通信がない相手の IPsec を切る。空 = 切らない |
 | アグレッシブモードを受け付ける | aggressive_mode | 有効・無効 |  |  |  | 無効 = IKE 版 1 のアグレッシブモードを、受けることも始めることもしない。空 = 機器の既定（受け付ける） |
 | 知らない SPI を受けたら IKE をつなぎ直す | invalid_spi_recovery | 有効・無効 |  |  |  | 相手が再起動した後などに、知らない SPI のパケットを受けたら、IKE をつないで相手に知らせる |
 
@@ -1036,9 +1037,9 @@
 | 音声 VLAN | voice_vlan | 数（1〜4094） |  |  |  |  |
 | すぐ転送にする（エッジポート） | stp_edge | 選択（on、trunk、off） |  |  |  | on = 端末をつなぐポートとして、つないですぐ転送にする（PortFast）。trunk = トランクでも同じにする。off = 全体の既定を、このポートでは止める |
 | BPDU ガード | stp_bpdu_guard | 有効・無効 |  |  |  | BPDU を受けたらポートを止める |
-| ストーム制御・ブロードキャスト（%） | storm_broadcast | 文字 |  |  |  | 帯域に対する割合。例 10.00。速さで書くときは 500pps（1 秒あたりのパケット数）、64kbps、1500bps |
-| ストーム制御・マルチキャスト（%） | storm_multicast | 文字 |  |  |  |  |
-| ストーム制御・ユニキャスト（%） | storm_unicast | 文字 |  |  |  |  |
+| ストーム制御・ブロードキャスト | storm_broadcast | 文字 |  |  |  | 帯域に対する割合。例 10.00。速さで書くときは 500pps（1 秒あたりのパケット数）、64kbps、1500bps |
+| ストーム制御・マルチキャスト | storm_multicast | 文字 |  |  |  |  |
+| ストーム制御・ユニキャスト | storm_unicast | 文字 |  |  |  |  |
 | ストームのときの動作 | storm_action | 選択（shutdown、trap） |  |  |  | 空 = 超えた分を捨てるだけ |
 | ポートセキュリティ | port_security | 有効・無効 |  |  |  |  |
 | 覚える MAC の数 | port_security_max | 数（1〜） |  |  |  |  |
@@ -1060,7 +1061,7 @@
 | 許可する MAC アドレス | port_security_macs | 文字。複数可 |  |  |  | 手で決めた MAC アドレス。0000.5e00.5301 の形。VLAN を限るときは 0000.5e00.5301/10（トランクの VLAN 10）、0000.5e00.5301/access、0000.5e00.5301/voice |
 | 覚えた MAC アドレス | port_security_sticky_macs | 文字。複数可 |  |  |  | 機器が覚えて設定に残したアドレス。書き方は「許可する MAC アドレス」と同じ |
 | MAC を忘れるまでの時間（分） | port_security_aging_time | 数（0〜1440） |  |  |  | 0 = 忘れない |
-| MAC の忘れ方 | port_security_aging_type | 選択（absolute、inactivity） |  |  |  | absolute = 覚えてからの時間。inactivity = 通信が無くなってからの時間 |
+| MAC の忘れ方 | port_security_aging_type | 選択（absolute、inactivity） |  |  |  | absolute = 覚えてからの時間。inactivity = 通信がなくなってからの時間 |
 | 手で決めた MAC も忘れる | port_security_aging_static | 有効・無効 |  |  |  |  |
 | 保護ポート | protected | 有効・無効 |  |  |  | 保護ポートどうしは、同じ VLAN でも通信させない |
 | BPDU フィルタ | stp_bpdu_filter | 有効・無効 |  |  |  | BPDU を送らず、受けても捨てる。有効・無効のどちらも書ける |
@@ -1160,7 +1161,7 @@
 | 最大エージ（秒） | max_age | 数 |  |  |  |  |
 | ルートブリッジの指定 | root | 選択（primary、secondary） |  |  |  | primary・secondary（優先度を機器が決める） |
 | スパニングツリーを使う | enabled | 有効・無効 |  |  |  | 無効 = この VLAN ではスパニングツリーを止める |
-| ネットワークの直径 | root_diameter | 数（2〜7） |  |  |  | 「ルートブリッジにする」と一緒に書く。スイッチの段数（2〜7） |
+| ネットワークの直径 | root_diameter | 数（2〜7） |  |  |  | 「ルートブリッジの指定」と一緒に書く。スイッチの段数（2〜7） |
 
 ## スタックのメンバー
 
@@ -1484,7 +1485,7 @@
 |---|---|---|---|---|---|---|
 | 機器 | device | 参照（devices.hostname） | ○ | ○ |  | ホスト名。* は全機器、@グループ名 はそのグループの機器 |
 | プロセス番号 | process_id | 数 | ○ | ○ |  |  |
-| 再配布の元 | source | 選択（connected、static、bgp、rip） | ○ | ○ |  | OSPFv3 の表の「再配布する経路」に入っている種類。行が無い種類は、指定なしで再配布する |
+| 再配布の元 | source | 選択（connected、static、bgp、rip） | ○ | ○ |  | OSPFv3 の表の「再配布する経路」に入っている種類。行がない種類は、指定なしで再配布する |
 | メトリック | metric | 数 |  |  |  |  |
 | メトリックの種類 | metric_type | 選択（1、2） |  |  |  |  |
 | タグ | tag | 数 |  |  |  |  |
@@ -1497,7 +1498,7 @@
 | 見出し | 内部名 | 型 | 必 | キー | 明示 | 説明 |
 |---|---|---|---|---|---|---|
 | 機器 | device | 参照（devices.hostname） | ○ | ○ |  | ホスト名。* は全機器、@グループ名 はそのグループの機器 |
-| 再配布の元 | source | 選択（connected、static、ospf） | ○ | ○ |  | BGP の表の「IPv6 の再配布」に入っている種類。行が無い種類は、指定なしで再配布する |
+| 再配布の元 | source | 選択（connected、static、ospf） | ○ | ○ |  | BGP の表の「IPv6 の再配布」に入っている種類。行がない種類は、指定なしで再配布する |
 | メトリック | metric | 数 |  |  |  |  |
 | 経路制御の条件 | filter | 文字 |  |  |  | 経路制御の方針の表の名前。方針を追加コンフィグに書くときは、その名前 |
 
@@ -1539,8 +1540,8 @@
 | 受ける版 | receive_version | 選択（1、2）。複数可 |  |  |  |  |
 | 版 2 をブロードキャストで送る | v2_broadcast | 有効・無効 |  |  |  |  |
 | 認証 | auth_mode | 選択（text、md5） |  |  |  | RIP（ipv4）の版 2 だけ。NEC IX は text だけ |
-| 認証キー | auth_key | 秘密の値 |  |  |  | 画面とレポートでは伏せます |
-| 認証キーの番号 | auth_key_id | 数（0〜） |  |  |  | md5 のとき。空 = 1 |
+| 認証の鍵 | auth_key | 秘密の値 |  |  |  | 画面とレポートでは伏せます |
+| 認証の鍵番号 | auth_key_id | 数（0〜） |  |  |  | md5 のとき。空 = 1 |
 | メトリックに足す値 | metric_offset | 数（1〜16） |  |  |  |  |
 | スプリットホライズン | split_horizon | 選択（split_horizon、poisoned_reverse、none） |  |  |  | split_horizon = 受けた IF へは送らない、poisoned_reverse = 受けた IF へは届かない経路として送る、none = 何もしない |
 | 集約して送る経路 | summary | IPv4 か IPv6 のネットワーク。複数可 |  |  |  |  |

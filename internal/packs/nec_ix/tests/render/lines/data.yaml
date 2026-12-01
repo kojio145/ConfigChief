@@ -1,0 +1,7 @@
+# The range of the virtual lines of another vendor (made-up values): this
+# device has no numbered lines, so the cell is left out without a word.
+tables:
+  devices:
+    - {hostname: ix-d21, vendor: nec_ix}
+  remote_access:
+    - {protocols: [ssh], idle_timeout: 10, lines: [0-4, 5-15]}

@@ -1,0 +1,48 @@
+! Lines the review of 2026-12-01 found (made-up values): an OSPF area that
+! is only registered, a condition by an IPv6 list with a CoS, and a class of
+! the user that has the name of a class of the device; the time an answer
+! to a probe is waited for.
+hostname ix-m30
+!
+ipv6 access-list al-z-v6 permit ip src any dest any
+!
+class-map match-any cm-z-v6
+  match ipv6 access-list al-z-v6 cos 3 high
+  match ipv6 access-list al-z-v6 cos 4
+!
+class-map match-any default
+  match any
+!
+policy-map pm-z
+  class cm-z-v6
+    bandwidth 300
+  class default
+    bandwidth 100
+  class class-default
+    bandwidth 200
+!
+ip router ospf 1
+  area 0
+  area 0.0.0.1
+  area 0.0.0.1 stub
+  network GigaEthernet0.0 area 0
+  network GigaEthernet1.0 area 0.0.0.1
+!
+watch-group wg-z1 10
+  event 10 ip unreach-host 198.51.100.1 GigaEthernet0.0
+  probe-timer wait 3
+!
+watch-group wg-z2 10
+  event 10 ip unreach-host 198.51.100.2 GigaEthernet0.0
+  probe-timer wait msec 500
+!
+network-monitor wg-z1 enable
+network-monitor wg-z2 enable
+!
+interface GigaEthernet0.0
+  ip address 192.0.2.1/25
+  no shutdown
+!
+interface GigaEthernet1.0
+  ip address 192.0.2.129/25
+  no shutdown

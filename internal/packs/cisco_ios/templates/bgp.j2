@@ -42,7 +42,7 @@ router bgp {{ procs[0].asn }}
 {% if n.vrf == b.vrf %}
 {% set nb = pad ~ 'neighbor ' ~ n.neighbor %}
 {% set what = 'BGP ネイバー ' ~ n.neighbor %}
-{{ nb }} remote-as {{ n.remote_as }}
+{{ nb }} remote-as {{ n.remote_as | required(what ~ ' の相手 AS 番号') }}
 {% if n.description %}
 {{ nb }} description {{ n.description }}
 {% endif %}

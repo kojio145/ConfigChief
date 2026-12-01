@@ -1,0 +1,24 @@
+# What stops with a reason (made-up values).
+# - A class with the name of a class of the device ("default" is
+#   class-default in the table of the policies).
+# - A port that only a LAG or a mirror names, with no row of its own in the
+#   interfaces: the lines of a port are written from that row. Before, the
+#   lines were left out with nothing but "not used" (G-602).
+tables:
+  devices:
+    - {hostname: ix-m31, vendor: nec_ix}
+  interfaces:
+    - {name: GigaEthernet0.0, enabled: true, ipv4: 203.0.113.1/30}
+    - {name: GigaEthernet2.0, enabled: true, ipv4: 192.0.2.1/24}
+    - {name: "GigaEthernet2:port1", enabled: true}
+  switchports:
+    - {if_name: "GigaEthernet2:port1", mode: routed}
+  lags:
+    - {if_name: "GigaEthernet2:port3", group: 1, mode: "on"}
+  mirror_sessions:
+    - {session: 8, destination_if: "GigaEthernet2:port8", sources_tx: ["GigaEthernet2:port1"]}
+  qos_classes:
+    - {name: default, match: any}
+  qos_class_matches:
+    - {class: default, seq: 10}
+findings: [G-601, G-601, G-601]

@@ -115,6 +115,32 @@ func (p *Project) readState(rel string, into any) error {
 	return nil
 }
 
+// stateWords names what each state file keeps, as a note tells it.
+var stateWords = []struct{ file, what string }{
+	{approvalsFile, "承認"},
+	{judgmentsFile, "読めなかった行の判定"},
+	{draftFile, "表の編集の下書き"},
+	{sourcesFile, "取り込みで選んだメーカーパックとファイル"},
+	{listsFile, "外部一覧を読んだときの印"},
+}
+
+// EmptyState gives a note for each state file that is there and holds
+// nothing (0 bytes, or blanks alone). Such a file reads as "none" (no
+// approvals, no draft), and the tool never writes one: it is what is left of
+// a writing that was cut, or of a hand. The notes are in one order (spec
+// 14.31.7).
+func (p *Project) EmptyState() []string {
+	var out []string
+	for _, w := range stateWords {
+		data, err := os.ReadFile(p.Path(w.file))
+		if err != nil || len(bytes.TrimSpace(data)) > 0 {
+			continue
+		}
+		out = append(out, fmt.Sprintf("%s が空（中身が 0 バイト）です。%sは、ないものとして読みました。書き込みの途中で止まった跡かもしれません。心当たりがなければ、付け直すか、案件フォルダの写しがあればそこから戻してください（このファイルを消すと、この注意は出なくなります）", w.file, w.what))
+	}
+	return out
+}
+
 func (p *Project) writeState(rel string, from any) error {
 	var buf bytes.Buffer
 	enc := yaml.NewEncoder(&buf)

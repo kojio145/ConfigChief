@@ -37,7 +37,7 @@ func (c *cross) l2() {
 		c.tally.Look("X-381", a.device, 1)
 		b := c.byDev[pd][pi]
 		if b == nil {
-			c.add("X-381", t, a.row, "peer_if", fmt.Sprintf("対向の %s に、IF %s がありません", pd, pi))
+			c.add("X-381", t, a.row, "peer_if", fmt.Sprintf("対向の %s に、IF %s がありません", pd, pi), model.KV{Name: "対向", Value: where(pd, pi)})
 			continue
 		}
 		if bd, bi := b.row.Get("peer_device"), b.row.Get("peer_if"); bd != "" && bi != "" && (bd != a.device || bi != a.name) {
@@ -66,9 +66,9 @@ func (c *cross) l2() {
 		c.tally.Look("X-385", a.device, 1)
 		switch {
 		case la != nil && lb == nil:
-			c.add("X-385", lags, la, "group", fmt.Sprintf("%s は LAG のメンバーですが、対向の %s は LAG に入っていません", a.name, wb))
+			c.add("X-385", lags, la, "group", fmt.Sprintf("%s は LAG のメンバーですが、対向の %s は LAG に入っていません", a.name, wb), model.KV{Name: "対向", Value: wb})
 		case la == nil && lb != nil:
-			c.add("X-385", lags, lb, "group", fmt.Sprintf("%s は LAG のメンバーですが、対向の %s は LAG に入っていません", b.name, wa))
+			c.add("X-385", lags, lb, "group", fmt.Sprintf("%s は LAG のメンバーですが、対向の %s は LAG に入っていません", b.name, wa), model.KV{Name: "対向", Value: wa})
 		case la != nil && lb != nil:
 			if msg := lagPair(la.Get("mode"), lb.Get("mode")); msg != "" {
 				c.add("X-385", lags, la, "mode", fmt.Sprintf("LAG の束ね方が、対向の %s と合いません: %s", wb, msg), model.KV{Name: wa, Value: la.Get("mode")}, model.KV{Name: wb, Value: lb.Get("mode")})
@@ -113,6 +113,7 @@ func (c *cross) switchPair(sp *schema.Table, pa, pb *model.Row, wa, wb string) {
 	dev := pa.Get("device")
 	ma, mb := pa.Get("mode"), pb.Get("mode")
 	c.tally.Look("X-384", dev, 1)
+	c.tally.Look("X-389", dev, 1)
 	fixed := func(m string) bool { return m == "access" || m == "trunk" }
 	if fixed(ma) && fixed(mb) && ma != mb {
 		c.add("X-384", sp, pa, "mode", fmt.Sprintf("モードが、対向の %s と違います", wb), model.KV{Name: wa, Value: ma}, model.KV{Name: wb, Value: mb})
@@ -120,7 +121,27 @@ func (c *cross) switchPair(sp *schema.Table, pa, pb *model.Row, wa, wb string) {
 	}
 	if ma == "access" && mb == "access" {
 		if va, vb := pa.Get("access_vlan"), pb.Get("access_vlan"); va != "" && vb != "" && va != vb {
-			c.add("X-384", sp, pa, "access_vlan", fmt.Sprintf("アクセス VLAN が、対向の %s と違います", wb), model.KV{Name: wa, Value: va}, model.KV{Name: wb, Value: vb})
+			// A number of the device only (the pack says so of the port) is
+			// not the VLAN of the frames: the two numbers may differ. The
+			// pair is told as not compared, not passed in silence.
+			local := func(r *model.Row) bool {
+				pm := c.packOf(r.Get("device"))
+				return pm != nil && pm.LocalAccessVLAN != nil && pm.LocalAccessVLAN(r.Get("if_name"))
+			}
+			switch la, lb := local(pa), local(pb); {
+			case la || lb:
+				who := wa
+				if !la {
+					who = wb
+				}
+				if la && lb {
+					who = wa + " と " + wb
+				}
+				c.add("X-389", sp, pa, "access_vlan", fmt.Sprintf("アクセス VLAN を、対向の %s と比べていません（%s のアクセス VLAN は、機器の中だけの番号です）", wb, who),
+					model.KV{Name: wa, Value: va}, model.KV{Name: wb, Value: vb})
+			default:
+				c.add("X-384", sp, pa, "access_vlan", fmt.Sprintf("アクセス VLAN が、対向の %s と違います", wb), model.KV{Name: wa, Value: va}, model.KV{Name: wb, Value: vb})
+			}
 		}
 		return
 	}
@@ -296,9 +317,9 @@ func (c *cross) udldPair(sp *schema.Table, da, db string, pa, pb *model.Row, wa,
 	c.tally.Look("X-388", da, 1)
 	switch {
 	case ma != "" && mb == "" && !global(db):
-		c.add("X-388", sp, pa, "udld", fmt.Sprintf("%s は UDLD（%s）を使いますが、対向の %s は使っていません（UDLD は両端で動かします）", wa, ma, wb))
+		c.add("X-388", sp, pa, "udld", fmt.Sprintf("%s は UDLD（%s）を使いますが、対向の %s は使っていません（UDLD は両端で動かします）", wa, ma, wb), model.KV{Name: wa, Value: ma}, model.KV{Name: wb, Value: orNone(mb)})
 	case ma == "" && mb != "" && !global(da):
-		c.add("X-388", sp, pb, "udld", fmt.Sprintf("%s は UDLD（%s）を使いますが、対向の %s は使っていません（UDLD は両端で動かします）", wb, mb, wa))
+		c.add("X-388", sp, pb, "udld", fmt.Sprintf("%s は UDLD（%s）を使いますが、対向の %s は使っていません（UDLD は両端で動かします）", wb, mb, wa), model.KV{Name: wb, Value: mb}, model.KV{Name: wa, Value: orNone(ma)})
 	case ma != "" && mb != "" && ma != mb:
 		c.add("X-388", sp, pa, "udld", fmt.Sprintf("UDLD の方式が、対向の %s と違います", wb), model.KV{Name: wa, Value: ma}, model.KV{Name: wb, Value: mb})
 	}

@@ -141,12 +141,16 @@ rules:
           - table: x_ospf_passive
             key: {process_id: "{{ pid }}", if_name: "{{ ifn | ifname }}"}
             set: {passive: "{{ 'false' if no else 'true' }}"}
+      # A process takes the interfaces of its own VRF only: the VRF is kept
+      # with the network, and ospf.interface looks among the networks of the
+      # VRF of the interface. Two processes of two VRFs may so name the same
+      # network.
       - id: ospf.network
         match: '^network (?P<addr>\d+\.\d+\.\d+\.\d+) (?P<wc>\d+\.\d+\.\d+\.\d+) area (?P<area>\S+)$'
         emit:
           - table: x_ospf_net
             key: {process_id: "{{ pid }}", prefix: "{{ addr | with_wildcard(wc) | network }}"}
-            set: {area: "{{ area }}"}
+            set: {area: "{{ area }}", vrf: "{{ vrf }}"}
 
   # ---- BGP ----
   # The lines of a neighbor, "network" and "redistribute" stand in three
@@ -465,64 +469,98 @@ rules:
 
       # ---- IPv6 (appendix A 3.23): the session of a neighbor stands under
       # "router bgp", what it does with IPv6 routes under "address-family
-      # ipv6". A VRF is not read. ----
+      # ipv6". A VRF is not read.
+      # A neighbor exchanges IPv6 routes only when the address family says
+      # "activate" (BGP Command Reference, "neighbor activate": "Enabling
+      # address exchange for all other address families is disabled"), and the
+      # template writes that line for every row. So the lines of a neighbor
+      # are kept aside (x_bgp_n6), and bgp.n6.fill makes the row when the
+      # neighbor has its AS number and is activated; the lines of any other
+      # neighbor stay unknown. ----
       - id: bgp.n6.remote_as
         match: '^neighbor (?P<addr>[0-9A-Fa-f]*:[0-9A-Fa-f:]+) remote-as (?P<ras>\d+)$'
-        row: {table: bgp_ipv6_neighbors, key: {vrf: "", neighbor: "{{ addr }}"}}
-        set: {remote_as: "{{ ras }}"}
+        emit:
+          - table: x_bgp_n6
+            key: {neighbor: "{{ addr | ip }}"}
+            set: {remote_as: "{{ ras }}"}
       - id: bgp.n6.description
         match: '^neighbor (?P<addr>[0-9A-Fa-f]*:[0-9A-Fa-f:]+) description (?P<text>.+)$'
-        row: {table: bgp_ipv6_neighbors, key: {vrf: "", neighbor: "{{ addr }}"}}
-        set: {description: "{{ text }}"}
+        emit:
+          - table: x_bgp_n6
+            key: {neighbor: "{{ addr | ip }}"}
+            set: {description: "{{ text }}"}
       - id: bgp.n6.password7
         match: '^neighbor (?P<addr>[0-9A-Fa-f]*:[0-9A-Fa-f:]+) password 7 (?P<pw>\S+)$'
-        row: {table: bgp_ipv6_neighbors, key: {vrf: "", neighbor: "{{ addr }}"}}
-        set: {password: "7 {{ pw }}"}
+        emit:
+          - table: x_bgp_n6
+            key: {neighbor: "{{ addr | ip }}"}
+            set: {password: "7 {{ pw }}"}
       - id: bgp.n6.password
         match: '^neighbor (?P<addr>[0-9A-Fa-f]*:[0-9A-Fa-f:]+) password (?:0 )?(?P<pw>\S+)$'
-        row: {table: bgp_ipv6_neighbors, key: {vrf: "", neighbor: "{{ addr }}"}}
-        set: {password: "{{ pw }}"}
+        emit:
+          - table: x_bgp_n6
+            key: {neighbor: "{{ addr | ip }}"}
+            set: {password: "{{ pw }}"}
       - id: bgp.n6.multihop
         match: '^neighbor (?P<addr>[0-9A-Fa-f]*:[0-9A-Fa-f:]+) ebgp-multihop (?P<ttl>\d+)$'
-        row: {table: bgp_ipv6_neighbors, key: {vrf: "", neighbor: "{{ addr }}"}}
-        set: {ebgp_multihop: "{{ ttl }}"}
+        emit:
+          - table: x_bgp_n6
+            key: {neighbor: "{{ addr | ip }}"}
+            set: {ebgp_multihop: "{{ ttl }}"}
       - id: bgp.n6.update_source
         match: '^neighbor (?P<addr>[0-9A-Fa-f]*:[0-9A-Fa-f:]+) update-source (?P<ifn>\S+)$'
-        row: {table: bgp_ipv6_neighbors, key: {vrf: "", neighbor: "{{ addr }}"}}
-        set: {update_source: "{{ ifn | ifname }}"}
+        emit:
+          - table: x_bgp_n6
+            key: {neighbor: "{{ addr | ip }}"}
+            set: {update_source: "{{ ifn | ifname }}"}
       - id: bgp.n6.shutdown
         match: '^neighbor (?P<addr>[0-9A-Fa-f]*:[0-9A-Fa-f:]+) shutdown$'
-        row: {table: bgp_ipv6_neighbors, key: {vrf: "", neighbor: "{{ addr }}"}}
-        set: {enabled: false}
+        emit:
+          - table: x_bgp_n6
+            key: {neighbor: "{{ addr | ip }}"}
+            set: {enabled: "false"}
       # A line that only holds other lines.
       - id: bgp.af6
         match: '^address-family ipv6(?: unicast)?$'
         children:
-          # The switch that makes the neighbor carry IPv6 routes: the dataset
-          # has no column for it, and the template always writes it.
+          # The switch that makes the neighbor carry IPv6 routes: the dataset has
+          # no column for it. Without it the neighbor gets no row (bgp.n6.fill).
           - id: bgp.af6.activate
             match: '^neighbor (?P<addr>[0-9A-Fa-f]*:[0-9A-Fa-f:]+) activate$'
-            ignore: IPv6 の経路を交換する印（表に列がありません。書き出しでは必ず付けます）
+            emit:
+              - table: x_bgp_n6
+                key: {neighbor: "{{ addr | ip }}"}
+                set: {activate: "true"}
           - id: bgp.af6.next_hop_self
             match: '^neighbor (?P<addr>[0-9A-Fa-f]*:[0-9A-Fa-f:]+) next-hop-self$'
-            row: {table: bgp_ipv6_neighbors, key: {vrf: "", neighbor: "{{ addr }}"}}
-            set: {next_hop_self: true}
+            emit:
+              - table: x_bgp_n6
+                key: {neighbor: "{{ addr | ip }}"}
+                set: {next_hop_self: "true"}
           - id: bgp.af6.soft_in
             match: '^neighbor (?P<addr>[0-9A-Fa-f]*:[0-9A-Fa-f:]+) soft-reconfiguration inbound$'
-            row: {table: bgp_ipv6_neighbors, key: {vrf: "", neighbor: "{{ addr }}"}}
-            set: {soft_reconfig_in: true}
+            emit:
+              - table: x_bgp_n6
+                key: {neighbor: "{{ addr | ip }}"}
+                set: {soft_reconfig_in: "true"}
           - id: bgp.af6.prefix_list
             match: '^neighbor (?P<addr>[0-9A-Fa-f]*:[0-9A-Fa-f:]+) prefix-list (?P<list>\S+) (?P<dir>in|out)$'
-            row: {table: bgp_ipv6_neighbors, key: {vrf: "", neighbor: "{{ addr }}"}}
-            set: {"prefix_list_{{ dir }}": "{{ list }}"}
+            emit:
+              - table: x_bgp_n6
+                key: {neighbor: "{{ addr | ip }}"}
+                set: {"prefix_list_{{ dir }}": "{{ list }}"}
           - id: bgp.af6.route_map
             match: '^neighbor (?P<addr>[0-9A-Fa-f]*:[0-9A-Fa-f:]+) route-map (?P<map>\S+) (?P<dir>in|out)$'
-            row: {table: bgp_ipv6_neighbors, key: {vrf: "", neighbor: "{{ addr }}"}}
-            set: {"filter_{{ dir }}": "{{ map }}"}
+            emit:
+              - table: x_bgp_n6
+                key: {neighbor: "{{ addr | ip }}"}
+                set: {"filter_{{ dir }}": "{{ map }}"}
           - id: bgp.af6.send_community
             match: '^neighbor (?P<addr>[0-9A-Fa-f]*:[0-9A-Fa-f:]+) send-community(?P<kind> standard| both| extended)?$'
-            row: {table: bgp_ipv6_neighbors, key: {vrf: "", neighbor: "{{ addr }}"}}
-            set: {send_community: "{{ 'true' if kind != ' extended' else '' }}", send_ext_community: "{{ 'true' if kind in [' both', ' extended'] else '' }}"}
+            emit:
+              - table: x_bgp_n6
+                key: {neighbor: "{{ addr | ip }}"}
+                set: {send_community: "{{ 'true' if kind != ' extended' else '' }}", send_ext_community: "{{ 'true' if kind in [' both', ' extended'] else '' }}"}
           - id: bgp.af6.network
             match: '^network (?P<p>[0-9A-Fa-f:]+/\d+)$'
             row: {table: bgp_processes, key: {vrf: ""}}
@@ -587,14 +625,37 @@ derive:
       weight: "{{ g.weight if row.weight == '' else '' }}"
       route_reflector_client: "{{ g.route_reflector_client if row.route_reflector_client == '' else '' }}"
       advertisement_interval: "{{ g.advertisement_interval if row.advertisement_interval == '' else '' }}"
-  # An interface runs OSPF when a "network" line of a process has its address
-  # inside, or when the interface names the process itself.
+  # An IPv6 neighbor gets its row when it has its AS number and its address
+  # family is on ("activate"): the template writes both lines for every row.
+  - id: bgp.n6.fill
+    for: x_bgp_n6
+    as: n
+    when: "n.remote_as and n.activate"
+    row: {table: bgp_ipv6_neighbors, key: {vrf: "", neighbor: "{{ n.neighbor }}"}}
+    set:
+      remote_as: "{{ n.remote_as }}"
+      description: "{{ n.description }}"
+      password: "{{ n.password }}"
+      ebgp_multihop: "{{ n.ebgp_multihop }}"
+      update_source: "{{ n.update_source }}"
+      enabled: "{{ n.enabled }}"
+      next_hop_self: "{{ n.next_hop_self }}"
+      soft_reconfig_in: "{{ n.soft_reconfig_in }}"
+      prefix_list_in: "{{ n.prefix_list_in }}"
+      prefix_list_out: "{{ n.prefix_list_out }}"
+      filter_in: "{{ n.filter_in }}"
+      filter_out: "{{ n.filter_out }}"
+      send_community: "{{ n.send_community }}"
+      send_ext_community: "{{ n.send_ext_community }}"
+  # An interface runs OSPF when a "network" line of a process of its own VRF
+  # has its address inside (ospf.network keeps the VRF of the process), or when the
+  # interface names the process itself.
   - id: ospf.interface
     for: interfaces
     as: i
     let:
       oi: "lookup('x_ospf_if', if_name=i.name)"
-      net: "covering('x_ospf_net', 'prefix', i.ipv4)"
+      net: "covering('x_ospf_net', 'prefix', i.ipv4, vrf=i.vrf)"
       pid: "oi.process_id if oi.process_id else net.process_id"
       proc: "lookup('ospf_processes', process_id=pid)"
       pv: "lookup('x_ospf_passive', process_id=pid, if_name=i.name)"

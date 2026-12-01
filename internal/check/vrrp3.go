@@ -91,9 +91,9 @@ func (x *values) vrrp3() {
 			x.tally.Look("V-291", dev, 1)
 			switch {
 			case r.Get("protocol") != "vrrp":
-				x.add("V-291", t, r, "vrrpv2", fmt.Sprintf("「版 2 の相手とも話す」は VRRP の設定です（方式が %s の行では効きません）", r.Get("protocol")))
+				x.add("V-291", t, r, "vrrpv2", fmt.Sprintf("「版 2 の相手とも話す」は VRRP の設定です（方式が %s の行では効きません）", r.Get("protocol")), model.KV{Name: "方式", Value: orNone(r.Get("protocol"))})
 			case x.vrrpVersion(dev) != "3":
-				x.add("V-291", t, r, "vrrpv2", fmt.Sprintf("「版 2 の相手とも話す」は、VRRP の版が 3 の機器の設定です（%s の「VRRP の版（IPv4）」は 3 ではないので、もとから版 2 で動きます）", dev))
+				x.add("V-291", t, r, "vrrpv2", fmt.Sprintf("「版 2 の相手とも話す」は、VRRP の版が 3 の機器の設定です（%s の「VRRP の版（IPv4）」は 3 ではないので、もとから版 2 で動きます）", dev), model.KV{Name: "VRRP の版（IPv4）", Value: orNone(x.vrrpVersion(dev))})
 			}
 		}
 	}

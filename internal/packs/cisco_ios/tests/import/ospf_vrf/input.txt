@@ -1,0 +1,32 @@
+!
+hostname rt-v11
+!
+vrf definition vrf-sample
+ rd 64496:11
+ address-family ipv4
+ exit-address-family
+!
+interface GigabitEthernet0/0
+ description sample global side
+ ip address 192.0.2.1 255.255.255.252
+!
+interface GigabitEthernet0/1
+ description sample vrf side
+ vrf forwarding vrf-sample
+ ip address 192.0.2.5 255.255.255.252
+!
+interface GigabitEthernet0/2
+ description sample vrf side 2
+ vrf forwarding vrf-sample
+ ip address 198.51.100.1 255.255.255.0
+!
+router ospf 1
+ router-id 192.0.2.1
+ network 0.0.0.0 255.255.255.255 area 0
+!
+router ospf 2 vrf vrf-sample
+ router-id 192.0.2.5
+ network 0.0.0.0 255.255.255.255 area 0
+ network 198.51.100.0 0.0.0.255 area 1
+!
+end

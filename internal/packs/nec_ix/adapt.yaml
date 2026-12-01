@@ -10,14 +10,14 @@ adapt:
     row: {table: qos_policies, key: {policy: "{{ p.policy }}", class: "{{ p.class }}"}}
     set: {bandwidth_percent: "{{ p.bandwidth_remaining }}"}
     clear: [bandwidth_remaining]
-    note: "QoS のポリシー {{ p.policy }} のクラス {{ p.class }}: 「帯域（残りの %）」は NEC IX に無いので、「帯域（%）」{{ p.bandwidth_remaining }} として書きます（残りではなく、全体に対する割合になります）"
+    note: "QoS のポリシー {{ p.policy }} のクラス {{ p.class }}: 「帯域（残りの %）」は NEC IX にないので、「帯域（%）」{{ p.bandwidth_remaining }} として書きます（残りではなく、全体に対する割合になります）"
   # The device has one level of priority (cmdref 7.15 (7) 3).
   - id: qos.level
     for: qos_policies
     as: p
     when: "p.priority_level"
     clear: [priority_level]
-    note: "QoS のポリシー {{ p.policy }} のクラス {{ p.class }}: 「優先の段」（{{ p.priority_level }}）は NEC IX に無いので、段のない「優先して送る」として書きます（段の違いは無くなります）"
+    note: "QoS のポリシー {{ p.policy }} のクラス {{ p.class }}: 「優先の段」（{{ p.priority_level }}）は NEC IX にないので、段のない「優先して送る」として書きます（段の違いはなくなります）"
   # class-local and class-default take 10 % each unless they have a
   # bandwidth of their own (cmdref 7.15 (2)). The values are not changed.
   - id: qos.percent.total
@@ -62,7 +62,7 @@ adapt:
     when: "p.match_community_list and not p.match_community and all | length == 1 and one.action == 'permit' and one.type == 'standard' and one.communities"
     row: {table: route_policies, key: {name: "{{ p.name }}", seq: "{{ p.seq }}"}}
     append: {match_community: "{{ one.communities | join(' ') }}"}
-    note: "方針 {{ p.name }} の {{ p.seq }} 番: NEC IX にコミュニティのリストは無いので、リスト {{ p.match_community_list }} の中身（{{ one.communities | join(' ') }}）を、条件にじかに書きます（意味は同じです）"
+    note: "方針 {{ p.name }} の {{ p.seq }} 番: NEC IX にコミュニティのリストはないので、リスト {{ p.match_community_list }} の中身（{{ one.communities | join(' ') }}）を、条件にじかに書きます（意味は同じです）"
   - id: rp.community.list.taken
     for: community_lists
     as: c
@@ -116,7 +116,7 @@ adapt:
     as: b
     when: "b.distance_local != ''"
     clear: [distance_local]
-    note: "{{ '' if (b.distance_local | string) == '200' else 'BGP: 「優先度（自分で作った経路）」（' ~ b.distance_local ~ '）は NEC IX に無いので、書きません（eBGP と iBGP の優先度だけを書きます）' }}"
+    note: "{{ '' if (b.distance_local | string) == '200' else 'BGP: 「優先度（自分で作った経路）」（' ~ b.distance_local ~ '）は NEC IX にないので、書きません（eBGP と iBGP の優先度だけを書きます）' }}"
   # The device has no line for "send the communities" (CRM chapter 10).
   - id: bgp.send_community
     for: bgp_neighbors
@@ -149,7 +149,7 @@ adapt:
     when: "':port' in i.name and not sp.if_name and v1.name"
     row: {table: switchports, key: {if_name: "{{ i.name }}"}}
     set: {mode: access, access_vlan: "1"}
-    note: "{{ i.name }}: スイッチポートの行が無いので、VLAN 1 のアクセスポートとして書きます（元の機器の既定）"
+    note: "{{ i.name }}: スイッチポートの行がないので、VLAN 1 のアクセスポートとして書きます（元の機器の既定）"
   - id: sw.port.access
     for: switchports
     as: p
@@ -191,11 +191,11 @@ adapt:
       bv: "rows('interfaces') | selectattr('vlan_id') | selectattr('name', 'startingwith', 'BVI') | map(attribute='vlan_id') | map('int') | list"
       av: "rows('switchports', mode='access') | selectattr('if_name', 'startingwith', at[0] ~ ':port') | selectattr('access_vlan') | map(attribute='access_vlan') | map('int') | reject('in', amap) | list"
       all: "not p.allowed_vlans or 'all' in (p.allowed_vlans | map('lower') | list)"
-      allow: "p.allowed_vlans | ranges"
+      allow: "p.allowed_vlans | ranges(p.if_name ~ ' の「許可 VLAN」')"
       blocked: "amap if all else (amap | select('in', allow) | list)"
       defined: "rows('vlans') | map(attribute='vlan_id') | map('int') | list"
       olist: "rows('switchports', mode='trunk') | rejectattr('if_name', 'eq', p.if_name) | selectattr('if_name', 'startingwith', at[0] ~ ':port') | map(attribute='allowed_vlans') | map('join', ',') | map('lower') | list"
-      other: "((olist | ranges) + (defined + [1] if '' in olist or 'all' in olist else [])) | unique | list"
+      other: "((olist | ranges('同じスイッチのほかのトランクの「許可 VLAN」')) + (defined + [1] if '' in olist or 'all' in olist else [])) | unique | list"
       through: "((defined + [1]) if all else allow) | select('in', other) | reject('in', amap) | list"
       known: "(bv + av + through) | unique | sort"
       carried: "(known if all else (known | select('in', allow) | list)) | reject('eq', native) | list"
@@ -217,21 +217,52 @@ adapt:
       bv: "rows('interfaces') | selectattr('vlan_id') | selectattr('name', 'startingwith', 'BVI') | map(attribute='vlan_id') | map('int') | list"
       av: "rows('switchports', mode='access') | selectattr('if_name', 'startingwith', at[0] ~ ':port') | selectattr('access_vlan') | map(attribute='access_vlan') | map('int') | reject('in', amap) | list"
       all: "not p.allowed_vlans or 'all' in (p.allowed_vlans | map('lower') | list)"
-      allow: "p.allowed_vlans | ranges"
+      allow: "p.allowed_vlans | ranges(p.if_name ~ ' の「許可 VLAN」')"
       blocked: "amap if all else (amap | select('in', allow) | list)"
       defined: "rows('vlans') | map(attribute='vlan_id') | map('int') | list"
       olist: "rows('switchports', mode='trunk') | rejectattr('if_name', 'eq', p.if_name) | selectattr('if_name', 'startingwith', at[0] ~ ':port') | map(attribute='allowed_vlans') | map('join', ',') | map('lower') | list"
-      other: "((olist | ranges) + (defined + [1] if '' in olist or 'all' in olist else [])) | unique | list"
+      other: "((olist | ranges('同じスイッチのほかのトランクの「許可 VLAN」')) + (defined + [1] if '' in olist or 'all' in olist else [])) | unique | list"
       through: "((defined + [1]) if all else allow) | select('in', other) | reject('in', amap) | list"
       known: "(bv + av + through) | unique | sort"
       untagged: "native in known and (all or native in allow)"
       lost: "[] if all else (allow | reject('in', known) | list)"
+      carried: "(known if all else (known | select('in', allow) | list)) | reject('eq', native) | list"
+      taken: "lookup('interfaces', name=at[0] ~ ':' ~ at[1] ~ '.0') if at | length == 2 else ''"
     when: "p.mode == 'trunk' and ':port' in p.if_name and not blocked"
     row: {table: interfaces, key: {name: "{{ at[0] }}:{{ at[1] }}.0"}}
     set:
-      enabled: true
+      # The interface of the group must be a new one. With VLANs to carry,
+      # sw.trunk.sub has told so already; a trunk that carries its native
+      # VLAN only is told here (it went into the row that was there, and
+      # the template said something else).
+      enabled: "{{ true if (carried or not (taken and taken.name)) else fail('トランクのポート ' ~ p.if_name ~ ' を VLAN グループ ' ~ at[1] ~ ' にして書きますが、IF ' ~ taken.name ~ ' が、すでにインタフェースの表にあります（新旧対照表（ポート）で、その IF を別のグループの番号にしてください）') }}"
       bridge_group: "{{ native if untagged else '' }}"
-    note: "トランクのポート {{ p.if_name }} を、ポート 1 つの VLAN グループ {{ at[1] }}（IF {{ at[0] }}:{{ at[1] }}.0）として書きます。タグなしの通信（ネイティブ VLAN {{ native }}）は{{ 'ブリッジグループ ' ~ native ~ ' に入れます' if untagged else '、どのブリッジグループにも入れません（この機器に VLAN ' ~ native ~ ' のポートも BVI も無いため）' }}{{ '。許可 VLAN のうち ' ~ (lost | join(',')) ~ ' は、この機器にポートも BVI も無く、ほかのトランクも通さないので書きません' if lost else '' }}"
+    note: "トランクのポート {{ p.if_name }} を、ポート 1 つの VLAN グループ {{ at[1] }}（IF {{ at[0] }}:{{ at[1] }}.0）として書きます。タグなしの通信（ネイティブ VLAN {{ native }}）は{{ 'ブリッジグループ ' ~ native ~ ' に入れます' if untagged else '、どのブリッジグループにも入れません（この機器に VLAN ' ~ native ~ ' のポートも BVI もないため）' }}{{ '。許可 VLAN のうち ' ~ (lost | join(',')) ~ ' は、この機器にポートも BVI もなく、ほかのトランクも通さないので書きません' if lost else '' }}"
+  # The number of a VLAN group is not a VLAN ID (CRM p.3-14: a group of
+  # ports, numbered from 1 to the number of ports; the manuals name no tag
+  # for it). The access VLAN of a port is read as the number of a group
+  # where the interface of that group is there without a VLAN of its own
+  # (README, "VLAN とスイッチ"), and as the VLAN of the other vendor
+  # elsewhere. One number that is both - the interface of group <n> without
+  # a VLAN, and a VLAN <n> of the other vendor (an interface of this switch
+  # carries it, or the table of VLANs defines it) - cannot be told apart:
+  # the ports of the VLAN and the ports of the group would go into one
+  # group. Told once for a number, on its lowest port.
+  - id: sw.access.clash
+    for: switchports
+    as: p
+    let:
+      at: "p.if_name | split(':port')"
+      own: "lookup('interfaces', name=at[0] ~ ':' ~ p.access_vlan ~ '.0')"
+      other: "rows('interfaces', vlan_id=p.access_vlan) | selectattr('name', 'startingwith', at[0] ~ ':') | map(attribute='name') | list"
+      defined: "rows('vlans') | map(attribute='vlan_id') | map('int') | list"
+      same: "rows('switchports', mode='access', access_vlan=p.access_vlan) | selectattr('if_name', 'startingwith', at[0] ~ ':port') | map(attribute='if_name') | map('replace', at[0] ~ ':port', '') | map('int') | sort"
+      why: "'アクセス VLAN ' ~ p.access_vlan ~ '（ポート ' ~ (same | join('・')) ~ '）が、2 つの意味に取れます。VLAN グループ ' ~ p.access_vlan ~ ' の IF ' ~ own.name ~ '（VLAN 番号なし）があり、VLAN ' ~ p.access_vlan ~ ' も' ~ (' IF ' ~ (other | first) ~ ' に' if other else '「VLAN」の表に') ~ 'あります（新旧対照表（ポート）で、' ~ own.name ~ ' を、旧機器の VLAN の番号と重ならないグループの番号にしてください）'"
+    when: "same and p.mode == 'access' and ':port' in p.if_name and p.access_vlan and own.name and not own.vlan_id and (other or p.access_vlan | int in defined) and at[1] | int == same | first"
+    row: {table: switchports, key: {if_name: "{{ p.if_name }}"}}
+    set:
+      access_vlan: "{{ fail(why) }}"
+    note: "{{ '' }}"
   # The access ports of a VLAN whose interface is not a port VLAN: one VLAN
   # group (its number is the lowest of the ports), in the bridge group of
   # the VLAN.
@@ -294,25 +325,25 @@ adapt:
     as: p
     when: "p.stp_edge or p.stp_bpdu_guard"
     clear: [stp_edge, stp_bpdu_guard]
-    note: "{{ p.if_name }}: NEC IX にスパニングツリーは無いので、「すぐ転送にする」「BPDU ガード」は書きません（ループへの備えが要るなら、その VLAN グループの IF の「ループ検出」を有効にしてください）"
+    note: "{{ p.if_name }}: NEC IX にスパニングツリーはないので、「すぐ転送にする」「BPDU ガード」は書きません（ループへの備えが要るなら、その VLAN グループの IF の「ループ検出」を有効にしてください）"
   - id: sw.stp.global
     for: l2_settings
     as: g
     when: "g.stp_mode or g.stp_edge_default or g.stp_bpdu_guard_default or g.stp_extend_system_id"
     clear: [stp_mode, stp_edge_default, stp_bpdu_guard_default, stp_extend_system_id]
-    note: "NEC IX にスパニングツリーは無いので、スパニングツリーの全体設定は書きません"
+    note: "NEC IX にスパニングツリーはないので、スパニングツリーの全体設定は書きません"
   - id: sw.stp.vlans
     for: stp_vlans
     as: s
     when: "s.vlans"
     remove: true
-    note: "NEC IX にスパニングツリーは無いので、VLAN {{ s.vlans }} のスパニングツリーの設定は書きません"
+    note: "NEC IX にスパニングツリーはないので、VLAN {{ s.vlans }} のスパニングツリーの設定は書きません"
   - id: sw.vlans
     for: vlans
     as: v
     when: "v.vlan_id"
     remove: true
-    note: "NEC IX には VLAN を定義する行が無いので、VLAN {{ v.vlan_id }}{{ '（' ~ v.name ~ '）' if v.name else '' }} の定義は書きません（VLAN は、ポートとサブ IF の設定で決まります）"
+    note: "NEC IX には VLAN を定義する行がないので、VLAN {{ v.vlan_id }}{{ '（' ~ v.name ~ '）' if v.name else '' }} の定義は書きません（VLAN は、ポートとサブ IF の設定で決まります）"
   # What a switch of another vendor keeps about spanning tree (appendix A
   # 3.22, the columns of 2026-11-21): the device has no spanning tree.
   - id: sw.stp.qx
@@ -320,7 +351,7 @@ adapt:
     as: g
     when: "g.stp_enabled | string != '' or g.stp_priority | string != ''"
     clear: [stp_enabled, stp_priority]
-    note: "NEC IX にスパニングツリーは無いので、「スパニングツリーを使う」「優先度（機器全体）」は書きません"
+    note: "NEC IX にスパニングツリーはないので、「スパニングツリーを使う」「優先度（機器全体）」は書きません"
   # The rest of what a switch of another vendor says (appendix A 3.22,
   # 2026-11-21). The device has no spanning tree, no CDP, LLDP or UDLD, no
   # recovery of stopped ports and one way of bundling ports.
@@ -329,55 +360,55 @@ adapt:
     as: p
     when: "p.stp_guard or p.stp_bpdu_filter or p.stp_cost or p.stp_port_priority or p.stp_link_type"
     clear: [stp_guard, stp_bpdu_filter, stp_cost, stp_port_priority, stp_link_type]
-    note: "{{ p.if_name }}: NEC IX にスパニングツリーは無いので、スパニングツリーのガード・BPDU フィルタ・コスト・ポート優先度・リンクの種類は書きません"
+    note: "{{ p.if_name }}: NEC IX にスパニングツリーはないので、スパニングツリーのガード・BPDU フィルタ・コスト・ポート優先度・リンクの種類は書きません"
   - id: sw.more.stp.port.off
     for: switchports
     as: p
     when: "p.stp_enabled | string != ''"
     clear: [stp_enabled]
-    note: "{{ '' if p.stp_enabled | string == 'false' else p.if_name ~ ': NEC IX にスパニングツリーは無いので、「スパニングツリー（ポート）」は書きません' }}"
+    note: "{{ '' if p.stp_enabled | string == 'false' else p.if_name ~ ': NEC IX にスパニングツリーはないので、「スパニングツリー（ポート）」は書きません' }}"
   - id: sw.more.udld.port
     for: switchports
     as: p
     when: "p.udld"
     clear: [udld]
-    note: "{{ '' if p.udld == 'disable' else p.if_name ~ ': 片方向リンクの検出（UDLD）は NEC IX に無いので書きません' }}"
+    note: "{{ '' if p.udld == 'disable' else p.if_name ~ ': 片方向リンクの検出（UDLD）は NEC IX にないので書きません' }}"
   - id: sw.more.stp.global
     for: l2_settings
     as: g
     when: "g.stp_loopguard_default or g.stp_bpdu_filter_default or g.stp_pathcost_method or g.stp_backbonefast or g.stp_uplinkfast or g.mst_name or g.mst_revision or g.stp_root or g.stp_hello or g.stp_forward or g.stp_max_age"
     clear: [stp_loopguard_default, stp_bpdu_filter_default, stp_pathcost_method, stp_backbonefast, stp_uplinkfast, mst_name, mst_revision, stp_root, stp_hello, stp_forward, stp_max_age]
-    note: "NEC IX にスパニングツリーは無いので、ループガード・BPDU フィルタの既定・コストの桁・BackboneFast・UplinkFast・MST のリージョン・ルートブリッジの指定・タイマーは書きません"
+    note: "NEC IX にスパニングツリーはないので、ループガード・BPDU フィルタの既定・コストの桁・BackboneFast・UplinkFast・MST のリージョン・ルートブリッジの指定・タイマーは書きません"
   - id: sw.more.stp.instances
     for: stp_instances
     as: s
     when: "s.instance"
     remove: true
-    note: "NEC IX にスパニングツリーは無いので、MST インスタンス {{ s.instance }} の設定は書きません"
+    note: "NEC IX にスパニングツリーはないので、MST インスタンス {{ s.instance }} の設定は書きません"
   - id: sw.more.discovery
     for: l2_settings
     as: g
     when: "g.cdp or g.cdp_timer or g.cdp_holdtime or g.lldp or g.lldp_timer or g.lldp_holdtime or g.lldp_reinit"
     clear: [cdp, cdp_timer, cdp_holdtime, lldp, lldp_timer, lldp_holdtime, lldp_reinit]
-    note: "{{ 'CDP・LLDP は NEC IX に無いので書きません（隣の機器からは、この機器が見えなくなります）' if g.cdp == 'true' or g.lldp == 'true' else '' }}"
+    note: "{{ 'CDP・LLDP は NEC IX にないので書きません（隣の機器からは、この機器が見えなくなります）' if g.cdp == 'true' or g.lldp == 'true' else '' }}"
   - id: sw.more.discovery.if
     for: interfaces
     as: i
     when: "i.cdp or i.lldp_transmit or i.lldp_receive"
     clear: [cdp, lldp_transmit, lldp_receive]
-    note: "{{ i.name ~ ': CDP・LLDP は NEC IX に無いので書きません' if i.cdp == 'true' or i.lldp_transmit == 'true' or i.lldp_receive == 'true' else '' }}"
+    note: "{{ i.name ~ ': CDP・LLDP は NEC IX にないので書きません' if i.cdp == 'true' or i.lldp_transmit == 'true' or i.lldp_receive == 'true' else '' }}"
   - id: sw.more.watch
     for: l2_settings
     as: g
     when: "g.udld or g.udld_message_time or g.errdisable_recovery_causes or g.errdisable_recovery_interval"
     clear: [udld, udld_message_time, errdisable_recovery_causes, errdisable_recovery_interval]
-    note: "片方向リンクの検出（UDLD）と、止まったポートを自動で戻す設定（errdisable recovery）は NEC IX に無いので書きません（ループ検出で止めたポートを戻す時間は、IF の「ループ検出からの復帰」に書けます）"
+    note: "片方向リンクの検出（UDLD）と、止まったポートを自動で戻す設定（errdisable recovery）は NEC IX にないので書きません（ループ検出で止めたポートを戻す時間は、IF の「ループ検出からの復帰」に書けます）"
   - id: sw.more.lag
     for: l2_settings
     as: g
     when: "g.lag_load_balance or g.lacp_system_priority"
     clear: [lag_load_balance, lacp_system_priority]
-    note: "LAG の振り分け方・LACP のシステム優先度は NEC IX に無いので書きません（NEC IX の LAG は固定で、振り分け方は選べません）"
+    note: "LAG の振り分け方・LACP のシステム優先度は NEC IX にないので書きません（NEC IX の LAG は固定で、振り分け方は選べません）"
   # The VLANs a device uses inside for its routed ports are nothing a person
   # sees: the device has no such VLANs.
   - id: sw.more.allocation
@@ -412,7 +443,7 @@ adapt:
     as: b
     when: "b.protocol or b.priority"
     clear: [protocol, priority]
-    note: "ブリッジグループ {{ b.group }}: NEC IX のブリッジにスパニングツリーは無いので、スパニングツリーの種類・優先度は書きません（ループする構成では使えません）"
+    note: "ブリッジグループ {{ b.group }}: NEC IX のブリッジにスパニングツリーはないので、スパニングツリーの種類・優先度は書きません（ループする構成では使えません）"
   - id: sw.more.bridge.empty
     for: bridge_groups
     as: b
@@ -478,7 +509,7 @@ adapt:
     when: "r.dpd_interval and r.dpd_mode and r.dpd_mode != want"
     row: {table: ipsec_tunnels, key: {name: "{{ r.name }}"}}
     set: {dpd_mode: "{{ want }}"}
-    note: "IPsec {{ r.name }}: 相手監視の送り方「{{ r.dpd_mode }}」は NEC IX では選べないので、「{{ want }}」として書きます（NEC IX の IKE 版 1 は通信が無いときだけ、版 2 はいつも間隔ごとに聞きます）"
+    note: "IPsec {{ r.name }}: 相手監視の送り方「{{ r.dpd_mode }}」は NEC IX では選べないので、「{{ want }}」として書きます（NEC IX の IKE 版 1 は通信がないときだけ、版 2 はいつも間隔ごとに聞きます）"
   # IKE version 2 writes how often and how long apart a message is sent again
   # as a pair ("retransmit count … interval …", CRM p.13-62: 3 times unless
   # written).
@@ -658,6 +689,14 @@ adapt:
       d: "first('devices')"
     when: "s.severity and d.log_severity == s.severity"
     clear: [severity]
+    note: "{{ '' }}"
+  # The device has no numbered lines for the remote logins: the range of
+  # the lines of another vendor says nothing here.
+  - id: sys.adapt.lines
+    for: remote_access
+    as: r
+    when: "r.lines"
+    clear: [lines]
     note: "{{ '' }}"
   # One timeout for every terminal: the console and the remote logins.
   - id: sys.adapt.idle.seconds
@@ -955,7 +994,7 @@ adapt:
     when: "(p.passive_default | string | lower) == 'true' and r.send == ''"
     row: {table: rip_interfaces, key: {family: "{{ r.family }}", if_name: "{{ r.if_name }}"}}
     set: {send: false}
-    note: "{{ r.if_name }} の RIP: 「既定を「送らない」にする」は NEC IX に無いので、この IF の「送る」を無効にして書きます（no {{ 'ipv6' if r.family == 'ipv6' else 'ip' }} rip send）"
+    note: "{{ r.if_name }} の RIP: 「既定を「送らない」にする」は NEC IX にないので、この IF の「送る」を無効にして書きます（no {{ 'ipv6' if r.family == 'ipv6' else 'ip' }} rip send）"
   - id: rip.passive.clear
     for: rip_processes
     as: p
@@ -981,7 +1020,7 @@ adapt:
     as: p
     when: "p.timer_holddown != ''"
     clear: [timer_holddown]
-    note: "{{ '' if ((p.timer_holddown | string) == '180' and p.family == 'ipv4') or ((p.timer_holddown | string) == '0' and p.family == 'ipv6') else ('RIP（' ~ p.family ~ '）: 「より良い経路を受け付けない時間」（' ~ p.timer_holddown ~ ' 秒）は NEC IX に無いので、外して書きます') }}"
+    note: "{{ '' if ((p.timer_holddown | string) == '180' and p.family == 'ipv4') or ((p.timer_holddown | string) == '0' and p.family == 'ipv6') else ('RIP（' ~ p.family ~ '）: 「より良い経路を受け付けない時間」（' ~ p.timer_holddown ~ ' 秒）は NEC IX にないので、外して書きます') }}"
   # The line names the OSPF process: the one process of the device.
   - id: rip.redistribute.ospf
     for: rip_redistribute

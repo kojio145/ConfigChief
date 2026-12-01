@@ -1,6 +1,8 @@
 {# The banner and remote login. Syntax: cmdref 4.1 and 4.4. The banner is
-   closed by one character that is not in its text. The lines 0 to 4 are
-   written; more of them go into an extra configuration (README). #}
+   closed by one character that is not in its text. The virtual lines are
+   written for each range of "lines" (the five lines 0 to 4, which every
+   device has, when the cell is empty; adapt.yaml cuts a range that goes
+   beyond them at 4): the same setting below each. #}
 {% for kind in ['motd', 'login', 'exec'] %}
 {% set text = device.banner_motd if kind == 'motd' else (device.banner if kind == 'login' else device.banner_exec) %}
 {% if text %}
@@ -24,21 +26,26 @@ banner {{ kind }} {{ mark.c }}
 line con 0
  exec-timeout {{ device.console_timeout }} {{ device.console_timeout_sec if device.console_timeout_sec != '' else '0' }}
 {% elif device.console_timeout_sec != '' %}
-{{ fail('コンソールの無操作切断は、分を書いたときだけ秒の端数を書けます（分が無ければ 0 と書きます）') }}
+{{ fail('コンソールの無操作切断は、分を書いたときだけ秒の端数を書けます（分がなければ 0 と書きます）') }}
 {% endif %}
 {% for ra in t.remote_access %}
 {% if ra.ssh_version %}
 ip ssh version {{ ra.ssh_version }}
 !
 {% endif %}
-line vty 0 4
+{% for rg in (ra.lines if ra.lines else ['0-4']) %}
+{% set ends = (rg | string | split('-')) %}
+{% if ends | length > 2 or not (ends[0] is digits) or (ends | length == 2 and (not (ends[1] is digits) or ends[1] | int < ends[0] | int)) %}
+{{ fail('遠隔ログインの「線の範囲」の「' ~ rg ~ '」は書けません（0-4、5-15 のように、番号の範囲で書きます）') }}
+{% endif %}
+line vty {{ ends[0] }}{{ ' ' ~ ends[1] if ends | length == 2 and ends[1] != ends[0] else '' }}
 {% if ra.acl %}
  access-class {{ ra.acl }} in
 {% endif %}
 {% if ra.idle_timeout != '' %}
  exec-timeout {{ ra.idle_timeout }} {{ ra.idle_timeout_sec if ra.idle_timeout_sec != '' else '0' }}
 {% elif ra.idle_timeout_sec != '' %}
-{{ fail('無操作切断は、分を書いたときだけ秒の端数を書けます（分が無ければ 0 と書きます）') }}
+{{ fail('無操作切断は、分を書いたときだけ秒の端数を書けます（分がなければ 0 と書きます）') }}
 {% endif %}
 {% if ra.line_password %}
 {# A value with a space is the encrypted form of a device ("7 <value>"). #}
@@ -60,5 +67,6 @@ line vty 0 4
 {% if ra.protocols %}
  transport input {{ ra.protocols | join(' ') }}
 {% endif %}
+{% endfor %}
 !
 {% endfor %}

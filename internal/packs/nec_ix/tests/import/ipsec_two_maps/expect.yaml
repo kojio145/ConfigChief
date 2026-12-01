@@ -1,0 +1,10 @@
+# Two maps on one interface (made-up values): a row of the style "policy"
+# for each. Before, the second line took the place of the first, and the
+# lines of the first map stayed unknown.
+tables:
+  ipsec_tunnels:
+    - {name: map-a, style: policy, local_if: GigaEthernet0.0, peer_address: 203.0.113.20, psk: sample-key-a, ipsec_mode: tunnel}
+    - {name: map-b, style: policy, local_if: GigaEthernet0.0, peer_address: 203.0.113.30, psk: sample-key-b, ipsec_mode: tunnel}
+  ipsec_selectors:
+    - {tunnel: map-a, seq: 10, local_net: 192.0.2.0/25, remote_net: 198.51.100.0/25}
+    - {tunnel: map-b, seq: 10, local_net: 192.0.2.0/25, remote_net: 198.51.100.128/25}

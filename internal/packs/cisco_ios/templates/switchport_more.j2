@@ -8,6 +8,10 @@
  switchport voice vlan {{ s.voice_vlan_mode }}
 {% endif %}
 {% if s.mode == 'pvlan_host' %}
+{# One secondary VLAN for a host port; a promiscuous port takes a list. #}
+{% if s.pvlan_secondaries | length > 1 or (s.pvlan_secondaries and not s.pvlan_secondaries[0] is digits) %}
+{{ fail(what ~ ': モードが pvlan_host のポートのセカンダリは 1 つだけ書けます（並び・範囲は pvlan_promiscuous のポートだけです）') }}
+{% endif %}
  switchport private-vlan host-association {{ s.pvlan_primary | required(what ~ ' のプライベート VLAN のプライマリ') }} {{ s.pvlan_secondaries | join(',') | required(what ~ ' のプライベート VLAN のセカンダリ') }}
 {% elif s.mode == 'pvlan_promiscuous' %}
  switchport private-vlan mapping {{ s.pvlan_primary | required(what ~ ' のプライベート VLAN のプライマリ') }} {{ s.pvlan_secondaries | join(',') | required(what ~ ' のプライベート VLAN のセカンダリ') }}
@@ -31,12 +35,12 @@
 {% if s.port_security_aging_static == true %}
  switchport port-security aging static
 {% elif s.port_security_aging_static == false %}
-{{ fail(what ~ ' の「手で決めた MAC も忘れる」の「無効」は書けません（無効は、行が無いのと同じです。セルを空にしてください）') }}
+{{ fail(what ~ ' の「手で決めた MAC も忘れる」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）') }}
 {% endif %}
 {% if s.protected == true %}
  switchport protected
 {% elif s.protected == false %}
-{{ fail(what ~ ' の「保護ポート」の「無効」は書けません（無効は、行が無いのと同じです。セルを空にしてください）') }}
+{{ fail(what ~ ' の「保護ポート」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）') }}
 {% endif %}
 {% if s.stp_guard %}
  spanning-tree guard {{ s.stp_guard }}
@@ -66,7 +70,7 @@
 {% if s.dhcp_snooping_trust == true %}
  ip dhcp snooping trust
 {% elif s.dhcp_snooping_trust == false %}
-{{ fail(what ~ ' の「DHCP スヌーピングの信頼ポート」の「無効」は書けません（無効は、行が無いのと同じです。セルを空にしてください）') }}
+{{ fail(what ~ ' の「DHCP スヌーピングの信頼ポート」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）') }}
 {% endif %}
 {% if s.dhcp_snooping_rate != '' %}
  ip dhcp snooping limit rate {{ s.dhcp_snooping_rate }}
@@ -74,5 +78,5 @@
 {% if s.arp_inspection_trust == true %}
  ip arp inspection trust
 {% elif s.arp_inspection_trust == false %}
-{{ fail(what ~ ' の「ARP 検査の信頼ポート」の「無効」は書けません（無効は、行が無いのと同じです。セルを空にしてください）') }}
+{{ fail(what ~ ' の「ARP 検査の信頼ポート」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）') }}
 {% endif %}

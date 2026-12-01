@@ -4,8 +4,10 @@
 # Routing policy, Policy-based routing, BGP and OSPFv3 commands).
 rules:
   # ---- VPN instances ----
-  # The route targets are read with the word that says which way they go;
-  # a line without the word stays unknown.
+  # The route targets with the word that says which way they go; a line
+  # without the word means both ways (Command Reference, "vpn-target": "The
+  # both keyword is also used when you do not specify any of the following
+  # keywords").
   - id: vrf
     match: '^ip vpn-instance (?P<name>\S+)$'
     row: {table: vrfs, key: {name: "{{ name }}"}}
@@ -17,14 +19,14 @@ rules:
         match: '^description (?P<text>.+)$'
         set: {description: "{{ text }}"}
       - id: vrf.rt.import
-        match: '^vpn-target (?P<list>\S+(?: \S+)*) (?P<how>import-extcommunity|both)$'
+        match: '^vpn-target (?P<list>[\d.]+:\d+(?: [\d.]+:\d+)*)(?: (?P<how>import-extcommunity|both))?$'
         append: {rt_import: "{{ list }}"}
         emit:
           - table: x_vrf_rt
             key: {name: "{{ name }}", list: "{{ list }}"}
-            set: {both: "{{ 'true' if how == 'both' else '' }}"}
+            set: {both: "{{ '' if how == 'import-extcommunity' else 'true' }}"}
       - id: vrf.rt.export
-        match: '^vpn-target (?P<list>\S+(?: \S+)*) export-extcommunity$'
+        match: '^vpn-target (?P<list>[\d.]+:\d+(?: [\d.]+:\d+)*) export-extcommunity$'
         append: {rt_export: "{{ list }}"}
 
   # ---- track entries (Track commands, NQA commands) ----
@@ -140,16 +142,16 @@ rules:
     match: '^ip as-path (?P<name>\d+) (?P<action>permit|deny) (?P<regex>\S+)$'
     row: {table: as_path_lists, key: {name: "{{ name }}", seq: "{{ (rows('as_path_lists', name=name) | length + 1) * 10 }}"}}
     set: {action: "{{ action }}", regex: "{{ regex }}"}
-  # A basic community list by its number or its name; an advanced one (a
-  # regular expression) likewise.
+  # A basic community list by its number (1 to 99) or its name; an advanced
+  # one (a regular expression) by its number (100 to 199) or its name
+  # (Command Reference, "ip community-list").
   - id: community_list
-    match: '^ip community-list (?:(?P<num>\d+)|basic (?P<name>\S+)) (?P<action>permit|deny) (?P<list>(?:\d+:\d+|internet|no-advertise|no-export|no-export-subconfed)(?: (?:\d+:\d+|internet|no-advertise|no-export|no-export-subconfed))*)$'
+    match: '^ip community-list (?:(?P<num>[1-9]\d?)|basic (?P<name>\S+)) (?P<action>permit|deny) (?P<list>(?:\d+:\d+|internet|no-advertise|no-export|no-export-subconfed)(?: (?:\d+:\d+|internet|no-advertise|no-export|no-export-subconfed))*)$'
     row: {table: community_lists, key: {name: "{{ num }}{{ name }}", seq: "{{ (rows('community_lists', name=(num ~ name)) | length + 1) * 10 }}"}}
     set: {action: "{{ action }}", type: standard}
     append: {communities: "{{ list }}"}
   - id: community_list.advanced
-    match: '^ip community-list (?:(?P<num>\d+)|advanced (?P<name>\S+)) (?P<action>permit|deny) (?P<regex>\S+)$'
-    when: "':' not in regex or '[' in regex or '.' in regex or '*' in regex or '^' in regex or '_' in regex"
+    match: '^ip community-list (?:(?P<num>1\d\d)|advanced (?P<name>\S+)) (?P<action>permit|deny) (?P<regex>\S+)$'
     row: {table: community_lists, key: {name: "{{ num }}{{ name }}", seq: "{{ (rows('community_lists', name=(num ~ name)) | length + 1) * 10 }}"}}
     set: {action: "{{ action }}", type: expanded, regex: "{{ regex }}"}
 
@@ -157,10 +159,17 @@ rules:
   # A node is a row. The clauses with no column (route-type, extcommunity,
   # route-source, IPv6, "apply comm-list delete", "apply as-path ... replace",
   # "apply origin egp") stay unknown.
+  # A routing policy and a policy for packets (below) are named apart on
+  # the device and share one table here: the second kind that comes with a
+  # name the first kind has taken stays unknown, with the reason.
   - id: route_policy
     match: '^route-policy (?P<name>\S+) (?P<action>permit|deny) node (?P<seq>\d+)$'
-    row: {table: route_policies, key: {name: "{{ name }}", seq: "{{ seq }}"}}
+    row: {table: route_policies, key: {name: "{{ name if not rows('x_policy_kind', name=name, kind='pbr') else fail('同じ名前のポリシールーティングの方針（policy-based-route ' ~ name ~ '）があります。表では、経路制御の方針とポリシールーティングの方針に同じ名前を付けられません（機器でどちらかの名前を変えてから取り込むか、追加コンフィグに書いてください）') }}", seq: "{{ seq }}"}}
     set: {action: "{{ action }}"}
+    emit:
+      - table: x_policy_kind
+        key: {name: "{{ name }}", seq: "{{ seq }}", kind: route}
+        set: {seen: "true"}
     children:
       # The clauses of a node all have to match; the names in one cell of
       # the dataset mean "one of them". So one clause of a kind is read, and
@@ -169,8 +178,10 @@ rules:
         match: '^if-match ip address prefix-list (?P<list>\S+)$'
         when: "not row.match_prefix_list"
         append: {match_prefix_list: "{{ list }}"}
+      # A list by its number only (Command Reference, "if-match ip": 2000
+      # to 3999).
       - id: route_policy.match.acl
-        match: '^if-match ip address acl (?P<acl>\S+)$'
+        match: '^if-match ip address acl (?P<acl>[23]\d\d\d)$'
         when: "not row.match_acl"
         append: {match_acl: "{{ acl }}"}
       - id: route_policy.match.next_hop
@@ -235,8 +246,12 @@ rules:
   # unknown.
   - id: pbr
     match: '^policy-based-route (?P<name>\S+) (?P<action>permit|deny) node (?P<seq>\d+)$'
-    row: {table: route_policies, key: {name: "{{ name }}", seq: "{{ seq }}"}}
+    row: {table: route_policies, key: {name: "{{ name if not rows('x_policy_kind', name=name, kind='route') else fail('同じ名前の経路制御の方針（route-policy ' ~ name ~ '）があります。表では、経路制御の方針とポリシールーティングの方針に同じ名前を付けられません（機器でどちらかの名前を変えてから取り込むか、追加コンフィグに書いてください）') }}", seq: "{{ seq }}"}}
     set: {action: "{{ action }}"}
+    emit:
+      - table: x_policy_kind
+        key: {name: "{{ name }}", seq: "{{ seq }}", kind: pbr}
+        set: {seen: "true"}
     children:
       - id: pbr.match.acl
         match: '^if-match acl (?:name )?(?P<acl>\S+)$'
@@ -449,6 +464,13 @@ derive:
     as: x
     row: {table: vrfs, key: {name: "{{ x.name }}"}}
     append: {rt_export: "{{ x.list if x.both else '' }}"}
+  # The mark of the kind of a policy (rules route_policy and pbr) has done
+  # its work: its row is opened again and nothing is put in.
+  - id: policy.kind.used
+    for: x_policy_kind
+    as: x
+    when: "x.seen"
+    row: {table: route_policies, key: {name: "{{ x.name }}", seq: "{{ x.seq }}"}}
   # A track entry of an NQA operation that pings and runs for good.
   - id: track.nqa.join
     for: x_track
@@ -470,13 +492,17 @@ derive:
       vrf: "{{ q.vrf }}"
   # A peer exchanges routes when "enable" stands in its address family, and
   # is switched off by "ignore": either way of being off is "not enabled".
+  # The generation before Version 7 has no IPv4 unicast address family: a
+  # peer exchanges IPv4 routes as soon as it has its AS number (the command
+  # manual of that generation, "default ipv4-unicast" and "peer enable":
+  # both on by default), so "enable" is not asked of an IPv4 peer there.
   - id: bgp.peer.state
     for: bgp_neighbors
     as: n
     let:
       a: "lookup('x_bgp_active', neighbor=n.neighbor)"
       i: "lookup('x_bgp_ignore', neighbor=n.neighbor)"
-      on: "a.active"
+      on: "a.active or (lookup('devices').os_version is startingwith('5.'))"
       off: "i.ignore"
     when: "off or not on"
     row: {table: bgp_neighbors, key: {vrf: "", neighbor: "{{ n.neighbor }}"}}
@@ -487,7 +513,7 @@ derive:
     let:
       a: "lookup('x_bgp_active', neighbor=n.neighbor)"
       i: "lookup('x_bgp_ignore', neighbor=n.neighbor)"
-      on: "a.active"
+      on: "a.active or (lookup('devices').os_version is startingwith('5.'))"
       off: "i.ignore"
     when: "on and not off"
     row: {table: bgp_neighbors, key: {vrf: "", neighbor: "{{ n.neighbor }}"}}

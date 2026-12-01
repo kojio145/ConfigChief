@@ -49,6 +49,9 @@ type Doc struct {
 	Sheets []Sheet
 }
 
+// NoRows is what a list without rows says in the HTML form.
+const NoRows = "ありませんでした"
+
 // The first sheet of the xlsx form.
 const summarySheet = "まとめ"
 
@@ -138,7 +141,10 @@ func (d *Doc) HTML() string {
 			sb.WriteString("<p class=\"note\">" + esc(s.HTMLNote) + "</p>\n")
 		}
 		if len(s.Rows) == 0 {
-			sb.WriteString("<p class=\"none\">ありません</p>\n")
+			// A report tells what was found when it was made: nothing will
+			// come later, so it is not "まだありません" as on the screens
+			// (spec 14.31.3).
+			sb.WriteString("<p class=\"none\">" + NoRows + "</p>\n")
 			continue
 		}
 		code := map[int]bool{}

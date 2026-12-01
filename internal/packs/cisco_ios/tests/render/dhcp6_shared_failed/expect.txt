@@ -1,0 +1,19 @@
+hostname rt-w14
+!
+ipv6 unicast-routing
+!
+ipv6 dhcp pool pool-sample-lan
+ dns-server 2001:db8::53
+ domain-name example.com
+!
+interface GigabitEthernet0/9
+ ipv6 address 2001:db8:0:9::1/64
+ ipv6 dhcp server pool-sample-lan
+ no shutdown
+!
+interface GigabitEthernet0/10
+ ipv6 address 2001:db8:0:10::1/64
+ ipv6 dhcp server pool-sample-lan
+ no shutdown
+!
+end

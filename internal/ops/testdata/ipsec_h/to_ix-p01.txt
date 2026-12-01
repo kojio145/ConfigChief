@@ -6,8 +6,8 @@ ip route 198.51.100.128/25 Tunnel0.0
 ikev2 authentication psk id ipv4 203.0.113.9 key char dummy-psk-sample-b
 ikev2 authentication psk id ipv4 203.0.113.30 key char dummy-psk-sample-b
 !
-ip access-list sec-p1 10 permit ip src 192.0.2.0/25 dest 198.51.100.0/25
-ip access-list sec-p1 20 permit ip src 192.0.2.0/25 dest 198.51.100.200/32
+ip access-list sec-p1 permit ip src 192.0.2.0/25 dest 198.51.100.0/25
+ip access-list sec-p1 permit ip src 192.0.2.0/25 dest 198.51.100.200/32
 ike proposal ike-prop-p1 encryption aes-256 hash sha2-256 group 2048-bit lifetime 86400
 ike proposal ike-prop-p1-2 encryption aes hash sha group 1024-bit
 ike policy ike-p1 peer 203.0.113.20 key dummy-psk-sample-a ike-prop-p1,ike-prop-p1-2

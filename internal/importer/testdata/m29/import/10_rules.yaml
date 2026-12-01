@@ -45,6 +45,30 @@ rules:
         key: {name: "{{ name }}"}
         set: {members: "{{ members }}"}
 
+  # Rows that a derive looks up: one of two that are hit, and the network
+  # of a zone that holds an address.
+  - id: tag
+    match: '^tag (?P<name>\S+) (?P<n>\d+)$'
+    emit:
+      - table: x_tag
+        key: {name: "{{ name }}", n: "{{ n }}"}
+  - id: use
+    match: '^use (?P<name>\S+)$'
+    emit:
+      - table: x_use
+        key: {name: "{{ name }}"}
+  - id: net
+    match: '^net (?P<zone>\S+) (?P<p>\S+)$'
+    emit:
+      - table: x_net
+        key: {zone: "{{ zone }}", prefix: "{{ p }}"}
+  - id: zone.host
+    match: '^host (?P<zone>\S+) (?P<a>\S+)$'
+    emit:
+      - table: x_host
+        key: {addr: "{{ a }}"}
+        set: {zone: "{{ zone }}"}
+
 derive:
   # One route for each member: a member that is no prefix stops the step.
   - id: group.routes
@@ -53,3 +77,16 @@ derive:
     each: {m: "g.members | split(' ')"}
     row: {table: static_routes, key: {prefix: "{{ m }}", next_hop: "192.0.2.1"}}
     set: {description: "{{ g.name }}"}
+  - id: use.tag
+    for: x_use
+    as: u
+    let: {t: "lookup('x_tag', name=u.name)"}
+    when: "t.n"
+    row: {table: static_routes, key: {prefix: "192.0.2.{{ t.n }}/32", next_hop: "192.0.2.1"}}
+    set: {description: "{{ u.name }}"}
+  - id: zone.route
+    for: x_host
+    as: h
+    let: {n: "covering('x_net', 'prefix', h.addr, zone=h.zone)"}
+    when: "n.prefix"
+    row: {table: static_routes, key: {prefix: "{{ n.prefix }}", next_hop: "{{ h.addr }}"}}

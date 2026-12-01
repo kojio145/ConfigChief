@@ -22,6 +22,25 @@ type PackModels struct {
 	// IfKind gives the kind of an interface of that name as the pack knows
 	// its names ("" if it does not); nil = not known.
 	IfKind func(ifname string) string
+	// LocalAccessVLAN tells whether the access VLAN of the port of that
+	// name is a number of the device only, not the VLAN ID of a frame
+	// (X-384, X-389); nil = no port is.
+	LocalAccessVLAN func(ifname string) bool
+	// ACLConditionIgnoresAction: on the devices of the vendor, a list used
+	// as a condition of QoS or of policy routing matches by its deny lines
+	// too (V-292).
+	ACLConditionIgnoresAction bool
+}
+
+// packOf gives what the pack of a device knows; nil if nothing.
+func (x *values) packOf(dev string) *PackModels {
+	if x.in.Models == nil {
+		return nil
+	}
+	if v := x.vendor(dev); v != "" {
+		return x.in.Models(v)
+	}
+	return nil
 }
 
 // Unsupported is a function a model does not have: the rows of a table
@@ -34,9 +53,9 @@ type Unsupported struct {
 // at (appendix C 1.1).
 const (
 	whyNoModels   = "メーカーパックの機種の定義を読んでいません"
-	whyNoPack     = "メーカーパックが無いため（V-109）"
+	whyNoPack     = "メーカーパックがないため（V-109）"
 	whyNoVendor   = "機器の「メーカー」が空のため"
-	whyModelUnset = "機種が空か、メーカーパックの機種の定義に無いため（V-114・V-116 を見てください）"
+	whyModelUnset = "機種が空か、メーカーパックの機種の定義にないため（V-114・V-116 を見てください）"
 )
 
 // MaxModelTypo is the most single letters a model written may be away from

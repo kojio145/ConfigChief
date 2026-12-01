@@ -1,0 +1,9 @@
+rt-b05#show running-config
+hostname rt-b05
+ntp server 198.51.100.22
+end
+rt-b05#show startup-config
+hostname rt-b05
+ntp server 198.51.100.23
+end
+rt-b05#

@@ -12,8 +12,8 @@ columns:
   - {name: receive_version, title: {ja: 受ける版, en: Receive version}, type: "list<enum>", values: ["1", "2"]}
   - {name: v2_broadcast, title: {ja: 版 2 をブロードキャストで送る, en: Version 2 by broadcast}, type: bool}
   - {name: auth_mode, title: {ja: 認証, en: Authentication}, type: enum, values: [text, md5], note: {ja: "RIP（ipv4）の版 2 だけ。NEC IX は text だけ", en: "RIP (ipv4) version 2 only. NEC IX has text only"}}
-  - {name: auth_key, title: {ja: 認証キー, en: Authentication key}, type: secret}
-  - {name: auth_key_id, title: {ja: 認証キーの番号, en: Authentication key ID}, type: int, min: 0, note: {ja: "md5 のとき。空 = 1", en: "For md5. Empty = 1"}}
+  - {name: auth_key, title: {ja: 認証の鍵, en: Authentication key}, was: [認証キー], type: secret}
+  - {name: auth_key_id, title: {ja: 認証の鍵番号, en: Authentication key ID}, was: [認証キーの番号], type: int, min: 0, note: {ja: "md5 のとき。空 = 1", en: "For md5. Empty = 1"}}
   - {name: metric_offset, title: {ja: メトリックに足す値, en: Metric offset}, type: int, min: 1, max: 16}
   - {name: split_horizon, title: {ja: スプリットホライズン, en: Split horizon}, type: enum, values: [split_horizon, poisoned_reverse, none], note: {ja: "split_horizon = 受けた IF へは送らない、poisoned_reverse = 受けた IF へは届かない経路として送る、none = 何もしない", en: "split_horizon = not sent back, poisoned_reverse = sent back as unreachable, none = sent back"}}
   - {name: summary, title: {ja: 集約して送る経路, en: Summary addresses}, type: "list<net>"}

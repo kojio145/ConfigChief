@@ -343,8 +343,7 @@ rules:
       - id: if.encap.vlan.tpid
         match: '^encapsulation dot1q (?P<vlan>\d+) tpid (?P<tpid>[0-9A-Fa-f]{3,4})$'
         set: {encap_vlan: "{{ vlan }}", encap_tpid: "{{ tpid | lower }}"}
-      # The plain form; "permanent-address", "port-protected" and
-      # "port-table-size" stay unknown.
+      # The plain form; "permanent-address" stays unknown.
       - id: if.bridge_group
         match: '^bridge-group (?P<g>\d+)$'
         set: {bridge_group: "{{ g }}"}
@@ -714,15 +713,16 @@ rules:
         match: '^ipsec policy transport (?P<map>\S+) with-id-payload$'
         emit:
           - table: x_tunnel_policy
-            key: {if_name: "{{ parent.name | ifname }}"}
-            set: {map: "{{ map }}", transport: "true"}
-      # With "in", "out" or another option there is no column.
+            key: {if_name: "{{ parent.name | ifname }}", map: "{{ map }}"}
+            set: {transport: "true"}
+      # With "in", "out" or another option there is no column. An interface
+      # that is no tunnel may carry several maps (the templates write one
+      # line for every row of the style "policy" on it): a row for each.
       - id: if.tunnel.policy
         match: '^ipsec policy tunnel (?P<map>\S+)(?: out)?$'
         emit:
           - table: x_tunnel_policy
-            key: {if_name: "{{ parent.name | ifname }}"}
-            set: {map: "{{ map }}"}
+            key: {if_name: "{{ parent.name | ifname }}", map: "{{ map }}"}
 
       # ---- NAT ----
       # A rule of the dataset is made at the end; its name ("nat1", "nat2" and

@@ -166,9 +166,9 @@ func (x *values) emptyLists() {
 		x.tally.Look("V-211", dev, 1)
 		switch {
 		case entries == 0:
-			x.add("V-211", t, r, "name", fmt.Sprintf("ACL「%s」に行が 1 つもありません", name), model.KV{Name: "値", Value: name})
+			x.add("V-211", t, r, "name", fmt.Sprintf("ACL「%s」に行が 1 つもありません", name), model.KV{Name: "値", Value: name}, model.KV{Name: "行の数", Value: "0"})
 		case permits == 0:
-			x.add("V-211", t, r, "name", fmt.Sprintf("ACL「%s」に permit の行が 1 つもありません（当てた所の通信をすべて止めます）", name), model.KV{Name: "値", Value: name})
+			x.add("V-211", t, r, "name", fmt.Sprintf("ACL「%s」に permit の行が 1 つもありません（当てた所の通信をすべて止めます）", name), model.KV{Name: "値", Value: name}, model.KV{Name: "permit の行の数", Value: "0"})
 		}
 	}
 }

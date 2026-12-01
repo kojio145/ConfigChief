@@ -1,0 +1,14 @@
+# Two OSPF processes, one of the global table and one of a VRF, that name the
+# same network (made-up values): a "network" line takes the interfaces of the
+# VRF of its process only. Before, the line of the first process took every
+# interface, the interfaces of the VRF got no row, and the "network" lines of
+# the second process stayed unknown.
+tables:
+  ospf_processes:
+    - {process_id: 1, vrf: "", router_id: 192.0.2.1}
+    - {process_id: 2, vrf: vrf-sample, router_id: 192.0.2.5}
+  ospf_interfaces:
+    - {process_id: 1, if_name: GigabitEthernet0/0, area: "0"}
+    - {process_id: 2, if_name: GigabitEthernet0/1, area: "0"}
+    - {process_id: 2, if_name: GigabitEthernet0/2, area: "1"}
+ignored_min: 2

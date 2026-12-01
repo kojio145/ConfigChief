@@ -516,7 +516,7 @@ func ReadVars(t *Table, r *VarRule) *VarResult {
 					cur[u] = ""
 				}
 				if u == 0 && any && cur[u] == "" {
-					out.Warnings = append(out.Warnings, fmt.Sprintf("%d 行目: ホスト名が空で、上に続ける機器も無いので読みませんでした", src.Line))
+					out.Warnings = append(out.Warnings, fmt.Sprintf("%d 行目: ホスト名が空で、上に続ける機器もないので読みませんでした", src.Line))
 				}
 				continue
 			}

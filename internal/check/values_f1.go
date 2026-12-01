@@ -67,7 +67,7 @@ func (x *values) aclWords() {
 			x.tally.Look("V-276", dev, 1)
 			if len(words) > 0 && proto != "tcp" {
 				x.add("V-276", t, r, "flags", fmt.Sprintf("付加条件の %s は、プロトコルが tcp の行にだけ書けます（この行は「%s」）", strings.Join(words, "・"), proto),
-					model.KV{Name: "値", Value: strings.Join(words, " ")})
+					model.KV{Name: "値", Value: strings.Join(words, " ")}, model.KV{Name: "プロトコル", Value: orNone(proto)})
 			} else if flags > 1 {
 				x.add("V-276", t, r, "flags", fmt.Sprintf("TCP のフラグが %d つあります（1 行に 1 つです）", flags), model.KV{Name: "値", Value: strings.Join(words, " ")})
 			}
@@ -75,9 +75,9 @@ func (x *values) aclWords() {
 			x.tally.Look("V-277", dev, 1)
 			switch {
 			case typ != "" && proto != "icmp":
-				x.add("V-277", t, r, "icmp_type", fmt.Sprintf("ICMP の種類は、プロトコルが icmp の行にだけ書けます（この行は「%s」）", proto), model.KV{Name: "値", Value: typ})
+				x.add("V-277", t, r, "icmp_type", fmt.Sprintf("ICMP の種類は、プロトコルが icmp の行にだけ書けます（この行は「%s」）", proto), model.KV{Name: "値", Value: typ}, model.KV{Name: "プロトコル", Value: orNone(proto)})
 			case code != "" && proto != "icmp":
-				x.add("V-277", t, r, "icmp_code", fmt.Sprintf("ICMP のコードは、プロトコルが icmp の行にだけ書けます（この行は「%s」）", proto), model.KV{Name: "値", Value: code})
+				x.add("V-277", t, r, "icmp_code", fmt.Sprintf("ICMP のコードは、プロトコルが icmp の行にだけ書けます（この行は「%s」）", proto), model.KV{Name: "値", Value: code}, model.KV{Name: "プロトコル", Value: orNone(proto)})
 			case code != "":
 				if _, err := strconv.Atoi(typ); err != nil {
 					x.add("V-277", t, r, "icmp_code", "ICMP のコードは、ICMP の種類を番号で書いた行にだけ書けます", model.KV{Name: "ICMP の種類", Value: typ})
@@ -115,6 +115,9 @@ func (x *values) timeRanges() {
 		return
 	}
 	absolute := map[string]bool{}
+	// The kind is in the evidence: a row that turns into the other kind is
+	// another finding, though the cell and the rule are the same.
+	periodic, once := model.KV{Name: "種類", Value: "periodic"}, model.KV{Name: "種類", Value: "absolute"}
 	for _, r := range x.rows("time_ranges") {
 		dev := device(t, r)
 		x.tally.Look("V-279", dev, 1)
@@ -132,23 +135,23 @@ func (x *values) timeRanges() {
 		case "periodic":
 			switch {
 			case len(list(r, "days")) == 0:
-				x.add("V-279", t, r, "days", "種類が periodic の行に、曜日がありません")
+				x.add("V-279", t, r, "days", "種類が periodic の行に、曜日がありません", periodic)
 			case r.Get("start_time") == "" || r.Get("end_time") == "":
-				x.add("V-279", t, r, "start_time", "種類が periodic の行には、開始の時刻と終了の時刻の両方が要ります")
+				x.add("V-279", t, r, "start_time", "種類が periodic の行には、開始の時刻と終了の時刻の両方が要ります", periodic)
 			case r.Get("start_date") != "" || r.Get("end_date") != "":
-				x.add("V-279", t, r, "start_date", "種類が periodic の行に、日は書けません（日で区切るなら、種類を absolute にします）")
+				x.add("V-279", t, r, "start_date", "種類が periodic の行に、日は書けません（日で区切るなら、種類を absolute にします）", periodic)
 			}
 		case "absolute":
 			key := dev + "\x00" + r.Get("name")
 			switch {
 			case absolute[key]:
-				x.add("V-279", t, r, "kind", "種類が absolute の行が、同じ名前に 2 つあります（1 つの時間帯に 1 行までです）")
+				x.add("V-279", t, r, "kind", "種類が absolute の行が、同じ名前に 2 つあります（1 つの時間帯に 1 行までです）", once)
 			case r.Get("start_date") == "" && r.Get("end_date") == "":
-				x.add("V-279", t, r, "start_date", "種類が absolute の行に、開始の日も終了の日もありません")
+				x.add("V-279", t, r, "start_date", "種類が absolute の行に、開始の日も終了の日もありません", once)
 			case (r.Get("start_date") == "") != (r.Get("start_time") == "") || (r.Get("end_date") == "") != (r.Get("end_time") == ""):
-				x.add("V-279", t, r, "start_time", "種類が absolute の行では、日と時刻を組で書きます（開始の日と開始の時刻、終了の日と終了の時刻）")
+				x.add("V-279", t, r, "start_time", "種類が absolute の行では、日と時刻を組で書きます（開始の日と開始の時刻、終了の日と終了の時刻）", once)
 			case len(list(r, "days")) > 0 || len(list(r, "end_days")) > 0:
-				x.add("V-279", t, r, "days", "種類が absolute の行に、曜日は書けません")
+				x.add("V-279", t, r, "days", "種類が absolute の行に、曜日は書けません", once)
 			}
 			absolute[key] = true
 		}
@@ -190,7 +193,7 @@ func (x *values) natShapes() {
 			}
 		}
 		if r.Get("extendable") == "true" && kind != "static" && kind != "static_port" && kind != "static_network" {
-			x.add("V-280", t, r, "extendable", fmt.Sprintf("「複数の外側アドレスに対応させる」は、種類が static・static_port・static_network の行にだけ書けます（この行は %s）", kind))
+			x.add("V-280", t, r, "extendable", fmt.Sprintf("「複数の外側アドレスに対応させる」は、種類が static・static_port・static_network の行にだけ書けます（この行は %s）", kind), model.KV{Name: "種類", Value: orNone(kind)})
 		}
 	}
 }
@@ -209,7 +212,7 @@ func (x *values) trackLists() {
 		members := list(r, "members")
 		if kind == "list" {
 			if len(members) == 0 {
-				x.add("V-281", t, r, "members", "監視の方法が list の行に、「まとめる監視」がありません")
+				x.add("V-281", t, r, "members", "監視の方法が list の行に、「まとめる監視」がありません", model.KV{Name: "監視の方法", Value: "list"})
 			}
 			for _, m := range members {
 				switch w := x.find("tracks", dev, "id", m); {
@@ -225,7 +228,7 @@ func (x *values) trackLists() {
 			continue
 		}
 		if len(members) > 0 || r.Get("list_rule") != "" {
-			x.add("V-281", t, r, "members", fmt.Sprintf("「まとめる監視」「まとめ方」は、監視の方法が list の行にだけ書けます（この行は %s）", kind))
+			x.add("V-281", t, r, "members", fmt.Sprintf("「まとめる監視」「まとめ方」は、監視の方法が list の行にだけ書けます（この行は %s）", kind), model.KV{Name: "監視の方法", Value: orNone(kind)})
 		}
 		if r.Get("source_if") != "" && r.Get("source_ip") != "" {
 			x.add("V-281", t, r, "source_ip", "「送信元 IF」と「送信元アドレス」の両方が書かれています（どちらか 1 つにします）", model.KV{Name: "値", Value: r.Get("source_ip")})
@@ -234,7 +237,7 @@ func (x *values) trackLists() {
 		if kind != "icmp" {
 			for _, col := range []string{"source_ip", "threshold", "up_when"} {
 				if v := r.Get(col); v != "" {
-					x.add("V-281", t, r, col, fmt.Sprintf("「%s」は、監視の方法が icmp の行にだけ書けます（この行は %s）", t.Column(col).Title.JA, kind), model.KV{Name: "値", Value: v})
+					x.add("V-281", t, r, col, fmt.Sprintf("「%s」は、監視の方法が icmp の行にだけ書けます（この行は %s）", t.Column(col).Title.JA, kind), model.KV{Name: "値", Value: v}, model.KV{Name: "監視の方法", Value: orNone(kind)})
 				}
 			}
 		}
@@ -258,14 +261,14 @@ func (x *values) trackFamily(t *schema.Table, r *model.Row, dev, kind string) {
 	if kind == "icmp" {
 		a, err := netip.ParseAddr(target)
 		if err != nil || a.Zone() != "" {
-			x.add("V-229", t, r, "target", fmt.Sprintf("監視先「%s」は、IPv4 か IPv6 のアドレスではありません", target), model.KV{Name: "値", Value: target})
+			x.add("V-229", t, r, "target", fmt.Sprintf("監視先「%s」は、IPv4 か IPv6 のアドレスではありません", target), model.KV{Name: "値", Value: target}, model.KV{Name: "監視の方法", Value: kind})
 			return
 		}
 		v6 = a.Is6()
 	} else {
 		p, err := netip.ParsePrefix(target)
 		if err != nil || p != p.Masked() {
-			x.add("V-229", t, r, "target", fmt.Sprintf("経路の監視先「%s」は、ネットワークのアドレス（192.0.2.0/24・2001:db8::/32 の形）ではありません", target), model.KV{Name: "値", Value: target})
+			x.add("V-229", t, r, "target", fmt.Sprintf("経路の監視先「%s」は、ネットワークのアドレス（192.0.2.0/24・2001:db8::/32 の形）ではありません", target), model.KV{Name: "値", Value: target}, model.KV{Name: "監視の方法", Value: kind})
 			return
 		}
 		v6 = p.Addr().Is6()

@@ -122,9 +122,8 @@ tables:
     - {id: "1", fail_count: "3", interval: "5", source_if: "LoopBack0", target: "198.51.100.2", timeout: "1000", type: "icmp", via_next_hop: "198.51.100.2", vrf: "sample-vpn"}
   vrfs:
     - {name: "sample-vpn", description: "sample tenant", rd: "64496:10", rt_export: ["64496:10", "64496:11"], rt_import: ["64496:10"]}
-    - {name: "sample-both", rd: "64496:20", rt_export: ["64496:20"], rt_import: ["64496:20"]}
+    - {name: "sample-both", rd: "64496:20", rt_export: ["64496:20", "64496:21"], rt_import: ["64496:20", "64496:21"]}
 unknown:
-  - "vpn-target 64496:21"
   - "rule 15 permit icmpv6 icmp6-type echo-reply"
   - "apply extcommunity rt 64496:1"
   - "if-match ip address prefix-list sample-other"

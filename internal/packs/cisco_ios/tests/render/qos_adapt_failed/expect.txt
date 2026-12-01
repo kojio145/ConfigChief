@@ -1,0 +1,9 @@
+hostname rt-q34
+!
+class-map match-any cm-f-pq-high
+interface GigabitEthernet0/0
+ ip address 203.0.113.45 255.255.255.252
+ service-policy output pm-f-out
+ no shutdown
+!
+end

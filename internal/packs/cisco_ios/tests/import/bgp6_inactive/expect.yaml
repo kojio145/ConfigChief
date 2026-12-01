@@ -1,0 +1,28 @@
+# An IPv6 neighbor is read only when it has its AS number and "address-family
+# ipv6" activates it (made-up values). The device exchanges IPv6 routes with
+# a neighbor only then (BGP Command Reference, "neighbor activate"), and the
+# template writes "activate" for every row: before, a neighbor without the
+# line came back activated. Its lines stay unknown, and so does "activate"
+# for a neighbor that has no AS number.
+tables:
+  bgp_ipv6_neighbors:
+    - neighbor: "2001:db8::12"
+      remote_as: 64497
+      description: sample v6 peer
+      ebgp_multihop: 2
+      update_source: Loopback0
+      next_hop_self: true
+      soft_reconfig_in: true
+      prefix_list_in: pl6-sample-in
+      filter_out: rm-sample-out
+      send_community: true
+      send_ext_community: true
+  bgp_neighbors:
+    - {neighbor: 192.0.2.12, remote_as: 64496, next_hop_self: true, soft_reconfig_in: true}
+  bgp_processes:
+    - {vrf: "", asn: 64496, ipv6_networks: ["2001:db8::11/128"]}
+unknown:
+  - "neighbor 2001:DB8::13 remote-as 64498"
+  - "neighbor 2001:DB8::13 description sample peer without ipv6 routes"
+  - "neighbor 2001:DB8::14 activate"
+ignored_min: 3

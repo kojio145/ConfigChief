@@ -6,8 +6,8 @@
    for each of its members: events with different numbers act when one of
    them happens (all_up), events with one number and different "sub" numbers
    act when all of them happen (any_up). A member that nothing else names
-   gets no group of its own. The timeout, the threshold and the delays have
-   no line here: those cells are not read. #}
+   gets no group of its own. The threshold and the delays have no line
+   here: those cells are not read. #}
 {% set named = namespace(ids=[], members=[]) %}
 {% for r in t.static_routes %}
 {% if r.track %}
@@ -71,8 +71,8 @@ watch-group {{ k.id }} 10
 {% else %}
 {% set ev = 'event ' ~ (g.n * 10) %}
 {% endif %}
-{% if g.n > 1 and (m.interval != g.rows[0].interval or m.restore_interval != g.rows[0].restore_interval or m.fail_count != g.rows[0].fail_count or m.restore_count != g.rows[0].restore_count) %}
-{{ fail(mw ~ ' の間隔・回数が、' ~ g.rows[0].id ~ ' と違います（NEC IX では、1 つの監視グループの event は同じ間隔・回数で動きます。値をそろえてください）') }}
+{% if g.n > 1 and (m.interval != g.rows[0].interval or m.restore_interval != g.rows[0].restore_interval or m.timeout != g.rows[0].timeout or m.fail_count != g.rows[0].fail_count or m.restore_count != g.rows[0].restore_count) %}
+{{ fail(mw ~ ' の間隔・回数・待ち時間が、' ~ g.rows[0].id ~ ' と違います（NEC IX では、1 つの監視グループの event は同じ間隔・回数・待ち時間で動きます。値をそろえてください）') }}
 {% endif %}
 {% if m.up_when == 'within_threshold' %}
 {{ fail(mw ~ ' の「正常とみなす条件」within_threshold は書けません（NEC IX の監視は、届くかどうかだけを見ます。列を空にしてください）') }}
@@ -143,6 +143,17 @@ watch-group {{ k.id }} 10
 {% endif %}
 {% if c.restore_interval != '' %}
   probe-timer restorer {{ c.restore_interval }}
+{% endif %}
+{# The time an answer is waited for (CRM 17-23): 10 to 60000 milliseconds.
+   The device shows whole seconds without "msec". #}
+{% if c.timeout != '' %}
+{% if c.timeout < 10 or c.timeout > 60000 %}
+{{ fail(what ~ ' の待ち時間 ' ~ c.timeout ~ ' ミリ秒は書けません（NEC IX では 10〜60000 ミリ秒です）') }}
+{% elif c.timeout % 1000 == 0 %}
+  probe-timer wait {{ c.timeout // 1000 }}
+{% else %}
+  probe-timer wait msec {{ c.timeout }}
+{% endif %}
 {% endif %}
 {% set n = namespace(a=0, vr=[]) %}
 {% for r in t.static_routes %}

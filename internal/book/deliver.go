@@ -79,6 +79,10 @@ type deliver struct {
 	missing []string
 	// revRow is the version of the history at hand in {{#rows revisions}}.
 	revRow map[string]any
+	// copies are the sheets made as a copy of a template sheet for a device:
+	// the library keeps the comments of such copies in one part, so they are
+	// not moved (they would move on every copy).
+	copies map[string]bool
 }
 
 // shown is a row as an expression sees it: every cell as the book shows it.
@@ -324,6 +328,10 @@ func (d *deliver) pour(template []byte, host string) []byte {
 					d.problems = append(d.problems, fmt.Sprintf("シート「%s」を写せません: %v", name, err))
 					continue
 				}
+				if d.copies == nil {
+					d.copies = map[string]bool{}
+				}
+				d.copies[name] = true
 				d.fill(f, name, dev)
 			}
 			if err := f.DeleteSheet(sheet); err != nil {
@@ -426,13 +434,13 @@ func (d *deliver) fill(f *excelize.File, sheet, host string) {
 			// The history of the versions (spec 13.7).
 			n := len(d.opt.Revisions)
 			if n == 0 {
-				if err := f.RemoveRow(sheet, line); err != nil {
+				if err := d.removeRow(f, sheet, line); err != nil {
 					d.problems = append(d.problems, fmt.Sprintf("シート「%s」の %d 行目: %v", sheet, line, err))
 				}
 				shift--
 				continue
 			}
-			if err := repeatRow(f, sheet, line, n, cells, width); err != nil {
+			if err := d.repeatRow(f, sheet, line, n, cells, width); err != nil {
 				d.problems = append(d.problems, fmt.Sprintf("シート「%s」の %d 行目を増やせません: %v", sheet, line, err))
 				continue
 			}
@@ -452,13 +460,13 @@ func (d *deliver) fill(f *excelize.File, sheet, host string) {
 		}
 		data := d.rowsOf(t, host)
 		if len(data) == 0 {
-			if err := f.RemoveRow(sheet, line); err != nil {
+			if err := d.removeRow(f, sheet, line); err != nil {
 				d.problems = append(d.problems, fmt.Sprintf("シート「%s」の %d 行目: %v", sheet, line, err))
 			}
 			shift--
 			continue
 		}
-		if err := repeatRow(f, sheet, line, len(data), cells, width); err != nil {
+		if err := d.repeatRow(f, sheet, line, len(data), cells, width); err != nil {
 			d.problems = append(d.problems, fmt.Sprintf("シート「%s」の %d 行目を増やせません: %v", sheet, line, err))
 			continue
 		}
@@ -486,12 +494,16 @@ const (
 // put in at once. Putting them in one by one moves all the rows below every
 // time, which takes a minute for some ten thousand rows (spec 14.30.5).
 //
-// A copy takes what the row has: the formats of its cells, its height, its
-// merged cells, the lists to choose from and the conditional formats of its
+// A copy takes what the row has: the formats of its cells, its height,
+// whether it is hidden and its outline level, its merged cells, the lists to
+// choose from and the conditional formats of its cells, the links of its
 // cells, the formulas (a reference to a cell of the row itself points to the
-// copy) and the values of the cells without an expression. cells are the
-// texts of the row as the sheet was read; the cells with an expression are
-// written by the caller.
+// copy) and the values of the cells without an expression, with the formats
+// of the parts of their text. cells are the texts of the row as the sheet was
+// read; the cells with an expression are written by the caller (as one text
+// in the format of the cell). The comments of the cells of the row are not
+// copied; the caller moves those of the rows below down with their cells
+// (spec 14.31.7).
 func repeatRow(f *excelize.File, sheet string, line, n int, cells []string, width int) error {
 	if n < 2 {
 		return nil
@@ -508,11 +520,17 @@ func repeatRow(f *excelize.File, sheet string, line, n int, cells []string, widt
 		kind    excelize.CellType
 		raw     string
 		copied  bool
+		runs    []excelize.RichTextRun // the text in parts, when a part has a format of its own
+		link    string
+		linkTo  string // "External" | "Location" ("" = no link that is copied)
 	}
 	row := make([]held, width)
 	for c := range row {
 		cell := at(c, line)
 		row[c].style, _ = f.GetCellStyle(sheet, cell)
+		if ok, target, err := f.GetCellHyperLink(sheet, cell); err == nil && ok && target != "" {
+			row[c].link, row[c].linkTo = target, linkKind(target)
+		}
 		if row[c].formula, _ = f.GetCellFormula(sheet, cell); row[c].formula != "" {
 			continue
 		}
@@ -520,9 +538,16 @@ func repeatRow(f *excelize.File, sheet string, line, n int, cells []string, widt
 			row[c].kind, _ = f.GetCellType(sheet, cell)
 			row[c].raw, _ = f.GetCellValue(sheet, cell, excelize.Options{RawCellValue: true})
 			row[c].copied = true
+			if row[c].kind == excelize.CellTypeSharedString || row[c].kind == excelize.CellTypeInlineString {
+				if runs, err := f.GetCellRichText(sheet, cell); err == nil && formatted(runs) {
+					row[c].runs = runs
+				}
+			}
 		}
 	}
 	height, _ := f.GetRowHeight(sheet, line)
+	visible, verr := f.GetRowVisible(sheet, line)
+	level, _ := f.GetRowOutlineLevel(sheet, line)
 	plain, _ := f.GetRowHeight(sheet, excelize.TotalRows)
 	merges, err := f.GetMergeCells(sheet, true)
 	if err != nil {
@@ -548,6 +573,13 @@ func repeatRow(f *excelize.File, sheet string, line, n int, cells []string, widt
 				return err
 			}
 		}
+		if h.linkTo != "" {
+			for r := line + 1; r <= last; r++ {
+				if err := f.SetCellHyperLink(sheet, at(c, r), h.link, h.linkTo); err != nil {
+					return err
+				}
+			}
+		}
 		if h.formula == "" && !h.copied {
 			continue
 		}
@@ -555,6 +587,8 @@ func repeatRow(f *excelize.File, sheet string, line, n int, cells []string, widt
 			cell := at(c, r)
 			var err error
 			switch {
+			case h.runs != nil:
+				err = f.SetCellRichText(sheet, cell, h.runs)
 			case h.formula != "":
 				err = f.SetCellFormula(sheet, cell, shiftRow(h.formula, line, r))
 			case h.kind == excelize.CellTypeBool:
@@ -577,6 +611,20 @@ func repeatRow(f *excelize.File, sheet string, line, n int, cells []string, widt
 		for r := line + 1; r <= last; r++ {
 			if err := f.SetRowHeight(sheet, r, height); err != nil {
 				return err
+			}
+		}
+	}
+	if hidden := verr == nil && !visible; hidden || level > 0 {
+		for r := line + 1; r <= last; r++ {
+			if level > 0 {
+				if err := f.SetRowOutlineLevel(sheet, r, level); err != nil {
+					return err
+				}
+			}
+			if hidden {
+				if err := f.SetRowVisible(sheet, r, false); err != nil {
+					return err
+				}
 			}
 		}
 	}
@@ -642,6 +690,109 @@ func repeatRow(f *excelize.File, sheet string, line, n int, cells []string, widt
 			if err := f.SetConditionalFormat(sheet, to, cfs[ref]); err != nil {
 				return err
 			}
+		}
+	}
+	return nil
+}
+
+// removeRow takes a row out of a sheet; the comments of the rows below move
+// up with their cells, and those of the row go with it.
+func (d *deliver) removeRow(f *excelize.File, sheet string, line int) error {
+	if err := f.RemoveRow(sheet, line); err != nil {
+		return err
+	}
+	if d.copies[sheet] {
+		return nil
+	}
+	return moveComments(f, sheet, line, -1)
+}
+
+// repeatRow is repeatRow with the comments of the rows below moved down
+// with their cells.
+func (d *deliver) repeatRow(f *excelize.File, sheet string, line, n int, cells []string, width int) error {
+	if err := repeatRow(f, sheet, line, n, cells, width); err != nil {
+		return err
+	}
+	if n < 2 || d.copies[sheet] {
+		return nil
+	}
+	return moveComments(f, sheet, line+1, n-1)
+}
+
+// formatted tells whether a part of a text has a format of its own.
+func formatted(runs []excelize.RichTextRun) bool {
+	for _, r := range runs {
+		if r.Font != nil {
+			return true
+		}
+	}
+	return false
+}
+
+// linkScheme is how the target of a link to a place outside the book begins
+// ("https:", "mailto:", "file:").
+var linkScheme = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9+.-]+:`)
+
+// linkPlace is the target of a link to a cell of the book ("Sheet1!A1",
+// "'my sheet'!A1:B2", "A1").
+var linkPlace = regexp.MustCompile(`^(('[^']+'|[^'!\\/:*?\[\]]+)!)?\$?[A-Za-z]{1,3}\$?[0-9]+(:\$?[A-Za-z]{1,3}\$?[0-9]+)?$`)
+
+// linkKind tells what the target of a link of a cell is, as the library
+// wants it said when the link is set: "External" (an address with a scheme)
+// or "Location" (a cell of the book). "" = it cannot be told from the target
+// (a file named without a scheme, a name of the book): such a link is not
+// copied.
+func linkKind(target string) string {
+	switch {
+	case linkPlace.MatchString(target):
+		return "Location"
+	case linkScheme.MatchString(target):
+		return "External"
+	}
+	return ""
+}
+
+// moveComments moves the comments of the cells in the rows from and below by
+// some rows (down, or up for a number below 0): the library moves the cells
+// when rows are put in or taken out, and leaves their comments where they
+// were. A comment that would go above the row from (its row was taken out)
+// is taken away. A comment keeps its text and its author.
+func moveComments(f *excelize.File, sheet string, from, by int) error {
+	if by == 0 {
+		return nil
+	}
+	comments, err := f.GetComments(sheet)
+	if err != nil || len(comments) == 0 {
+		return nil // a sheet whose comments cannot be read is left as it is
+	}
+	type moved struct {
+		c        excelize.Comment
+		col, row int
+	}
+	var list []moved
+	for _, c := range comments {
+		col, row, err := excelize.CellNameToCoordinates(c.Cell)
+		if err != nil || row < from {
+			continue
+		}
+		list = append(list, moved{c, col, row})
+	}
+	for _, m := range list {
+		if err := f.DeleteComment(sheet, m.c.Cell); err != nil {
+			return err
+		}
+	}
+	for _, m := range list {
+		if m.row+by < from {
+			continue
+		}
+		cell, err := excelize.CoordinatesToCellName(m.col, m.row+by)
+		if err != nil {
+			return err
+		}
+		m.c.Cell = cell
+		if err := f.AddComment(sheet, m.c); err != nil {
+			return err
 		}
 	}
 	return nil

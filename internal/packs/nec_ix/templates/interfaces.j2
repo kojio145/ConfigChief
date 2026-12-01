@@ -214,7 +214,7 @@ no bridge {{ b.group }} bridge ipv6
 {% set l2.any = true %}
 bridge {{ b.group }} bridge-only pppoe
 {% elif b.bridge_only_pppoe == false %}
-{{ fail('ブリッジグループ ' ~ b.group ~ ' の「PPPoE だけをブリッジする」の「無効」は書けません（無効は、行が無いのと同じです。セルを空にしてください）') }}
+{{ fail('ブリッジグループ ' ~ b.group ~ ' の「PPPoE だけをブリッジする」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）') }}
 {% endif %}
 {% endfor %}
 {% if l2.any %}
@@ -229,7 +229,7 @@ bridge {{ b.group }} bridge-only pppoe
 bridge irb enable
 !
 {% elif g.bridge_irb == false %}
-{{ fail('「ブリッジと L3 の併用」の「無効」は書けません（無効は、行が無いのと同じです。セルを空にしてください）') }}
+{{ fail('「ブリッジと L3 の併用」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）') }}
 {% endif %}
 {% endfor %}
 {% for i in ifs %}
@@ -273,7 +273,20 @@ bridge irb enable
 {% if at | length != 2 or not at[1] is digits %}
 {{ fail(what ~ ': NEC IX のスイッチポートは、内蔵スイッチのポートだけです。IF 名を「<デバイス名>:port<番号>」の形（例 GigaEthernet2:port1）にしてください（新旧対照表（ポート）で決めます）') }}
 {% elif s.mode == 'trunk' %}
-{{ fail(what ~ ': トランクのポートは、このままでは書けません。VLAN の IF の新 IF 名を BVI（例 BVI0）にすると、パックがタグ付きのサブ IF とブリッジに置き換えて書きます（ポート VLAN の IF「<デバイス名>:<グループ>.0」にした VLAN は、トランクに通せません）') }}
+{# A trunk that adapt.yaml left as it is. Either the interface of its group
+   is taken (the step told so, G-601), or a VLAN it carries has a port VLAN
+   as its interface. #}
+{% set held = namespace(name='') %}
+{% for i in t.interfaces %}
+{% if i.name == at[0] ~ ':' ~ at[1] ~ '.0' %}
+{% set held.name = i.name %}
+{% endif %}
+{% endfor %}
+{% if held.name %}
+{{ fail(what ~ ': トランクのポートを VLAN グループ ' ~ at[1] ~ ' に置き換えて書けません。そのグループの IF ' ~ held.name ~ ' が、すでにインタフェースの表にあります（新旧対照表（ポート）で、その IF を別のグループの番号にしてください）') }}
+{% else %}
+{{ fail(what ~ ': トランクのポートを置き換えて書けません。このトランクが通す VLAN の IF が、ポート VLAN の IF（<デバイス名>:<グループ>.0）になっています（ポート VLAN の IF にした VLAN は、トランクに通せません。その VLAN の IF の新 IF 名を BVI〈例 BVI0〉にすると、パックがタグ付きのサブ IF とブリッジに置き換えて書きます）') }}
+{% endif %}
 {% elif s.mode not in ['access', 'routed'] %}
 {{ fail(what ~ ': モード「' ~ s.mode ~ '」は書けません（NEC IX の内蔵スイッチのポートは、access（VLAN グループに入れる）か routed（グループに入れない）です）') }}
 {% elif s.mode == 'access' %}
@@ -297,6 +310,18 @@ bridge irb enable
 {{ fail('LAG のメンバー ' ~ l.if_name ~ ' は書けません（NEC IX の LAG は、内蔵スイッチのポートだけです。IF 名を「<デバイス名>:port<番号>」の形にしてください）') }}
 {% elif l.mode not in ['', 'on'] %}
 {{ fail('LAG のメンバー ' ~ l.if_name ~ ' の束ね方「' ~ l.mode ~ '」は書けません（NEC IX の LAG は固定（on）だけで、LACP には対応していません。対向の機器と合わせて on に直してください）') }}
+{% else %}
+{# The lines of a port are written from its row of the interfaces: without
+   the row the line of the LAG would be left out. #}
+{% set own = namespace(v=false) %}
+{% for i in ifs %}
+{% if i.name == l.if_name %}
+{% set own.v = true %}
+{% endif %}
+{% endfor %}
+{% if not own.v %}
+{{ fail('LAG のメンバー ' ~ l.if_name ~ ' の行が、インタフェースの表にありません（IF 名 ' ~ l.if_name ~ ' の行を足してください。スイッチポートの表の行も要ります）') }}
+{% endif %}
 {% endif %}
 {% endfor %}
 {# Speed and duplex belong to the port, and are written on the row of its
@@ -313,6 +338,22 @@ bridge irb enable
 {% for x in m.sources_both + m.sources_tx %}
 {% if ':port' not in x %}
 {{ fail('ポートミラー ' ~ m.session ~ ': 写す元の IF「' ~ x ~ '」は書けません（NEC IX のミラーは、内蔵スイッチのポートだけです。IF 名を「<デバイス名>:port<番号>」の形にしてください）') }}
+{% endif %}
+{% endfor %}
+{# The line stands with the port it copies from, and the import gives a row
+   to both ports: without the rows the line would be left out, or the text
+   would not read back as the data. #}
+{% for x in m.sources_both + m.sources_tx + ([m.destination_if] if m.destination_if else []) %}
+{% if ':port' in x %}
+{% set own = namespace(v=false) %}
+{% for i in ifs %}
+{% if i.name == x %}
+{% set own.v = true %}
+{% endif %}
+{% endfor %}
+{% if not own.v %}
+{{ fail('ポートミラー ' ~ m.session ~ ': ポート ' ~ x ~ ' の行が、インタフェースの表にありません（IF 名 ' ~ x ~ ' の行を足してください。スイッチポートの表の行も要ります）') }}
+{% endif %}
 {% endif %}
 {% endfor %}
 {% for x in m.sources_rx %}
@@ -545,17 +586,17 @@ interface {{ i.name }}
 {% endif %}
 {% if o.auth_type == 'md5' %}
   ip ospf authentication message-digest
-  ip ospf message-digest-key {{ o.auth_key_id | required(what ~ ' の鍵番号') }} {{ o.auth_key | required(what ~ ' の鍵') }}
+  ip ospf message-digest-key {{ o.auth_key_id | required(what ~ ' の認証の鍵番号') }} {{ o.auth_key | required(what ~ ' の認証の鍵') }}
 {% elif o.auth_type == 'simple' %}
   ip ospf authentication
-  ip ospf authentication-key {{ o.auth_key | required(what ~ ' の鍵') }}
+  ip ospf authentication-key {{ o.auth_key | required(what ~ ' の認証の鍵') }}
 {% elif o.auth_type == 'none' %}
   ip ospf authentication null
 {% endif %}
 {% if o.auth_type in ['', 'none'] and (o.auth_key or o.auth_key_id != '') %}
 {{ fail(what ~ ' に鍵がありますが、認証が simple でも md5 でもありません') }}
 {% elif o.auth_type == 'simple' and o.auth_key_id != '' %}
-{{ fail(what ~ ' の鍵番号は、認証が md5 のときだけ書けます') }}
+{{ fail(what ~ ' の認証の鍵番号は、認証が md5 のときだけ書けます') }}
 {% endif %}
 {% endif %}
 {% endfor %}
@@ -578,7 +619,7 @@ interface {{ i.name }}
 {% if f.auth_type == 'md5' %}
 {{ fail(what ~ ' の認証 md5 は書けません（NEC IX の VRRP の認証は、パスワード（simple）です）') }}
 {% elif f.auth_type == 'simple' or (f.auth_type == '' and f.auth_key) %}
-  {{ g }} authentication {{ f.auth_key | required(what ~ ' の鍵') }}
+  {{ g }} authentication {{ f.auth_key | required(what ~ ' の認証の鍵') }}
 {% elif f.auth_key %}
 {{ fail(what ~ ' に鍵がありますが、認証が simple ではありません') }}
 {% endif %}
@@ -751,6 +792,14 @@ interface {{ i.name }}
 {% for r in t.ipsec_tunnels %}
 {% if r.style == 'policy' and r.local_if == i.name %}
 {% if r.ipsec_mode == 'transport' %}
+{# The import reads one map in transport mode under an interface (the line
+   is shared with the tunnel interfaces of L2TP): a second row would not
+   read back. #}
+{% for q in t.ipsec_tunnels %}
+{% if q.style == 'policy' and q.local_if == i.name and q.ipsec_mode == 'transport' and q.name < r.name %}
+{{ fail('IPsec ' ~ r.name ~ ': 自分側 IF ' ~ i.name ~ ' には、トランスポートモードの IPsec の行（' ~ q.name ~ '）がもうあります（このパックが 1 つの IF で読み書きできるトランスポートモードの行は 1 つです。トンネルモードの行は、いくつでも書けます）') }}
+{% endif %}
+{% endfor %}
   ipsec policy transport {{ r.name | replace('/', '-') }}
 {% else %}
   ipsec policy tunnel {{ r.name | replace('/', '-') }} out
@@ -938,7 +987,7 @@ interface {{ i.name }}
 {% if i.bridge_protected == true %}
   bridge-group {{ i.bridge_group | required(i.name ~ ' のブリッジグループ（保護ポートは、ブリッジグループの中の設定です）') }} port-protected
 {% elif i.bridge_protected == false %}
-{{ fail(i.name ~ ' の「ブリッジの保護ポート」の「無効」は書けません（無効は、行が無いのと同じです。セルを空にしてください）') }}
+{{ fail(i.name ~ ' の「ブリッジの保護ポート」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）') }}
 {% endif %}
 {% if i.bridge_table_size != '' %}
   bridge-group {{ i.bridge_group | required(i.name ~ ' のブリッジグループ（覚える MAC の数は、ブリッジグループの中の設定です）') }} port-table-size {{ i.bridge_table_size }}
@@ -949,7 +998,7 @@ interface {{ i.name }}
 {% if i.loop_detect == true %}
   loop-detection enable
 {% elif i.loop_detect == false %}
-{{ fail(i.name ~ ' の「ループ検出」の「無効」は書けません（無効は、行が無いのと同じです。セルを空にしてください）') }}
+{{ fail(i.name ~ ' の「ループ検出」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）') }}
 {% endif %}
 {% if i.loop_detect_action %}
   loop-detection action {{ i.loop_detect_action }}{{ ' restore-time ' ~ i.loop_detect_restore if i.loop_detect_restore != '' else '' }}

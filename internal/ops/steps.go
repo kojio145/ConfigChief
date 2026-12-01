@@ -180,6 +180,10 @@ func (e *Env) RunImport(source, choose string, now time.Time) (*ImportOutcome, e
 	out := &ImportOutcome{Source: src}
 	view := hostView{known: true}
 	if source == "old" {
+		// The VLANs of the old interfaces, for the table of the ports (spec
+		// 14.31.7): kept now, so that the table does not read the
+		// configurations again.
+		e.keepLinkRows(src)
 		if out.New, err = e.newSide(); err != nil {
 			return nil, err
 		}

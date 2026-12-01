@@ -33,11 +33,15 @@ func (p Problem) String() string {
 
 // SheetInfo tells where the columns of a sheet are, for adding rows to it.
 type SheetInfo struct {
-	Name  string         // the name of the sheet in the file
-	Cols  map[string]int // internal name of a column → its place, from 0
-	Free  []string       // the headings the definition does not have, as written
-	Width int            // the cells of the header row, up to the last filled one
-	Last  int            // the last row with a value, from 1 (the header is row 1)
+	Name string         // the name of the sheet in the file
+	Cols map[string]int // internal name of a column → its place, from 0
+	// Was: the columns that were found by a heading of a version before
+	// (internal name → the heading as written). The tool gives them the
+	// heading of now when it writes the book (appendix A 1.3).
+	Was   map[string]string
+	Free  []string // the headings the definition does not have, as written
+	Width int      // the cells of the header row, up to the last filled one
+	Last  int      // the last row with a value, from 1 (the header is row 1)
 	// Right is the number of cells of the widest row with a value: right of
 	// the headings a person may have written notes in columns without one,
 	// and a column the tool adds goes right of those (spec 14.30.4).
@@ -140,12 +144,24 @@ func fromSheets(src *sheet.Book, file string, sc *schema.Set, layout bool) *Book
 }
 
 // header finds the columns of a sheet by the text of the header row. names
-// gives the internal name for a folded heading.
-func (b *Book) header(s *sheet.Sheet, names map[string]string) (info *SheetInfo, free map[int]string) {
+// gives the internal name for a folded heading, was the internal name for a
+// folded heading of a version before (nil = none). A column under a heading
+// of before is read as its column of now; when the sheet has the heading of
+// now too, that one is used, and the column under the old heading is not
+// read (it is said so).
+func (b *Book) header(s *sheet.Sheet, names, was map[string]string) (info *SheetInfo, free map[int]string) {
 	info = &SheetInfo{Name: s.Name, Cols: map[string]int{}}
 	free = map[int]string{}
 	if len(s.Rows) == 0 {
 		return info, free
+	}
+	now := map[string]string{} // the columns the sheet has under a heading of now, with that heading
+	for _, h := range s.Rows[0] {
+		if name, ok := names[foldName(strings.TrimSpace(h))]; ok && strings.TrimSpace(h) != "" {
+			if _, dup := now[name]; !dup {
+				now[name] = strings.TrimSpace(h)
+			}
+		}
 	}
 	for c, h := range s.Rows[0] {
 		h = strings.TrimSpace(h)
@@ -154,6 +170,19 @@ func (b *Book) header(s *sheet.Sheet, names map[string]string) (info *SheetInfo,
 		}
 		info.Width = c + 1
 		name, ok := names[foldName(h)]
+		if old, before := was[foldName(h)]; !ok && before {
+			if cur, both := now[old]; both {
+				b.problemf(s.Name, addr(c, 0), "見出し「%s」は、列「%s」の前の見出しです。「%s」の列があるので、この列は読みません（値を「%s」の列に移して、この列を消してください）", h, cur, cur, cur)
+				continue
+			}
+			if _, dup := info.Cols[old]; !dup {
+				if info.Was == nil {
+					info.Was = map[string]string{}
+				}
+				info.Was[old] = h
+			}
+			name, ok = old, true
+		}
 		if !ok {
 			// Two columns of one heading cannot be told apart: the second is
 			// not read, and it is said so (it was dropped without a word).
@@ -245,15 +274,18 @@ func at(row []string, c int) string {
 }
 
 func (b *Book) readTable(s *sheet.Sheet, t *schema.Table) {
-	names := map[string]string{}
+	names, was := map[string]string{}, map[string]string{}
 	for _, c := range t.Columns {
 		for _, n := range []string{c.Title.JA, c.Title.EN, c.Name} {
 			if n != "" {
 				names[foldName(n)] = c.Name
 			}
 		}
+		for _, n := range c.Was {
+			was[foldName(n)] = c.Name
+		}
 	}
-	info, free := b.header(s, names)
+	info, free := b.header(s, names, was)
 	b.Sheets[t.Name] = info
 	titles := make([]string, len(t.Key))
 	for i, k := range t.Key {
@@ -351,7 +383,7 @@ func (b *Book) readMgmt(s *sheet.Sheet, m *mgmt) {
 	for _, h := range goneCols[m] {
 		names[foldName(h)] = "gone:" + foldName(h)
 	}
-	info, _ := b.header(s, names)
+	info, _ := b.header(s, names, nil)
 	b.Sheets[m.id] = info
 	keys := mgmtKeys[m.id]
 	titles := make([]string, len(keys))

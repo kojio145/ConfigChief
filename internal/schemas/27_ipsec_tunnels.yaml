@@ -29,14 +29,14 @@ columns:
   - {name: pfs, title: {ja: PFS, en: PFS}, type: enum, values: [none, dh1, dh2, dh5, dh14, dh15, dh16, dh19, dh20, dh21, dh24], explicit: true}
   - {name: ipsec_lifetime, title: {ja: IPsec 有効時間（秒）, en: IPsec lifetime (s)}, type: int, explicit: true}
   - {name: ipsec_lifetime_kb, title: {ja: IPsec 有効量（キロバイト）, en: IPsec lifetime (KB)}, type: int, note: {ja: "この量を送ったら鍵を替える", en: "The keys are renewed after this volume"}}
-  - {name: always_on, title: {ja: いつもつないでおく, en: Always on}, type: bool, note: {ja: "通信が無くても、切れたらつなぎ直す。空 = 通信があったときにつなぐ", en: "Connects again when it is down, with or without traffic. Empty = connects on traffic"}}
+  - {name: always_on, title: {ja: いつもつないでおく, en: Always on}, type: bool, note: {ja: "通信がなくても、切れたらつなぎ直す。空 = 通信があったときにつなぐ", en: "Connects again when it is down, with or without traffic. Empty = connects on traffic"}}
   - {name: dpd_interval, title: {ja: 相手監視の間隔（秒）, en: DPD interval (s)}, type: int}
   - {name: dpd_retry, title: {ja: 相手監視の再送回数, en: DPD retries}, type: int}
-  - {name: dpd_retry_interval, title: {ja: 相手監視の再送間隔（秒）, en: DPD retry interval (s)}, type: int, note: {ja: "返事が無いときに、聞き直す間隔", en: "How long to wait before asking again"}}
-  - {name: dpd_mode, title: {ja: 相手監視の送り方, en: DPD mode}, type: enum, values: [on_demand, periodic], note: {ja: "on_demand = 通信が無いときだけ聞く。periodic = いつも間隔ごとに聞く", en: "on_demand = asks only when no traffic comes. periodic = asks at every interval"}}
+  - {name: dpd_retry_interval, title: {ja: 相手監視の再送間隔（秒）, en: DPD retry interval (s)}, type: int, note: {ja: "返事がないときに、聞き直す間隔", en: "How long to wait before asking again"}}
+  - {name: dpd_mode, title: {ja: 相手監視の送り方, en: DPD mode}, type: enum, values: [on_demand, periodic], note: {ja: "on_demand = 通信がないときだけ聞く。periodic = いつも間隔ごとに聞く", en: "on_demand = asks only when no traffic comes. periodic = asks at every interval"}}
   - {name: nat_traversal, title: {ja: NAT 越え, en: NAT traversal}, type: bool}
   - {name: nat_keepalive, title: {ja: NAT 越えの維持間隔（秒）, en: NAT keepalive (s)}, type: int}
-  - {name: nat_force, title: {ja: NAT 越えを必ず使う, en: Force NAT traversal}, type: bool, note: {ja: "途中に NAT が無くても UDP で包む", en: "Wraps in UDP even where no NAT is on the way"}}
+  - {name: nat_force, title: {ja: NAT 越えを必ず使う, en: Force NAT traversal}, type: bool, note: {ja: "途中に NAT がなくても UDP で包む", en: "Wraps in UDP even where no NAT is on the way"}}
   - {name: ike_bind, title: {ja: この IKE の相手だけに使う, en: Bound to this IKE peer}, type: bool, note: {ja: "相手が any のとき、この行の IKE で確かめた相手だけを受け付ける（NEC IX の ike-binding）", en: "With the peer any: only a peer that this row's IKE setting has proved is let in (ike-binding of NEC IX)"}}
   - {name: ike_encryption_more, title: {ja: IKE 暗号（追加）, en: IKE encryption (more)}, type: "list<enum>", values: [3des, aes128, aes192, aes256, aes128gcm, aes256gcm], note: {ja: "版 2 のみ。同じ提案に並べる 2 つ目以降の値（機器は、並べた値のどの組み合わせでも折り合う）", en: "Version 2 only. Further values of the same proposal (the device agrees to any combination of the listed values)"}}
   - {name: ike_hash_more, title: {ja: IKE ハッシュ（追加）, en: IKE hash (more)}, type: "list<enum>", values: [md5, sha1, sha256, sha384, sha512], note: {ja: "版 2 のみ。同じ提案に並べる 2 つ目以降の値", en: "Version 2 only. Further values of the same proposal"}}

@@ -29,12 +29,14 @@ hostname: '^hostname (?P<name>\S+)$'
 # prompt of the form "Router(config)#". Only the full commands are listed:
 # shortened forms are not confirmed. The pager mark is written "--more--" in
 # the vendor's troubleshooting guide; upper and lower case are both read
-# (README.md, what is not confirmed).
+# (README.md, what is not confirmed). "show startup-config" shows what is
+# kept for the next start (CRM chapter 2): its output is used only in a log
+# without "show running-config".
 session:
   prompt: '^(?P<host>[\w.\-]+)(\((?P<mode>[^)]+)\))?[>#]'
   show_config:
     - '^show running-config$'
-    - '^show startup-config$'
+    - {match: '^show startup-config$', saved: true}
   pager: ['(?i)^\s*--more--']
 
 # The short forms are accepted by the device on input only; the saved text has

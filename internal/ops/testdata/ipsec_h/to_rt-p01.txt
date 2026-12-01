@@ -38,6 +38,7 @@ crypto ipsec transform-set TS-Tunnel1 esp-aes 256 esp-sha-hmac
  mode tunnel
 !
 crypto ipsec transform-set TS-Tunnel1-2 esp-aes esp-sha-hmac
+ mode tunnel
 !
 crypto ipsec transform-set TS-Tunnel2 esp-aes 256 esp-sha-hmac
  mode tunnel
@@ -46,6 +47,7 @@ crypto ipsec transform-set TS-CMAP-GigabitEthernet0-0-10 esp-aes 256 esp-sha-hma
  mode tunnel
 !
 crypto ipsec transform-set TS-CMAP-GigabitEthernet0-0-10-2 esp-aes esp-sha-hmac
+ mode tunnel
 !
 ip access-list extended ACL-Tunnel1
  10 permit ip 192.0.2.0 0.0.0.127 198.51.100.128 0.0.0.127

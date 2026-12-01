@@ -1,0 +1,17 @@
+! Two maps on one interface that is no tunnel (made-up values).
+hostname ix-q06
+!
+ip access-list sec-a permit ip src 192.0.2.0/25 dest 198.51.100.0/25
+ip access-list sec-b permit ip src 192.0.2.0/25 dest 198.51.100.128/25
+ike proposal ikep encryption aes-256 hash sha group 2048-bit
+ike policy ike-a peer 203.0.113.20 key sample-key-a ikep
+ike policy ike-b peer 203.0.113.30 key sample-key-b ikep
+ipsec autokey-proposal secp esp-aes-256 esp-sha
+ipsec autokey-map map-a sec-a peer 203.0.113.20 secp
+ipsec autokey-map map-b sec-b peer 203.0.113.30 secp
+!
+interface GigaEthernet0.0
+  ip address 203.0.113.1/30
+  ipsec policy tunnel map-a out
+  ipsec policy tunnel map-b out
+  no shutdown

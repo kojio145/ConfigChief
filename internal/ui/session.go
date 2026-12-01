@@ -61,8 +61,9 @@ type Session struct {
 	draft bool
 	kept  written
 	stop  atomic.Bool
-	zoom  int       // the zoom of the page in per cent (0 = 100; spec 14.8.6)
-	opens openCache // the count of the unhandled lines (spec 14.12.1)
+	quit  atomic.Bool // the window is closing: no step begins any more
+	zoom  int         // the zoom of the page in per cent (0 = 100; spec 14.8.6)
+	opens openCache   // the count of the unhandled lines (spec 14.12.1)
 
 	// held is the mark of the open case (spec 14.8.2; nil = none could be
 	// made); newer is the version of a newer ConfigChief that used the case
@@ -102,6 +103,10 @@ type Recent struct {
 	// written. "" where the list does not tell them.
 	Kind  string `json:"kind,omitempty"`
 	Wrote string `json:"wrote,omitempty"`
+	// Step: the step the case stood at when its steps were last told on a
+	// screen, as the menu shows it ("2-1. 新旧対照表（機器）"; "" = not kept
+	// yet). One line read from the case; nothing is counted (spec 14.31.7).
+	Step string `json:"step,omitempty"`
 }
 
 type settingsFile struct {
@@ -440,6 +445,17 @@ var errStopped = errors.New("止めました。途中までの結果は書いて
 // step then writes nothing (spec 14).
 func (s *Session) Cancel() { s.stop.Store(true) }
 
+// Shutdown is what the window does when it is closed (spec 14.30.5): the
+// step that is running is stopped before its next file or device and writes
+// nothing, no step that waited behind it begins, and the case is let go, so
+// that the tool can be started and the case opened again at once. It comes
+// back when the step has stopped.
+func (s *Session) Shutdown() {
+	s.quit.Store(true)
+	s.Cancel()
+	s.Close()
+}
+
 func (s *Session) tick(done, total int, file string) error {
 	if s.stop.Load() {
 		return errStopped
@@ -456,6 +472,10 @@ func (s *Session) tick(done, total int, file string) error {
 func (s *Session) begin() (*ops.Env, error) {
 	if s.env == nil {
 		return nil, errNoCase
+	}
+	if s.quit.Load() {
+		// A step that waited behind the one that was stopped.
+		return nil, errStopped
 	}
 	e, err := ops.Open(s.env.Proj.Dir)
 	if err != nil {
@@ -536,7 +556,9 @@ type Home struct {
 	LastOut  string     `json:"lastOut"`  // the newest folder under out/ ("" = none)
 	LastGen  string     `json:"lastGen"`  // when the configurations were generated last ("" = never)
 	Packs    []PackInfo `json:"packs"`
-	Problems []string   `json:"problems"` // packs of the case folder that are not used
+	// Problems: the packs of the case folder that are not used, and the
+	// state files that are there and hold nothing (spec 14.31.7).
+	Problems []string `json:"problems"`
 	// Draft is the number of changes made in the tables of the screen that
 	// are not in the parameter book yet (spec 14.6).
 	Draft int `json:"draft"`
@@ -560,7 +582,7 @@ func (s *Session) Home() (*Home, error) {
 }
 
 func (s *Session) home(e *ops.Env) (*Home, error) {
-	h := &Home{Case: *caseOf(e), Packs: []PackInfo{}, Problems: strs(e.PackProblems), LastGen: e.LastGeneration(), Draft: e.DraftCount()}
+	h := &Home{Case: *caseOf(e), Packs: []PackInfo{}, Problems: strs(append(append([]string{}, e.PackProblems...), e.StateNotes...)), LastGen: e.LastGeneration(), Draft: e.DraftCount()}
 	old, err := e.Proj.Inputs("old")
 	if err != nil {
 		return nil, err

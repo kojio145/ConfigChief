@@ -1,0 +1,28 @@
+# One DHCPv6 pool that serves two interfaces (made-up values): the pool is
+# written once, and both interfaces name it. Each row says what the pool
+# hands out, as the import leaves it.
+tables:
+  devices:
+    - {hostname: rt-w13, vendor: cisco_ios, ipv6_routing: true}
+  interfaces:
+    - {name: GigabitEthernet0/9, enabled: true, ipv6: ["2001:db8:0:9::1/64"]}
+    - {name: GigabitEthernet0/10, enabled: true, ipv6: ["2001:db8:0:10::1/64"]}
+  ipv6_interfaces:
+    - if_name: GigabitEthernet0/9
+      dhcp_server: pool-sample-lan
+      dhcp_dns: ["2001:db8::53", dhcp]
+      dhcp_domain: example.com
+      dhcp_ntp: ["2001:db8::123"]
+      dhcp_pd_pool: "2001:db8:1000::/40"
+      dhcp_pd_length: 56
+      dhcp_pd_valid: 1800
+      dhcp_pd_preferred: 600
+    - if_name: GigabitEthernet0/10
+      dhcp_server: pool-sample-lan
+      dhcp_dns: ["2001:db8::53", dhcp]
+      dhcp_domain: example.com
+      dhcp_ntp: ["2001:db8::123"]
+      dhcp_pd_pool: "2001:db8:1000::/40"
+      dhcp_pd_length: 56
+      dhcp_pd_valid: 1800
+      dhcp_pd_preferred: 600

@@ -1,0 +1,17 @@
+hostname ix-s09
+!
+device GigaEthernet2
+  vlan-group 1 port 1 2 5
+!
+interface GigaEthernet0.0
+  ip address 203.0.113.1/30
+  no shutdown
+!
+interface GigaEthernet2:1.0
+  ip address 192.0.2.1/25
+  no shutdown
+!
+interface GigaEthernet2:3.0
+  ip address 192.0.2.129/25
+  no shutdown
+!

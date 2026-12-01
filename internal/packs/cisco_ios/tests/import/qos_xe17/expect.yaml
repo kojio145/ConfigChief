@@ -1,0 +1,15 @@
+# QoS as the configuration guide of IOS XE 17 writes it (made-up values):
+# WRED by precedence is "random-detect precedence-based" there ("prec-based"
+# in the command reference). A policer by percent with no action drops what
+# exceeds, as the one by bps does.
+tables:
+  qos_classes:
+    - {name: cm-x-data, match: any}
+  qos_class_matches:
+    - {class: cm-x-data, seq: 10, dscp: [18]}
+  qos_policies:
+    - {policy: pm-x-out, class: cm-x-data, seq: 10, bandwidth_remaining: 30, random_detect: precedence}
+    - {policy: pm-x-out, class: default, seq: 20, police_percent: 20, police_exceed: drop}
+  qos_bindings:
+    - {if_name: GigabitEthernet0/0/0, direction: output, policy: pm-x-out}
+unknown: []

@@ -26,10 +26,10 @@ func TestCrossVendorBasics(t *testing.T) {
 			ifs:   map[string]string{"GigaEthernet0.0": "GigabitEthernet0/0", "GigaEthernet1.0": "GigabitEthernet0/1", "Loopback0.0": "Loopback0"},
 			first: 5,
 			notes: []string{
-				"ログの時刻の付け方 time（時刻だけ）は Cisco に無いので、datetime",
+				"ログの時刻の付け方 time（時刻だけ）は Cisco にないので、datetime",
 				"「NTP サーバとして動く」を有効にする行は Cisco にありません",
 				"「転送のキャッシュ」を有効にする行は書きません",
-				"TCP MSS 調整の auto は Cisco に無いので、IP MTU 1454 − 40 = 1414 として書きます",
+				"TCP MSS 調整の auto は Cisco にないので、IP MTU 1454 − 40 = 1414 として書きます",
 				"「ポートの説明」を、IF の「説明」として書きます",
 			},
 		},

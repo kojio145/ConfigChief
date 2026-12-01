@@ -1,0 +1,14 @@
+# Two rows of the style "policy" on one interface (made-up values): a line
+# "ipsec policy tunnel" for each. The import kept only the last map of an
+# interface before, so this text did not read back (G-604, G-605).
+tables:
+  devices:
+    - {hostname: ix-q06, vendor: nec_ix}
+  interfaces:
+    - {name: GigaEthernet0.0, enabled: true, ipv4: 203.0.113.1/30}
+  ipsec_tunnels:
+    - {name: map-a, style: policy, local_if: GigaEthernet0.0, peer_address: 203.0.113.20, ike_version: 1, psk: sample-key-a, ike_lifetime: 28800, ike_encryption: aes256, ike_hash: sha1, ike_dh: dh14, esp_encryption: aes256, esp_hash: sha1, ipsec_mode: tunnel}
+    - {name: map-b, style: policy, local_if: GigaEthernet0.0, peer_address: 203.0.113.30, ike_version: 1, psk: sample-key-b, ike_lifetime: 28800, ike_encryption: aes256, ike_hash: sha1, ike_dh: dh14, esp_encryption: aes256, esp_hash: sha1, ipsec_mode: tunnel}
+  ipsec_selectors:
+    - {tunnel: map-a, seq: 10, local_net: 192.0.2.0/25, remote_net: 198.51.100.0/25, protocol: ip}
+    - {tunnel: map-b, seq: 10, local_net: 192.0.2.0/25, remote_net: 198.51.100.128/25, protocol: ip}

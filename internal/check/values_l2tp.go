@@ -116,18 +116,18 @@ func (x *values) l2tpv3() {
 		case "manual":
 			for _, col := range []string{"local_session_id", "remote_session_id"} {
 				if r.Get(col) == "" {
-					x.add("V-244", t, r, col, fmt.Sprintf("L2 延伸 %s は張り方が manual ですが、「%s」が空です", name, title(col)))
+					x.add("V-244", t, r, col, fmt.Sprintf("L2 延伸 %s は張り方が manual ですが、「%s」が空です", name, title(col)), model.KV{Name: "張り方", Value: "manual"})
 				}
 			}
 			for _, col := range []string{"password", "local_name"} {
 				if r.Get(col) != "" {
-					x.add("V-244", t, r, col, fmt.Sprintf("L2 延伸 %s は張り方が manual ですが、「%s」があります（制御の通信をしないので、使われません）", name, title(col)))
+					x.add("V-244", t, r, col, fmt.Sprintf("L2 延伸 %s は張り方が manual ですが、「%s」があります（制御の通信をしないので、使われません）", name, title(col)), model.KV{Name: "張り方", Value: "manual"})
 				}
 			}
 		case "dynamic":
 			for _, col := range []string{"local_session_id", "remote_session_id", "local_cookie", "remote_cookie"} {
 				if r.Get(col) != "" {
-					x.add("V-244", t, r, col, fmt.Sprintf("L2 延伸 %s は張り方が dynamic ですが、「%s」があります（両端が自分で決めるので、書けません）", name, title(col)))
+					x.add("V-244", t, r, col, fmt.Sprintf("L2 延伸 %s は張り方が dynamic ですが、「%s」があります（両端が自分で決めるので、書けません）", name, title(col)), model.KV{Name: "張り方", Value: "dynamic"})
 				}
 			}
 		}

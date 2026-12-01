@@ -24,14 +24,16 @@ rules:
       # unknown. A remark without a number takes the next place in steps of
       # 10; "stray" marks one in a list whose lines before it are not 10, 20,
       # 30 … (a list with written numbers: its place cannot be told by
-      # counting).
+      # counting). "before" is how many lines stand before it: a line after
+      # it with a smaller number ("10 permit", "remark", "15 permit") shows
+      # in the derive that the counted place is not its place.
       - id: acl.standard.remark
         match: '^(?:(?P<seq>\d+) )?remark (?P<text>.+)$'
         when: "rows('x_acl_remark', acl=parent.name, seq=(seq if seq else (rows('acl_entries', acl=parent.name) | length + rows('x_acl_remark', acl=parent.name) | length + 1) * 10)) | length == 0"
         emit:
           - table: x_acl_remark
             key: {acl: "{{ parent.name }}", seq: "{{ seq if seq else (rows('acl_entries', acl=parent.name) | length + rows('x_acl_remark', acl=parent.name) | length + 1) * 10 }}"}
-            set: {text: "{{ text }}", numbered: "{{ 'true' if seq else '' }}", stray: "{{ 'true' if not seq and ((rows('acl_entries', acl=parent.name) | map(attribute='seq') | map('int') | list) + (rows('x_acl_remark', acl=parent.name) | map(attribute='seq') | map('int') | list) + [0]) | max != (rows('acl_entries', acl=parent.name) | length + rows('x_acl_remark', acl=parent.name) | length) * 10 else '' }}"}
+            set: {text: "{{ text }}", numbered: "{{ 'true' if seq else '' }}", before: "{{ '' if seq else (rows('acl_entries', acl=parent.name) | length + rows('x_acl_remark', acl=parent.name) | length) }}", stray: "{{ 'true' if not seq and ((rows('acl_entries', acl=parent.name) | map(attribute='seq') | map('int') | list) + (rows('x_acl_remark', acl=parent.name) | map(attribute='seq') | map('int') | list) + [0]) | max != (rows('acl_entries', acl=parent.name) | length + rows('x_acl_remark', acl=parent.name) | length) * 10 else '' }}"}
       - id: acl.standard.entry
         match: '^(?:(?P<seq>\d+) )?(?P<action>permit|deny) (?:(?P<sany>any)|host (?P<shost>\d+\.\d+\.\d+\.\d+)|(?P<snet>\d+\.\d+\.\d+\.\d+)(?: (?P<swc>\d+\.\d+\.\d+\.\d+))?)(?P<log> log)?$'
         row: {table: acl_entries, key: {acl: "{{ parent.name }}", seq: "{{ seq if seq else (rows('acl_entries', acl=parent.name) | length + rows('x_acl_remark', acl=parent.name) | length + 1) * 10 }}"}}
@@ -51,14 +53,16 @@ rules:
       # unknown. A remark without a number takes the next place in steps of
       # 10; "stray" marks one in a list whose lines before it are not 10, 20,
       # 30 … (a list with written numbers: its place cannot be told by
-      # counting).
+      # counting). "before" is how many lines stand before it: a line after
+      # it with a smaller number ("10 permit", "remark", "15 permit") shows
+      # in the derive that the counted place is not its place.
       - id: acl.extended.remark
         match: '^(?:(?P<seq>\d+) )?remark (?P<text>.+)$'
         when: "rows('x_acl_remark', acl=parent.name, seq=(seq if seq else (rows('acl_entries', acl=parent.name) | length + rows('x_acl_remark', acl=parent.name) | length + 1) * 10)) | length == 0"
         emit:
           - table: x_acl_remark
             key: {acl: "{{ parent.name }}", seq: "{{ seq if seq else (rows('acl_entries', acl=parent.name) | length + rows('x_acl_remark', acl=parent.name) | length + 1) * 10 }}"}
-            set: {text: "{{ text }}", numbered: "{{ 'true' if seq else '' }}", stray: "{{ 'true' if not seq and ((rows('acl_entries', acl=parent.name) | map(attribute='seq') | map('int') | list) + (rows('x_acl_remark', acl=parent.name) | map(attribute='seq') | map('int') | list) + [0]) | max != (rows('acl_entries', acl=parent.name) | length + rows('x_acl_remark', acl=parent.name) | length) * 10 else '' }}"}
+            set: {text: "{{ text }}", numbered: "{{ 'true' if seq else '' }}", before: "{{ '' if seq else (rows('acl_entries', acl=parent.name) | length + rows('x_acl_remark', acl=parent.name) | length) }}", stray: "{{ 'true' if not seq and ((rows('acl_entries', acl=parent.name) | map(attribute='seq') | map('int') | list) + (rows('x_acl_remark', acl=parent.name) | map(attribute='seq') | map('int') | list) + [0]) | max != (rows('acl_entries', acl=parent.name) | length + rows('x_acl_remark', acl=parent.name) | length) * 10 else '' }}"}
       # The device writes the protocol 51 as "ahp"; the dataset has "ah". A
       # port is a number or one of the names whose number is confirmed
       # (lexicon.yaml); a line with another name stays unknown. One TCP flag
@@ -325,19 +329,25 @@ derive:
     when: "e.action and r.numbered and not r.stray"
     row: {table: acl_entries, key: {acl: "{{ r.acl }}", seq: "{{ r.seq }}"}}
     set: {comment: "{{ r.text }}"}
+  # "late": a remark without a number has more lines with a smaller number
+  # than lines before it, so a line after it has a smaller number than the
+  # counted one.
   - id: acl.remark.clash
     for: x_acl_remark
     as: r
-    let: {e: "lookup('acl_entries', acl=r.acl, seq=r.seq)"}
-    when: "r.stray or (e.action and not r.numbered)"
+    let:
+      e: "lookup('acl_entries', acl=r.acl, seq=r.seq)"
+      late: "not r.numbered and ((rows('acl_entries', acl=r.acl) | rejectattr('action', 'equalto', 'remark') | map(attribute='seq') | map('int') | select('lt', r.seq | int) | list | length) + (rows('x_acl_remark', acl=r.acl) | map(attribute='seq') | map('int') | select('lt', r.seq | int) | list | length) != (r.before | int))"
+    when: "r.stray or late or (e.action and not r.numbered)"
     row: {table: acl_entries, key: {acl: "{{ r.acl }}", seq: "{{ r.seq }}"}}
     set: {comment: "{{ fail('番号のない注記（remark）の行が、番号を書いた行と同じリストにあります。注記がどの位置のものかを決められません') }}"}
-  # "how" only reads the mark, so that it counts as used.
   - id: acl.remark.own
     for: x_acl_remark
     as: r
-    let: {e: "lookup('acl_entries', acl=r.acl, seq=r.seq)", how: "r.numbered"}
-    when: "not e.action and not r.stray"
+    let:
+      e: "lookup('acl_entries', acl=r.acl, seq=r.seq)"
+      late: "not r.numbered and ((rows('acl_entries', acl=r.acl) | rejectattr('action', 'equalto', 'remark') | map(attribute='seq') | map('int') | select('lt', r.seq | int) | list | length) + (rows('x_acl_remark', acl=r.acl) | map(attribute='seq') | map('int') | select('lt', r.seq | int) | list | length) != (r.before | int))"
+    when: "not e.action and not r.stray and not late"
     row: {table: acl_entries, key: {acl: "{{ r.acl }}", seq: "{{ r.seq }}"}}
     set: {action: remark, remark: "{{ r.text }}"}
 

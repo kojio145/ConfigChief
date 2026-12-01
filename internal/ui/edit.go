@@ -177,7 +177,7 @@ func (s *Session) EditSave(choice map[string]string) (*EditSavedView, error) {
 		detail("動かす行のうち %d 行は、元の場所のままです（セルにコメントのあるシートでは、行を動かしません）", sum.Stayed)
 	}
 	if sum.Moved > 0 {
-		detail("途中に入れた行のうち %d 行は、シートの末尾に足しました（入れる場所の行が無くなったか、セルにコメントのあるシートのため）", sum.Moved)
+		detail("途中に入れた行のうち %d 行は、シートの末尾に足しました（入れる場所の行がなくなったか、セルにコメントのあるシートのため）", sum.Moved)
 	}
 	if sum.Cleared > 0 {
 		detail("消した行のうち %d 行は、行を詰めずに空にしました（セルにコメントのあるシートのため）", sum.Cleared)
