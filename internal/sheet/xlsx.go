@@ -9,6 +9,8 @@ import (
 	"path"
 	"strconv"
 	"strings"
+	"unicode/utf16"
+	"unicode/utf8"
 )
 
 // .xlsx (Office Open XML) reader on archive/zip + encoding/xml. Decoders run
@@ -37,29 +39,39 @@ func normPart(name string) string {
 	return strings.ToLower(strings.TrimLeft(strings.ReplaceAll(name, `\`, "/"), "/"))
 }
 
-func readXLSX(data []byte) (*Book, error) {
+// openXLSX opens the file and finds its workbook part. x is nil when the
+// bytes are no zip file; err tells why the workbook could not be read.
+func openXLSX(data []byte) (x *xlsxReader, wbPath string, wb []byte, err error) {
 	zr, err := zip.NewReader(bytes.NewReader(data), int64(len(data)))
 	if err != nil {
-		return nil, errFormat
+		return nil, "", nil, errFormat
 	}
-	x := &xlsxReader{files: map[string]*zip.File{}, book: newBook("xlsx")}
+	x = &xlsxReader{files: map[string]*zip.File{}, book: newBook("xlsx")}
 	for _, f := range zr.File {
 		if n := normPart(f.Name); x.files[n] == nil {
 			x.files[n] = f
 		}
 	}
 
-	wbPath := "xl/workbook.xml"
+	wbPath = "xl/workbook.xml"
 	for _, rel := range x.rels("_rels/.rels", "") {
 		if strings.HasSuffix(rel.typ, "/officeDocument") {
 			wbPath = rel.target
 			break
 		}
 	}
-	wb, err := x.part(wbPath)
+	wb, err = x.part(wbPath)
 	if err != nil && wbPath != "xl/workbook.xml" {
 		wbPath = "xl/workbook.xml"
 		wb, err = x.part(wbPath)
+	}
+	return x, wbPath, wb, err
+}
+
+func readXLSX(data []byte) (*Book, error) {
+	x, wbPath, wb, err := openXLSX(data)
+	if x == nil {
+		return nil, err
 	}
 	if err != nil {
 		if errors.Is(err, errZipBomb) {
@@ -241,6 +253,7 @@ func (x *xlsxReader) sharedStrings(name string) []string {
 	var out []string
 	var sb strings.Builder
 	inSI, inT, rph := false, false, 0
+	from := 0 // where the text of the <t> at hand begins in sb
 	d := newXMLDecoder(b)
 	for {
 		tok, err := d.Token()
@@ -260,6 +273,7 @@ func (x *xlsxReader) sharedStrings(name string) []string {
 				rph++ // phonetic (furigana) runs are not part of the value
 			case "t":
 				inT = inSI && rph == 0
+				from = sb.Len()
 			}
 		case xml.EndElement:
 			switch t.Name.Local {
@@ -271,6 +285,9 @@ func (x *xlsxReader) sharedStrings(name string) []string {
 			case "rPh":
 				rph = max(rph-1, 0)
 			case "t":
+				if inT {
+					unescapeTail(&sb, from)
+				}
 				inT = false
 			}
 		case xml.CharData:
@@ -368,6 +385,7 @@ func (x *xlsxReader) readSheet(target, name string, sst []string, st *xlsxStyles
 		inCell, inV, inIS, inT bool
 		rph                    int
 		cr, cc, style          int
+		isFrom                 int // where the text of the <t> at hand begins in is
 		typ                    string
 		v, is                  strings.Builder
 	)
@@ -410,6 +428,7 @@ func (x *xlsxReader) readSheet(target, name string, sst []string, st *xlsxStyles
 				rph++
 			case "t":
 				inT = inIS && rph == 0
+				isFrom = is.Len()
 			case "mergeCell":
 				if r1, c1, r2, c2, ok := parseRangeRef(attr(t, "ref")); ok {
 					sb.merge(r1, c1, r2, c2)
@@ -424,6 +443,9 @@ func (x *xlsxReader) readSheet(target, name string, sst []string, st *xlsxStyles
 			case "rPh":
 				rph = max(rph-1, 0)
 			case "t":
+				if inT {
+					unescapeTail(&is, isFrom)
+				}
 				inT = false
 			case "c":
 				if inCell {
@@ -450,11 +472,11 @@ func xlsxValue(typ, v, is string, style int, sst []string, st *xlsxStyles) strin
 		return ""
 	case "inlineStr":
 		if is == "" {
-			return v
+			return Unescape(v)
 		}
 		return is
 	case "str":
-		return v
+		return Unescape(v)
 	case "b":
 		switch strings.TrimSpace(v) {
 		case "1", "true":
@@ -464,7 +486,9 @@ func xlsxValue(typ, v, is string, style int, sst []string, st *xlsxStyles) strin
 		}
 		return ""
 	case "e":
-		return ""
+		// The error is given as Excel shows it ("#REF!"): an empty cell
+		// would hide that the formula failed.
+		return strings.TrimSpace(v)
 	case "d":
 		return formatISODateTime(v)
 	}
@@ -481,6 +505,89 @@ func xlsxValue(typ, v, is string, style int, sst []string, st *xlsxStyles) strin
 		return s
 	}
 	return formatNumber(f)
+}
+
+// unescapeTail puts the text of sb from the byte from on through Unescape.
+func unescapeTail(sb *strings.Builder, from int) {
+	if from < 0 || from >= sb.Len() {
+		return
+	}
+	s := sb.String()
+	tail := s[from:]
+	if !strings.Contains(tail, "_x") {
+		return
+	}
+	head := s[:from]
+	sb.Reset()
+	sb.WriteString(head)
+	sb.WriteString(Unescape(tail))
+}
+
+// Unescape undoes the way the xlsx format writes a character by its number:
+// "_xHHHH_" (H a hexadecimal digit) is the character of that number, and
+// "_x005F_" is a plain "_" (a writer puts it before a text that only looks
+// like such a piece: "_x005F_x000D_" is the text "_x000D_"). Excel reads a
+// string that way, and so do the writers of this tool.
+func Unescape(s string) string {
+	if !strings.Contains(s, "_x") {
+		return s
+	}
+	var sb strings.Builder
+	var high rune // a high surrogate waiting for its low half
+	flush := func() {
+		if high != 0 {
+			sb.WriteRune(utf8.RuneError)
+			high = 0
+		}
+	}
+	for i := 0; i < len(s); {
+		n, ok := escaped(s[i:])
+		if !ok {
+			flush()
+			sb.WriteByte(s[i])
+			i++
+			continue
+		}
+		i += 7
+		switch {
+		case n >= 0xD800 && n < 0xDC00:
+			flush()
+			high = n
+		case n >= 0xDC00 && n < 0xE000:
+			if high != 0 {
+				sb.WriteRune(utf16.DecodeRune(high, n))
+				high = 0
+			} else {
+				sb.WriteRune(utf8.RuneError)
+			}
+		default:
+			flush()
+			sb.WriteRune(n)
+		}
+	}
+	flush()
+	return sb.String()
+}
+
+// escaped tells whether s begins with "_xHHHH_", and gives the number.
+func escaped(s string) (rune, bool) {
+	if len(s) < 7 || s[0] != '_' || s[1] != 'x' || s[6] != '_' {
+		return 0, false
+	}
+	var n rune
+	for _, c := range []byte(s[2:6]) {
+		switch {
+		case c >= '0' && c <= '9':
+			n = n<<4 | rune(c-'0')
+		case c >= 'a' && c <= 'f':
+			n = n<<4 | rune(c-'a'+10)
+		case c >= 'A' && c <= 'F':
+			n = n<<4 | rune(c-'A'+10)
+		default:
+			return 0, false
+		}
+	}
+	return n, true
 }
 
 // parseCellRef parses "B3" (or "$B$3") into 0-based row and column.

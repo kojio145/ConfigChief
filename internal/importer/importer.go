@@ -1,8 +1,10 @@
 package importer
 
 import (
+	"errors"
 	"fmt"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -54,6 +56,25 @@ type Result struct {
 	Lines    []LineState    // every line of the text; Lines[i] is line i+1
 	Warnings []string
 	Notes    []string // good to know, nothing a person has to look at
+	// Log tells which part of a terminal log was read; nil for a text that
+	// is a configuration as a whole.
+	Log *LogUse
+}
+
+// LogUse is the part of a terminal log that was read as the configuration.
+type LogUse struct {
+	Line        int    // the line of the command whose output was used
+	Command     string // what was typed there, without the prompt
+	First, Last int    // the lines of the output (First > Last: none)
+	// Shows are all the commands of the log that show a configuration, in
+	// the order of the log; the one that was used is among them.
+	Shows []LogShow
+}
+
+// LogShow is one command of a terminal log that shows a configuration.
+type LogShow struct {
+	Line    int
+	Command string
 }
 
 // Count is the number of lines by state. Outside is the part of Separators
@@ -100,13 +121,13 @@ type run struct {
 	// whenHeld tells deriveItem that the "when" of the step was asked and
 	// held already (deriveOne).
 	whenHeld bool
-	p      *pack.Pack
-	sc     *schema.Set // nil: no table definitions, nothing is checked
-	file   string
-	eng    *tmpl.Engine
-	ds     *model.Dataset
-	res    *Result
-	device string
+	p        *pack.Pack
+	sc       *schema.Set // nil: no table definitions, nothing is checked
+	file     string
+	eng      *tmpl.Engine
+	ds       *model.Dataset
+	res      *Result
+	device   string
 
 	// only, if set, limits defaults() to the columns it allows.
 	only func(t *schema.Table, c *schema.Column) bool
@@ -121,6 +142,15 @@ type run struct {
 	notes []Note
 	// adapting: the steps of adapt.yaml run; a value may replace another.
 	adapting bool
+
+	// took: the first line each rule took, for the rules another rule
+	// names with same_as. twins: the lines a same_as rule found to say the
+	// same as an earlier one; they get the states of that one at the end.
+	took  map[string]*conftree.Node
+	twins [][2]*conftree.Node
+	// undo, while a step with "each" runs: how to take back what the items
+	// before a failing one did, the last first.
+	undo *[]func()
 }
 
 type scope struct {
@@ -198,6 +228,7 @@ func Import(p *pack.Pack, sc *schema.Set, file, text string) (*Result, error) {
 	root := append(append([]*pack.Rule{}, p.Ignore...), p.Rules...)
 	x.apply(tree.Root.Children, root, scope{caps: map[string]string{}, own: map[string]string{}})
 	x.derive()
+	x.twin()
 	x.vendor()
 	x.kinds()
 	x.defaults()
@@ -222,6 +253,14 @@ func (x *run) session(cut *termlog.Cut) {
 	}
 	cmd := cut.Command()
 	typed := strings.TrimSpace(cut.Shown[cmd-1])
+	use := &LogUse{Line: cmd, First: cut.First, Last: cut.Last}
+	for i, n := range cut.Commands {
+		use.Shows = append(use.Shows, LogShow{Line: n, Command: cut.Typed[i]})
+		if n == cmd {
+			use.Command = cut.Typed[i]
+		}
+	}
+	x.res.Log = use
 	if cut.First > cut.Last {
 		x.warnf("端末ログの %d 行目（%s）の後ろに、設定の行がありません", cmd, typed)
 		return
@@ -229,7 +268,10 @@ func (x *run) session(cut *termlog.Cut) {
 	x.res.Notes = append(x.res.Notes, fmt.Sprintf("端末ログとして読みました。%d 行目（%s）の出力（%d〜%d 行目）を設定として取り込み、ほかの行は「設定の外」にしました",
 		cmd, typed, cut.First, cut.Last))
 	if n := len(cut.Commands); n > 1 {
-		x.warnf("設定を表示するコマンドが %d 回あります（%s）。最後のもの（%d 行目）の出力を使いました", n, lineList(cut.Commands), cmd)
+		x.warnf("設定を表示するコマンドが %d 回あります（%s）。最後のもの（%d 行目「%s」）の出力を使いました", n, lineList(cut.Commands), cmd, use.Command)
+	}
+	if cut.Stretched > 0 {
+		x.res.Notes = append(x.res.Notes, fmt.Sprintf("設定の途中に、プロンプトと同じ形で始まる行がありました（%d 行目）。終わりの印の行まで続けて読みました", cut.Stretched))
 	}
 	if len(cut.Loose) > 0 {
 		x.warnf("ページ送りの跡と設定が同じ行にありました（%s）。跡を取り除き、字下げは同じログのほかの行に合わせました。元と違うおそれがあります（ページ送りを止めて取り直すと確実です）",
@@ -255,17 +297,33 @@ func lineList(lines []int) string {
 	return s
 }
 
-// later tells which value a cell keeps after a second one came. The value of
-// a secret column is not shown: warnings go into reports.
-func (x *run) later(table, col, val string) string {
+// again tells that a cell got a second value: the row, the line the first
+// value came from, and which value the cell keeps. The value of a secret
+// column and the line that held it are not shown: warnings go into reports.
+func (x *run) again(row *model.Row, col string, old *model.Cell, val string) string {
+	secret := false
 	if x.sc != nil {
-		if t := x.sc.Table(table); t != nil {
+		if t := x.sc.Table(row.Table); t != nil {
 			if c := t.Column(col); c != nil && c.Secret {
-				return "後の値を使います"
+				secret = true
 			}
 		}
 	}
-	return "後の値「" + val + "」を使います"
+	first := ""
+	if old != nil {
+		if ls := originLines(old.Origins); len(ls) > 0 && ls[0] <= len(x.res.Lines) {
+			first = fmt.Sprintf("1 回目は %d 行目", ls[0])
+			if !secret {
+				first += "「" + strings.TrimSpace(x.res.Lines[ls[0]-1].Text) + "」"
+			}
+			first += "。"
+		}
+	}
+	keep := "後の値「" + val + "」を使います"
+	if secret {
+		keep = "後の値を使います"
+	}
+	return fmt.Sprintf("%s（%s）の %s に 2 回目の値が入りました（%s%s）", row.Table, row.KeyText(), col, first, keep)
 }
 
 func (x *run) warnf(format string, a ...any) {
@@ -293,6 +351,13 @@ func (x *run) unknown(n *conftree.Node, ruleID, reason string) {
 // apply tries the rules on each node; the first rule that hits is used.
 func (x *run) apply(nodes []*conftree.Node, rules []*pack.Rule, sc scope) {
 	for _, n := range nodes {
+		if n.Unclosed {
+			// Where the block ends is not known: what stands below may be
+			// its text or settings (appendix B 2.2).
+			x.mark(n, Unknown, "", reasonUnclosed, nil)
+			x.markTree(n.Children, Unknown, "", reasonUnclosed)
+			continue
+		}
 		norm := conftree.Normalize(n.Text)
 		hit := false
 		for _, r := range rules {
@@ -335,10 +400,31 @@ func (x *run) apply(nodes []*conftree.Node, rules []*pack.Rule, sc scope) {
 			break
 		}
 		if !hit {
-			x.unknown(n, "", "")
+			x.unknown(n, "", nearMiss(rules, norm))
 		}
 	}
 }
+
+const reasonUnclosed = "終わりの印がありません"
+
+// nearMiss tells, for a line no rule took, the rule that would have taken it
+// if upper and lower case did not count: the device writes a word in
+// another case than the pack has it. "" if there is none.
+func nearMiss(rules []*pack.Rule, norm string) string {
+	for _, r := range rules {
+		v, ok := folded.Load(r)
+		if !ok {
+			re, _ := regexp.Compile("(?i)" + r.Match.String())
+			v, _ = folded.LoadOrStore(r, re)
+		}
+		if re := v.(*regexp.Regexp); re != nil && !r.Match.MatchString(norm) && re.MatchString(norm) {
+			return fmt.Sprintf("大文字と小文字の違いを無視すれば、規則 %s に当たります（パックの規則と字の大小が違います）", r.ID)
+		}
+	}
+	return ""
+}
+
+var folded sync.Map // *pack.Rule → *regexp.Regexp, the match without regard to case
 
 func (x *run) vars(n *conftree.Node, caps, parent map[string]string, row *model.Row) map[string]any {
 	vars := make(map[string]any, len(caps)+5)
@@ -395,12 +481,26 @@ type write struct {
 // anything is written, so a line that fails leaves no half-made row behind.
 func (x *run) fire(n *conftree.Node, r *pack.Rule, sc scope, caps, own map[string]string, vars map[string]any) {
 	child := scope{caps: caps, own: own, row: sc.row}
+	if r.SameAs != "" {
+		x.same(n, r)
+		return
+	}
+	if x.took == nil {
+		x.took = map[string]*conftree.Node{}
+	}
+	if x.took[r.ID] == nil {
+		x.took[r.ID] = n
+	}
 	if r.Ignore != "" {
 		x.mark(n, Ignored, r.ID, r.Ignore, nil)
 		x.below(n, r, child)
 		return
 	}
 	fail := func(err error) {
+		if msg, ok := said(err); ok {
+			x.unknown(n, r.ID, msg)
+			return
+		}
 		x.unknown(n, r.ID, fmt.Sprintf("規則 %s: %v", r.ID, err))
 	}
 	o := model.Origin{Kind: "config", File: x.file, Line: n.Line}
@@ -479,11 +579,22 @@ func (x *run) fire(n *conftree.Node, r *pack.Rule, sc scope, caps, own map[strin
 			row = emitted[w.emit]
 		}
 		if w.append {
-			for _, item := range w.vals {
-				row.Append(w.col, item, o)
+			// A value an earlier line put into the list is not put again:
+			// the same line twice says the thing once. What one line
+			// repeats stays as written.
+			had := map[string]bool{}
+			if c := row.Cells[w.col]; c != nil {
+				for i, v := range c.Values {
+					had[v] = had[v] || i >= len(c.Origins) || c.Origins[i] != o
+				}
 			}
-		} else if row.Set(w.col, w.vals[0], o) {
-			x.warnf("%d 行目: %s の %s に 2 回目の値が入りました（%s）", n.Line, row.Table, w.col, x.later(row.Table, w.col, w.vals[0]))
+			for _, item := range w.vals {
+				if !had[item] {
+					row.Append(w.col, item, o)
+				}
+			}
+		} else if old := row.Cells[w.col]; row.Set(w.col, w.vals[0], o) {
+			x.warnf("%d 行目: %s", n.Line, x.again(row, w.col, old, w.vals[0]))
 		}
 		refs = append(refs, Ref{row.Table, row.KeyText(), w.col})
 	}
@@ -514,6 +625,74 @@ func (x *run) below(n *conftree.Node, r *pack.Rule, sc scope) {
 		for _, c := range n.Children {
 			x.unknown(c, "", "親の行の規則 "+r.ID+" に、子の行の規則がありません")
 		}
+	}
+}
+
+// same deals with a line a rule with same_as hit: it says the same as the
+// first line the named rule took if the lines below the two are the same.
+// Then it is read (the same setting, written once more); if not, it stays
+// unknown with everything below it, and nothing of it goes into the data.
+func (x *run) same(n *conftree.Node, r *pack.Rule) {
+	first := x.took[r.SameAs]
+	switch {
+	case first == nil:
+		x.unknown(n, r.ID, fmt.Sprintf("比べる相手（規則 %s が取り込んだ行）が、この行より前にありません", r.SameAs))
+	case !sameBelow(first, n):
+		x.unknown(n, r.ID, fmt.Sprintf("%d 行目（%s）と下の行が違います。同じ設定として取り込めるのは、下の行が同じときだけです",
+			first.Line, conftree.Normalize(first.Text)))
+	default:
+		x.mark(n, Taken, r.ID, "", nil)
+		x.markTree(n.Children, Taken, r.ID, "")
+		x.twins = append(x.twins, [2]*conftree.Node{first, n})
+	}
+}
+
+// sameBelow tells whether the lines below two lines are the same, line by
+// line (as the rules see them; the lines of a block as they are written).
+func sameBelow(a, b *conftree.Node) bool {
+	if len(a.Children) != len(b.Children) {
+		return false
+	}
+	for i, ca := range a.Children {
+		cb := b.Children[i]
+		ta, tb := conftree.Normalize(ca.Text), conftree.Normalize(cb.Text)
+		if ca.Body || cb.Body {
+			ta, tb = ca.Text, cb.Text
+		}
+		if ta != tb || ca.Body != cb.Body || !sameBelow(ca, cb) {
+			return false
+		}
+	}
+	return true
+}
+
+// twin gives the lines a same_as rule took the states of the lines they
+// repeat, after the derives: what became of the first is what became of the
+// second.
+func (x *run) twin() {
+	var copyState func(from, to *conftree.Node)
+	copyState = func(from, to *conftree.Node) {
+		f, t := x.res.Lines[from.Line-1], &x.res.Lines[to.Line-1]
+		t.State, t.RuleID, t.Reason, t.Refs = f.State, f.RuleID, f.Reason, append([]Ref(nil), f.Refs...)
+		for i, c := range from.Children {
+			copyState(c, to.Children[i])
+		}
+	}
+	for _, p := range x.twins {
+		first, n := p[0], p[1]
+		for i, c := range first.Children {
+			copyState(c, n.Children[i])
+		}
+		head := x.res.Lines[first.Line-1]
+		l := &x.res.Lines[n.Line-1]
+		if head.State != Taken {
+			l.State, l.Reason = head.State, head.Reason
+			continue
+		}
+		l.Refs = append([]Ref(nil), head.Refs...)
+		l.Reason = fmt.Sprintf("%d 行目と同じ設定", first.Line)
+		x.res.Notes = append(x.res.Notes, fmt.Sprintf("%d 行目（%s）は、下の行が %d 行目（%s）と同じなので、同じ設定として取り込みました",
+			n.Line, conftree.Normalize(n.Text), first.Line, conftree.Normalize(first.Text)))
 	}
 }
 
@@ -832,9 +1011,15 @@ func (x *run) derive() {
 			x.touch(src, "")
 			err := x.deriveOne(d, src)
 			if err != nil {
-				x.warnf("derive %s（%s の %s）: %v", d.ID, d.For, src.KeyText(), err)
+				reason := fmt.Sprintf("まとめる規則 %s が行を作れませんでした: %v", d.ID, err)
+				if msg, ok := said(err); ok {
+					reason = msg
+					x.warnf("derive %s（%s の %s）: %s", d.ID, d.For, src.KeyText(), msg)
+				} else {
+					x.warnf("derive %s（%s の %s）: %v", d.ID, d.For, src.KeyText(), err)
+				}
 				for r := range x.touched {
-					x.failed[r] = fmt.Sprintf("まとめる規則 %s が行を作れませんでした: %v", d.ID, err)
+					x.failed[r] = reason
 				}
 			}
 			x.touched = nil
@@ -874,6 +1059,17 @@ func (x *run) derive() {
 	}
 }
 
+// said gives what a rule or a step of the pack said itself about a line it
+// does not take (fail(…) in one of its values): a text for a person, shown
+// without the expression around it.
+func said(err error) (string, bool) {
+	var te *tmpl.Error
+	if errors.As(err, &te) && te.Said {
+		return te.Msg, true
+	}
+	return "", false
+}
+
 func originLines(os []model.Origin) []int {
 	var out []int
 	for _, o := range os {
@@ -897,16 +1093,56 @@ func (x *run) ref(line int, row *model.Row, col string) {
 			return
 		}
 	}
+	n := len(l.Refs)
+	x.undoable(func() { l.Refs = l.Refs[:n] })
 	l.Refs = append(l.Refs, r)
+}
+
+// undoable notes how to take back what a step with "each" is doing, in case
+// a later item of the list fails: a step makes all of its rows or none.
+func (x *run) undoable(f func()) {
+	if x.undo != nil {
+		*x.undo = append(*x.undo, f)
+	}
+}
+
+// keep notes a cell as it is, before a step with "each" changes it.
+func (x *run) keep(r *model.Row, col string) {
+	if x.undo == nil {
+		return
+	}
+	var old *model.Cell
+	if c := r.Cells[col]; c != nil {
+		old = &model.Cell{Values: append([]string(nil), c.Values...), List: c.List, Origins: append([]model.Origin(nil), c.Origins...)}
+	}
+	x.undoable(func() {
+		if old == nil {
+			delete(r.Cells, col)
+		} else {
+			r.Cells[col] = old
+		}
+	})
+}
+
+// take takes a row out of the data so that it can be put back.
+func (x *run) take(r *model.Row) {
+	if at := x.ds.Index(r); at >= 0 {
+		x.undoable(func() { x.ds.Restore(r, at) })
+	}
+	x.ds.Remove(r)
 }
 
 // remove takes out of the design data a row whose settings stand in another
 // table (appendix B 3.6). Its lines stay read; they point at the row no more.
 func (x *run) remove(r *model.Row) {
-	x.ds.Remove(r)
+	x.take(r)
 	gone := Ref{Table: r.Table, Key: r.KeyText()}
 	for i := range x.res.Lines {
 		l := &x.res.Lines[i]
+		if x.undo != nil {
+			old := append([]Ref(nil), l.Refs...)
+			x.undoable(func() { l.Refs = old })
+		}
 		kept := l.Refs[:0]
 		for _, have := range l.Refs {
 			if have.Table != gone.Table || have.Key != gone.Key {
@@ -1063,9 +1299,17 @@ func (x *run) deriveItem(d *pack.Derive, src *model.Row, vars map[string]any, ea
 			return fmt.Errorf("each %s（%s）: %w", d.EachAs, d.Each, err)
 		}
 		list, _ := v.([]any)
+		// All the items or none: what the items before a failing one did
+		// is taken back, so no half of the rows stays in the data.
+		var undo []func()
+		x.undo = &undo
+		defer func() { x.undo = nil }()
 		for i, item := range list {
 			vars[d.EachAs], vars[d.EachAs+"_n"] = item, i+1
 			if err := x.deriveItem(d, src, vars, true); err != nil {
+				for k := len(undo) - 1; k >= 0; k-- {
+					undo[k]()
+				}
 				return err
 			}
 		}
@@ -1088,6 +1332,8 @@ func (x *run) deriveItem(d *pack.Derive, src *model.Row, vars map[string]any, ea
 		// A step that goes over many rows may tell once: an empty text is
 		// not told.
 		if text = strings.TrimSpace(text); text != "" {
+			n := len(x.notes)
+			x.undoable(func() { x.notes = x.notes[:n] })
 			x.notes = append(x.notes, Note{ID: d.ID, Table: src.Table, Row: src, Text: text})
 		}
 	}
@@ -1096,19 +1342,20 @@ func (x *run) deriveItem(d *pack.Derive, src *model.Row, vars map[string]any, ea
 		return nil
 	}
 	if d.Row == nil {
-		for _, c := range d.Clear {
-			delete(src.Cells, c)
-		}
+		var drop *model.Row
 		if d.Drop != nil {
 			key, err := x.key(d.Drop.Table, d.Drop.Key, vars)
 			if err != nil {
 				return err
 			}
-			if t := x.ds.Tables[d.Drop.Table]; t != nil {
-				if r := t.Find(key); r != nil {
-					x.ds.Remove(r)
-				}
-			}
+			drop = x.ds.Tables[d.Drop.Table].Find(key)
+		}
+		for _, c := range d.Clear {
+			x.keep(src, c)
+			delete(src.Cells, c)
+		}
+		if drop != nil {
+			x.take(drop)
 		}
 		return nil
 	}
@@ -1193,8 +1440,25 @@ func (x *run) deriveItem(d *pack.Derive, src *model.Row, vars map[string]any, ea
 		item.Line = ls[0]
 	}
 
+	if x.undo != nil {
+		if old := x.ds.Tables[d.Row.Table].Find(key); old != nil {
+			n := len(old.Origins)
+			x.undoable(func() { old.Origins = old.Origins[:n] })
+		} else {
+			hadTable := x.ds.Tables[d.Row.Table] != nil
+			x.undoable(func() {
+				if r := x.ds.Tables[d.Row.Table].Find(key); r != nil {
+					x.ds.Remove(r)
+				}
+				if !hadTable {
+					x.ds.Drop(d.Row.Table)
+				}
+			})
+		}
+	}
 	row := x.ds.Open(d.Row.Table, key, first)
 	for _, w := range writes {
+		x.keep(row, w.col)
 		if w.replace {
 			delete(row.Cells, w.col)
 		}
@@ -1205,8 +1469,9 @@ func (x *run) deriveItem(d *pack.Derive, src *model.Row, vars map[string]any, ea
 			x.ref(item.Line, row, w.col)
 			continue
 		}
+		old := row.Cells[w.col]
 		if row.Set(w.col, w.vals[0], first) && !x.adapting {
-			x.warnf("derive %s: %s の %s に 2 回目の値が入りました（%s）", d.ID, row.Table, w.col, x.later(row.Table, w.col, w.vals[0]))
+			x.warnf("derive %s: %s", d.ID, x.again(row, w.col, old, w.vals[0]))
 		}
 		row.Cells[w.col].Origins = origins
 		for _, o := range origins {
@@ -1216,12 +1481,17 @@ func (x *run) deriveItem(d *pack.Derive, src *model.Row, vars map[string]any, ea
 	for r, cols := range x.touched {
 		if x.used[r] == nil {
 			x.used[r] = map[string]bool{}
+			x.undoable(func() { delete(x.used, r) })
 		}
 		for c := range cols {
+			if !x.used[r][c] {
+				x.undoable(func() { delete(x.used[r], c) })
+			}
 			x.used[r][c] = true
 		}
 	}
 	for _, c := range d.Clear {
+		x.keep(src, c)
 		delete(src.Cells, c)
 	}
 	return nil

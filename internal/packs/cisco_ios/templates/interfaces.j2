@@ -155,10 +155,13 @@ interface {{ i.name }}{{ ' type tunnel' if vt.tunnel else '' }}
  switchport trunk native vlan {{ s.native_vlan }}
 {% endif %}
 {% if s.allowed_vlans %}
-{% if s.allowed_vlans | length > 1 and ('all' in s.allowed_vlans or 'none' in s.allowed_vlans) %}
+{# all and none are written in lower case, however the cell has them. #}
+{% set av = s.allowed_vlans | map('lower') | list %}
+{% if av | length > 1 and ('all' in av or 'none' in av) %}
 {{ fail(what ~ ' の許可 VLAN: all・none は、番号と一緒には書けません') }}
 {% endif %}
- switchport trunk allowed vlan {{ s.allowed_vlans | join(',') }}
+{% set _ = av | ranges %}
+ switchport trunk allowed vlan {{ av | join(',') }}
 {% endif %}
 {% if s.mode is startingwith('pvlan_') %}
  switchport mode private-vlan {{ s.mode | replace('pvlan_', '') }}

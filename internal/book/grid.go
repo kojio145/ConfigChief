@@ -3,6 +3,7 @@ package book
 import (
 	"fmt"
 	"io"
+	"strings"
 
 	"github.com/xuri/excelize/v2"
 )
@@ -71,6 +72,31 @@ type styles struct {
 	head int // the header row
 }
 
+// str writes a text into a cell of a file the library holds, as the rows of
+// a new book are written (rows.go): the library puts the text into the file
+// as it is, so a text like "_x000D_" would read as the character of that
+// number, and a control character would become another one without a word
+// (spec 14.30: D8, D9). guard writes both so that they read back the same.
+func (st styles) str(f *excelize.File, sheet, cell, v string) error {
+	return f.SetCellStr(sheet, cell, guard(v))
+}
+
+// xmlChar tells whether XML 1.0 can hold the character.
+func xmlChar(r rune) bool {
+	return r == '\t' || r == '\n' || r == '\r' || r >= 0x20 && r <= 0xD7FF || r >= 0xE000 && r <= 0xFFFD || r >= 0x10000 && r <= 0x10FFFF
+}
+
+// hasControl tells whether a text has a character XML 1.0 cannot hold.
+func hasControl(s string) bool {
+	for i := 0; i < len(s); i++ {
+		if c := s[i]; c < 0x20 && c != '\t' && c != '\n' && c != '\r' {
+			return true
+		}
+	}
+	// U+FFFE and U+FFFF, the two others, begin with EF BF.
+	return strings.Contains(s, "\uFFFE") || strings.Contains(s, "\uFFFF")
+}
+
 func newStyles(f *excelize.File) (styles, error) {
 	text, err := f.NewStyle(&excelize.Style{NumFmt: 49})
 	if err != nil {
@@ -95,7 +121,7 @@ func putGrid(f *excelize.File, g Grid, st styles) (err error) {
 				continue
 			}
 			cell, _ := excelize.CoordinatesToCellName(c+1, r+2)
-			if err = f.SetCellStr(g.Name, cell, v); err != nil {
+			if err = st.str(f, g.Name, cell, v); err != nil {
 				return err
 			}
 		}

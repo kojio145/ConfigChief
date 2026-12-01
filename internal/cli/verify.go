@@ -3,6 +3,7 @@ package cli
 import (
 	"fmt"
 	"io"
+	"strings"
 
 	"github.com/kojio145/configchief/internal/check"
 	"github.com/kojio145/configchief/internal/ops"
@@ -12,12 +13,8 @@ import (
 // input/logs) with the configuration the book gives (spec 11.7, 15).
 func cmdVerify(args []string, out, errOut io.Writer) int {
 	pos, val, _, err := options(args, []string{"--project"}, nil)
-	if err != nil || len(pos) != 0 {
-		if err != nil {
-			fmt.Fprintln(errOut, err)
-		}
-		fmt.Fprint(errOut, usage)
-		return 2
+	if why := argsWhy(err, pos, 0, val["--project"] == ""); why != "" {
+		return wrong(errOut, why)
 	}
 	e, ok := openCase(val["--project"], out, errOut)
 	if !ok {
@@ -28,11 +25,21 @@ func cmdVerify(args []string, out, errOut io.Writer) int {
 		fmt.Fprintln(errOut, err)
 		return 2
 	}
-	fmt.Fprintln(out, "反映確認（投入後の設定とパラメータブック）")
+	fmt.Fprintln(out, "投入後の確認（投入後の設定とパラメータブック）")
 	for _, l := range o.Logs {
 		switch l.State {
 		case ops.LogCompared:
 			fmt.Fprintf(out, "  %s: %s（%s）を比べました\n", l.Path, l.Device, l.Pack)
+			// Which command of a terminal log was read: told once, unless a
+			// note of the log says it already.
+			if used := logUse(l.Log); used != "" && !strings.Contains(strings.Join(l.Notes, "\n"), "の出力を使いました") {
+				fmt.Fprintf(out, "    %s\n", used)
+			}
+			// What the log was read as: which of its commands, when it
+			// shows the configuration more than once.
+			for _, n := range l.Notes {
+				fmt.Fprintf(out, "    注意: %s\n", n)
+			}
 		case ops.LogSkipped:
 			fmt.Fprintf(out, "  %s: 比べていません: %s\n", l.Path, l.Why)
 		default:

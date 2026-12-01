@@ -21,7 +21,7 @@ columns:
   - {name: stp_max_age, title: {ja: 最大エージ（秒）, en: Max age (s)}, type: int}
   - {name: mst_name, title: {ja: MST リージョン名, en: MST region name}, type: string}
   - {name: mst_revision, title: {ja: MST リビジョン, en: MST revision}, type: int, min: 0, max: 65535}
-  - {name: loop_detect_vlans, title: {ja: ループ検出をする VLAN（全体）, en: Loop detection VLANs (device)}, type: "list<string>", note: {ja: "全部のポートでループ検出をする VLAN。10,20,30-40 の形か all", en: "The VLANs loop detection watches on every port: 10,20,30-40 or all"}}
+  - {name: loop_detect_vlans, title: {ja: ループ検出をする VLAN（全体）, en: Loop detection VLANs (device)}, type: "list<string>", note: {ja: "すべてのポートでループ検出をする VLAN。10,20,30-40 の形か all", en: "The VLANs loop detection watches on every port: 10,20,30-40 or all"}}
   - {name: loop_detect_action, title: {ja: ループのときの動作（全体）, en: Action on a loop (device)}, type: enum, values: [shutdown], note: {ja: "空 = 記録するだけ", en: "Empty = a log only"}}
   - {name: loop_detect_interval, title: {ja: ループ検出の間隔（秒）, en: Loop detection interval (s)}, type: int}
   - {name: dhcp_snooping, title: {ja: DHCP スヌーピング, en: DHCP snooping}, type: bool}

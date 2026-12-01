@@ -86,10 +86,11 @@ func (x *values) dhcp6Delegation() {
 		}
 		if from := r.Get("dhcp_pd_from"); from != "" {
 			if pool == "" && length == "" {
-				x.add("V-227", t, r, "dhcp_pd_from", "「上流からもらったプレフィックスから配る」には、「下流へ配るプレフィックスの元」（もらったプレフィックスの下の部分）と「下流へ配る長さ」が要ります")
+				x.add("V-227", t, r, "dhcp_pd_from", "「上流からもらったプレフィックスから配る」には、「下流へ配るプレフィックスの元」（もらったプレフィックスの下の部分）と「下流へ配る長さ」が要ります",
+					model.KV{Name: "足りない列", Value: "下流へ配るプレフィックスの元・下流へ配る長さ"})
 			}
 			if !asked[dev+"\x00"+from] {
-				x.add("V-227", t, r, "dhcp_pd_from", fmt.Sprintf("プレフィックスの名前 %s が、この機器のどの IF の「プレフィックスをもらう（DHCPv6-PD）」にもありません", from))
+				x.add("V-227", t, r, "dhcp_pd_from", fmt.Sprintf("プレフィックスの名前 %s が、この機器のどの IF の「プレフィックスをもらう（DHCPv6-PD）」にもありません", from), model.KV{Name: "値", Value: from})
 			}
 		}
 		valid, pref := r.Get("dhcp_pd_valid"), r.Get("dhcp_pd_preferred")
@@ -241,7 +242,8 @@ func (c *cross) ripPairs() {
 				c.add("X-364", t, ra, "auth_mode", fmt.Sprintf("RIP の認証が、相手の %s（%s）と違います", b.device, b.name),
 					model.KV{Name: a.device, Value: none(ma)}, model.KV{Name: b.device, Value: none(mb)})
 			case ma != "" && both(ra.Get("auth_key"), rb.Get("auth_key")):
-				c.add("X-364", t, ra, "auth_key", fmt.Sprintf("RIP の認証キーが、相手の %s（%s）と違います（不一致）", b.device, b.name))
+				c.secrets("X-364", t, ra, "auth_key", "RIP の認証キー", fmt.Sprintf("RIP の認証キーが、相手の %s（%s）と違います", b.device, b.name),
+					where(a.device, a.name), ra.Get("auth_key"), where(b.device, b.name), rb.Get("auth_key"))
 			case ma == "md5" && ripKeyID(ra) != ripKeyID(rb):
 				c.add("X-364", t, ra, "auth_key_id", fmt.Sprintf("RIP の認証キーの番号が、相手の %s（%s）と違います", b.device, b.name),
 					model.KV{Name: a.device, Value: ripKeyID(ra)}, model.KV{Name: b.device, Value: ripKeyID(rb)})

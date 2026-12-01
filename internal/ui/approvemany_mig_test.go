@@ -25,10 +25,22 @@ func TestApproveMigrationMany(t *testing.T) {
 	if len(keys) == 0 {
 		t.Fatal("no finding to approve")
 	}
-	if _, err := s.ApproveMigrationMany(nil, "", ""); err == nil {
+	if _, err := s.ApproveMigrationMany(MigMapping, nil, "", ""); err == nil {
 		t.Error("nothing picked was taken")
 	}
-	msg, err := s.ApproveMigrationMany(keys, "", "")
+	// Another screen shows its findings meanwhile (review E2): the mapping
+	// still approves from its own list, the first one alone and the rest
+	// together.
+	if _, err := s.Compare("old", "book"); err != nil {
+		t.Fatal(err)
+	}
+	if msg, err := s.ApproveMigration(MigMapping, keys[0], "", "", ""); err != nil || !strings.Contains(msg, "承認しました") {
+		t.Fatalf("approve one after another screen = %q, %v", msg, err)
+	}
+	if _, err := s.ApproveMigration(MigLogs+"load", keys[0], "", "", ""); err != errGone {
+		t.Errorf("a screen that showed nothing has no such finding: %v", err)
+	}
+	msg, err := s.ApproveMigrationMany(MigMapping, keys, "", "")
 	if err != nil || !strings.Contains(msg, "件を承認しました") {
 		t.Fatalf("approve = %q, %v", msg, err)
 	}

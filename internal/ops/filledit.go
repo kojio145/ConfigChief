@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/kojio145/configchief/internal/fill"
+	"github.com/kojio145/configchief/internal/fsx"
 	"github.com/kojio145/configchief/internal/listimport"
 	"github.com/kojio145/configchief/internal/project"
 )
@@ -54,14 +55,18 @@ func (e *Env) SaveTemplate(rel, name, text string) (string, string, error) {
 		rel = e.uniqueRel(fillDir, name, ".txt")
 	}
 	if err := os.MkdirAll(e.Proj.Path(fillDir), 0o755); err != nil {
-		return "", "", fmt.Errorf("%s を作れません: %v", fillDir, err)
+		return "", "", fmt.Errorf("%s を作れません（%s）", fillDir, fsx.Why(err))
 	}
 	text = strings.ReplaceAll(text, "\r\n", "\n")
 	if !strings.HasSuffix(text, "\n") && text != "" {
 		text += "\n"
 	}
-	if err := os.WriteFile(e.Proj.Path(rel), []byte(text), 0o644); err != nil {
-		return "", "", fmt.Errorf("%s を書けません: %v", rel, err)
+	// What is written over is kept first (spec 14.30.4).
+	if err := e.keepBefore(rel, "fill", []byte(text)); err != nil {
+		return "", "", err
+	}
+	if err := fsx.WriteAtomic(e.Proj.Path(rel), []byte(text), 0o644); err != nil {
+		return "", "", fmt.Errorf("%s を書けません（%s）", rel, fsx.Why(err))
 	}
 	fault := ""
 	if _, err := fill.Parse(rel, text); err != nil {
@@ -82,10 +87,10 @@ func (e *Env) backup(rel, prefix string, now time.Time) (string, error) {
 		to = fmt.Sprintf("%s_%d%s", base, n, ext)
 	}
 	if err := os.MkdirAll(e.Proj.Path("state/backup"), 0o755); err != nil {
-		return "", fmt.Errorf("state/backup を作れません: %v", err)
+		return "", fmt.Errorf("控えのフォルダを作れません（%s）", fsx.Why(err))
 	}
 	if err := os.Rename(e.Proj.Path(rel), e.Proj.Path(to)); err != nil {
-		return "", fmt.Errorf("%s を消せません: %v", rel, err)
+		return "", fmt.Errorf("%s を消せません（%s）", rel, fsx.Why(err))
 	}
 	return to, nil
 }
@@ -144,11 +149,15 @@ func (e *Env) SaveVarRule(rel, name string, r *listimport.VarRule) (string, erro
 		return "", err
 	}
 	if err := os.MkdirAll(e.Proj.Path(varsDir), 0o755); err != nil {
-		return "", fmt.Errorf("%s を作れません: %v", varsDir, err)
+		return "", fmt.Errorf("%s を作れません（%s）", varsDir, fsx.Why(err))
 	}
-	head := "# 変数ルール（仕様書 9.7.2）。一覧のどの列をどの変数にするか。画面の「ひな形から作る」で保存したものです。\n"
-	if err := os.WriteFile(e.Proj.Path(rel), append([]byte(head), data...), 0o644); err != nil {
-		return "", fmt.Errorf("%s を書けません: %v", rel, err)
+	head := "# 変数ルール。一覧のどの列をどの変数にするか。画面の「ひな形から作る」で保存したものです。\n"
+	next := append([]byte(head), data...)
+	if err := e.keepBefore(rel, "vars", next); err != nil {
+		return "", err
+	}
+	if err := fsx.WriteAtomic(e.Proj.Path(rel), next, 0o644); err != nil {
+		return "", fmt.Errorf("%s を書けません（%s）", rel, fsx.Why(err))
 	}
 	return rel, nil
 }

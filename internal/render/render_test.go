@@ -124,6 +124,26 @@ func TestShownCoversSecrets(t *testing.T) {
 	}
 }
 
+// A secret is covered where its expression wrote it and nowhere else: one
+// that is a common word, or a single digit, leaves the rest of the line as
+// it is (A9).
+func TestShownCoversOnlyWhatWasWritten(t *testing.T) {
+	o := cases(t, "cisco_ios")["basic"].Output
+	n, l := find(t, o, "username backup ")
+	row := l.Values[len(l.Values)-1].Row
+	old := row.Get("secret")
+	if !strings.HasSuffix(l.Text, " secret 0 "+old) || !strings.Contains(old, "secret") {
+		t.Fatalf("the sample changed: %q", l.Text)
+	}
+	// As if the secret were the word that also stands before it in the line.
+	row.Cells["secret"].Values[0] = "secret"
+	defer func() { row.Cells["secret"].Values[0] = old }()
+	want := "username backup secret 0 " + strings.ReplaceAll(old, "secret", render.Masked)
+	if got := o.Shown(n); got != want {
+		t.Errorf("shown = %q, want %q", got, want)
+	}
+}
+
 // The lines of an extra configuration are marked, and go where the first
 // line of the file says.
 func TestExtraLines(t *testing.T) {

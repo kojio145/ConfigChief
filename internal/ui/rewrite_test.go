@@ -58,7 +58,7 @@ func TestRewriteView(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if u.Matched != 1 || len(u.Table.Rows) != 1 || !strings.Contains(u.Table.Rows[0][3], "sample-unknown-command") || u.Table.Marks[0] != "unknown" {
+	if u.Matched != 1 || len(u.Table.Rows) != 1 || !strings.Contains(u.Table.Rows[0][4], "sample-unknown-command") || u.Table.Marks[0] != "unknown" {
 		t.Errorf("the unknown line: %d, %v", u.Matched, u.Table.Rows)
 	}
 	if _, err := s.Rewrite("rt-x99", ""); err == nil {

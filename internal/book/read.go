@@ -38,7 +38,20 @@ type SheetInfo struct {
 	Free  []string       // the headings the definition does not have, as written
 	Width int            // the cells of the header row, up to the last filled one
 	Last  int            // the last row with a value, from 1 (the header is row 1)
+	// Right is the number of cells of the widest row with a value: right of
+	// the headings a person may have written notes in columns without one,
+	// and a column the tool adds goes right of those (spec 14.30.4).
+	Right int
+	// Unread: the first row lacks the heading of a key column (the headings
+	// are in another row, or it is a sheet of another kind with the name of
+	// a table). The sheet is not read and nothing is written to it (spec
+	// 14.30).
+	Unread bool
 }
+
+// next gives the place of a column the tool adds: right of the headings and
+// of every cell with a value.
+func (info *SheetInfo) next() int { return max(info.Width, info.Right) }
 
 // Book is a parameter book that was read.
 type Book struct {
@@ -108,7 +121,7 @@ func fromSheets(src *sheet.Book, file string, sc *schema.Set, layout bool) *Book
 		case others[name] != nil:
 			m := others[name]
 			if b.Sheets[m.id] != nil {
-				b.problemf(s.Name, "", "シート「%s」と同じ内容のシートです（前の版の名前と今の名前の両方があるなど）。このシートの行は使いません。要る行は「%s」に移して、このシートを消してください", b.Sheets[m.id].Name, b.Sheets[m.id].Name)
+				b.problemf(s.Name, "", "シート「%s」と同じ内容のシートなので、読みません（前の版の名前と今の名前の両方があるなど）。要る行を「%s」に移して、このシートを消してください", b.Sheets[m.id].Name, b.Sheets[m.id].Name)
 				continue
 			}
 			b.readMgmt(s, m)
@@ -142,11 +155,15 @@ func (b *Book) header(s *sheet.Sheet, names map[string]string) (info *SheetInfo,
 		info.Width = c + 1
 		name, ok := names[foldName(h)]
 		if !ok {
-			free[c] = h
-			if _, dup := info.Cols[freeCol(h)]; !dup {
-				info.Cols[freeCol(h)] = c
-				info.Free = append(info.Free, h)
+			// Two columns of one heading cannot be told apart: the second is
+			// not read, and it is said so (it was dropped without a word).
+			if first, dup := info.Cols[freeCol(h)]; dup {
+				b.problemf(s.Name, addr(c, 0), "見出し「%s」が 2 つあります。%s の列を使います", h, addr(first, 0))
+				continue
 			}
+			free[c] = h
+			info.Cols[freeCol(h)] = c
+			info.Free = append(info.Free, h)
 			continue
 		}
 		if first, dup := info.Cols[name]; dup {
@@ -161,7 +178,50 @@ func (b *Book) header(s *sheet.Sheet, names map[string]string) (info *SheetInfo,
 			info.Last = r + 1
 		}
 	}
+	for _, row := range s.Rows {
+		for c := len(row); c > info.Right; c-- {
+			if strings.TrimSpace(row[c-1]) != "" {
+				info.Right = c
+				break
+			}
+		}
+	}
 	return info, free
+}
+
+// unread tells whether a sheet lacks the heading of a key column in its
+// first row while it has rows: its rows cannot be told apart, so it is not
+// read and not written (one problem instead of one for every row).
+func (b *Book) unread(s *sheet.Sheet, info *SheetInfo, keys, titles []string) bool {
+	var miss []string
+	for i, k := range keys {
+		if _, ok := info.Cols[k]; !ok {
+			miss = append(miss, titles[i])
+		}
+	}
+	if len(miss) == 0 || info.Last < 2 {
+		return false
+	}
+	info.Unread = true
+	b.problemf(s.Name, "", "1 行目に、キーの列「%s」の見出しがありません（見出しは 1 行目に置きます）。このシートは読みません", strings.Join(miss, "」「"))
+	return true
+}
+
+// errorValue tells whether a cell holds the error of a formula as Excel
+// shows it ("#REF!").
+func errorValue(v string) bool {
+	switch strings.TrimSpace(v) {
+	case "#NULL!", "#DIV/0!", "#VALUE!", "#REF!", "#NAME?", "#NUM!", "#N/A", "#SPILL!", "#CALC!", "#GETTING_DATA":
+		return true
+	}
+	return false
+}
+
+// failed notes a cell whose formula gives an error. Its value is not used:
+// "#REF!" is no value of the design, and an empty cell without a word would
+// hide that the formula failed.
+func (b *Book) failed(s *sheet.Sheet, c, r int, v string) {
+	b.problemf(s.Name, addr(c, r), "数式の結果がエラーです（%s）。このセルは空として読みます。数式を直すか、値を書いてください", strings.TrimSpace(v))
 }
 
 // freeCol is the name in SheetInfo.Cols of a column the definition does not
@@ -195,7 +255,14 @@ func (b *Book) readTable(s *sheet.Sheet, t *schema.Table) {
 	}
 	info, free := b.header(s, names)
 	b.Sheets[t.Name] = info
-	if b.layout {
+	titles := make([]string, len(t.Key))
+	for i, k := range t.Key {
+		titles[i] = k
+		if c := t.Column(k); c != nil {
+			titles[i] = c.Title.JA
+		}
+	}
+	if b.unread(s, info, t.Key, titles) || b.layout {
 		return
 	}
 
@@ -213,6 +280,10 @@ func (b *Book) readTable(s *sheet.Sheet, t *schema.Table) {
 			}
 			raw := at(line, ci)
 			if strings.TrimSpace(raw) == "" {
+				continue
+			}
+			if errorValue(raw) {
+				b.failed(s, ci, r, raw)
 				continue
 			}
 			cell := &model.Cell{List: c.List}
@@ -249,13 +320,19 @@ func (b *Book) readTable(s *sheet.Sheet, t *schema.Table) {
 }
 
 // split gives the items of a cell: one for a plain column, the parts between
-// commas and line breaks for a list column.
+// the separators for a list column (Items).
 func split(c *schema.Column, raw string) []string {
 	if !c.List {
 		return []string{raw}
 	}
-	return strings.FieldsFunc(raw, func(r rune) bool { return r == ',' || r == '\n' || r == '\r' })
+	return Items(raw)
 }
+
+// Items gives the values of a cell that holds several (a list column, the
+// column 足すポート, the devices of an approval): the parts between commas
+// (",", "，"), "、" and line breaks, trimmed, without the empty ones. It is
+// the one function for that (sheet.Items).
+func Items(raw string) []string { return sheet.Items(raw) }
 
 func keyShown(t *schema.Table, r *model.Row) string {
 	parts := make([]string, len(r.Key))
@@ -276,21 +353,36 @@ func (b *Book) readMgmt(s *sheet.Sheet, m *mgmt) {
 	}
 	info, _ := b.header(s, names)
 	b.Sheets[m.id] = info
-	if b.layout {
+	keys := mgmtKeys[m.id]
+	titles := make([]string, len(keys))
+	for i, k := range keys {
+		titles[i] = m.cols[m.col(k)].title.JA
+	}
+	if b.unread(s, info, keys, titles) || b.layout {
 		return
 	}
+	row := 0
 	get := func(line []string, name string) string {
 		ci, ok := info.Cols[name]
 		if !ok {
 			return ""
 		}
-		return strings.TrimSpace(at(line, ci))
+		v := strings.TrimSpace(at(line, ci))
+		// The columns the tool writes for people to read are not looked at.
+		if errorValue(v) {
+			if name != "now" && name != "basis" {
+				b.failed(s, ci, row, v)
+			}
+			return ""
+		}
+		return v
 	}
 	for r := 1; r < len(s.Rows); r++ {
 		line := s.Rows[r]
 		if blank(line) {
 			continue
 		}
+		row = r
 		switch m {
 		case deviceSheet:
 			d := DeviceMap{get(line, "old_host"), get(line, "old_vendor"), get(line, "new_host"), get(line, "new_vendor"),

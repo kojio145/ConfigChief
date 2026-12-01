@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/kojio145/configchief/internal/fsx"
 	"go.yaml.in/yaml/v3"
 )
 
@@ -28,7 +29,7 @@ var ErrInUse = errors.New("in use")
 type InUseError struct{ Holder string }
 
 func (e *InUseError) Error() string {
-	return "この案件は別の場所で開かれています" + holderText(e.Holder) + "。同じ案件を 2 か所で開くと、あとから保存した側が上書きします。先に開いている ConfigChief で案件を閉じてから開いてください"
+	return "この案件は別の場所で開かれています" + holderText(e.Holder) + "。そちらで案件を閉じてから、開いてください"
 }
 
 func (e *InUseError) Is(target error) bool { return target == ErrInUse }
@@ -58,8 +59,12 @@ func (l *Held) Release() {
 // Lock takes the mark of the case folder dir. A case held elsewhere gives an
 // *InUseError (errors.Is ErrInUse). A folder that cannot hold the mark
 // (read-only, not Windows) gives a nil Held and no error: the case opens
-// without it.
+// without it. A folder that is not a case (no project.yaml) gets no mark:
+// nothing is made in it (spec 14.30.4).
 func Lock(dir string) (*Held, error) {
+	if _, err := os.Stat(filepath.Join(dir, ConfigFile)); err != nil {
+		return nil, nil
+	}
 	path := filepath.Join(dir, filepath.FromSlash(LockFile))
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return nil, nil
@@ -111,11 +116,14 @@ func NoteTool(dir, version string) (newer string) {
 	if had != "" && VersionNewer(had, version) {
 		return had
 	}
+	if _, err := os.Stat(filepath.Join(dir, ConfigFile)); err != nil {
+		return "" // not a case: nothing is made in it
+	}
 	if had != strings.TrimPrefix(version, "v") {
 		data, _ := yaml.Marshal(toolRecord{Version: strings.TrimPrefix(version, "v")})
 		path := filepath.Join(dir, filepath.FromSlash(ToolFile))
 		if os.MkdirAll(filepath.Dir(path), 0o755) == nil {
-			os.WriteFile(path, data, 0o644)
+			fsx.WriteAtomic(path, data, 0o644)
 		}
 	}
 	return ""

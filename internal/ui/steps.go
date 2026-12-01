@@ -41,8 +41,15 @@ func (s *Session) Steps(quick bool) (*ops.Progress, error) {
 	dir := e.Proj.Dir
 	s.mu.Unlock()
 
+	// A case that cannot be opened for the count is told as a count that
+	// could not be made, with the reason: the step does not stay "counting"
+	// (review F3).
 	count, counted := ops.OpenCount{}, false
-	if ce, err := ops.Open(dir); err == nil && ce.ProgressMark() == mark {
+	ce, err := ops.Open(dir)
+	switch {
+	case err != nil:
+		count, counted = ops.OpenCount{Err: err.Error()}, true
+	case ce.ProgressMark() == mark:
 		count = ce.CountOpen()
 		counted = ce.ProgressMark() == mark
 	}
@@ -114,16 +121,15 @@ func (s *Session) MakeDelivery(mask, allowUnverified bool, version, summary, by 
 		return nil, err
 	}
 	if by = strings.TrimSpace(by); by != "" && by != s.name {
-		s.name = by
-		s.save()
+		s.setName(by)
 	}
 	v := &DeliveryView{Dir: o.Dir, Zip: o.Zip, Files: o.Files, Notes: o.Notes}
-	v.Summary = fmt.Sprintf("納品一式を %s に作りました（コンフィグ %d 台・ファイル %d 個）。同じ中身の zip: %s", o.Dir, o.Configs, len(o.Files), o.Zip)
+	v.Summary = fmt.Sprintf("納品一式を作りました（コンフィグ %d 台・ファイル %d 個。同じ中身の zip も作りました）", o.Configs, len(o.Files))
 	if o.Revision != nil {
 		v.Summary += fmt.Sprintf("。改版履歴に版 %s を残しました", o.Revision.Version)
 	}
 	if o.Unverified {
-		v.Notes = append(v.Notes, fmt.Sprintf("未承認の指摘が残ったまま作りました（エラー %d・警告 %d）。UNVERIFIED.txt を入れています", o.Errors, o.Warnings))
+		v.Notes = append(v.Notes, o.Left+"（そのまま作りました。納品一式に、未承認の印のファイルを入れています）")
 	}
 	if v.Notes == nil {
 		v.Notes = []string{}
@@ -186,7 +192,7 @@ func (s *Session) CreateFrom(dir, name, kind, from string, parts []string) (*Hom
 		return nil, "", fmt.Errorf("設定を写す元の案件を選んでください")
 	}
 	if _, err := project.Open(from); err != nil {
-		return nil, "", fmt.Errorf("設定を写す元の案件を開けません: %v", err)
+		return nil, "", fmt.Errorf("設定を写す元の案件を開けません（%v）", s.openError(err))
 	}
 	if _, err := project.Init(dir, strings.TrimSpace(name), kind); err != nil {
 		return nil, "", err
@@ -195,11 +201,11 @@ func (s *Session) CreateFrom(dir, name, kind, from string, parts []string) (*Hom
 	said := ""
 	switch {
 	case err != nil:
-		said = "案件は作りましたが、設定を写す途中で止まりました: " + err.Error()
+		said = "案件は作りましたが、設定を写す途中で止まりました（" + err.Error() + "）"
 	case c.Files == 0 && len(c.Parts) == 0:
-		said = "元の案件に、写す設定はありませんでした。"
+		said = "元の案件に、写す設定はありませんでした"
 	default:
-		said = fmt.Sprintf("元の案件 %s から写しました（ファイル %d 個）: %s", from, c.Files, strings.Join(c.Parts, "、"))
+		said = fmt.Sprintf("元の案件から設定を写しました（%s。ファイル %d 個）", strings.Join(c.Parts, "、"), c.Files)
 	}
 	h, err := s.open(dir)
 	if err != nil {
@@ -217,7 +223,7 @@ func (s *Session) SampleCase(dir string) (*Home, string, error) {
 		return nil, "", err
 	}
 	if entries, err := os.ReadDir(dir); err == nil && len(entries) > 0 {
-		return nil, "", fmt.Errorf("%s は空のフォルダではありません。見本の案件は、空のフォルダか、まだ無いフォルダに作ります", dir)
+		return nil, "", fmt.Errorf("%s は空のフォルダではありません。見本の案件は、空のフォルダか、まだないフォルダに作ります", dir)
 	}
 	n, err := ops.MakeSampleCase(dir)
 	if err != nil {
@@ -227,7 +233,7 @@ func (s *Session) SampleCase(dir string) (*Home, string, error) {
 	if err != nil {
 		return nil, "", err
 	}
-	said := fmt.Sprintf("見本の案件を作りました。架空の旧コンフィグ（Cisco の拠点ルータ %d 台）を input/old に置いてあります。上の「次にやること」に沿って進めてください。新旧対照表（機器）では、新メーカーに nec_ix、新機種に ix-2ge-8sw を書くと、新旧対照表（ポート）の案が入ります。", n)
+	said := fmt.Sprintf("見本の案件を作りました（架空の旧コンフィグ %d 台）。上の「次にやること」に沿って進めてください", n)
 	return h, said, nil
 }
 
@@ -254,9 +260,9 @@ func (s *Session) DraftCheck() (*ResultView, error) {
 	v.Title = "下書きでチェックした結果（まだ保存していません）"
 	v.Draft = true
 	v.Moved = d.Moved
-	v.Message = fmt.Sprintf("表の編集の下書き（%d 件）を当てたパラメータブックでチェックしました。パラメータブックは書いていません。承認は、保存してからチェックした結果で行います。", d.Draft)
+	v.Message = fmt.Sprintf("下書き %d 件を当ててチェックしました（保存はしていません）。承認は、保存してからチェックした結果で行います", d.Draft)
 	if d.Moved {
-		v.Notice = "下書きで行を足した・動かした・消したため、指摘の行番号は保存した後のものです。指摘の場所は表と行のキーで見てください。"
+		v.Notice = "指摘の行番号は、保存した後のものです（下書きで行を足す・動かす・消すをしたため）"
 	}
 	return v, nil
 }

@@ -4,8 +4,10 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"strings"
 
+	"github.com/kojio145/configchief/internal/fsx"
 	"github.com/kojio145/configchief/internal/ops"
 )
 
@@ -26,12 +28,31 @@ func passwordFrom(env string, errOut io.Writer) (string, bool) {
 }
 
 func cmdCaseExport(args []string, out, errOut io.Writer) int {
-	pos, val, on, err := options(args, []string{"--project", "--out", "--password-env"}, []string{"--no-secrets"})
-	if err != nil || len(pos) != 0 || val["--out"] == "" {
-		if err != nil {
-			fmt.Fprintln(errOut, err)
+	pos, val, on, err := options(args, []string{"--project", "--out", "--password-env"}, []string{"--no-secrets", "--force"})
+	if why := argsWhy(err, pos, 0, val["--project"] == ""); why != "" {
+		return wrong(errOut, why)
+	}
+	if val["--out"] == "" {
+		return wrong(errOut, "--out <書き出すファイル> を指定してください")
+	}
+	path := val["--out"]
+	if !strings.HasSuffix(strings.ToLower(path), ".ccase") {
+		path += ".ccase"
+	}
+	// Asked before the case is read: a file that is there is not written
+	// over without being told to.
+	if st, err := os.Stat(path); err == nil {
+		if st.IsDir() {
+			fmt.Fprintf(errOut, "%s はフォルダです。--out には、書き出すファイルの名前を書いてください\n", path)
+			return 2
 		}
-		fmt.Fprint(errOut, usage)
+		if !on["--force"] {
+			fmt.Fprintf(errOut, "%s はすでにあります（--force で上書き）\n", path)
+			return 2
+		}
+	}
+	if st, err := os.Stat(filepath.Dir(path)); err != nil || !st.IsDir() {
+		fmt.Fprintf(errOut, "%s を書くフォルダ %s がありません。先にフォルダを作ってください\n", filepath.Base(path), filepath.Dir(path))
 		return 2
 	}
 	password, ok := passwordFrom(val["--password-env"], errOut)
@@ -47,12 +68,8 @@ func cmdCaseExport(args []string, out, errOut io.Writer) int {
 		fmt.Fprintln(errOut, err)
 		return 2
 	}
-	path := val["--out"]
-	if !strings.HasSuffix(strings.ToLower(path), ".ccase") {
-		path += ".ccase"
-	}
-	if err := os.WriteFile(path, x.Data, 0o600); err != nil {
-		fmt.Fprintln(errOut, err)
+	if err := fsx.WriteAtomic(path, x.Data, 0o600); err != nil {
+		fmt.Fprintf(errOut, "%s を書けません（%s）\n", path, fsx.Why(err))
 		return 2
 	}
 	sealed := "暗号化していません"
@@ -78,12 +95,14 @@ func cmdCaseExport(args []string, out, errOut io.Writer) int {
 
 func cmdCaseImport(args []string, out, errOut io.Writer) int {
 	pos, val, _, err := options(args, []string{"--to", "--password-env"}, nil)
-	if err != nil || len(pos) != 1 || val["--to"] == "" {
-		if err != nil {
-			fmt.Fprintln(errOut, err)
-		}
-		fmt.Fprint(errOut, usage)
-		return 2
+	if why := argsWhy(err, pos, 1, false); why != "" {
+		return wrong(errOut, why)
+	}
+	if len(pos) == 0 {
+		return wrong(errOut, "書き出したファイル（.ccase）を書いてください")
+	}
+	if val["--to"] == "" {
+		return wrong(errOut, "--to <案件を広げる親フォルダ> を指定してください")
 	}
 	password, ok := passwordFrom(val["--password-env"], errOut)
 	if !ok {
@@ -91,7 +110,7 @@ func cmdCaseImport(args []string, out, errOut io.Writer) int {
 	}
 	data, err := os.ReadFile(pos[0])
 	if err != nil {
-		fmt.Fprintln(errOut, err)
+		fmt.Fprintf(errOut, "%s を読めません（%s）\n", pos[0], fsx.Why(err))
 		return 2
 	}
 	got, err := ops.ImportCase(data, password, val["--to"])

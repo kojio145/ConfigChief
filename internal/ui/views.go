@@ -1,9 +1,9 @@
 package ui
 
 import (
-	"slices"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 
@@ -116,6 +116,9 @@ type FileView struct {
 	Notes      []string    `json:"notes"`
 	NewHost    string      `json:"newHost"` // old side: the new host name of the book
 	Mark       string      `json:"mark"`    // "" | "warn" | "unknown"
+	// LogCommand: for a terminal log, the command whose output was taken
+	// as the configuration, with its line ("" for a configuration).
+	LogCommand string `json:"logCommand"`
 }
 
 // ImportView is the outcome of an import (spec 14.1 取り込み).
@@ -134,7 +137,7 @@ type ImportView struct {
 
 func checkSource(source string) error {
 	if source != "old" && source != "new" {
-		return fmt.Errorf("データ源「%s」は取り込めません（old か new）", source)
+		return fmt.Errorf("「%s」は取り込めません（取り込めるのは、旧コンフィグと新コンフィグです）", source)
 	}
 	return nil
 }
@@ -246,6 +249,9 @@ func importView(e *ops.Env, o *ops.ImportOutcome, d *report.Doc) *ImportView {
 			fv.Total, fv.Taken, fv.Ignored, fv.Blank, fv.Unknown = n.Total, n.Taken, n.Ignored, n.Separators, n.Unknown
 			fv.Ratio = fmt.Sprintf("%.1f%%", n.Covered()*100)
 			fv.Warnings, fv.Notes = strs(r.Warnings), strs(r.Notes)
+			if r.Log != nil && r.Log.Command != "" {
+				fv.LogCommand = fmt.Sprintf("%s（%d 行目）", r.Log.Command, r.Log.Line)
+			}
 			fv.Open = n.Unknown
 			if o.Judging != nil {
 				fv.Open = o.Judging.OpenLines(f.Path)
@@ -262,16 +268,20 @@ func importView(e *ops.Env, o *ops.ImportOutcome, d *report.Doc) *ImportView {
 		}
 		v.Files = append(v.Files, fv)
 	}
+	if o.NotWritten {
+		v.Messages = append(v.Messages, "読むだけの案件なので、パラメータブックには書いていません（新旧対照表に足す行があります）")
+	}
 	if b := o.Book; b != nil {
 		name := e.Proj.Config.Book
 		switch {
 		case b.Created:
 			v.Messages = append(v.Messages, fmt.Sprintf("パラメータブック %s を作りました（新旧対照表（機器） %d 行、新旧対照表（ポート） %d 行）", name, b.DeviceRows, b.IfRows))
 		case b.Changed():
-			v.Messages = append(v.Messages, fmt.Sprintf("パラメータブック %s に足しました（新旧対照表（機器） %d 行、新旧対照表（ポート） %d 行）。控え: %s", name, b.DeviceRows, b.IfRows, o.Backup))
+			v.Messages = append(v.Messages, fmt.Sprintf("パラメータブックに足しました（新旧対照表（機器） %d 行、新旧対照表（ポート） %d 行）", b.DeviceRows, b.IfRows))
 		default:
-			v.Messages = append(v.Messages, fmt.Sprintf("パラメータブック %s は変えていません（足す行がありません）", name))
+			v.Messages = append(v.Messages, "パラメータブックは変えていません（足す行がありません）")
 		}
+		v.Messages = append(v.Messages, ops.UnwrittenText(b)...)
 	}
 	return v
 }
@@ -319,7 +329,7 @@ func (s *Session) Lines(source, path string) (*LinesView, error) {
 			continue
 		}
 		if f.Result == nil {
-			return nil, fmt.Errorf("%s は取り込めていません: %s", path, f.Err)
+			return nil, fmt.Errorf("%s は取り込めていません（%s）", path, f.Err)
 		}
 		v := &LinesView{Path: path, Device: f.Result.Device, Lines: []LineView{}}
 		for _, l := range s.env.Lines(f) {
@@ -377,16 +387,16 @@ func (s *Session) Mapping() (*MappingView, error) {
 		return nil, err
 	}
 	v := &MappingView{Book: e.Proj.Config.Book, Counts: []Pair{}, Problems: []string{}, Notes: []string{}, Findings: migFindings(e, m.Mig), By: s.name, Hosts: []string{}}
-	s.mig = m.Mig
+	s.keepMig(MigMapping, m.Mig)
 	v.Devices = Table{Name: "新旧対照表（機器）", Header: []string{"ブックの行", "旧ホスト名", "旧メーカー", "新ホスト名", "新メーカー", "新機種", "備考"}}
 	v.Ifs = Table{Name: "新旧対照表（ポート）", Header: []string{"ブックの行", "新ホスト名", "旧ホスト名", "旧 IF 名", "旧 IF の設定", "新 IF 名", "案の根拠"}}
 	for _, f := range m.Source.Files {
 		if f.Err != "" {
-			v.Notes = append(v.Notes, f.Path+" は取り込めません: "+f.Err)
+			v.Notes = append(v.Notes, f.Path+" は取り込めません（"+f.Err+"）")
 		}
 	}
 	if m.Book == nil {
-		v.Devices, v.Ifs, v.Open = table(v.Devices.sheet()), table(v.Ifs.sheet()), table(report.Sheet{Name: "新旧対照表で決まっていないところ"})
+		v.Devices, v.Ifs, v.Open = table(v.Devices.sheet()), table(v.Ifs.sheet()), table(report.Sheet{Name: "新旧対照表の未決"})
 		return v, nil
 	}
 	v.HasBook = true
@@ -440,12 +450,12 @@ func (s *Session) Mapping() (*MappingView, error) {
 	v.Open = table(e.MappingSheet(a, m.Mig, false))
 	v.Counts = []Pair{
 		{"新旧対照表（機器）の行", fmt.Sprint(len(m.Book.Devices))},
-		{"うち新ホスト名がまだ空", fmt.Sprint(openDevs)},
+		{"うち新ホスト名が未決", fmt.Sprint(openDevs)},
 		{"うち持っていかない（新ホスト名が - か、空で備考あり）", fmt.Sprint(outDevs)},
 		{"新旧対照表（ポート）の行", fmt.Sprint(len(m.Book.Ifs))},
-		{"うち新 IF 名が空", fmt.Sprint(openIfs)},
+		{"うち新 IF 名が未決", fmt.Sprint(openIfs)},
 		{"うち持っていかない IF（-）", fmt.Sprint(outIfs)},
-		{"旧コンフィグで使っていて、新 IF 名が決まっていない IF", fmt.Sprint(len(a.Undecided))},
+		{"旧コンフィグで使っていて、新 IF 名が未決の IF", fmt.Sprint(len(a.Undecided))},
 		{"複数の旧 IF が当たっている新 IF", fmt.Sprint(len(a.Shared))},
 	}
 	for _, p := range m.Book.Problems {
@@ -484,22 +494,23 @@ func (s *Session) MakeBook(from string, replace bool) (*BookView, error) {
 	v := &BookView{From: from, Messages: []string{}, Problems: []string{}, Open: table(report.Sheet{Name: "新旧対照表のメモ"}), Findings: o.Findings()}
 	for _, f := range o.Source.Files {
 		if f.Err != "" {
-			v.Messages = append(v.Messages, f.Path+" は取り込めません: "+f.Err)
+			v.Messages = append(v.Messages, f.Path+" は取り込めません（"+f.Err+"）")
 		}
 	}
 	sum, name, word := o.Summary, e.Proj.Config.Book, sourceWord(from)
 	switch {
 	case sum.Created:
-		v.Messages = append(v.Messages, fmt.Sprintf("パラメータブック %s を作りました（%s から %d 行）", name, word, sum.Rows()))
+		v.Messages = append(v.Messages, fmt.Sprintf("パラメータブック %s を作りました（%sから %d 行）", name, word, sum.Rows()))
 	case sum.Changed():
 		how := "足しました"
 		if sum.Replaced {
 			how = "設計データのシートを空にしてから書きました"
 		}
-		v.Messages = append(v.Messages, fmt.Sprintf("パラメータブック %s に%s（%s から %d 行）。控え: %s", name, how, word, sum.Rows(), o.Backup))
+		v.Messages = append(v.Messages, fmt.Sprintf("パラメータブックに%s（%sから %d 行）", how, word, sum.Rows()))
 	default:
-		v.Messages = append(v.Messages, fmt.Sprintf("パラメータブック %s は変えていません（足す行がありません）", name))
+		v.Messages = append(v.Messages, "パラメータブックは変えていません（足す行がありません）")
 	}
+	v.Messages = append(v.Messages, ops.UnwrittenText(sum)...)
 	var names []string
 	seen := map[string]bool{}
 	for _, t := range e.Schema.Tables {
@@ -587,7 +598,7 @@ func (s *Session) Compare(a, b string) (*CompareView, error) {
 	}
 	d := e.CompareDoc(o, now)
 	v := &CompareView{Title: d.Title, Counts: pairs(d.Counts), Notes: strs(d.Notes), Tables: []Table{}, Report: Files{o.Report.XLSX, o.Report.HTML}, Findings: o.Findings(), Items: migFindings(e, o.Mig), By: s.name}
-	s.mig = o.Mig
+	s.keepMig(MigCompare, o.Mig)
 	for _, sh := range d.Sheets {
 		v.Tables = append(v.Tables, table(sh))
 	}

@@ -20,12 +20,16 @@ func cmdCustomer(args []string, out, errOut io.Writer) int {
 			modes++
 		}
 	}
-	if err != nil || len(pos) != 0 || modes > 1 || (val["--sheet"] != "" && val["--draft"] == "") || (val["--devices"] != "" && val["--apply-rule"] == "") {
-		if err != nil {
-			fmt.Fprintln(errOut, err)
-		}
-		fmt.Fprint(errOut, usage)
-		return 2
+	if why := argsWhy(err, pos, 0, val["--project"] == ""); why != "" {
+		return wrong(errOut, why)
+	}
+	switch {
+	case modes > 1:
+		return wrong(errOut, "--draft・--apply・--apply-rule は、どれか 1 つだけ書きます")
+	case val["--sheet"] != "" && val["--draft"] == "":
+		return wrong(errOut, "--sheet は、--draft と一緒に使います")
+	case val["--devices"] != "" && val["--apply-rule"] == "":
+		return wrong(errOut, "--devices は、--apply-rule と一緒に使います")
 	}
 	e, ok := openCase(val["--project"], out, errOut)
 	if !ok {
@@ -118,7 +122,7 @@ func cmdCustomer(args []string, out, errOut io.Writer) int {
 		for _, kv := range f.Evidence {
 			fmt.Fprintf(out, " [%s=%s]", kv.Name, kv.Value)
 		}
-		fmt.Fprintf(out, "（指紋 %s）\n", f.Key)
+		fmt.Fprintf(out, "（指摘 ID %s）\n", f.Key)
 	}
 	fmt.Fprintf(out, "レポート: %s\n          %s\n", o.Report.XLSX, o.Report.HTML)
 	if o.Findings() > 0 {

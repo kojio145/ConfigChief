@@ -129,8 +129,12 @@ rules:
         key: {}
         set: {"{{ what }}": "{{ acl }}"}
   # "user-interface" is the word of the generation before Version 7.
+  # The lines may stand in more than one block ("line vty 0 4", "line vty 5
+  # 63"), each set in its own way, and the table has one row: the block that
+  # starts at line 0 fills it, and a later block is the same setting only if
+  # the lines below it are the same (vty.more); if not, it stays unknown.
   - id: vty
-    match: '^(?:line|user-interface) vty (?P<first>\d+)(?: (?P<last>\d+))?$'
+    match: '^(?:line|user-interface) vty 0(?: (?P<last>\d+))?$'
     row: {table: remote_access, key: {}}
     children:
       # "scheme" asks the AAA of the device, which is the local users unless
@@ -156,6 +160,10 @@ rules:
       - id: vty.password.saved
         match: '^set authentication password (?P<form>hash|cipher) (?P<value>\S+)$'
         set: {line_password: "{{ form }} {{ value }}"}
+
+  - id: vty.more
+    match: '^(?:line|user-interface) vty [1-9]\d*(?: \d+)?$'
+    same_as: vty
 
   # The console (the AUX line of the device): how long it waits.
   - id: con

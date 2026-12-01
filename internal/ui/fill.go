@@ -312,14 +312,16 @@ type FillRunView struct {
 	NotMade  int              `json:"notMade"`
 }
 
-func items(list []fill.Item, removal bool) []string {
+// items gives the lines of a change as the screen shows them: shown masks
+// the secrets of the device.
+func items(list []fill.Item, removal bool, shown func(string) string) []string {
 	out := []string{}
 	for _, it := range list {
 		t := strings.Join(append(append([]string{}, it.Path...), it.Text), " > ")
 		if removal && it.Cmd != "" {
 			t += "　→ " + it.Cmd
 		}
-		out = append(out, t)
+		out = append(out, shown(t))
 	}
 	return out
 }
@@ -346,8 +348,11 @@ func (s *Session) FillRun(template, diff string, devices []string) (*FillRunView
 		case d.Unchanged:
 			r = "unchanged"
 		}
-		v.Devices = append(v.Devices, FillDeviceView{Name: d.Name, Result: r, Why: d.Why, File: d.File, Lines: d.Lines, Text: d.Text,
-			Values: strs(d.Values), Added: items(d.Added, false), Removed: items(d.Removed, true), Kept: items(d.Kept, false), Left: strs(d.Left)})
+		// A screen masks the secrets whatever the case says (spec 14): the
+		// file written holds the values, the screen does not show them.
+		shown := func(text string) string { return e.ScreenFill(d, text) }
+		v.Devices = append(v.Devices, FillDeviceView{Name: d.Name, Result: r, Why: d.Why, File: d.File, Lines: d.Lines, Text: shown(d.Text),
+			Values: strs(d.Values), Added: items(d.Added, false, shown), Removed: items(d.Removed, true, shown), Kept: items(d.Kept, false, shown), Left: strs(d.Left)})
 	}
 	return v, nil
 }

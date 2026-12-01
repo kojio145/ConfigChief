@@ -112,12 +112,12 @@ func (c *cross) l2tpv3Pairs() {
 			continue
 		}
 		c.tally.Look("X-373", dev, 1)
-		if a, b := r.Get("password"), rev.Get("password"); a != b {
-			msg := "L2 延伸のトンネルのパスワードが両端で違います"
-			if a == "" || b == "" {
-				msg = "L2 延伸のトンネルのパスワードが片側にだけあります"
-			}
-			c.add("X-373", t, r, "password", msg, model.KV{Name: dev, Value: Seal(a)}, model.KV{Name: other, Value: Seal(b)})
+		if a, b := r.Get("password"), rev.Get("password"); (a == "") != (b == "") {
+			c.add("X-373", t, r, "password", "L2 延伸のトンネルのパスワードが片側にだけあります", model.KV{Name: dev, Value: Seal(a)}, model.KV{Name: other, Value: Seal(b)})
+		} else if same, known := sameSecret(a, b); !known {
+			c.secrets("X-373", t, r, "password", "L2 延伸のトンネルのパスワード", "", where(dev, r.Get("if_name")), a, where(other, rev.Get("if_name")), b)
+		} else if !same {
+			c.add("X-373", t, r, "password", "L2 延伸のトンネルのパスワードが両端で違います", model.KV{Name: dev, Value: Seal(a)}, model.KV{Name: other, Value: Seal(b)})
 		}
 	}
 }
@@ -182,8 +182,12 @@ func (c *cross) l2tpPairs() {
 			c.add("X-373", t, r, "tunnel_auth", "L2TP のトンネルの認証が、LAC と LNS で違います（片側だけが有効です）",
 				model.KV{Name: where(dev, name), Value: a}, model.KV{Name: where(other, lns.Get("name")), Value: b})
 		} else if a, b := r.Get("password"), lns.Get("password"); both(a, b) {
-			c.add("X-373", t, r, "password", "L2TP のトンネルのパスワードが、LAC と LNS で違います",
-				model.KV{Name: where(dev, name), Value: Seal(a)}, model.KV{Name: where(other, lns.Get("name")), Value: Seal(b)})
+			if _, known := sameSecret(a, b); !known {
+				c.secrets("X-373", t, r, "password", "L2TP のトンネルのパスワード", "", where(dev, name), a, where(other, lns.Get("name")), b)
+			} else {
+				c.add("X-373", t, r, "password", "L2TP のトンネルのパスワードが、LAC と LNS で違います",
+					model.KV{Name: where(dev, name), Value: Seal(a)}, model.KV{Name: where(other, lns.Get("name")), Value: Seal(b)})
+			}
 		}
 	}
 }

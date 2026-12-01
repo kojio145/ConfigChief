@@ -1,7 +1,6 @@
 package ui
 
 import (
-	"errors"
 	"fmt"
 
 	"github.com/kojio145/configchief/internal/ops"
@@ -64,14 +63,14 @@ func (s *Session) Rewrite(device, kind string) (*RewriteView, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.env == nil || s.shown == nil {
-		return nil, errors.New("先に「生成とチェック」か「チェックだけ」を行ってください")
+		return nil, errNoResult
 	}
 	if kind != "" && ops.RewriteWord(kind) == "" {
 		return nil, fmt.Errorf("区分「%s」はありません", kind)
 	}
 	v := &RewriteView{Device: device, Kind: kind, Report: s.wrote.rewrite,
 		Kinds: []RewriteKind{}, Counts: []Pair{}, Devices: []RewriteDevice{}, Notes: []string{},
-		Table:   table(report.Sheet{Name: "行の一覧", Header: ops.RewriteHeader, Code: []int{3, 9}}),
+		Table:   table(report.Sheet{Name: "行の一覧", Header: ops.RewriteHeader, Code: ops.RewriteCode}),
 		NewOnly: table(report.Sheet{Name: "新にだけある行", Header: []string{"新機器", "行番号", "文面", "由来", "値"}, Code: []int{2}})}
 	rw := s.env.Rewrite(s.shown)
 	if rw == nil {

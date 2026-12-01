@@ -138,7 +138,7 @@ func (x *values) routePolicies() {
 				model.KV{Name: "付ける値", Value: strings.Join(sets, "、")})
 		}
 		if filled(r, "match_community") && filled(r, "match_community_list") {
-			x.add("V-226", t, r, "match_community_list", what+": 「条件: コミュニティ」と「条件: コミュニティのリスト」は、どちらか 1 つだけ書きます",
+			x.add("V-226", t, r, "match_community_list", what+": 「条件: コミュニティ」と「条件: コミュニティのリスト」の両方が書かれています（どちらか 1 つにします）",
 				model.KV{Name: "リスト", Value: r.Get("match_community_list")})
 		}
 		if r.Get("match_community_exact") == "true" && !filled(r, "match_community") && !filled(r, "match_community_list") {

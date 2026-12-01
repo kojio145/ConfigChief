@@ -1,0 +1,13 @@
+# The virtual lines in three blocks (made-up values). The block of the lines
+# 0 to 4 fills the one row of the table; the block 5 to 15 has the same lines
+# below it and is read as the same setting; the block 16 to 31 is set in
+# another way and stays unknown, so that nothing of it is mixed into the row.
+tables:
+  remote_access:
+    - {auth: local, protocols: [ssh], acl: "10", idle_timeout: 10, line_password: ""}
+unknown:
+  - line vty 16 31
+  - exec-timeout 10 0
+  - password 0 dummy-line-password-sample
+  - login
+  - transport input telnet

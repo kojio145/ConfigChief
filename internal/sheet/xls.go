@@ -415,6 +415,8 @@ func (r *biff) readSheet(pos int, name string) int {
 		case recBoolErr:
 			if len(body) >= 8 && body[7] == 0 {
 				sb.set(row, col, boolStr(body[6] != 0))
+			} else if len(body) >= 8 {
+				sb.set(row, col, errStr(body[6]))
 			}
 		case recFormula:
 			pending = nil
@@ -428,8 +430,10 @@ func (r *biff) readSheet(pos int, name string) int {
 					pending = &cellPos{row, col}
 				case 1:
 					sb.set(row, col, boolStr(res[2] != 0))
+				case 2:
+					sb.set(row, col, errStr(res[2]))
 				}
-				continue // 2 = error, 3 = empty string: nothing to show
+				continue // 3 = empty string: nothing to show
 			}
 			sb.set(row, col, r.num(math.Float64frombits(binary.LittleEndian.Uint64(res)), xf))
 		case recString:
@@ -457,6 +461,28 @@ func boolStr(v bool) string {
 		return "TRUE"
 	}
 	return "FALSE"
+}
+
+// errStr is the text Excel shows for the error value of a cell. The cell is
+// not left empty: an empty cell would hide that the formula failed.
+func errStr(code byte) string {
+	switch code {
+	case 0x00:
+		return "#NULL!"
+	case 0x07:
+		return "#DIV/0!"
+	case 0x0F:
+		return "#VALUE!"
+	case 0x17:
+		return "#REF!"
+	case 0x1D:
+		return "#NAME?"
+	case 0x24:
+		return "#NUM!"
+	case 0x2A:
+		return "#N/A"
+	}
+	return "#VALUE!"
 }
 
 // contReader reads a record body followed by its CONTINUE records as one

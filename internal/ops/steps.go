@@ -6,12 +6,15 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"sort"
+	"strings"
 	"time"
 
 	"github.com/kojio145/configchief/internal/book"
 	"github.com/kojio145/configchief/internal/check"
 	"github.com/kojio145/configchief/internal/compare"
 	"github.com/kojio145/configchief/internal/convert"
+	"github.com/kojio145/configchief/internal/fsx"
 	"github.com/kojio145/configchief/internal/importer"
 	"github.com/kojio145/configchief/internal/model"
 	"github.com/kojio145/configchief/internal/render"
@@ -44,7 +47,7 @@ func (e *Env) readBook() ([]byte, *book.Book, error) {
 		return nil, nil, nil
 	}
 	if err != nil {
-		return nil, nil, fmt.Errorf("%s を読めません: %v", e.Proj.Config.Book, err)
+		return nil, nil, fmt.Errorf("%s を読めません（%s）", e.Proj.Config.Book, fsx.Why(err))
 	}
 	bk, err := book.Read(data, e.Proj.Config.Book, e.Schema)
 	if err != nil {
@@ -70,9 +73,11 @@ func (e *Env) saveBook(now time.Time, data []byte) (backup string, err error) {
 
 // writeReport puts a report under out/<time>/reports in both forms.
 func (e *Env) writeReport(now time.Time, name string, d *report.Doc) (Files, error) {
-	dir := e.outDir(now) + "/reports"
+	base := e.outDir(now)
+	defer e.dropEmptyOut(base) // a report that could not be written leaves no empty folder
+	dir := base + "/reports"
 	if err := os.MkdirAll(e.Proj.Path(dir), 0o755); err != nil {
-		return Files{}, fmt.Errorf("%s を作れません: %v", dir, err)
+		return Files{}, fmt.Errorf("%s を作れません（%s）", dir, fsx.Why(err))
 	}
 	out := Files{XLSX: dir + "/" + name + ".xlsx", HTML: dir + "/" + name + ".html"}
 	var buf bytes.Buffer
@@ -80,10 +85,10 @@ func (e *Env) writeReport(now time.Time, name string, d *report.Doc) (Files, err
 		return Files{}, err
 	}
 	if err := os.WriteFile(e.Proj.Path(out.XLSX), buf.Bytes(), 0o644); err != nil {
-		return Files{}, fmt.Errorf("%s を書けません: %v", out.XLSX, err)
+		return Files{}, fmt.Errorf("%s を書けません（%s）", out.XLSX, fsx.Why(err))
 	}
 	if err := os.WriteFile(e.Proj.Path(out.HTML), []byte(d.HTML()), 0o644); err != nil {
-		return Files{}, fmt.Errorf("%s を書けません: %v", out.HTML, err)
+		return Files{}, fmt.Errorf("%s を書けません（%s）", out.HTML, fsx.Why(err))
 	}
 	return out, nil
 }
@@ -125,9 +130,12 @@ type ImportOutcome struct {
 	New *Source
 	// Book tells what went into the book, and Backup where the copy of the
 	// book before is ("" if there was no book). Only for the old side.
-	Book     *book.Summary
-	Backup   string
-	Problems []book.Problem // what the book says after the step
+	Book   *book.Summary
+	Backup string
+	// NotWritten: the book has rows to get, and they were not written
+	// because the case is only read (Book is nil then).
+	NotWritten bool
+	Problems   []book.Problem // what the book says after the step
 	// Applied is the old data with the mapping of the book put on: it tells
 	// what of the mapping is not decided yet. Only for the old side.
 	Applied *convert.Applied
@@ -163,7 +171,7 @@ func (o *ImportOutcome) Findings() int {
 // the proposals to 新旧対照表（機器） and 新旧対照表（ポート）; rows that are there stay (spec 10.2).
 func (e *Env) RunImport(source, choose string, now time.Time) (*ImportOutcome, error) {
 	if source == "logs" {
-		return nil, fmt.Errorf("logs の取り込みは、まだありません（old か new）")
+		return nil, fmt.Errorf("検証機のログは取り込めません（取り込めるのは、旧コンフィグ old と新コンフィグ new です）")
 	}
 	src, err := e.importSide(source, choose)
 	if err != nil {
@@ -183,7 +191,7 @@ func (e *Env) RunImport(source, choose string, now time.Time) (*ImportOutcome, e
 		if bk != nil {
 			have = bk.Devices
 		}
-		dev, ifs := convert.ProposeWith(src.Data, data(out.New), have, e.shapes)
+		dev, ifs := convert.ProposeWith(src.Data, data(out.New), have, e.shapes, e.names)
 		convert.Refs(e.Schema, src.Data, append(append([]book.DeviceMap{}, have...), dev...), ifs)
 		file := e.Proj.Config.Book
 		next, sum, err := book.Update(old, file, e.Schema, e.lang(), book.Change{Devices: dev, Ifs: ifs, IfFill: ifs})
@@ -191,7 +199,13 @@ func (e *Env) RunImport(source, choose string, now time.Time) (*ImportOutcome, e
 			return nil, err
 		}
 		out.Book = sum
-		if sum.Changed() {
+		switch {
+		case !sum.Changed():
+		case e.Proj.ReadOnly:
+			// A case that is only read (spec 14.30.2): the proposals are
+			// shown, the book stays as it is.
+			out.Book, out.NotWritten = nil, true
+		default:
 			if out.Backup, err = e.saveBook(now, next); err != nil {
 				return nil, err
 			}
@@ -201,7 +215,7 @@ func (e *Env) RunImport(source, choose string, now time.Time) (*ImportOutcome, e
 			return nil, err
 		}
 		out.Problems = after.Problems
-		out.Applied = convert.Apply(e.Schema, src.Data, after.Devices, after.Ifs)
+		out.Applied = convert.Apply(e.Schema, src.Data, after.Devices, after.Ifs, e.names)
 		if out.Mig, err = e.verdicts(mappingFindings(out.Applied), after.Data); err != nil {
 			return nil, err
 		}
@@ -215,7 +229,7 @@ func (e *Env) RunImport(source, choose string, now time.Time) (*ImportOutcome, e
 	if out.Report, err = e.writeReport(now, "import_"+source, e.importDoc(out, now)); err != nil {
 		return nil, err
 	}
-	if sig, err := e.inputSig(source); err == nil {
+	if sig, err := e.inputSig(source); err == nil && !e.Proj.ReadOnly {
 		// What was taken, for ImportStale (spec 14.19.3). A mark that cannot
 		// be written only makes the next visit import again.
 		if os.MkdirAll(e.Proj.Path("state"), 0o755) == nil {
@@ -248,12 +262,34 @@ func fillIfs(have, prop []book.IfMap) []book.IfMap {
 	return out
 }
 
+// UnwrittenText tells the rows a step could not write into the book because
+// their sheet is not read (book.Summary.Unwritten), one line a sheet, by
+// the name of the sheet. Why the sheet is not read is among the problems of
+// the book.
+func UnwrittenText(sum *book.Summary) []string {
+	if sum == nil || len(sum.Unwritten) == 0 {
+		return nil
+	}
+	names := make([]string, 0, len(sum.Unwritten))
+	for n := range sum.Unwritten {
+		names = append(names, n)
+	}
+	sort.Strings(names)
+	var out []string
+	for _, n := range names {
+		out = append(out, fmt.Sprintf("シート「%s」には書いていません（%d 行）", n, sum.Unwritten[n]))
+	}
+	return out
+}
+
 // IfProposal is what ProposeIfs did.
 type IfProposal struct {
 	Added    int            // rows added to 新旧対照表（ポート）
 	Filled   int            // rows of 新旧対照表（ポート） whose empty new name was filled
 	Backup   string         // the copy of the book taken first ("" = nothing was written)
 	Problems []book.Problem // what Read said about the book
+	// Unwritten tells the rows that were not written (UnwrittenText).
+	Unwritten []string
 }
 
 // ProposeIfs makes the proposals of 新旧対照表（ポート） again from input/old, without
@@ -275,13 +311,13 @@ func (e *Env) ProposeIfs(now time.Time) (*IfProposal, error) {
 	if err != nil {
 		return nil, err
 	}
-	_, ifs := convert.ProposeWith(src.Data, data(nw), bk.Devices, e.shapes)
+	_, ifs := convert.ProposeWith(src.Data, data(nw), bk.Devices, e.shapes, e.names)
 	convert.Refs(e.Schema, src.Data, bk.Devices, ifs)
 	next, sum, err := book.Update(old, e.Proj.Config.Book, e.Schema, e.lang(), book.Change{Ifs: ifs, IfFill: ifs})
 	if err != nil {
 		return nil, err
 	}
-	out := &IfProposal{Added: sum.IfRows, Filled: sum.IfFilled, Problems: sum.Problems}
+	out := &IfProposal{Added: sum.IfRows, Filled: sum.IfFilled, Problems: sum.Problems, Unwritten: UnwrittenText(sum)}
 	if !sum.Changed() {
 		return out, nil
 	}
@@ -297,10 +333,14 @@ func (e *Env) ProposeIfs(now time.Time) (*IfProposal, error) {
 
 // Said tells what ProposeIfs did, in a sentence.
 func (p *IfProposal) Said() string {
-	if p.Added == 0 && p.Filled == 0 {
-		return "新旧対照表（ポート）に足す行・埋める新 IF 名はありませんでした（新ホスト名の書かれた機器の IF は、すべて行があり、案の出せる空の新 IF 名もありません）"
+	more := ""
+	if len(p.Unwritten) > 0 {
+		more = "。" + strings.Join(p.Unwritten, "。")
 	}
-	return fmt.Sprintf("新旧対照表（ポート）に %d 行を足し、%d 行の新 IF 名を案で埋めました（控え %s）", p.Added, p.Filled, p.Backup)
+	if p.Added == 0 && p.Filled == 0 {
+		return "新旧対照表（ポート）に、足す行も埋める新 IF 名もありませんでした" + more
+	}
+	return fmt.Sprintf("新旧対照表（ポート）に %d 行を足し、%d 行の新 IF 名を案で埋めました", p.Added, p.Filled) + more
 }
 
 // BookOutcome is what MakeBook did.
@@ -331,7 +371,7 @@ func (o *BookOutcome) Findings() int {
 // the sheets of the tables first.
 func (e *Env) MakeBook(from string, replace bool, now time.Time) (*BookOutcome, error) {
 	if from != "old" && from != "new" {
-		return nil, fmt.Errorf("--from に「%s」は使えません（old か new）", from)
+		return nil, fmt.Errorf("「%s」からは、パラメータブックに書けません（旧コンフィグ old か、新コンフィグ new）", from)
 	}
 	src, err := e.importSide(from, "")
 	if err != nil {
@@ -355,12 +395,12 @@ func (e *Env) MakeBook(from string, replace bool, now time.Time) (*BookOutcome, 
 		}
 		// The rows the book lacks: the devices that came since, and the
 		// interfaces of the devices whose new host name a person wrote.
-		ch.Devices, ch.Ifs = convert.ProposeWith(src.Data, data(nw), devs, e.shapes)
+		ch.Devices, ch.Ifs = convert.ProposeWith(src.Data, data(nw), devs, e.shapes, e.names)
 		ch.IfFill = ch.Ifs
 		devs = append(append([]book.DeviceMap{}, devs...), ch.Devices...)
 		convert.Refs(e.Schema, src.Data, devs, ch.Ifs)
 		ifs = append(fillIfs(ifs, ch.Ifs), ch.Ifs...)
-		out.Applied = convert.Apply(e.Schema, src.Data, devs, ifs)
+		out.Applied = convert.Apply(e.Schema, src.Data, devs, ifs, e.names)
 		ch.Data = out.Applied.Data
 	}
 	file := e.Proj.Config.Book
@@ -441,6 +481,8 @@ func (e *Env) bookDataAs(bk *book.Book, adapt bool) (*model.Dataset, []book.Prob
 			for _, w := range importer.FillDefaults(p, e.Schema, dd, h, false) {
 				notes = append(notes, fmt.Sprintf("機器 %s: パック %s の既定値: %s", h, vendor, w))
 			}
+		} else if vendor == "" {
+			notes = append(notes, fmt.Sprintf("機器 %s のメーカーが空なので、既定値を補わずに比べています", h))
 		} else {
 			notes = append(notes, fmt.Sprintf("機器 %s のメーカー「%s」に当たるパックがないので、既定値を補わずに比べています", h, vendor))
 		}
@@ -509,7 +551,7 @@ func (o *CompareOutcome) Findings() int {
 // old side is compared after the mapping of the book is put on.
 func (e *Env) Compare(a, b string, now time.Time) (*CompareOutcome, error) {
 	if a == b {
-		return nil, fmt.Errorf("--a と --b が同じです（%s）", a)
+		return nil, fmt.Errorf("比べる 2 つが同じです（%s）", sourceLabel(a))
 	}
 	var bk *book.Book
 	var read bool
@@ -536,9 +578,9 @@ func (e *Env) Compare(a, b string, now time.Time) (*CompareOutcome, error) {
 				return nil, err
 			}
 			if bk == nil {
-				return nil, fmt.Errorf("%s がありません。旧の機器名と IF 名を新の名前に直すために要ります。先に import --source old を実行してください", e.Proj.Config.Book)
+				return nil, fmt.Errorf("%s がありません。旧のホスト名と IF 名を新の名前に直すために要ります。先に旧コンフィグを取り込んでください（コマンドラインでは import --source old）", e.Proj.Config.Book)
 			}
-			s.Applied = convert.Apply(e.Schema, s.Source.Data, bk.Devices, bk.Ifs)
+			s.Applied = convert.Apply(e.Schema, s.Source.Data, bk.Devices, bk.Ifs, e.names)
 			s.Data = s.Applied.Data
 		case "new":
 			if s.Source, err = e.importSide("new", ""); err != nil {
@@ -558,7 +600,7 @@ func (e *Env) Compare(a, b string, now time.Time) (*CompareOutcome, error) {
 				s.Data, s.Expand, s.Notes = e.bookData(s.Book)
 			}
 		default:
-			return nil, fmt.Errorf("データ源「%s」は比べられません（old、new、book）", name)
+			return nil, fmt.Errorf("「%s」は比べられません（比べられるのは、旧コンフィグ old・新コンフィグ new・パラメータブック book です）", name)
 		}
 		return s, nil
 	}

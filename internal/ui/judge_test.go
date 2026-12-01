@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/kojio145/configchief/internal/ops"
 )
 
 // judgeFile gives a sample with lines no rule takes in.
@@ -90,7 +92,7 @@ func TestJudge(t *testing.T) {
 		t.Fatal(err)
 	}
 	noNull(t, "the judgment", v)
-	if v.Message != "かたまり "+sla.ID+" に「保留」を付けました（機器 1 台、2 行）" || v.Left != 12 || v.By != "admin" {
+	if v.Message != "「保留」を付けました（機器 1 台、2 行）" || v.Left != 12 || v.By != "admin" {
 		t.Errorf("after a judgment for a device: %q, %d, %q", v.Message, v.Left, v.By)
 	}
 	if g := judgeGroup(t, v, "ip sla <n>"); g.Verdict != "未判定 1 台、保留 1 台" || !g.Devices[1].Own || g.Devices[1].Verdict != "hold" || g.Devices[1].By != "admin" || g.Devices[1].At == "" {
@@ -103,7 +105,7 @@ func TestJudge(t *testing.T) {
 	if !strings.Contains(v.Message, "「追加コンフィグで書く」を付けました（機器 1 台、5 行）。機器を指定した判定が 1 台に残っています") || v.Left != 7 {
 		t.Errorf("after a judgment for all: %q, %d", v.Message, v.Left)
 	}
-	if len(v.Notes) != 2 || !strings.Contains(v.Notes[0], "パラメータブックがまだ無い") {
+	if len(v.Notes) != 2 || v.Notes[0] != ops.NoExtraUnknown {
 		t.Errorf("notes = %q", v.Notes)
 	}
 	// The name is kept for the next time.
@@ -154,7 +156,7 @@ func TestJudge(t *testing.T) {
 	if v, err = s.Judge("old", policy.ID, "", "not_needed", "sample reason", "admin"); err != nil {
 		t.Fatal(err)
 	}
-	if v.Left != 4 || len(v.Notes) != 2 || !strings.Contains(v.Notes[0], "M-402: rt-a01 に「追加コンフィグで書く」の行が 5 行") {
+	if v.Left != 4 || len(v.Notes) != 2 || !strings.Contains(v.Notes[0], "rt-a01 に「追加コンフィグで書く」と判定した行が 5 行") || strings.Contains(v.Notes[0], "M-402") {
 		t.Errorf("after the import: %d, %q", v.Left, v.Notes)
 	}
 	if lv, err = s.Lines("old", "input/old/rt-a01.txt"); err != nil {
@@ -168,7 +170,7 @@ func TestJudge(t *testing.T) {
 	if v, err = s.Judge("old", policy.ID, "", "none", "", ""); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(v.Message, "の判定を取り消しました（機器 2 台、3 行）") || v.Left != 7 || v.By != "admin" {
+	if v.Message != "判定を取り消しました（機器 2 台、3 行）" || v.Left != 7 || v.By != "admin" {
 		t.Errorf("after taking a judgment back: %q, %d, %q", v.Message, v.Left, v.By)
 	}
 

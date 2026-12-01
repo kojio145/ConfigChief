@@ -34,13 +34,13 @@ html, body {
 /* The menu on the left */
 
 #nav {
-  width: 190px;
+  width: 216px;
   flex: none;
   background: var(--nav);
   color: var(--nav-text);
   display: flex;
   flex-direction: column;
-  padding: 14px 10px;
+  padding: 14px 8px;
 }
 
 .brand { font-size: 18px; font-weight: 700; padding: 2px 8px 10px; }
@@ -75,7 +75,7 @@ p { margin: 6px 0; line-height: 1.6; }
 .small { font-size: 12px; }
 .path { font-size: 13px; word-break: break-all; } /* the font of the screen: a Japanese name in a monospace font fell back to an old one (spec 14.22.1) */
 
-button, select, input[type="text"] {
+button, select, input[type="text"], input[type="search"], input[type="number"], input[type="password"] {
   font: inherit;
   border: 1px solid #b9c0ca;
   border-radius: 5px;
@@ -90,7 +90,8 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 button.primary:hover:not(:disabled) { background: #195cad; }
 button.primary:disabled { background: #a9c3e6; border-color: #a9c3e6; color: #fff; }
 button.link { border: 0; background: none; color: var(--accent); padding: 2px 4px; }
-input[type="text"] { padding: 5px 8px; min-width: 220px; }
+input[type="text"], input[type="search"], input[type="password"] { padding: 5px 8px; min-width: 220px; }
+input[type="number"] { padding: 5px 8px; }
 label { cursor: pointer; }
 
 .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 0; }
@@ -116,9 +117,13 @@ label { cursor: pointer; }
 }
 .step-body { flex: 1; min-width: 0; }
 
-.box { border-radius: 6px; padding: 8px 12px; margin: 8px 0; white-space: pre-wrap; line-height: 1.6; }
+.box { border-radius: 6px; padding: 8px 12px; margin: 8px 0; white-space: pre-wrap; line-height: 1.6; overflow-wrap: anywhere; }
+/* A mistake in what was typed, beside its field (spec 14.30.2). */
+.field-err { color: var(--unknown); font-size: 12px; margin-left: 6px; }
 .box.error { background: var(--unknown-bg); color: var(--unknown); border: 1px solid #f1b5b0; }
-.box.info { background: #e8f1fc; border: 1px solid #bcd5f3; }
+/* What the tool tells without asking for anything has no colour: blue is
+   for the next step, yellow for what a person decides (spec 14.30.5). */
+.box.info { background: var(--panel); border: 1px solid var(--line); }
 .box.warn { background: var(--warn-bg); border: 1px solid #ecd58a; }
 .box .close { float: right; }
 
@@ -128,17 +133,15 @@ label { cursor: pointer; }
 .seg button:last-child { border-radius: 0 5px 5px 0; }
 .seg button.on { background: #35507a; border-color: #35507a; color: #fff; }
 
-.counts { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
-.count {
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  padding: 6px 12px;
-  min-width: 120px;
-}
-.count .n { font-size: 18px; font-weight: 700; }
-.count .l { font-size: 11px; color: var(--dim); }
+/* Every number of a result, a line each, under the fold of its sentence
+   (spec 14.30.5): no row of white boxes. */
+.counts { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 0 28px; margin: 4px 0 8px; max-width: 960px; }
+.count { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 3px 2px; border-bottom: 1px dotted var(--line); }
+.count .n { font-size: 13px; font-weight: 700; white-space: nowrap; }
+.count .l { font-size: 12px; color: var(--dim); }
+.count.zero .n { color: #a2a8b2; font-weight: 400; }
 .count.bad .n { color: var(--unknown); }
+.count.warn .n { color: #8a5a00; }
 
 /* Lists */
 
@@ -153,15 +156,28 @@ table { border-collapse: collapse; width: 100%; font-size: 13px; }
 th, td { border-bottom: 1px solid #e6e9ee; padding: 5px 9px; text-align: left; vertical-align: top; }
 th { position: sticky; top: 0; background: #eef1f5; white-space: nowrap; z-index: 1; }
 td.code { font-family: Consolas, "MS Gothic", monospace; white-space: pre-wrap; word-break: break-all; }
-td.num { text-align: right; white-space: nowrap; }
+td.num, th.num { text-align: right; white-space: nowrap; }
+td.num.zero { color: #b3b9c2; }
+/* A long text in a list is cut to one line; the whole text is in the tip
+   and beside the list (spec 14.30.5). The first such column takes the room
+   the others leave, a second one has a width of its own. */
+td.clip { width: 99%; max-width: 0; min-width: 14em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+td.clip.clip2 { width: auto; max-width: 22em; min-width: 6em; }
+.lines:not(.no-side) td.clip { min-width: 10em; }
+.lines:not(.no-side) td.clip.clip2 { max-width: 14em; }
+table.listed th.num, table.listed td.num { width: 1%; }
+tr.pick td[data-tip], td.pickbox[data-tip] { cursor: pointer; }
+td.pickbox[data-tip] { cursor: help; }
 td.whole { white-space: nowrap; }
 tr.pick { cursor: pointer; }
 tr.pick:hover td { background: #f1f5fb; }
-tr.sel td { background: #dfeaf9; }
 tr.mark-unknown td { background: var(--unknown-bg); }
 tr.mark-warn td { background: var(--warn-bg); }
 tr.mark-ignored td { color: var(--ignored); }
-tr.mark-unknown.sel td, tr.mark-warn.sel td { box-shadow: inset 0 0 0 9999px rgba(31, 111, 208, 0.12); }
+/* The row that is picked: a blue line on its left and thin lines over and
+   under it; the colour of the row stays (spec 14.30.5). */
+tr.sel td { box-shadow: inset 0 1px 0 var(--accent), inset 0 -1px 0 var(--accent); }
+tr.sel td:first-child { box-shadow: inset 4px 0 0 var(--accent), inset 0 1px 0 var(--accent), inset 0 -1px 0 var(--accent); }
 .empty { padding: 14px; color: var(--dim); }
 
 /* The lines of a file */
@@ -315,6 +331,11 @@ table.fields .steps-box select, table.fields .steps-box input[type="text"] { wid
 .g-conflict table { margin: 6px 0; font-size: 12px; }
 .g-pick { display: block; margin: 2px 0; }
 .g-bad { color: var(--unknown); }
+/* The whole text of the cell of the cursor, under the table (spec 14.30.5):
+   a fixed height, so that the table does not move as the cursor does. */
+.g-cellinfo { height: 38px; overflow: auto; margin: 4px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; }
+.g-menu .g-mi:focus-visible, .g-hpop .g-mi:focus-visible { background: #e8f1fc; outline: none; }
+.overlay .dialog:focus { outline: none; }
 .g-warn { color: #8a5a00; }
 .g-tools button { padding: 3px 9px; }
 
@@ -400,7 +421,16 @@ label.check { white-space: nowrap; margin-right: 10px; }
 #nav button.nav-foot { margin-top: auto; background: none; color: #8d99ab; font-size: 11px; text-align: left; padding: 4px 8px; }
 #nav button.nav-foot:hover { color: var(--nav-text); background: none; text-decoration: underline; }
 
-#toasts { position: fixed; right: 16px; bottom: 16px; display: flex; flex-direction: column; gap: 8px; z-index: 50; max-width: 480px; }
+/* At the bottom, in the middle of the page beside the menu: not over the
+   band of the next step, whose sentence is the one to read (spec 14.30.5).
+   The newest is the lowest; one that opens 詳しく grows upward and scrolls
+   inside itself before it leaves the window. */
+#toasts { position: fixed; left: calc(216px + (100% - 216px) / 2); transform: translateX(-50%); bottom: 16px; display: flex; flex-direction: column; align-items: center; gap: 4px; z-index: 50; max-width: min(520px, calc(100% - 248px)); max-height: calc(100% - 32px); }
+#toasts .toast { min-height: 0; overflow-y: auto; }
+#toasts .toast { padding: 6px 12px; }
+.toast button.toast-open { color: #cfe0ff; text-decoration: underline; padding: 0 2px; }
+.toast .toast-more { margin-top: 4px; padding-top: 4px; border-top: 1px solid rgba(255,255,255,.3); font-size: 12px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .toast { background: #24324a; color: #fff; padding: 9px 14px; border-radius: 6px; box-shadow: 0 4px 14px rgba(0,0,0,.18); font-size: 13px; line-height: 1.5; white-space: pre-wrap; word-break: break-all; cursor: pointer; }
 .toast.err { background: var(--unknown); }
 
@@ -554,7 +584,9 @@ details.nav-others[open] > summary.nav-group-title::before { content: "▾ "; }
 #nav .nav-now { display: block; width: 100%; text-align: left; margin: 2px 0 8px; padding: 4px 8px; font-size: 12px; line-height: 1.4;
   color: #cfe0ff; background: #24405f; border: 1px solid #4a7bb8; border-radius: 6px; white-space: normal; cursor: pointer; }
 #nav div.nav-now { cursor: default; color: #aeb9c9; background: none; border-color: transparent; }
-#nav button[data-badge]::after { content: attr(data-badge); float: right; font-size: 11px; padding: 0 6px; border-radius: 8px; margin-left: 6px; }
+/* Three badges, on the line of the name (spec 14.30.5). */
+#nav .nav-group button[data-page] { font-size: 13px; padding: 7px 6px 7px 8px; display: flex; align-items: center; justify-content: space-between; gap: 6px; white-space: nowrap; overflow: hidden; }
+#nav button[data-badge]::after { content: attr(data-badge); flex: none; font-size: 11px; padding: 0 6px; border-radius: 8px; white-space: nowrap; }
 #nav button.nb-next::after { background: #4a90e2; color: #fff; font-weight: bold; }
 #nav button.nb-todo::after { background: #f5d36a; color: #3a2e00; }
 #nav button.nb-done::after { color: #7fd18b; }
@@ -605,7 +637,7 @@ details.fold-menu[open] { display: block; width: 100%; }
 .dev-table select { max-width: 18em; }
 .dev-table tr.pend td { background: #eaf3ff; }
 .dev-table tr.dev-out td { color: var(--ignored); }
-.dev-table td.dev-st-todo { color: var(--unknown); font-weight: bold; }
+.dev-table td.dev-st-todo { color: #8a5a00; font-weight: bold; }
 .dev-table td.dev-st-model { color: #a15c00; }
 .dev-table td.dev-st-done { color: #1a7f37; }
 .dev-bulk { border: 1px dashed var(--line); border-radius: 6px; padding: 6px 10px; margin: 6px 0; background: #fafbfc; }
@@ -624,4 +656,74 @@ details.fold-menu[open] { display: block; width: 100%; }
 .import-sum { font-size: 15px; line-height: 1.7; margin: 6px 0 8px; }
 .import-sum b { font-weight: normal; }
 .import-sum b.warn-n { font-weight: bold; color: var(--unknown); background: var(--unknown-bg); padding: 0 4px; border-radius: 4px; }
+.import-sum b.warn-n.warn { color: #6b4a00; background: var(--warn-bg); }
 #import-files { margin-top: 10px; }
+/* spec 14.28.1: the note over a sheet of the mapping is one line */
+.box.g-map-note { white-space: normal; padding: 4px 10px; margin: 4px 0; }
+/* spec 14.28.2: a handle on the right edge of every heading changes the width */
+th > .rz { position: absolute; right: 0; top: 0; bottom: 0; width: 7px; cursor: col-resize; box-shadow: inset -1px 0 #c9d0da; }
+th > .rz:hover { background: #bcd5f3; box-shadow: none; }
+table.rz-on th, table.rz-on td { overflow: hidden; text-overflow: ellipsis; }
+table.rz-on td select, table.rz-on td input[type=text] { min-width: 0; max-width: 100%; }
+/* spec 14.29: a column of short values is not squeezed into a tall one; a
+   column of long text keeps a width it is read in, and the list scrolls
+   sideways when they do not fit */
+td.short { white-space: nowrap; }
+td.code.short-code { white-space: pre; word-break: normal; }
+table.rz-on td.short { text-overflow: ellipsis; }
+table.rz-on td.wide { min-width: 0; }
+.dev-table td.small, .link-table td.link-st { white-space: nowrap; }
+.g-rz { box-shadow: inset -1px 0 #b9c2cf; }
+.next .next-acts { margin: 0; }
+/* spec 14.28.5: the result of the generation in one sentence */
+.gen-sum { padding: 6px 12px; margin: 6px 0 8px; border-left: 4px solid #1a7f37; background: var(--panel); border-radius: 4px; }
+.gen-sum.bad { border-left-color: var(--unknown); }
+.gen-sum.todo { border-left-color: #d9a400; }
+.gen-sum .import-sum { margin: 0; }
+.gen-sum .gen-note { margin: 2px 0 0; font-size: 13px; }
+#gen-done .import-sum { margin-top: 0; }
+#gen-done .gen-done-next { margin-top: 10px; }
+
+/* M29 (spec 14.30.5): a list of findings has the whole width until a row
+   is picked; what is picked then shows on its right. */
+.lines.no-side > .lines-side { display: none; }
+.lines-side .side-close { float: right; margin: -4px -6px 0 8px; }
+.lines-side dl { margin: 0; }
+.state-done { color: #17603a; }
+/* A note of one line: what a person has to do or what is missing. */
+.box.one { white-space: normal; padding: 4px 10px; margin: 4px 0; }
+.list-tools { margin: 4px 0; }
+.list-tools details.menu > summary { padding: 3px 10px; font-size: 12px; }
+.menu-items label.check { display: block; margin: 0; padding: 2px 4px; }
+.tag.todo { background: #fff; border: 1px solid #d9a400; color: #6b4a00; }
+/* Stopped by the user: no error, grey (spec 14.30.5). */
+.box.stop { background: #eef0f3; border: 1px solid #d0d5dc; color: #4d535c; white-space: normal; padding: 4px 10px; }
+/* The table over the book: the band and the title are thin, the table
+   starts in the upper half of the window (spec 14.30.5). */
+#main[data-page="edit"] { padding-top: 10px; padding-bottom: 8px; }
+#main[data-page="edit"] .next { display: flex; align-items: center; gap: 12px; padding: 4px 12px; margin: 0 0 6px; border-width: 1px 1px 1px 6px; }
+#main[data-page="edit"] .next .next-head { flex: none; }
+#main[data-page="edit"] .next .next-text { flex: 1; min-width: 0; margin: 0; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#main[data-page="edit"] .next .next-act { flex: none; margin: 0; }
+#main[data-page="edit"] .next button.big { font-size: 13px; padding: 3px 10px; }
+#main[data-page="edit"] .page-step { display: none; }
+#main[data-page="edit"] h1 { font-size: 16px; margin: 0 0 4px; }
+#main[data-page="edit"] .row { margin: 4px 0; }
+#main[data-page="edit"] > .row { flex-wrap: nowrap; }
+#main[data-page="edit"] > .row > * { flex: none; }
+#main[data-page="edit"] #g-filter { flex: 1 1 120px; min-width: 100px; }
+#main[data-page="edit"] #g-sheet, #main[data-page="edit"] #g-dev { max-width: 16em; }
+.g-under { margin-top: 4px; }
+.g-status-row { display: flex; gap: 10px; height: 22px; line-height: 22px; white-space: nowrap; overflow: hidden; }
+.g-status-row button.link { padding: 0 4px; }
+/* The table that ties the ports fits its box: the name of the old port
+   takes what it needs, no more (spec 14.30.5). */
+.link-table th:first-child, .link-table td.mono:first-child { width: 1%; }
+.link-table td.link-now { max-width: 26em; }
+/* A ▼ with a long choice does not widen its column past the box. */
+.link-table select.link-sel { width: 22em; min-width: 0; }
+/* The table of the devices fits its box: the names of the makers and the
+   models are cut, the whole name is in the ▼ and the tip (spec 14.30.5). */
+.dev-table select { max-width: 13em; }
+.dev-table input.dev-host { min-width: 8em; }
+.dev-table td:nth-child(3) { max-width: 11em; overflow: hidden; text-overflow: ellipsis; }

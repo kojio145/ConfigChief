@@ -12,6 +12,7 @@ import (
 	"github.com/kojio145/configchief/internal/book"
 	"github.com/kojio145/configchief/internal/caserule"
 	"github.com/kojio145/configchief/internal/check"
+	"github.com/kojio145/configchief/internal/fsx"
 	"github.com/kojio145/configchief/internal/model"
 	"github.com/kojio145/configchief/internal/project"
 	"github.com/kojio145/configchief/internal/render"
@@ -148,7 +149,7 @@ func sha(data []byte) string {
 func (e *Env) extras() ([]render.ExtraFile, []InputFile, error) {
 	entries, err := os.ReadDir(e.Proj.Path("extra"))
 	if err != nil && !os.IsNotExist(err) {
-		return nil, nil, fmt.Errorf("extra を読めません: %v", err)
+		return nil, nil, fmt.Errorf("追加コンフィグのフォルダ（extra）を読めません（%s）", fsx.Why(err))
 	}
 	var files []render.ExtraFile
 	var inputs []InputFile
@@ -159,7 +160,7 @@ func (e *Env) extras() ([]render.ExtraFile, []InputFile, error) {
 		}
 		data, err := os.ReadFile(e.Proj.Path("extra/" + name))
 		if err != nil {
-			return nil, nil, fmt.Errorf("extra/%s を読めません: %v", name, err)
+			return nil, nil, fmt.Errorf("追加コンフィグ extra/%s を読めません（%s）", name, fsx.Why(err))
 		}
 		files = append(files, render.ExtraFile{Name: name, Text: project.Decode(data)})
 		inputs = append(inputs, InputFile{Path: "extra/" + name, SHA256: sha(data)})
@@ -232,7 +233,7 @@ func (e *Env) fileName(eng *tmpl.Engine, row *model.Row) (string, error) {
 	}
 	name, err := eng.Expand(pattern, map[string]any{"device": dev, "project": e.projectVars()})
 	if err != nil {
-		return "", fmt.Errorf("output.filename を当てられません: %v", err)
+		return "", fmt.Errorf("コンフィグのファイル名の設定を当てられません: %v", err)
 	}
 	name = strings.TrimRight(name, "\r\n")
 	if why := nameProblem(name); why != "" {
@@ -249,8 +250,11 @@ func (e *Env) projectVars() map[string]any {
 var genRules = []string{"G-601", "G-602", "G-603", "G-604", "G-605", "G-606", "G-607", "G-608", "G-609", "G-610", "G-611", "G-612", "G-613", "G-614"}
 
 const (
-	notWhole    = "テンプレートが失敗して文面がそろっていないため、行っていません"
-	notThisTime = "今回は、ほかの機器だけを対象にしました（--device）"
+	notWhole    = "コンフィグを最後まで作れなかったため、行っていません"
+	notThisTime = "今回は、ほかの機器だけを生成しました"
+	// failedWhy tells why a configuration is in configs/_failed (spec
+	// 14.30.6).
+	failedWhy = "コンフィグを最後まで作れませんでした（パックのテンプレートの誤り。G-601 の指摘を見てください）"
 )
 
 // Generate reads the parameter book, checks the values, generates the
@@ -285,7 +289,9 @@ func (e *Env) Generate(opt GenOptions, now time.Time) (*GenerateOutcome, error) 
 		return nil, err
 	}
 
-	out := &GenerateOutcome{Options: opt, Dir: e.outDir(now), Tally: check.NewTally(),
+	// The folder of the run is made when the first file is written: a run
+	// that writes nothing, or stops before, leaves no folder.
+	out := &GenerateOutcome{Options: opt, Dir: e.outDirName(now), Tally: check.NewTally(),
 		Approvals: approvals, Hits: map[string]int{}, Refused: map[string]string{}, Disabled: map[string]bool{},
 		CaseRules: rules, hosts: hosts, data: ds}
 	out.Inputs = append(out.Inputs, InputFile{Path: e.Proj.Config.Book, SHA256: sha(raw)})
@@ -303,6 +309,7 @@ func (e *Env) Generate(opt GenOptions, now time.Time) (*GenerateOutcome, error) 
 		Reads:        e.packReads,
 		Models:       e.packModels,
 		Placeholders: e.Proj.Config.Checks.Placeholders,
+		PackIDs:      e.packIDs(),
 	}
 	findings := check.Values(in, tally)
 	// The pairs of devices (appendix C 1.2), on the values with the defaults
@@ -437,7 +444,7 @@ func (e *Env) Generate(opt GenOptions, now time.Time) (*GenerateOutcome, error) 
 			}
 			run.bytes, err = project.Encode(o.Text, enc, nl)
 			if err != nil {
-				fs = append(fs, check.New("G-601", check.Error, h, model.Ref{}, "文面を書き出せません: "+err.Error()))
+				fs = append(fs, check.New("G-601", check.Error, h, model.Ref{}, "コンフィグを指定の文字コードで書けません（"+err.Error()+"）"))
 				run.bytes, _ = project.Encode(o.Text, "utf-8", nl)
 				run.name = ""
 				run.Why = err.Error()
@@ -446,7 +453,7 @@ func (e *Env) Generate(opt GenOptions, now time.Time) (*GenerateOutcome, error) 
 			case o.Failed || run.name == "":
 				run.State = GenFailed
 				if run.Why == "" {
-					run.Why = "テンプレートが失敗したため、文面がそろっていません"
+					run.Why = failedWhy
 				}
 			case opt.CheckOnly || opt.Dry:
 				run.State = GenChecked
@@ -470,12 +477,16 @@ func (e *Env) Generate(opt GenOptions, now time.Time) (*GenerateOutcome, error) 
 		<-rewriteDone
 		if out.rewrite = rewriteIn; rewriteErr != nil {
 			// The report is for reading the work through; the generation goes on.
-			out.Notes = append(out.Notes, "書き換えレポートを作れませんでした: "+rewriteErr.Error())
+			out.Notes = append(out.Notes, "書き換えレポートを作れませんでした（"+rewriteErr.Error()+"）")
 		}
 	}
 	if opt.Dry {
 		return out, nil
 	}
+	out.Dir = e.outDir(now)
+	// A step that fails below before a file is written leaves no empty
+	// folder (it runs after the rewriting report was waited for).
+	defer e.dropEmptyOut(out.Dir)
 	// The rewriting report is written while the rest is: it only reads the
 	// outcome.
 	rewriteWrote := make(chan error, 1)
@@ -518,7 +529,7 @@ func (e *Env) Generate(opt GenOptions, now time.Time) (*GenerateOutcome, error) 
 	for _, d := range out.Devices {
 		n[d.State]++
 	}
-	e.Proj.Log(now, "%s: %d 台（書き出し %d、失敗 %d、値の誤りで生成せず %d）、未承認のエラー %d、警告 %d、承認済み %d、レポート %s",
+	e.Proj.Log(now, "%s: %d 台（生成 %d、失敗 %d、値の誤りで生成せず %d）、未承認のエラー %d、警告 %d、承認済み %d、レポート %s",
 		what, len(out.Devices)-n[GenSkipped], n[GenWritten], n[GenFailed], n[GenBlocked], c.Errors, c.Warnings, c.Approved, out.Report.XLSX)
 	return out, nil
 }
@@ -531,7 +542,8 @@ func (e *Env) packModels(id string) *check.PackModels {
 		return nil
 	}
 	pm := &check.PackModels{
-		Fits: func(m, name string) bool { return p.FitsModel(p.Model(m), name) },
+		Fits:   func(m, name string) bool { return p.FitsModel(p.Model(m), name) },
+		IfKind: p.IfKind,
 		Unsupported: func(m string) []check.Unsupported {
 			var out []check.Unsupported
 			if md := p.Model(m); md != nil {
@@ -697,9 +709,9 @@ func (e *Env) judge(out *GenerateOutcome, findings []check.Finding) {
 		switch _, known := check.Lookup(id); {
 		case id == "":
 		case !known:
-			out.Notes = append(out.Notes, fmt.Sprintf("checks.disable の %s は、この版にないチェックです", id))
+			out.Notes = append(out.Notes, fmt.Sprintf("案件の設定で止めた %s は、この版にないチェックです", id))
 		case check.Blocks(id):
-			out.Notes = append(out.Notes, fmt.Sprintf("checks.disable の %s は止められません（値の誤りがある機器を生成しないためのチェックです）", id))
+			out.Notes = append(out.Notes, fmt.Sprintf("%s は止められません（値の誤りがある機器を生成しないためのチェックです）", id))
 		default:
 			out.Disabled[id] = true
 		}
@@ -711,7 +723,7 @@ func (e *Env) judge(out *GenerateOutcome, findings []check.Finding) {
 	sort.Strings(ids)
 	for _, id := range ids {
 		if _, known := check.Lookup(id); !known {
-			out.Notes = append(out.Notes, fmt.Sprintf("checks.severity の %s は、この版にないチェックです", id))
+			out.Notes = append(out.Notes, fmt.Sprintf("案件の設定で重大度を変えた %s は、この版にないチェックです", id))
 		}
 	}
 
@@ -784,7 +796,7 @@ func (e *Env) settle(f check.Finding, approvals []project.Approval, ds *model.Da
 func (e *Env) writeConfigs(out *GenerateOutcome, now time.Time) error {
 	dir := out.Dir + "/configs"
 	if err := os.MkdirAll(e.Proj.Path(dir), 0o755); err != nil {
-		return fmt.Errorf("%s を作れません: %v", dir, err)
+		return fmt.Errorf("%s を作れません（%s）", dir, fsx.Why(err))
 	}
 	failedNames := map[string]bool{}
 	for i := range out.Devices {
@@ -794,7 +806,7 @@ func (e *Env) writeConfigs(out *GenerateOutcome, now time.Time) error {
 			d.File = dir + "/" + d.name
 		case GenFailed:
 			if err := os.MkdirAll(e.Proj.Path(dir+"/_failed"), 0o755); err != nil {
-				return fmt.Errorf("%s/_failed を作れません: %v", dir, err)
+				return fmt.Errorf("%s/_failed を作れません（%s）", dir, fsx.Why(err))
 			}
 			name := safeName(d.Host)
 			for n := 2; failedNames[strings.ToLower(name)]; n++ {
@@ -806,7 +818,7 @@ func (e *Env) writeConfigs(out *GenerateOutcome, now time.Time) error {
 			continue
 		}
 		if err := os.WriteFile(e.Proj.Path(d.File), d.bytes, 0o644); err != nil {
-			return fmt.Errorf("%s を書けません: %v", d.File, err)
+			return fmt.Errorf("%s を書けません（%s）", d.File, fsx.Why(err))
 		}
 	}
 	if out.Findings() == 0 {
@@ -853,13 +865,13 @@ func (e *Env) writeConfigs(out *GenerateOutcome, now time.Time) error {
 		case GenBlocked:
 			note = "  生成していません"
 		case GenFailed:
-			note = "  文面がそろっていません（configs/_failed）"
+			note = "  コンフィグを最後まで作れませんでした（configs/_failed）"
 		}
 		fmt.Fprintf(&sb, "  %s  %d / %d%s\r\n", d.Host, p.e, p.w, note)
 	}
 	out.Unverified = out.Dir + "/UNVERIFIED.txt"
 	if err := os.WriteFile(e.Proj.Path(out.Unverified), append([]byte{0xEF, 0xBB, 0xBF}, sb.String()...), 0o644); err != nil {
-		return fmt.Errorf("%s を書けません: %v", out.Unverified, err)
+		return fmt.Errorf("%s を書けません（%s）", out.Unverified, fsx.Why(err))
 	}
 	return nil
 }

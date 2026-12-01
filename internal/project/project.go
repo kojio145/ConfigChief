@@ -7,10 +7,12 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"time"
 
+	"github.com/kojio145/configchief/internal/fsx"
 	"go.yaml.in/yaml/v3"
 )
 
@@ -51,6 +53,10 @@ type Config struct {
 type Project struct {
 	Dir    string
 	Config Config
+	// ReadOnly: the case is only read (a newer ConfigChief used it; spec
+	// 14.8.3). The steps then write nothing but their reports under out/:
+	// no book, no state, no line of the log.
+	ReadOnly bool
 }
 
 // ConfigFile is the name of the settings file of a case folder.
@@ -112,15 +118,15 @@ func Init(dir, name, kind string) (*Project, error) {
 		first = filepath.Join(dir, "input", "old")
 	}
 	if err := os.MkdirAll(first, 0o755); err != nil {
-		return nil, fmt.Errorf("フォルダを作れません: %v", err)
+		return nil, fmt.Errorf("フォルダを作れません（%s）", fsx.Why(err))
 	}
 	quoted, err := yaml.Marshal(name)
 	if err != nil {
 		return nil, err
 	}
 	text := fmt.Sprintf(configTemplate, strings.TrimSpace(string(quoted)), kind)
-	if err := os.WriteFile(filepath.Join(dir, ConfigFile), []byte(text), 0o644); err != nil {
-		return nil, fmt.Errorf("%s を書けません: %v", ConfigFile, err)
+	if err := fsx.WriteAtomic(filepath.Join(dir, ConfigFile), []byte(text), 0o644); err != nil {
+		return nil, fmt.Errorf("%s を書けません（%s）", ConfigFile, fsx.Why(err))
 	}
 	return Open(dir)
 }
@@ -133,13 +139,19 @@ func Open(dir string) (*Project, error) {
 		if errors.Is(err, os.ErrNotExist) {
 			return nil, fmt.Errorf("%s は案件フォルダではありません（%s がありません）", dir, ConfigFile)
 		}
-		return nil, fmt.Errorf("%s を読めません: %v", path, err)
+		return nil, fmt.Errorf("%s を読めません（%s）", path, fsx.Why(err))
 	}
 	p := &Project{Dir: dir}
 	dec := yaml.NewDecoder(bytes.NewReader(data))
 	dec.KnownFields(true)
 	if err := dec.Decode(&p.Config); err != nil && !errors.Is(err, io.EOF) {
-		return nil, fmt.Errorf("%s: %v", path, err)
+		// Settings this version does not know, in a file that reads
+		// otherwise: a newer version wrote them (spec 14.30.4).
+		var loose Config
+		if fields := unknownFields(err); len(fields) > 0 && yaml.Unmarshal(data, &loose) == nil {
+			return nil, &UnknownSettingError{File: path, Fields: fields, Tool: ToolVersion(dir)}
+		}
+		return nil, fmt.Errorf("%s の書き方に誤りがあります（%s）", path, yamlWhy(err))
 	}
 	c := &p.Config
 	var problems []string
@@ -183,6 +195,32 @@ func Open(dir string) (*Project, error) {
 	return p, nil
 }
 
+// UnknownSettingError is a project.yaml with settings this version does not
+// know: the case was used by a newer ConfigChief. Tool is the newest version
+// that opened the case ("" = not recorded).
+type UnknownSettingError struct {
+	File   string
+	Fields []string
+	Tool   string
+}
+
+func (e *UnknownSettingError) Error() string {
+	fields := strings.Join(e.Fields, "・")
+	return fmt.Sprintf("%s に、この版の知らない設定 %s があります。新しい版で使われている案件なら、最新版にしてください（書き間違いなら、直してください）", filepath.Base(e.File), fields)
+}
+
+var unknownField = regexp.MustCompile(`field (\S+) not found in type`)
+
+// unknownFields gives the names of the settings a strict decoding did not
+// know (nil when the error is of another kind).
+func unknownFields(err error) []string {
+	var out []string
+	for _, m := range unknownField.FindAllStringSubmatch(err.Error(), -1) {
+		out = append(out, m[1])
+	}
+	return out
+}
+
 // Path gives the path of a file of the case folder; rel is written with "/".
 func (p *Project) Path(rel string) string {
 	return filepath.Join(p.Dir, filepath.FromSlash(rel))
@@ -201,7 +239,7 @@ func (p *Project) Inputs(source string) ([]string, error) {
 		if errors.Is(err, os.ErrNotExist) {
 			return nil, nil
 		}
-		return nil, fmt.Errorf("%s を読めません: %v", rel, err)
+		return nil, fmt.Errorf("%s を読めません（%s）", rel, fsx.Why(err))
 	}
 	var out []string
 	for _, e := range entries {
@@ -218,6 +256,9 @@ func (p *Project) Inputs(source string) ([]string, error) {
 // Log adds a line to state/log.txt. The caller keeps secret values out of
 // the message. A log that cannot be written does not stop the work.
 func (p *Project) Log(now time.Time, format string, a ...any) {
+	if p.ReadOnly {
+		return
+	}
 	path := p.Path("state/log.txt")
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		return
@@ -242,7 +283,7 @@ func (p *Project) Backup(now time.Time) (string, error) {
 		if errors.Is(err, os.ErrNotExist) {
 			return "", nil
 		}
-		return "", fmt.Errorf("%s を読めません: %v", p.Config.Book, err)
+		return "", fmt.Errorf("%s を読めません（%s）", p.Config.Book, fsx.Why(err))
 	}
 	ext := filepath.Ext(p.Config.Book)
 	base := "state/backup/" + strings.TrimSuffix(p.Config.Book, ext) + "_" + Stamp(now)
@@ -256,10 +297,10 @@ func (p *Project) Backup(now time.Time) (string, error) {
 	}
 	path := p.Path(rel)
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return "", err
+		return "", fmt.Errorf("控えを書けません（%s）", fsx.Why(err))
 	}
 	if err := os.WriteFile(path, data, 0o644); err != nil {
-		return "", fmt.Errorf("控えを書けません: %v", err)
+		return "", fmt.Errorf("控えを書けません（%s）", fsx.Why(err))
 	}
 	return rel, nil
 }
@@ -269,19 +310,47 @@ func (p *Project) Backup(now time.Time) (string, error) {
 // book that Excel holds open cannot be replaced, and nothing is written then
 // (spec 4.2).
 func (p *Project) WriteBook(data []byte) error {
-	path := p.BookPath()
-	if f, err := os.OpenFile(path, os.O_RDWR, 0); err == nil {
-		f.Close()
-	} else if !errors.Is(err, os.ErrNotExist) {
-		return fmt.Errorf("%s に書けません。Excel を閉じてください", p.Config.Book)
+	if err := p.BookWritable(); err != nil {
+		return err
 	}
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, data, 0o644); err != nil {
-		return fmt.Errorf("%s を書けません: %v", p.Config.Book, err)
-	}
-	if err := os.Rename(tmp, path); err != nil {
-		os.Remove(tmp)
-		return fmt.Errorf("%s に書けません。Excel を閉じてください", p.Config.Book)
+	if err := fsx.WriteAtomic(p.BookPath(), data, 0o644); err != nil {
+		return p.bookError(err)
 	}
 	return nil
+}
+
+// ErrBookOpen is a parameter book another program (Excel) holds open.
+var ErrBookOpen = errors.New("book open")
+
+// BookOpenError is ErrBookOpen with the name of the book. The screen waits
+// for Excel to let go when it sees the words "を Excel で開いているので、書けません" (the
+// page looks for them), so they stay in the text.
+type BookOpenError struct{ Book string }
+
+func (e *BookOpenError) Error() string {
+	return e.Book + " を Excel で開いているので、書けません。Excel で閉じてから、もう一度押してください"
+}
+
+func (e *BookOpenError) Is(target error) bool { return target == ErrBookOpen }
+
+// bookError tells why the book could not be written: held open by another
+// program, or the reason the system gave.
+func (p *Project) bookError(err error) error {
+	if fsx.InUse(err) {
+		return &BookOpenError{Book: p.Config.Book}
+	}
+	return fmt.Errorf("%s を書けません（%s）", p.Config.Book, fsx.Why(err))
+}
+
+// yamlLine finds the line the YAML reader names in what it says.
+var yamlLine = regexp.MustCompile(`^yaml: line (\d+): (.*)$`)
+
+// yamlWhy tells a mistake in a YAML file with its line the way the tool
+// tells lines ("3 行目"); what the reader says of it stays as it is.
+func yamlWhy(err error) string {
+	text := strings.Join(strings.Fields(err.Error()), " ")
+	if m := yamlLine.FindStringSubmatch(text); m != nil {
+		return m[1] + " 行目: " + m[2]
+	}
+	return strings.TrimPrefix(text, "yaml: ")
 }

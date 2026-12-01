@@ -47,8 +47,10 @@ var rewriteWords = map[string]string{
 func RewriteWord(kind string) string { return rewriteWords[kind] }
 
 // rank orders the kinds of the places of one line: the first one wins
-// (spec 10.4).
-var rank = map[string]int{RwIgnored: 0, RwUnread: 1, RwModel: 2, RwCannot: 3, RwChanged: 4, RwUnsure: 5, RwAuto: 6}
+// (spec 10.4). A line is "ignored" only when every place of it is: a line
+// with one place left out and another carried over is told by the other
+// (spec 14.30.2).
+var rank = map[string]int{RwUnread: 1, RwModel: 2, RwCannot: 3, RwChanged: 4, RwUnsure: 5, RwAuto: 6, RwIgnored: 7}
 
 // The most new lines a row of the report shows for one old line.
 const mostNewLines = 10
@@ -154,7 +156,7 @@ func (e *Env) readRewrite(bk *book.Book, design *model.Dataset) (*rewriteInput, 
 	if err != nil {
 		return nil, err
 	}
-	a := convert.Apply(e.Schema, src.Data, bk.Devices, bk.Ifs)
+	a := convert.Apply(e.Schema, src.Data, bk.Devices, bk.Ifs, e.names)
 	findings := mappingFindings(a)
 	asRead, _, _ := e.bookDataAs(bk, false)
 	findings = append(findings, e.diffFindings(compare.Datasets(e.Schema, a.Data, asRead), true)...)
@@ -370,7 +372,9 @@ func (e *Env) rewriteOf(o *GenerateOutcome) *Rewrite {
 		case dropped[ok]:
 			return verdict{kind: RwIgnored, reason: "「新旧対照表（ポート）」で新 IF 名を - にした IF の行です（持っていきません）"}
 		case d.column != "" && cleared[ok+"\x00"+d.column]:
-			return verdict{kind: RwIgnored, reason: "新 IF 名を - にした IF を指していた値です（空にしました）"}
+			// The value is gone from the new side: the line changed, and is
+			// read as such (spec 10.4, 14.30.2).
+			return verdict{kind: RwChanged, reason: "新 IF 名を - にした IF を指していた値です（空にしました）"}
 		case clashed[ok]:
 			return verdict{kind: RwChanged, reason: "複数の旧 IF が同じ新 IF に当たり、キーが重なったため書いていません", rules: []string{"M-408"}, open: true}
 		}
@@ -486,7 +490,7 @@ func (e *Env) rewriteOf(o *GenerateOutcome) *Rewrite {
 		case len(v.lines) > 0:
 			v.kind = RwAuto
 		case x.out.Failed:
-			v.kind, v.reason, v.open = RwUnsure, "テンプレートが失敗して文面がそろっていないため、新の行が見つかりません", true
+			v.kind, v.reason, v.open = RwUnsure, "コンフィグを最後まで作れなかったため、新の行が見つかりません", true
 		case d.column == "" && x.out.UnusedRow(d.table, newKey):
 			v.kind, v.reason = RwCannot, "新メーカーのパックが書けない行です"
 			unused()
@@ -571,7 +575,7 @@ func (e *Env) rewriteOf(o *GenerateOutcome) *Rewrite {
 					}
 				}
 			case !carried:
-				line.Kind, line.Reason = RwIgnored, "「新旧対照表（機器）」で新ホスト名が空の機器です（書き換えの対象外）"
+				line.Kind, line.Reason = RwIgnored, "「新旧対照表（機器）」で新ホスト名が未決の機器です（書き換えの対象外）"
 			default:
 				// The work tables of a pack (x_…) are a step on the way: the
 				// line points at the design data through them too.
@@ -771,7 +775,7 @@ func (e *Env) rewriteTo(d destination, a *convert.Applied, applied map[string]*m
 // rewriteDoc builds the rewriting report (spec 13.4).
 func (e *Env) rewriteDoc(rw *Rewrite, now time.Time) *report.Doc {
 	d := &report.Doc{Title: "書き換えレポート（旧コンフィグ → 新コンフィグ）", Facts: e.facts(now)}
-	d.Facts = append(d.Facts, report.Pair{Label: "旧", Value: "input/old（「新旧対照表（機器）」「新旧対照表（ポート）」を当てた後）"},
+	d.Facts = append(d.Facts, report.Pair{Label: "旧", Value: "旧コンフィグ（「新旧対照表（機器）」「新旧対照表（ポート）」を当てた後）"},
 		report.Pair{Label: "新", Value: "パラメータブックから生成したコンフィグ"})
 	d.Counts = append(d.Counts, report.Pair{Label: "旧コンフィグの全行", Value: num(rw.Total)})
 	for _, k := range RewriteKinds {
@@ -781,7 +785,7 @@ func (e *Env) rewriteDoc(rw *Rewrite, now time.Time) *report.Doc {
 		report.Pair{Label: "うち未判定・保留の読めなかった行", Value: num(rw.Unjudged)},
 		report.Pair{Label: "うち未承認の指摘がある行", Value: num(rw.Unapproved)},
 		report.Pair{Label: "新にだけある行", Value: num(len(rw.NewOnly))})
-	d.Notes = append(d.Notes, "旧コンフィグのすべての行を、上の区分のどれか 1 つに入れています（仕様書 10.4）。旧の行 → 設計データ → 新の行 を「行の一覧」で 1 行ずつ追えます。")
+	d.Notes = append(d.Notes, "旧コンフィグのすべての行を、上の区分のどれか 1 つに入れています。旧の行 → 設計データ → 新の行 を「行の一覧」で 1 行ずつ追えます。")
 
 	devs := report.Sheet{Name: "機器別", Header: []string{"旧機器", "ファイル", "新機器", "新機器の状態", "全行"}}
 	for _, k := range RewriteKinds {
@@ -803,7 +807,7 @@ func (e *Env) rewriteDoc(rw *Rewrite, now time.Time) *report.Doc {
 	}
 
 	lines := report.Sheet{Name: "行の一覧", Lead: "旧コンフィグのすべての行と、行き先（設計データ）、新コンフィグの行です。",
-		Header: RewriteHeader, Code: []int{3, 9}}
+		Header: RewriteHeader, Code: RewriteCode}
 	for _, l := range rw.Lines {
 		lines.Rows = append(lines.Rows, l.Cells())
 		lines.Marks = append(lines.Marks, l.Mark())
@@ -817,7 +821,7 @@ func (e *Env) rewriteDoc(rw *Rewrite, now time.Time) *report.Doc {
 				lines.HTMLRows = append(lines.HTMLRows, i)
 			}
 		}
-		lines.HTMLNote = fmt.Sprintf("行が多いため（%d 行）、HTML には「%s」「%s」の行を載せていません（%d 行を載せています）。全行は rewrite.xlsx にあります。",
+		lines.HTMLNote = fmt.Sprintf("行が多いため（%d 行）、HTML には「%s」「%s」の行を載せていません（%d 行を載せています）。全行は Excel のレポートにあります。",
 			len(rw.Lines), RewriteWord(RwAuto), RewriteWord(RwIgnored), len(lines.HTMLRows))
 	}
 
@@ -834,8 +838,14 @@ func (e *Env) rewriteDoc(rw *Rewrite, now time.Time) *report.Doc {
 	return d
 }
 
-// RewriteHeader is the heading of the list of lines of the rewriting report.
-var RewriteHeader = []string{"旧機器", "ファイル", "旧の行番号", "旧の文面", "区分", "行き先（表・行・列）", "新機器", "新の行番号", "新の行の数", "新の文面", "判定", "理由", "関係する指摘"}
+// RewriteHeader is the heading of the list of lines of the rewriting
+// report: the kind right after the device, as it is what a person reads
+// the list by (spec 14.30.5). RewriteCode are its columns of texts of a
+// configuration.
+var (
+	RewriteHeader = []string{"旧機器", "区分", "ファイル", "旧の行番号", "旧の文面", "行き先（表・行・列）", "新機器", "新の行番号", "新の行の数", "新の文面", "判定", "理由", "関係する指摘"}
+	RewriteCode   = []int{4, 9}
+)
 
 // Cells gives the line as a row of the list (RewriteHeader).
 func (l RewriteLine) Cells() []string {
@@ -847,17 +857,21 @@ func (l RewriteLine) Cells() []string {
 	if len(l.NewLines) > 0 {
 		count = num(len(l.NewLines))
 	}
-	return []string{l.Device, l.File, num(l.Line), l.Text, RewriteWord(l.Kind), l.To, l.NewDevice, strings.Join(nums, ", "), count, l.NewText, l.Verdict, l.Reason, strings.Join(l.Rules, ", ")}
+	return []string{l.Device, RewriteWord(l.Kind), l.File, num(l.Line), l.Text, l.To, l.NewDevice, strings.Join(nums, ", "), count, l.NewText, l.Verdict, l.Reason, strings.Join(l.Rules, ", ")}
 }
 
-// Mark gives the colour of the line in the HTML form and on a screen.
+// Mark gives the colour of the line in the HTML form and on a screen. What
+// a person still has to look at comes first: a line with a finding not
+// approved is not greyed, whatever its kind (spec 14.30.2).
 func (l RewriteLine) Mark() string {
 	switch {
-	case l.Kind == RwIgnored:
-		return report.MarkIgnored
 	case l.Open && (l.Kind == RwUnread || l.Kind == RwCannot || l.Kind == RwModel):
 		return report.MarkUnknown
-	case l.Open || l.Kind == RwChanged || l.Kind == RwUnsure:
+	case l.Open:
+		return report.MarkWarn
+	case l.Kind == RwIgnored:
+		return report.MarkIgnored
+	case l.Kind == RwChanged || l.Kind == RwUnsure:
 		return report.MarkWarn
 	}
 	return ""

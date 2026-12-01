@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/kojio145/configchief/internal/project"
+	"github.com/kojio145/configchief/internal/fsx"
 )
 
 // The folders a person can add files to from the screen (spec 4.2, 14.10.1).
@@ -92,7 +92,7 @@ func (e *Env) AddInputs(source string, paths []string, overwrite bool, now time.
 		}
 	}
 	if err := os.MkdirAll(e.Proj.Path(rel), 0o755); err != nil {
-		return nil, fmt.Errorf("%s を作れません: %v", rel, err)
+		return nil, fmt.Errorf("%s を作れません（%s）", rel, fsx.Why(err))
 	}
 	for _, it := range items {
 		name := it.name
@@ -164,17 +164,16 @@ func (e *Env) putInput(out *Added, source, name string, data []byte, overwrite b
 			out.Clash = append(out.Clash, name)
 			return nil
 		}
-		bk := fmt.Sprintf("state/backup/input_%s_%s_%s", source, project.Stamp(now), name)
-		if err := os.MkdirAll(e.Proj.Path("state/backup"), 0o755); err != nil {
+		// The copy gets a number when one of the same second is there: no
+		// copy is written over (spec 14.30.4).
+		bk, err := e.copyToBackup(rel+"/"+name, "input_"+source, have, now)
+		if err != nil {
 			return err
-		}
-		if err := os.WriteFile(e.Proj.Path(bk), have, 0o644); err != nil {
-			return fmt.Errorf("%s の控えを書けません: %v", name, err)
 		}
 		out.Backups = append(out.Backups, bk)
 	}
 	if err := os.WriteFile(dst, data, 0o644); err != nil {
-		return fmt.Errorf("%s/%s を書けません: %v", rel, name, err)
+		return fmt.Errorf("%s/%s を書けません（%s）", rel, name, fsx.Why(err))
 	}
 	out.Copied = append(out.Copied, name)
 	return nil
@@ -184,13 +183,17 @@ func (e *Env) putInput(out *Added, source, name string, data []byte, overwrite b
 func (a *Added) Said() string {
 	var lines []string
 	if len(a.Copied) > 0 {
-		lines = append(lines, fmt.Sprintf("%s に %d ファイルを写しました: %s", a.Folder, len(a.Copied), short(a.Copied)))
+		where := addFolders[strings.TrimPrefix(a.Folder, "input/")]
+		if where == "" {
+			where = a.Folder
+		}
+		lines = append(lines, fmt.Sprintf("%sに %d ファイルを写しました（%s）", where, len(a.Copied), short(a.Copied)))
 	}
 	if len(a.Backups) > 0 {
-		lines = append(lines, fmt.Sprintf("上書きした %d ファイルの元は、state/backup に控えました", len(a.Backups)))
+		lines = append(lines, fmt.Sprintf("上書きした %d ファイルの元は、控えを残しました", len(a.Backups)))
 	}
 	if len(a.Same) > 0 {
-		lines = append(lines, fmt.Sprintf("同じ中身のファイルがあるため、写さなかったもの %d: %s", len(a.Same), short(a.Same)))
+		lines = append(lines, fmt.Sprintf("同じ中身のファイルがあるので写していません（%d ファイル: %s）", len(a.Same), short(a.Same)))
 	}
 	if len(a.Skipped) > 0 {
 		lines = append(lines, "写さなかったもの:\n  "+strings.Join(a.Skipped, "\n  "))

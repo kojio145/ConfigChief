@@ -135,8 +135,13 @@ rules:
         set: {privilege: "{{ priv }}"}
 
   # ---- remote access ----
+  # The device shows its virtual lines in more than one block ("line vty 0
+  # 4", "line vty 5 15": the first five are kept apart), and each block may
+  # be set in its own way. The table has one row for the device: the block
+  # that starts at line 0 fills it, and a later block is the same setting
+  # only if the lines below it are the same; if not, it stays unknown.
   - id: vty
-    match: '^line vty (?P<first>\d+)(?: (?P<last>\d+))?$'
+    match: '^line vty 0(?: (?P<last>\d+))?$'
     row: {table: remote_access, key: {}}
     children:
       - id: vty.transport.all
@@ -166,6 +171,10 @@ rules:
         match: '^password (?:0 )?(?P<value>\S+)$'
         when: "value != '7'"
         set: {line_password: "{{ value }}"}
+
+  - id: vty.more
+    match: '^line vty [1-9]\d*(?: \d+)?$'
+    same_as: vty
 
   - id: ssh.version
     match: '^ip ssh version (?P<v>1|2)$'

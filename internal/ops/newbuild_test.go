@@ -20,7 +20,7 @@ func TestNewBuild(t *testing.T) {
 	if !sum.Created || sum.Rows() != 0 {
 		t.Errorf("the empty book: %+v", sum)
 	}
-	if _, err := e.NewBook(at); err == nil || !strings.Contains(err.Error(), "既にあります") {
+	if _, err := e.NewBook(at); err == nil || !strings.Contains(err.Error(), "すでにあります") {
 		t.Errorf("a second empty book: %v", err)
 	}
 

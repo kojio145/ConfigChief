@@ -150,7 +150,7 @@ func TestResult(t *testing.T) {
 	if _, err := s.Approve(v106[0].Key, "", "sample reason", "sample-user"); err == nil {
 		t.Error("approved what stops a device")
 	}
-	if _, err := s.Approve("0000000000000000", "", "sample reason", "sample-user"); err == nil || !strings.Contains(err.Error(), "今の結果にありません") {
+	if _, err := s.Approve("0000000000000000", "", "sample reason", "sample-user"); err == nil || err != errGone {
 		t.Errorf("err = %v", err)
 	}
 	if _, err := s.Approve(v202[0].Key, "half", "sample reason", "sample-user"); err == nil {
@@ -163,8 +163,13 @@ func TestResult(t *testing.T) {
 		t.Fatal(err)
 	}
 	noNull(t, "result after an approval", a)
-	if a.Message != "承認しました（a-0001。当たった指摘 1 件）" || !strings.Contains(a.Notice, v.Dir) || !strings.Contains(a.Notice, "変更の前のまま") {
+	if a.Message != "承認しました（指摘 1 件）" || !strings.Contains(a.Notice, "変更の前のまま") || strings.Contains(a.Notice, "チェックだけ") {
 		t.Errorf("message %q, notice %q", a.Message, a.Notice)
+	}
+	// The configuration of the last generation is still pointed at (review
+	// E1): the screen keeps "look at the configuration".
+	if got, want := deviceOf(a, "rt-c01").File, deviceOf(v, "rt-c01").File; want == "" || got != want || !a.Configs {
+		t.Errorf("the configuration after an approval = %q, was %q (configs %v)", got, want, a.Configs)
 	}
 	if a.Left != v.Left-1 || a.By != "sample-user" || a.Dir != v.Dir || a.Report != v.Report || !a.Changes.Has || a.Unverified != v.Unverified {
 		t.Errorf("after an approval = left %d, by %q, dir %s", a.Left, a.By, a.Dir)
@@ -198,7 +203,7 @@ func TestResult(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c.Message != "承認 a-0002 を取り消しました" || c.Notice == "" || len(c.Approvals) != 1 || c.Left != a.Left {
+	if c.Message != "承認を取り消しました" || deviceOf(c, "rt-c01").File == "" || c.Notice == "" || len(c.Approvals) != 1 || c.Left != a.Left {
 		t.Errorf("after taking back = %q, %d approvals, left %d", c.Message, len(c.Approvals), c.Left)
 	}
 	if _, err := s.Unapprove("a-9999"); err == nil {
@@ -222,13 +227,13 @@ func TestResult(t *testing.T) {
 		t.Fatal(err)
 	}
 	noNull(t, "result of the checks", k)
-	if k.Configs || k.Notice != "" || k.Dir == v.Dir || !file(k.Report.HTML) || file(k.Dir+"/configs") || !strings.Contains(k.Title, "書き出していません") {
+	if k.Configs || k.Notice != "" || k.Dir == v.Dir || !file(k.Report.HTML) || file(k.Dir+"/configs") || !strings.Contains(k.Title, "生成していません") {
 		t.Errorf("checks = dir %s, configs %v, notice %q", k.Dir, k.Configs, k.Notice)
 	}
 	if deviceOf(k, "rt-c01").State != "checked" || deviceOf(k, "rt-c01").File != "" {
 		t.Errorf("devices = %+v", k.Devices)
 	}
-	if n, err := s.Unapprove("a-0001"); err != nil || !strings.Contains(n.Notice, "チェック結果表") || strings.Contains(n.Notice, "UNVERIFIED") {
+	if n, err := s.Unapprove("a-0001"); err != nil || !strings.Contains(n.Notice, "「チェックだけ」か「生成とチェック」") || deviceOf(n, "rt-c01").File != "" {
 		t.Errorf("after the checks alone = %+v, %v", n, err)
 	}
 

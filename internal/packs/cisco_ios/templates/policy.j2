@@ -4,7 +4,9 @@
    The entries of a list numbered 10, 20, 30 ... are written without their
    numbers, as a device that does not keep the numbers shows them. Any other
    numbering is written out on every line, the remarks too (a remark with a
-   number is for IOS XE 16.12 and later: README). #}
+   number is for IOS XE 16.12 and later: README). The note of an entry is a
+   remark with the number of the entry, right before it; a list that has one
+   is written with its numbers. #}
 {# Time ranges (an entry names one). A date is "day month year". #}
 {% set tr = namespace(seen=[]) %}
 {% for r in t.time_ranges %}
@@ -55,7 +57,7 @@ ip access-list {{ kind }} {{ a.name }}
 {% for x in t.acl_entries %}
 {% if x.acl == a.name %}
 {% set n.i = n.i + 1 %}
-{% if x.seq != n.i * 10 %}
+{% if x.seq != n.i * 10 or (x.comment and x.action != 'remark') %}
 {% set n.plain = false %}
 {% endif %}
 {% endif %}
@@ -67,6 +69,9 @@ ip access-list {{ kind }} {{ a.name }}
 {% if x.action == 'remark' %}
  {{ no }}remark {{ x.remark | required(what ~ 'の注記') }}
 {% else %}
+{% if x.comment %}
+ {{ x.seq }} remark {{ x.comment }}
+{% endif %}
 {# An address: any, a host, or a network with its wildcard. #}
 {% set ad = namespace(s='', d='') %}
 {% for side in ['s', 'd'] %}

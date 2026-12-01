@@ -195,7 +195,7 @@ func TestGenerateCaseRules(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if s := statOf(t, e, o, "P-001"); s.State != wordNotRun || !strings.Contains(s.Note, "checks.disable") {
+	if s := statOf(t, e, o, "P-001"); s.State != wordNotRun || !strings.Contains(s.Note, "案件の設定で止めています") {
 		t.Errorf("P-001 with G-610 switched off = %+v", s)
 	}
 	if p3 := itemsOfCase(o, "P-003"); len(p3) != 1 || p3[0].Severity != check.Error || p3[0].Device != "rt-c02" {
@@ -207,7 +207,7 @@ func TestGenerateCaseRules(t *testing.T) {
 	if p2 := itemsOfCase(o, "P-002"); len(p2) != 1 || p2[0].Device != "rt-c01" {
 		t.Errorf("P-002 = %+v", p2)
 	}
-	if s := statOf(t, e, o, "P-002"); s.Total != 1 || !strings.Contains(s.State, wordPartly) || !strings.Contains(s.Note, "--device") {
+	if s := statOf(t, e, o, "P-002"); s.Total != 1 || !strings.Contains(s.State, wordPartly) || !strings.Contains(s.Note, notThisTime) {
 		t.Errorf("P-002 for one device = %+v", s)
 	}
 }

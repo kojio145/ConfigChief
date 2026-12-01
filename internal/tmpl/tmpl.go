@@ -46,6 +46,7 @@ type Engine struct {
 	// fails counts the times a filter or a function stopped the run, and
 	// skip is how many of them are passed over (see Rest).
 	fails, skip int
+	said        bool // fail(…) was called
 }
 
 // Error is a failed template or expression.
@@ -59,6 +60,9 @@ type Error struct {
 	// Stopped tells that a filter or a function ended the template (fail,
 	// required, a value a filter does not take): Rest can look past it.
 	Stopped bool
+	// Said tells that the template said itself what is wrong (fail(…)):
+	// the message is a text for a person as it is.
+	Said bool
 }
 
 func (e *Error) Error() string { return e.Msg }
@@ -188,8 +192,8 @@ func New(opt Options) *Engine {
 		return mjv.FromSlice(items), nil
 	})
 	// {{ p.allowed_vlans | ranges }}: "10,20,30-32" (or a list of such items)
-	// as the numbers it stands for, in order and once each. Words (all, none)
-	// stand for no number.
+	// as the numbers it stands for, in order and once each. The words all and
+	// none stand for no number; another word stops the template.
 	env.AddFilter("ranges", func(_ mj.FilterState, v mjv.Value, _ []mjv.Value, _ map[string]mjv.Value) (mjv.Value, error) {
 		var items []string
 		if l, ok := v.AsSlice(); ok {
@@ -224,6 +228,7 @@ func New(opt Options) *Engine {
 		return s != "" && strings.IndexFunc(s, notDigit) < 0, nil
 	})
 	env.AddFunction("fail", func(_ *mj.State, args []mjv.Value, _ map[string]mjv.Value) (mjv.Value, error) {
+		e.said = true
 		if len(args) == 0 {
 			return e.stop("fail")
 		}
@@ -272,9 +277,12 @@ func (e *Engine) Expand(src string, vars map[string]any) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	e.kind, e.fails, e.skip, e.said = "", 0, 0, false
 	out, err := tpl.Render(named(vars))
 	if err != nil {
-		return "", wrap(err)
+		// Stopped tells the caller that the template itself said what is
+		// wrong (fail, required): the text is for a person as it is.
+		return "", e.wrapKind(err)
 	}
 	return out, nil
 }
@@ -338,8 +346,9 @@ func (e *Engine) Eval(expr string, vars map[string]any) (any, error) {
 		return nil, err
 	}
 	e.captured = mjv.Undefined()
+	e.kind, e.fails, e.skip, e.said = "", 0, 0, false
 	if _, err := tpl.Render(named(vars)); err != nil {
-		return nil, wrap(err)
+		return nil, e.wrapKind(err)
 	}
 	return fromValue(e.captured), nil
 }
@@ -387,7 +396,7 @@ func (w *writer) Write(p []byte) (int, error) {
 func (e *Engine) Render(name string, vars map[string]any, onWrite func(start, end int)) (string, []Piece, error) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-	e.kind, e.fails, e.skip = "", 0, 0
+	e.kind, e.fails, e.skip, e.said = "", 0, 0, false
 	tpl, err := e.env.GetTemplate(name)
 	if err != nil {
 		return "", nil, e.wrapKind(err)
@@ -415,6 +424,7 @@ func (e *Engine) wrapKind(err error) error {
 	if te, ok := out.(*Error); ok {
 		te.Kind = e.kind
 		te.Stopped = e.fails > e.skip
+		te.Said = te.Stopped && e.said
 	}
 	return out
 }
@@ -456,7 +466,7 @@ func (e *Engine) Rest(name string, vars map[string]any, max int) (rest []*Error,
 func (e *Engine) stop(format string, a ...any) (mjv.Value, error) {
 	e.fails++
 	if e.fails <= e.skip {
-		e.kind = ""
+		e.kind, e.said = "", false
 		return mjv.FromString(""), nil
 	}
 	return fail(format, a...)
@@ -750,8 +760,9 @@ func digits(s string) int {
 }
 
 // Ranges gives the numbers that a list such as "10,20,30-32" stands for, in
-// order and once each. The items may be split by commas or spaces. A word
-// (all, none) stands for no number; a range may hold 4094 numbers at most.
+// order and once each. The items may be split by commas or spaces. The words
+// all and none (in upper or lower case) stand for no number; any other word
+// is an error, never left out. A range may hold 4094 numbers at most.
 func Ranges(items []string) ([]int, error) {
 	seen := map[int]bool{}
 	for _, item := range items {
@@ -759,10 +770,10 @@ func Ranges(items []string) ([]int, error) {
 			ends := strings.SplitN(part, "-", 2)
 			lo, err := strconv.Atoi(ends[0])
 			if err != nil {
-				if len(ends) == 1 && strings.IndexFunc(part, notDigit) >= 0 && strings.IndexFunc(part, func(r rune) bool { return r >= '0' && r <= '9' }) < 0 {
+				if strings.EqualFold(part, "all") || strings.EqualFold(part, "none") {
 					continue
 				}
-				return nil, fmt.Errorf("「%s」は、番号でも番号の範囲でもありません", part)
+				return nil, fmt.Errorf("「%s」は、番号でも番号の範囲でも all・none でもありません", part)
 			}
 			hi := lo
 			if len(ends) == 2 {

@@ -131,7 +131,7 @@ func TestApply(t *testing.T) {
 		{NewHost: "ix-b01", OldIf: "Serial0/0", NewIf: "-"},
 		{NewHost: "ix-b01", OldIf: "GigabitEthernet0/1"},
 	}
-	a := Apply(sc, oldData(), dev, ifs)
+	a := Apply(sc, oldData(), dev, ifs, nil)
 
 	if got, want := values(a.Data, "devices"), []string{"hostname=ix-b01 model=sample-model os_version=15.1 vendor=nec_ix"}; !reflect.DeepEqual(got, want) {
 		t.Errorf("devices = %q", got)
@@ -215,7 +215,7 @@ func TestApplySharedInterface(t *testing.T) {
 		{NewHost: "rt-a01", OldIf: "Loopback0", NewIf: "Loopback0"},
 		{NewHost: "rt-a01", OldIf: "Serial0/0", NewIf: "-"},
 	}
-	a := Apply(sc, oldData(), dev, ifs)
+	a := Apply(sc, oldData(), dev, ifs, nil)
 	if len(a.Shared) != 1 || a.Shared[0].Value != "GigabitEthernet0/0/0" || a.Shared[0].Key != "GigabitEthernet0/0, GigabitEthernet0/1" {
 		t.Errorf("shared = %+v", a.Shared)
 	}

@@ -5,11 +5,12 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
-	"sync"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/kojio145/configchief/internal/book"
+	"github.com/kojio145/configchief/internal/fsx"
 )
 
 // The table of a screen over the parameter book (spec 14.6): the sheets as
@@ -111,7 +112,7 @@ func (e *Env) bookBytes() ([]byte, os.FileInfo, error) {
 		data, err = os.ReadFile(path)
 	}
 	if err != nil {
-		return nil, nil, fmt.Errorf("%s を読めません: %v", e.Proj.Config.Book, err)
+		return nil, nil, fmt.Errorf("%s を読めません（%s）", e.Proj.Config.Book, fsx.Why(err))
 	}
 	return data, st, nil
 }
@@ -307,7 +308,7 @@ func (e *Env) SaveEdits(choice map[string]string, now time.Time) (*EditSaved, er
 	}
 	// Before the copy is taken: a book that cannot be written leaves nothing behind.
 	if err := e.Proj.BookWritable(); err != nil {
-		return nil, fmt.Errorf("%v（下書きは残っています）", err)
+		return nil, fmt.Errorf("%w（下書きは残っています）", err)
 	}
 	_, bk, err := e.readBook()
 	if err != nil {
@@ -327,7 +328,7 @@ func (e *Env) SaveEdits(choice map[string]string, now time.Time) (*EditSaved, er
 	out.Models = modelsChanged(d, bk)
 	if sum.Changed() {
 		if out.Backup, err = e.saveBook(now, next); err != nil {
-			return nil, fmt.Errorf("%v（下書きは残っています）", err)
+			return nil, fmt.Errorf("%w（下書きは残っています）", err)
 		}
 		e.Proj.Log(now, "edit: 表の編集をパラメータブックに書きました（セル %d・追加 %d 行・削除 %d 行・空にした行 %d 行・作ったシート %d 枚・自由列 %d 列）", sum.Cells, sum.Added, sum.Deleted, sum.Cleared, sum.Sheets, sum.Columns)
 	}

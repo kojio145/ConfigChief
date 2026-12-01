@@ -193,6 +193,28 @@ func (d *Dataset) Remove(r *Row) {
 	}
 }
 
+// Index gives the place of a row in its table (-1 if it is not there).
+func (d *Dataset) Index(r *Row) int {
+	if t := d.Tables[r.Table]; t != nil {
+		for i, have := range t.Rows {
+			if have == r {
+				return i
+			}
+		}
+	}
+	return -1
+}
+
+// Restore puts a row that Remove took out back at its place.
+func (d *Dataset) Restore(r *Row, at int) {
+	t := d.Tables[r.Table]
+	if t == nil || at < 0 || at > len(t.Rows) || t.index[r.KeyText()] != nil {
+		return
+	}
+	t.Rows = append(t.Rows[:at:at], append([]*Row{r}, t.Rows[at:]...)...)
+	t.index[r.KeyText()] = r
+}
+
 // Drop removes a table.
 func (d *Dataset) Drop(table string) { delete(d.Tables, table) }
 

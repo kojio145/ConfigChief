@@ -2,9 +2,12 @@ package ui
 
 import (
 	"errors"
+	"fmt"
 	"os"
+	"path/filepath"
 
 	"github.com/kojio145/configchief/internal/casefile"
+	"github.com/kojio145/configchief/internal/fsx"
 	"github.com/kojio145/configchief/internal/ops"
 )
 
@@ -43,6 +46,19 @@ func (s *Session) CaseExport(noSecrets bool, password string) (*CaseExportView, 
 		Values: x.Values, Masked: x.Masked, MaskedFiles: strs(x.MaskedFiles), Left: strs(x.Left), Notes: strs(x.Notes)}, x.Data, nil
 }
 
+// CaseExportName gives the name a case written out now is offered under,
+// for the dialog that asks where to save it: the dialog comes first, so
+// that a person who closes it has not waited for the case to be read
+// (spec 14.30.5).
+func (s *Session) CaseExportName() (string, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.env == nil {
+		return "", errNoCase
+	}
+	return ops.CaseFileName(s.env.Proj.Config.Name, s.now()), nil
+}
+
 // CaseFileView is a case file chosen to be read.
 type CaseFileView struct {
 	Path   string `json:"path"`
@@ -74,12 +90,16 @@ func CaseCheck(path, password string) error {
 func readCaseFile(path string) ([]byte, error) {
 	st, err := os.Stat(path)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("%s を読めません（%s）", filepath.Base(path), fsx.Why(err))
 	}
 	if st.Size() > 5<<30 {
 		return nil, errors.New("ファイルが大きすぎます")
 	}
-	return os.ReadFile(path)
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, fmt.Errorf("%s を読めません（%s）", filepath.Base(path), fsx.Why(err))
+	}
+	return data, nil
 }
 
 // CaseImportView is a case read back and opened.

@@ -1,0 +1,12 @@
+rt-b03#show startup-config
+hostname rt-b03
+end
+rt-b03#show running-config
+hostname rt-b03
+banner login ^
+rt-b03# sample notice in the banner
+^
+ntp server 198.51.100.20
+end
+rt-b03#show clock
+12:00:00

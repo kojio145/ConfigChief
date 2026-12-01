@@ -1,0 +1,14 @@
+hostname rt-v03
+!
+ip access-list extended ACL-SAMPLE-NOTE
+ 10 remark web servers
+ 10 permit tcp any host 198.51.100.80 eq 443
+ 20 remark a note of its own
+ 30 remark the rest
+ 30 deny ip any any
+!
+ip access-list standard ACL-SAMPLE-PLAIN
+ remark no number here
+ permit host 192.0.2.1
+!
+end

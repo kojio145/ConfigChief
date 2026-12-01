@@ -1,0 +1,25 @@
+hostname rt-m29
+!
+interface GigabitEthernet0/1
+ description first text
+ description second text
+ helper 192.0.2.67
+ helper 192.0.2.67
+ helper 192.0.2.68 192.0.2.69
+ Description upper case
+ forbidden thing
+!
+lines 0 4
+ auth local
+ timeout 10
+lines 5 15
+ auth  local
+ timeout 10
+lines 16 31
+ auth aaa
+ timeout 10
+!
+group G1 198.51.100.0/25 nonsense
+group G2 203.0.113.0/25
+!
+end

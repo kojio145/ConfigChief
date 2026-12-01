@@ -88,18 +88,18 @@ func TestCrossVendorQX(t *testing.T) {
 				"SNMP コミュニティに、別メーカーの機器が暗号化した形の値があります",
 				"の認証の鍵は、別メーカーの機器が暗号化した形です",
 			},
-			// The version and the key of VRRP, how often a probe may fail and
-			// a comment tied to an entry of a list have no line in the pack
-			// of the new vendor.
-			unused: []string{"版", "断と判断する回数", "行の注記"},
-			first:  14,
+			// The version and the key of VRRP and how often a probe may fail
+			// have no line in the pack of the new vendor. (The comment tied
+			// to an entry of a list has one: a remark with the number of the
+			// entry.)
+			unused: []string{"版", "断と判断する回数"},
+			first:  13,
 			mend: [][5]string{
 				{"SNMP コミュニティ", "コミュニティ", "cipher $c$3$sampleSampleSampleSampleSample", "コミュニティ", "example-ro"},
 				{"冗長化（VRRP・HSRP）", "グループ番号", "10", "鍵", ""},
 				{"冗長化（VRRP・HSRP）", "グループ番号", "10", "認証", ""},
 				{"冗長化（VRRP・HSRP）", "グループ番号", "10", "版", ""},
 				{"回線監視", "番号・名前", "1", "断と判断する回数", ""},
-				{"ACL 行", "ACL 名", "3000", "行の注記", ""},
 			},
 			notes: []string{
 				"ACL 2000: 順番が 0 から始まっています",

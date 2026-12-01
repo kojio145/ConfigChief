@@ -3,6 +3,7 @@ package ops
 import (
 	"fmt"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/kojio145/configchief/internal/book"
@@ -25,6 +26,8 @@ type IfRedone struct {
 	Rows   []IfRedo `json:"rows"`
 	Kept   int      `json:"kept"`   // rows a person wrote (no basis), left as they are
 	Backup string   `json:"backup"` // "" = nothing was written
+	// Unwritten tells the rows that were not written (UnwrittenText).
+	Unwritten []string `json:"unwritten"`
 }
 
 // RedoIfs makes the proposals of 新旧対照表（ポート） again for the devices of the new
@@ -56,7 +59,7 @@ func (e *Env) RedoIfs(hosts []string, write bool, now time.Time) (*IfRedone, err
 	if err != nil {
 		return nil, err
 	}
-	_, prop := convert.ProposeWith(src.Data, data(nw), bk.Devices, e.shapes)
+	_, prop := convert.ProposeWith(src.Data, data(nw), bk.Devices, e.shapes, e.names)
 	by := map[string]book.IfMap{}
 	for _, p := range prop {
 		by[p.NewHost+"\x00"+p.OldIf] = p
@@ -85,10 +88,11 @@ func (e *Env) RedoIfs(hosts []string, write bool, now time.Time) (*IfRedone, err
 	if !write || len(set) == 0 {
 		return out, nil
 	}
-	next, _, err := book.Update(old, e.Proj.Config.Book, e.Schema, e.lang(), book.Change{IfSet: set})
+	next, sum, err := book.Update(old, e.Proj.Config.Book, e.Schema, e.lang(), book.Change{IfSet: set})
 	if err != nil {
 		return nil, err
 	}
+	out.Unwritten = UnwrittenText(sum)
 	if err := e.Proj.BookWritable(); err != nil {
 		return nil, err
 	}
@@ -111,5 +115,9 @@ func (r *IfRedone) Said() string {
 	if r.Backup == "" {
 		return fmt.Sprintf("%d 行が変わります%s", len(r.Rows), kept)
 	}
-	return fmt.Sprintf("新旧対照表（ポート）の %d 行の案を作り直しました（控え %s）%s", len(r.Rows), r.Backup, kept)
+	more := ""
+	if len(r.Unwritten) > 0 {
+		more = "。" + strings.Join(r.Unwritten, "。")
+	}
+	return fmt.Sprintf("新旧対照表（ポート）の %d 行の案を作り直しました%s%s", len(r.Rows), kept, more)
 }

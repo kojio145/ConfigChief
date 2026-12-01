@@ -14,6 +14,8 @@ func TestRanges(t *testing.T) {
 		{[]string{"10", "30-32", "10"}, "[10 30 31 32]"},
 		{[]string{"20,10 5-6"}, "[5 6 10 20]"},
 		{[]string{"all"}, "[]"},
+		{[]string{"ALL"}, "[]"},
+		{[]string{"None", "10"}, "[10]"},
 		{nil, "[]"},
 	} {
 		got, err := Ranges(c.in)
@@ -21,7 +23,7 @@ func TestRanges(t *testing.T) {
 			t.Errorf("%v: %v, %v; want %s", c.in, got, err, c.want)
 		}
 	}
-	for _, bad := range []string{"10-", "32-30", "a1", "1-9999"} {
+	for _, bad := range []string{"10-", "32-30", "a1", "1-9999", "add", "allx", "１０"} {
 		if _, err := Ranges([]string{bad}); err == nil {
 			t.Errorf("%q: no error", bad)
 		}

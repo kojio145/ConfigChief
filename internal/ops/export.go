@@ -11,6 +11,7 @@ import (
 
 	"github.com/kojio145/configchief/internal/book"
 	"github.com/kojio145/configchief/internal/check"
+	"github.com/kojio145/configchief/internal/fsx"
 	"github.com/kojio145/configchief/internal/model"
 	"github.com/kojio145/configchief/internal/report"
 	"github.com/kojio145/configchief/internal/schema"
@@ -36,7 +37,7 @@ type SheetsOutcome struct {
 func (e *Env) templateFiles() ([]string, error) {
 	entries, err := os.ReadDir(e.Proj.Path("templates"))
 	if err != nil && !os.IsNotExist(err) {
-		return nil, fmt.Errorf("templates を読めません: %v", err)
+		return nil, fmt.Errorf("templates を読めません（%s）", fsx.Why(err))
 	}
 	var names []string
 	for _, ent := range entries {
@@ -77,11 +78,15 @@ func (e *Env) exportSheets(mask bool, now time.Time, revs []Revision, cur *Revis
 		return nil, err
 	}
 	if dir == "" {
-		dir = e.outDir(now) + "/sheets"
+		base := e.outDir(now)
+		// Nothing written (a fault below, or every template with a fault):
+		// no empty folder is left.
+		defer e.dropEmptyOut(base)
+		dir = base + "/sheets"
 	}
 	out := &SheetsOutcome{Dir: dir, Masked: mask}
 	if len(problems) > 0 {
-		out.Notes = append(out.Notes, fmt.Sprintf("パラメータブックに、読めなかった所が %d 件あります（check で確かめてください）。読めた値だけを書き出しています", len(problems)))
+		out.Notes = append(out.Notes, fmt.Sprintf("パラメータブックに、読めなかった所が %d 件あります（「チェックだけ」で確かめてください）。読めた値だけを出しています", len(problems)))
 	}
 	opt := book.DeliverOptions{Project: e.Proj.Config.Name, Mask: mask, Lang: e.lang()}
 	opt.Revisions, opt.Revision = bookRevisions(revs, cur)
@@ -98,7 +103,7 @@ func (e *Env) exportSheets(mask bool, now time.Time, revs []Revision, cur *Revis
 	for _, name := range names {
 		tpl, err := os.ReadFile(e.Proj.Path("templates/" + name))
 		if err != nil {
-			out.Problems = append(out.Problems, fmt.Sprintf("templates/%s: 読めません: %v", name, err))
+			out.Problems = append(out.Problems, fmt.Sprintf("templates/%s: 読めません（%s）", name, fsx.Why(err)))
 			continue
 		}
 		made, bad := book.Deliver(name, tpl, e.Schema, ds, opt)
@@ -116,13 +121,13 @@ func (e *Env) exportSheets(mask bool, now time.Time, revs []Revision, cur *Revis
 	}
 	if len(files) > 0 {
 		if err := os.MkdirAll(e.Proj.Path(out.Dir), 0o755); err != nil {
-			return nil, fmt.Errorf("%s を作れません: %v", out.Dir, err)
+			return nil, fmt.Errorf("%s を作れません（%s）", out.Dir, fsx.Why(err))
 		}
 	}
 	for _, f := range files {
 		path := out.Dir + "/" + f.Name
 		if err := os.WriteFile(e.Proj.Path(path), f.Data, 0o644); err != nil {
-			return nil, fmt.Errorf("%s を書けません: %v", path, err)
+			return nil, fmt.Errorf("%s を書けません（%s）", path, fsx.Why(err))
 		}
 		out.Files = append(out.Files, path)
 	}
@@ -252,7 +257,7 @@ func (p *peerTable) ipsec(t *schema.Table, r *model.Row) {
 	// A key in the form the device saved it ("<kind> <value>", appendix A
 	// 3.26) is of no use to the other side: the key itself has to be told.
 	saved := ""
-	if strings.Contains(r.Get("psk"), " ") || strings.Contains(r.Get("psk_remote"), " ") {
+	if check.SavedSecret(r.Get("psk")) || check.SavedSecret(r.Get("psk_remote")) {
 		saved = "機器が暗号化して保存した形（種別と値）です。相手には、元の鍵を別に伝えてください"
 	}
 	if theirs := p.value(t, r, "psk_remote"); theirs != "" {
@@ -468,7 +473,7 @@ func (e *Env) ExportPeer(mask bool, now time.Time) (*PeerOutcome, error) {
 	filled, _, notes := e.bookData(bk)
 	out := &PeerOutcome{Masked: mask, Notes: notes}
 	p := &peerTable{e: e, ds: filled, mask: mask}
-	in := check.Input{Schema: e.Schema, Data: filled, Filled: filled, HasPack: func(id string) bool { return e.Packs[id] != nil }, Reads: e.packReads}
+	in := check.Input{Schema: e.Schema, Data: filled, Filled: filled, HasPack: func(id string) bool { return e.Packs[id] != nil }, Reads: e.packReads, PackIDs: e.packIDs()}
 	for _, f := range check.Cross(in, check.NewTally()) {
 		if f.RuleID != "X-300" {
 			continue

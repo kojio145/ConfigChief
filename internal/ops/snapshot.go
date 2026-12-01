@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/kojio145/configchief/internal/check"
+	"github.com/kojio145/configchief/internal/fsx"
 	"github.com/kojio145/configchief/internal/project"
 	"github.com/kojio145/configchief/internal/report"
 	"github.com/kojio145/configchief/internal/textdiff"
@@ -24,10 +25,13 @@ type snapFile struct {
 	Tool    string `json:"tool,omitempty"`
 	// Counted tells that Errors and Warnings were kept: the findings not
 	// approved at this generation (spec 14.12.1). Older records lack them.
-	Counted  bool         `json:"counted,omitempty"`
-	Errors   int          `json:"errors,omitempty"`
-	Warnings int          `json:"warnings,omitempty"`
-	Devices  []snapDevice `json:"devices"`
+	Counted  bool `json:"counted,omitempty"`
+	Errors   int  `json:"errors,omitempty"`
+	Warnings int  `json:"warnings,omitempty"`
+	// BookNotes counts what the book said that is no finding of a check
+	// (it cannot be approved; spec 14.30.2).
+	BookNotes int          `json:"book_notes,omitempty"`
+	Devices   []snapDevice `json:"devices"`
 }
 
 type snapDevice struct {
@@ -83,7 +87,7 @@ const snapshotDir = "state/snapshots"
 func (e *Env) lastSnapshot() (*snapFile, string, error) {
 	entries, err := os.ReadDir(e.Proj.Path(snapshotDir))
 	if err != nil && !os.IsNotExist(err) {
-		return nil, "", fmt.Errorf("%s を読めません: %v", snapshotDir, err)
+		return nil, "", fmt.Errorf("生成の控え（%s）を読めません（%s）", snapshotDir, fsx.Why(err))
 	}
 	var names []string
 	for _, ent := range entries {
@@ -98,11 +102,11 @@ func (e *Env) lastSnapshot() (*snapFile, string, error) {
 	name := names[len(names)-1]
 	data, err := os.ReadFile(e.Proj.Path(snapshotDir + "/" + name))
 	if err != nil {
-		return nil, "", fmt.Errorf("%s/%s を読めません: %v", snapshotDir, name, err)
+		return nil, "", fmt.Errorf("生成の控え（%s/%s）を読めません（%s）", snapshotDir, name, fsx.Why(err))
 	}
 	var f snapFile
 	if err := json.Unmarshal(data, &f); err != nil || f.Version != 1 {
-		return nil, name, fmt.Errorf("%s/%s を読めません（形式が違います）", snapshotDir, name)
+		return nil, name, fmt.Errorf("生成の控え（%s/%s）を読めません（形式が違います）", snapshotDir, name)
 	}
 	return &f, name, nil
 }
@@ -165,7 +169,7 @@ func (e *Env) snapshot(o *GenerateOutcome, now time.Time) (*Changes, error) {
 
 	cells := e.snapCells(o)
 	c := o.Count()
-	cur := snapFile{Version: 1, At: stamp, Tool: e.Version, Counted: true, Errors: c.Errors, Warnings: c.Warnings}
+	cur := snapFile{Version: 1, At: stamp, Tool: e.Version, Counted: true, Errors: c.Errors, Warnings: c.Warnings, BookNotes: len(o.BookNotes)}
 	if len(cells[""]) > 0 {
 		cur.Devices = append(cur.Devices, snapDevice{Cells: cells[""]})
 	}
@@ -244,7 +248,7 @@ func (e *Env) snapshot(o *GenerateOutcome, now time.Time) (*Changes, error) {
 		return nil, err
 	}
 	if err := os.MkdirAll(e.Proj.Path(snapshotDir), 0o755); err != nil {
-		return nil, fmt.Errorf("%s を作れません: %v", snapshotDir, err)
+		return nil, fmt.Errorf("生成の控えのフォルダ（%s）を作れません（%s）", snapshotDir, fsx.Why(err))
 	}
 	rel := snapshotDir + "/" + stamp + ".json"
 	// A second generation within the same second gets a number.
@@ -254,8 +258,8 @@ func (e *Env) snapshot(o *GenerateOutcome, now time.Time) (*Changes, error) {
 		}
 		rel = fmt.Sprintf("%s/%s_%d.json", snapshotDir, stamp, n)
 	}
-	if err := os.WriteFile(e.Proj.Path(rel), append(data, '\n'), 0o644); err != nil {
-		return nil, fmt.Errorf("%s を書けません: %v", rel, err)
+	if err := fsx.WriteAtomic(e.Proj.Path(rel), append(data, '\n'), 0o644); err != nil {
+		return nil, fmt.Errorf("生成の控え（%s）を書けません（%s）", rel, fsx.Why(err))
 	}
 	ch.Snapshot = rel
 	return ch, nil

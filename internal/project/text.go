@@ -8,6 +8,7 @@ import (
 	"unicode/utf16"
 	"unicode/utf8"
 
+	"github.com/kojio145/configchief/internal/fsx"
 	"golang.org/x/text/encoding/japanese"
 )
 
@@ -16,7 +17,7 @@ import (
 func ReadText(path string) (string, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
-		return "", fmt.Errorf("読めません（%v）", err)
+		return "", fmt.Errorf("読めません（%s）", fsx.Why(err))
 	}
 	return Decode(data), nil
 }

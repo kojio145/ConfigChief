@@ -16,13 +16,25 @@ rules:
     row: {table: acls, key: {name: "{{ name }}"}}
     set: {type: standard}
     children:
+      # A remark is kept aside first (the derive at the end of this file):
+      # with a number it may be the note of the entry that has the same
+      # number and stands after it ("10 remark …", "10 permit …": the form
+      # with numbers on the remarks, IOS XE 16.12 and later), and that entry
+      # is not read yet. A second remark with a number that is taken stays
+      # unknown. A remark without a number takes the next place in steps of
+      # 10; "stray" marks one in a list whose lines before it are not 10, 20,
+      # 30 … (a list with written numbers: its place cannot be told by
+      # counting).
       - id: acl.standard.remark
         match: '^(?:(?P<seq>\d+) )?remark (?P<text>.+)$'
-        row: {table: acl_entries, key: {acl: "{{ parent.name }}", seq: "{{ seq if seq else (rows('acl_entries', acl=parent.name) | length + 1) * 10 }}"}}
-        set: {action: remark, remark: "{{ text }}"}
+        when: "rows('x_acl_remark', acl=parent.name, seq=(seq if seq else (rows('acl_entries', acl=parent.name) | length + rows('x_acl_remark', acl=parent.name) | length + 1) * 10)) | length == 0"
+        emit:
+          - table: x_acl_remark
+            key: {acl: "{{ parent.name }}", seq: "{{ seq if seq else (rows('acl_entries', acl=parent.name) | length + rows('x_acl_remark', acl=parent.name) | length + 1) * 10 }}"}
+            set: {text: "{{ text }}", numbered: "{{ 'true' if seq else '' }}", stray: "{{ 'true' if not seq and ((rows('acl_entries', acl=parent.name) | map(attribute='seq') | map('int') | list) + (rows('x_acl_remark', acl=parent.name) | map(attribute='seq') | map('int') | list) + [0]) | max != (rows('acl_entries', acl=parent.name) | length + rows('x_acl_remark', acl=parent.name) | length) * 10 else '' }}"}
       - id: acl.standard.entry
         match: '^(?:(?P<seq>\d+) )?(?P<action>permit|deny) (?:(?P<sany>any)|host (?P<shost>\d+\.\d+\.\d+\.\d+)|(?P<snet>\d+\.\d+\.\d+\.\d+)(?: (?P<swc>\d+\.\d+\.\d+\.\d+))?)(?P<log> log)?$'
-        row: {table: acl_entries, key: {acl: "{{ parent.name }}", seq: "{{ seq if seq else (rows('acl_entries', acl=parent.name) | length + 1) * 10 }}"}}
+        row: {table: acl_entries, key: {acl: "{{ parent.name }}", seq: "{{ seq if seq else (rows('acl_entries', acl=parent.name) | length + rows('x_acl_remark', acl=parent.name) | length + 1) * 10 }}"}}
         set: {action: "{{ action }}", src: "{{ 'any' if sany else (shost if shost else ((snet | with_wildcard(swc) | network) if swc else snet)) }}"}
         append: {flags: "{{ 'log' if log else '' }}"}
 
@@ -31,10 +43,22 @@ rules:
     row: {table: acls, key: {name: "{{ name }}"}}
     set: {type: extended}
     children:
+      # A remark is kept aside first (the derive at the end of this file):
+      # with a number it may be the note of the entry that has the same
+      # number and stands after it ("10 remark …", "10 permit …": the form
+      # with numbers on the remarks, IOS XE 16.12 and later), and that entry
+      # is not read yet. A second remark with a number that is taken stays
+      # unknown. A remark without a number takes the next place in steps of
+      # 10; "stray" marks one in a list whose lines before it are not 10, 20,
+      # 30 … (a list with written numbers: its place cannot be told by
+      # counting).
       - id: acl.extended.remark
         match: '^(?:(?P<seq>\d+) )?remark (?P<text>.+)$'
-        row: {table: acl_entries, key: {acl: "{{ parent.name }}", seq: "{{ seq if seq else (rows('acl_entries', acl=parent.name) | length + 1) * 10 }}"}}
-        set: {action: remark, remark: "{{ text }}"}
+        when: "rows('x_acl_remark', acl=parent.name, seq=(seq if seq else (rows('acl_entries', acl=parent.name) | length + rows('x_acl_remark', acl=parent.name) | length + 1) * 10)) | length == 0"
+        emit:
+          - table: x_acl_remark
+            key: {acl: "{{ parent.name }}", seq: "{{ seq if seq else (rows('acl_entries', acl=parent.name) | length + rows('x_acl_remark', acl=parent.name) | length + 1) * 10 }}"}
+            set: {text: "{{ text }}", numbered: "{{ 'true' if seq else '' }}", stray: "{{ 'true' if not seq and ((rows('acl_entries', acl=parent.name) | map(attribute='seq') | map('int') | list) + (rows('x_acl_remark', acl=parent.name) | map(attribute='seq') | map('int') | list) + [0]) | max != (rows('acl_entries', acl=parent.name) | length + rows('x_acl_remark', acl=parent.name) | length) * 10 else '' }}"}
       # The device writes the protocol 51 as "ahp"; the dataset has "ah". A
       # port is a number or one of the names whose number is confirmed
       # (lexicon.yaml); a line with another name stays unknown. One TCP flag
@@ -43,7 +67,7 @@ rules:
       - id: acl.extended.l4
         match: '^(?:(?P<seq>\d+) )?(?P<action>permit|deny) tcp (?:(?P<sany>any)|host (?P<shost>\d+\.\d+\.\d+\.\d+)|(?P<snet>\d+\.\d+\.\d+\.\d+) (?P<swc>\d+\.\d+\.\d+\.\d+))(?: (?P<sop>eq|gt|lt|neq) (?P<sp>[\w-]+)| range (?P<sp1>[\w-]+) (?P<sp2>[\w-]+))? (?:(?P<dany>any)|host (?P<dhost>\d+\.\d+\.\d+\.\d+)|(?P<dnet>\d+\.\d+\.\d+\.\d+) (?P<dwc>\d+\.\d+\.\d+\.\d+))(?: (?P<dop>eq|gt|lt|neq) (?P<dp>[\w-]+)| range (?P<dp1>[\w-]+) (?P<dp2>[\w-]+))?(?:(?P<est> established)|(?P<ack> ack)|(?P<fin> fin)|(?P<psh> psh)|(?P<rst> rst)|(?P<syn> syn)|(?P<urg> urg)|(?P<frag> fragments)|(?P<login> log-input)|(?P<log> log)| dscp (?P<dscp>\S+)| precedence (?P<prec>\S+)| tos (?P<tos>\S+)| time-range (?P<tr>\S+))*$'
         when: "((1 if ack else 0) + (1 if fin else 0) + (1 if psh else 0) + (1 if rst else 0) + (1 if syn else 0) + (1 if urg else 0)) <= 1"
-        row: {table: acl_entries, key: {acl: "{{ parent.name }}", seq: "{{ seq if seq else (rows('acl_entries', acl=parent.name) | length + 1) * 10 }}"}}
+        row: {table: acl_entries, key: {acl: "{{ parent.name }}", seq: "{{ seq if seq else (rows('acl_entries', acl=parent.name) | length + rows('x_acl_remark', acl=parent.name) | length + 1) * 10 }}"}}
         set:
           action: "{{ action }}"
           protocol: tcp
@@ -58,7 +82,7 @@ rules:
         append: {flags: "{{ 'established' if est else '' }} {{ 'ack' if ack else '' }} {{ 'fin' if fin else '' }} {{ 'psh' if psh else '' }} {{ 'rst' if rst else '' }} {{ 'syn' if syn else '' }} {{ 'urg' if urg else '' }} {{ 'fragments' if frag else '' }} {{ 'log_input' if login else '' }} {{ 'log' if log else '' }}"}
       - id: acl.extended.udp
         match: '^(?:(?P<seq>\d+) )?(?P<action>permit|deny) udp (?:(?P<sany>any)|host (?P<shost>\d+\.\d+\.\d+\.\d+)|(?P<snet>\d+\.\d+\.\d+\.\d+) (?P<swc>\d+\.\d+\.\d+\.\d+))(?: (?P<sop>eq|gt|lt|neq) (?P<sp>[\w-]+)| range (?P<sp1>[\w-]+) (?P<sp2>[\w-]+))? (?:(?P<dany>any)|host (?P<dhost>\d+\.\d+\.\d+\.\d+)|(?P<dnet>\d+\.\d+\.\d+\.\d+) (?P<dwc>\d+\.\d+\.\d+\.\d+))(?: (?P<dop>eq|gt|lt|neq) (?P<dp>[\w-]+)| range (?P<dp1>[\w-]+) (?P<dp2>[\w-]+))?(?:(?P<frag> fragments)|(?P<login> log-input)|(?P<log> log)| dscp (?P<dscp>\S+)| precedence (?P<prec>\S+)| tos (?P<tos>\S+)| time-range (?P<tr>\S+))*$'
-        row: {table: acl_entries, key: {acl: "{{ parent.name }}", seq: "{{ seq if seq else (rows('acl_entries', acl=parent.name) | length + 1) * 10 }}"}}
+        row: {table: acl_entries, key: {acl: "{{ parent.name }}", seq: "{{ seq if seq else (rows('acl_entries', acl=parent.name) | length + rows('x_acl_remark', acl=parent.name) | length + 1) * 10 }}"}}
         set:
           action: "{{ action }}"
           protocol: udp
@@ -73,7 +97,7 @@ rules:
         append: {flags: "{{ 'fragments' if frag else '' }} {{ 'log_input' if login else '' }} {{ 'log' if log else '' }}"}
       - id: acl.extended.icmp
         match: '^(?:(?P<seq>\d+) )?(?P<action>permit|deny) icmp (?:(?P<sany>any)|host (?P<shost>\d+\.\d+\.\d+\.\d+)|(?P<snet>\d+\.\d+\.\d+\.\d+) (?P<swc>\d+\.\d+\.\d+\.\d+)) (?:(?P<dany>any)|host (?P<dhost>\d+\.\d+\.\d+\.\d+)|(?P<dnet>\d+\.\d+\.\d+\.\d+) (?P<dwc>\d+\.\d+\.\d+\.\d+))(?: (?P<type>\d+)(?: (?P<code>\d+))?| (?P<msg>administratively-prohibited|alternate-address|conversion-error|dod-host-prohibited|dod-net-prohibited|echo-reply|echo|general-parameter-problem|host-isolated|host-precedence-unreachable|host-redirect|host-tos-redirect|host-tos-unreachable|host-unknown|host-unreachable|information-reply|information-request|mask-reply|mask-request|mobile-redirect|net-redirect|net-tos-redirect|net-tos-unreachable|net-unreachable|network-unknown|no-room-for-option|option-missing|packet-too-big|parameter-problem|port-unreachable|precedence-unreachable|protocol-unreachable|reassembly-timeout|redirect|router-advertisement|router-solicitation|source-quench|source-route-failed|time-exceeded|timestamp-reply|timestamp-request|traceroute|ttl-exceeded|unreachable))?(?:(?P<frag> fragments)|(?P<login> log-input)|(?P<log> log)| dscp (?P<dscp>\S+)| precedence (?P<prec>\S+)| tos (?P<tos>\S+)| time-range (?P<tr>\S+))*$'
-        row: {table: acl_entries, key: {acl: "{{ parent.name }}", seq: "{{ seq if seq else (rows('acl_entries', acl=parent.name) | length + 1) * 10 }}"}}
+        row: {table: acl_entries, key: {acl: "{{ parent.name }}", seq: "{{ seq if seq else (rows('acl_entries', acl=parent.name) | length + rows('x_acl_remark', acl=parent.name) | length + 1) * 10 }}"}}
         set:
           action: "{{ action }}"
           protocol: icmp
@@ -88,7 +112,7 @@ rules:
         append: {flags: "{{ 'fragments' if frag else '' }} {{ 'log_input' if login else '' }} {{ 'log' if log else '' }}"}
       - id: acl.extended.ip
         match: '^(?:(?P<seq>\d+) )?(?P<action>permit|deny) (?P<proto>ip|gre|esp|ahp|ospf|\d+) (?:(?P<sany>any)|host (?P<shost>\d+\.\d+\.\d+\.\d+)|(?P<snet>\d+\.\d+\.\d+\.\d+) (?P<swc>\d+\.\d+\.\d+\.\d+)) (?:(?P<dany>any)|host (?P<dhost>\d+\.\d+\.\d+\.\d+)|(?P<dnet>\d+\.\d+\.\d+\.\d+) (?P<dwc>\d+\.\d+\.\d+\.\d+))(?:(?P<frag> fragments)|(?P<login> log-input)|(?P<log> log)| dscp (?P<dscp>\S+)| precedence (?P<prec>\S+)| tos (?P<tos>\S+)| time-range (?P<tr>\S+))*$'
-        row: {table: acl_entries, key: {acl: "{{ parent.name }}", seq: "{{ seq if seq else (rows('acl_entries', acl=parent.name) | length + 1) * 10 }}"}}
+        row: {table: acl_entries, key: {acl: "{{ parent.name }}", seq: "{{ seq if seq else (rows('acl_entries', acl=parent.name) | length + rows('x_acl_remark', acl=parent.name) | length + 1) * 10 }}"}}
         set:
           action: "{{ action }}"
           protocol: "{{ 'ah' if proto == 'ahp' else proto }}"
@@ -290,6 +314,33 @@ rules:
       global_port: "{{ gport }}"
 
 derive:
+  # The remarks of the named lists. One with the number of an entry is the
+  # note of that entry; any other is a line of its own. A remark without a
+  # number whose place an entry with a written number took cannot be told
+  # from either: it stays unknown.
+  - id: acl.remark.tied
+    for: x_acl_remark
+    as: r
+    let: {e: "lookup('acl_entries', acl=r.acl, seq=r.seq)"}
+    when: "e.action and r.numbered and not r.stray"
+    row: {table: acl_entries, key: {acl: "{{ r.acl }}", seq: "{{ r.seq }}"}}
+    set: {comment: "{{ r.text }}"}
+  - id: acl.remark.clash
+    for: x_acl_remark
+    as: r
+    let: {e: "lookup('acl_entries', acl=r.acl, seq=r.seq)"}
+    when: "r.stray or (e.action and not r.numbered)"
+    row: {table: acl_entries, key: {acl: "{{ r.acl }}", seq: "{{ r.seq }}"}}
+    set: {comment: "{{ fail('番号のない注記（remark）の行が、番号を書いた行と同じリストにあります。注記がどの位置のものかを決められません') }}"}
+  # "how" only reads the mark, so that it counts as used.
+  - id: acl.remark.own
+    for: x_acl_remark
+    as: r
+    let: {e: "lookup('acl_entries', acl=r.acl, seq=r.seq)", how: "r.numbered"}
+    when: "not e.action and not r.stray"
+    row: {table: acl_entries, key: {acl: "{{ r.acl }}", seq: "{{ r.seq }}"}}
+    set: {action: remark, remark: "{{ r.text }}"}
+
   - id: nat.pool.join
     for: x_nat_use
     as: u

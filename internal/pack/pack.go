@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"reflect"
 	"regexp"
 	"sort"
 	"strings"
@@ -13,6 +14,7 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"github.com/kojio145/configchief/internal/conftree"
+	"github.com/kojio145/configchief/internal/fsx"
 	"github.com/kojio145/configchief/internal/logscan"
 	"github.com/kojio145/configchief/internal/model"
 	"github.com/kojio145/configchief/internal/termlog"
@@ -57,6 +59,9 @@ type Pack struct {
 
 	// Models is models.yaml (appendix B 6); empty: the pack knows no model.
 	Models []*Model
+	// Names is what the names of interfaces tell (models.yaml, names); nil:
+	// the pack does not say.
+	Names *IfNames
 
 	// Change is how a change is put in (appendix B 2.5); nil: the pack
 	// makes no change commands.
@@ -82,6 +87,7 @@ type IfType struct {
 type Rule struct {
 	ID             string
 	File           string
+	Line           int // the line of the file the rule starts at
 	Match          *regexp.Regexp
 	When           string
 	Row            *RowSpec
@@ -93,6 +99,11 @@ type Rule struct {
 	Borrowed       []*Rule // the children of From, tried after Children
 	Ignore         string
 	IgnoreChildren bool
+	// SameAs is the id of another rule: a line this rule hits is read as the
+	// same setting written once more if the lines below it are the same as
+	// those below the first line that rule took; if they differ it stays
+	// unknown (appendix B 3.2). The rule itself puts no value anywhere.
+	SameAs string
 
 	// Scope holds the captured names in sight where the rule is written: its
 	// own and those of the rules above it. Where the rule is borrowed, a name
@@ -119,6 +130,7 @@ type Emit struct {
 type Derive struct {
 	ID     string
 	File   string
+	Line   int // the line of the file the step starts at
 	For    string
 	As     string
 	Let    []model.KV
@@ -166,6 +178,7 @@ type Default struct {
 	Column string
 	Value  string
 	When   string
+	Line   int // the line of defaults.yaml
 }
 
 // kvs reads a YAML mapping as ordered pairs; any scalar is kept as its text
@@ -202,7 +215,52 @@ type emitY struct {
 	Append kvs    `yaml:"append"`
 }
 
+// strict decodes a mapping into a struct like the strict decoder does: a
+// key the struct does not have is an error. A type with an UnmarshalYAML of
+// its own needs it, because the decoder it calls for its fields is a new
+// one that knows nothing of KnownFields.
+func strict(n *yaml.Node, into any) error {
+	if n.Kind == yaml.MappingNode {
+		t := reflect.TypeOf(into).Elem()
+		known := map[string]bool{}
+		for i := 0; i < t.NumField(); i++ {
+			if tag := strings.Split(t.Field(i).Tag.Get("yaml"), ",")[0]; tag != "" && tag != "-" {
+				known[tag] = true
+			}
+		}
+		for i := 0; i+1 < len(n.Content); i += 2 {
+			if k := n.Content[i]; !known[k.Value] {
+				return fmt.Errorf("line %d: field %s not found in type %s", k.Line, k.Value, t.String())
+			}
+		}
+	}
+	return n.Decode(into)
+}
+
+func (r *rowY) UnmarshalYAML(n *yaml.Node) error {
+	type plain rowY
+	return strict(n, (*plain)(r))
+}
+
+func (e *emitY) UnmarshalYAML(n *yaml.Node) error {
+	type plain emitY
+	return strict(n, (*plain)(e))
+}
+
+func (r *ruleY) UnmarshalYAML(n *yaml.Node) error {
+	type plain ruleY
+	r.Line = n.Line
+	return strict(n, (*plain)(r))
+}
+
+func (d *deriveY) UnmarshalYAML(n *yaml.Node) error {
+	type plain deriveY
+	d.Line = n.Line
+	return strict(n, (*plain)(d))
+}
+
 type ruleY struct {
+	Line           int     `yaml:"-"`
 	ID             string  `yaml:"id"`
 	Match          string  `yaml:"match"`
 	When           string  `yaml:"when"`
@@ -214,9 +272,11 @@ type ruleY struct {
 	ChildrenFrom   string  `yaml:"children_from"`
 	Ignore         string  `yaml:"ignore"`
 	IgnoreChildren bool    `yaml:"ignore_children"`
+	SameAs         string  `yaml:"same_as"`
 }
 
 type deriveY struct {
+	Line   int    `yaml:"-"`
 	ID     string `yaml:"id"`
 	For    string `yaml:"for"`
 	As     string `yaml:"as"`
@@ -357,7 +417,7 @@ func (l *loader) read(name string, into any, must bool) bool {
 	data, err := fs.ReadFile(l.fsys, name)
 	if err != nil {
 		if must || !errors.Is(err, fs.ErrNotExist) {
-			l.errf("%s: 読めません（%v）", name, err)
+			l.errf("%s: 読めません（%s）", name, fsx.Why(err))
 		}
 		return false
 	}
@@ -462,6 +522,7 @@ func Load(fsys fs.FS) (*Pack, error) {
 			}
 			ses.Pager = append(ses.Pager, re)
 		}
+		ses.EndMark = p.EndMark
 		if ses.Prompt != nil {
 			p.Session = ses
 		}
@@ -507,6 +568,12 @@ func Load(fsys fs.FS) (*Pack, error) {
 			if x.Reason == "" {
 				l.errf("ignore.yaml %d 件目: reason がありません", i+1)
 			}
+			// A pattern that hits a part of a line would take lines that
+			// carry settings out of sight (appendix B 3.5).
+			if !strings.HasPrefix(x.Match, "^") || !strings.HasSuffix(x.Match, "$") || strings.HasSuffix(x.Match, `\$`) {
+				l.errf("ignore.yaml %d 件目: match「%s」は ^ で始めて $ で終えます（行の一部に当たる書き方では、設定の行まで無視されます）", i+1, x.Match)
+				continue
+			}
 			if re := l.re("ignore.yaml "+id, x.Match); re != nil {
 				p.Ignore = append(p.Ignore, &Rule{ID: id, File: "ignore.yaml", Match: re, Ignore: x.Reason})
 			}
@@ -531,6 +598,7 @@ func Load(fsys fs.FS) (*Pack, error) {
 		}
 	}
 	l.borrow(p.Rules)
+	l.sameAs(p.Rules)
 	if _, err := fs.Stat(l.fsys, "adapt.yaml"); err == nil {
 		var ay adaptY
 		if l.read("adapt.yaml", &ay, true) {
@@ -572,13 +640,14 @@ func Load(fsys fs.FS) (*Pack, error) {
 		l.errf("pack.yaml output.newline「%s」は使えません（crlf か lf）", p.Output.Newline)
 	}
 	l.render()
+	l.exprs()
 
 	if len(l.errs) > 0 {
 		return nil, errors.New(strings.Join(l.errs, "\n"))
 	}
 	words, err := LoadWords(fsys)
 	if err != nil {
-		return nil, fmt.Errorf("パックのファイルを読めません: %v", err)
+		return nil, fmt.Errorf("パックのファイルを読めません（%s）", fsx.Why(err))
 	}
 	p.Words = words
 	return p, nil
@@ -588,10 +657,19 @@ var reWorkRef = regexp.MustCompile(`['"](x_\w+)['"]`)
 
 func toKV(k kvs) []model.KV { return []model.KV(k) }
 
+// at writes the place of a rule or a step for a message: the file, its line
+// and the id.
+func at(file string, line int, id string) string {
+	if line > 0 {
+		return fmt.Sprintf("%s:%d %s", file, line, id)
+	}
+	return file + " " + id
+}
+
 func (l *loader) rule(file string, y *ruleY, hasRow bool, scope []string) *Rule {
-	where := file + " " + y.ID
+	where := at(file, y.Line, y.ID)
 	if y.ID == "" {
-		l.errf("%s: id のない規則があります（match: %s）", file, y.Match)
+		l.errf("%s:%d: id のない規則があります（match: %s）", file, y.Line, y.Match)
 		return nil
 	}
 	if prev, dup := l.ids[y.ID]; dup {
@@ -614,7 +692,10 @@ func (l *loader) rule(file string, y *ruleY, hasRow bool, scope []string) *Rule 
 			l.errf("%s: 取り出しの名前「%s」は使えません（parent・row・device・line・body は決まった値の名前）", where, n)
 		}
 	}
-	r := &Rule{ID: y.ID, File: file, Match: re, When: y.When, Set: toKV(y.Set), Append: toKV(y.Append), From: y.ChildrenFrom, Ignore: y.Ignore, IgnoreChildren: y.IgnoreChildren}
+	r := &Rule{ID: y.ID, File: file, Line: y.Line, Match: re, When: y.When, Set: toKV(y.Set), Append: toKV(y.Append), From: y.ChildrenFrom, Ignore: y.Ignore, IgnoreChildren: y.IgnoreChildren, SameAs: y.SameAs}
+	if r.SameAs != "" && (y.Row != nil || len(r.Set)+len(r.Append)+len(y.Emit)+len(y.Children) > 0 || y.ChildrenFrom != "" || r.Ignore != "" || r.IgnoreChildren) {
+		l.errf("%s: same_as の規則に書けるのは id・match・when だけです（値は、比べる相手の規則が入れます）", where)
+	}
 	r.Scope = append([]string{}, scope...)
 	for _, n := range re.SubexpNames() {
 		if n != "" && !contains(r.Scope, n) {
@@ -672,7 +753,7 @@ func (l *loader) borrow(rs []*Rule) {
 		if r.From == "" {
 			continue
 		}
-		where := r.File + " " + r.ID
+		where := at(r.File, r.Line, r.ID)
 		from := l.rules[r.From]
 		switch {
 		case r.From == r.ID:
@@ -696,6 +777,48 @@ func (l *loader) borrow(rs []*Rule) {
 	}
 }
 
+// sameAs checks the rules another rule is compared with.
+func (l *loader) sameAs(rs []*Rule) {
+	for _, r := range rs {
+		l.sameAs(r.Children)
+		if r.SameAs == "" {
+			continue
+		}
+		where := at(r.File, r.Line, r.ID)
+		switch from := l.rules[r.SameAs]; {
+		case from == nil:
+			l.errf("%s: same_as の規則「%s」がありません", where, r.SameAs)
+		case from == r || from.SameAs != "":
+			l.errf("%s: same_as には、値を入れる規則を書きます（「%s」は書けません）", where, r.SameAs)
+		}
+	}
+}
+
+// exprs checks that every expression and template of the pack can be read
+// (appendix B 8): one that cannot would leave its lines unknown, or stop a
+// step, only when a text meets it.
+func (l *loader) exprs() {
+	eng := l.p.Engine()
+	seen := map[string]bool{}
+	for _, e := range l.p.exprs() {
+		src := e.text
+		if e.code {
+			src = "{{ capture(" + e.text + ") }}"
+		} else if !strings.Contains(src, "{{") && !strings.Contains(src, "{%") && !strings.Contains(src, "{#") {
+			continue
+		}
+		err := eng.Check("", src)
+		if err == nil {
+			continue
+		}
+		msg := fmt.Sprintf("%s: %s「%s」が読めません（%v）", e.at, e.what, e.text, err)
+		if !seen[msg] {
+			seen[msg] = true
+			l.errf("%s", msg)
+		}
+	}
+}
+
 func (l *loader) table(name string) {
 	if strings.HasPrefix(name, "x_") {
 		l.wrote[name] = true
@@ -713,7 +836,7 @@ func (l *loader) adapt(file string, y *deriveY) {
 			}
 		}()
 	}
-	where := file + " " + y.ID
+	where := at(file, y.Line, y.ID)
 	if y.Note == "" {
 		l.errf("%s: note がありません（置き換えたことを必ず知らせます）", where)
 	}
@@ -730,11 +853,14 @@ func (l *loader) adapt(file string, y *deriveY) {
 			l.errf("%s: id・for・as・when が要ります", where)
 			return
 		}
+		if len(y.Set)+len(y.Append) > 0 {
+			l.errf("%s: set・append は row のある手順にだけ書けます（この手順では使われません）", where)
+		}
 		if prev, dup := l.ids[y.ID]; dup {
 			l.errf("%s: id「%s」が %s と重なっています", file, y.ID, prev)
 		}
 		l.ids[y.ID] = file
-		d := &Derive{ID: y.ID, File: file, For: y.For, As: y.As, Let: toKV(y.Let), When: y.When, Clear: y.Clear, Note: y.Note}
+		d := &Derive{ID: y.ID, File: file, Line: y.Line, For: y.For, As: y.As, Let: toKV(y.Let), When: y.When, Clear: y.Clear, Note: y.Note}
 		if y.Drop != nil {
 			if y.Drop.Table == "" || strings.HasPrefix(y.Drop.Table, "x_") {
 				l.errf("%s: drop には設計データの表を書きます", where)
@@ -754,7 +880,7 @@ func (l *loader) adapt(file string, y *deriveY) {
 	if y.Drop != nil {
 		l.errf("%s: drop は、row も remove も無い手順にだけ書けます", where)
 	}
-	l.derive(file, y)
+	l.step(file, y)
 	if len(l.p.Derives) > n {
 		d := l.p.Derives[len(l.p.Derives)-1]
 		l.p.Derives = l.p.Derives[:n]
@@ -763,7 +889,17 @@ func (l *loader) adapt(file string, y *deriveY) {
 	}
 }
 
+// derive reads one step of the derive of an import file. What only a step
+// of adapt.yaml may hold is an error here: it would be left out without a
+// word.
 func (l *loader) derive(file string, y *deriveY) {
+	if len(y.Clear) > 0 || y.Note != "" || len(y.Replace) > 0 || y.Drop != nil {
+		l.errf("%s: clear・note・replace・drop は adapt.yaml の手順にだけ書けます", at(file, y.Line, y.ID))
+	}
+	l.step(file, y)
+}
+
+func (l *loader) step(file string, y *deriveY) {
 	if y.OnlyIf != "" {
 		n := len(l.p.Derives)
 		defer func() {
@@ -772,9 +908,9 @@ func (l *loader) derive(file string, y *deriveY) {
 			}
 		}()
 	}
-	where := file + " " + y.ID
+	where := at(file, y.Line, y.ID)
 	if y.ID == "" {
-		l.errf("%s: id のない derive があります", file)
+		l.errf("%s:%d: id のない derive があります", file, y.Line)
 		return
 	}
 	if prev, dup := l.ids[y.ID]; dup {
@@ -797,7 +933,10 @@ func (l *loader) derive(file string, y *deriveY) {
 		if y.When == "" {
 			l.errf("%s: remove の derive には when が要ります", where)
 		}
-		l.p.Derives = append(l.p.Derives, &Derive{ID: y.ID, File: file, For: y.For, As: y.As, Let: toKV(y.Let), When: y.When, Remove: true})
+		if len(y.Each) > 0 {
+			l.errf("%s: remove の derive に each は書けません", where)
+		}
+		l.p.Derives = append(l.p.Derives, &Derive{ID: y.ID, File: file, Line: y.Line, For: y.For, As: y.As, Let: toKV(y.Let), When: y.When, Remove: true})
 		return
 	}
 	if y.Row == nil || y.Row.Table == "" {
@@ -807,7 +946,7 @@ func (l *loader) derive(file string, y *deriveY) {
 	if strings.HasPrefix(y.Row.Table, "x_") {
 		l.errf("%s: derive で作業用の表に行を作ることはできません", where)
 	}
-	d := &Derive{ID: y.ID, File: file, For: y.For, As: y.As, Let: toKV(y.Let), When: y.When,
+	d := &Derive{ID: y.ID, File: file, Line: y.Line, For: y.For, As: y.As, Let: toKV(y.Let), When: y.When,
 		Row: &RowSpec{y.Row.Table, toKV(y.Row.Key)}, Set: toKV(y.Set), Append: toKV(y.Append)}
 	switch len(y.Each) {
 	case 0:
@@ -844,8 +983,14 @@ func (l *loader) lexicon() {
 			continue
 		}
 		owner := map[string]string{}
+		neutral := map[string]bool{}
 		for j := 0; j+1 < len(body.Content); j += 2 {
 			w := Word{Neutral: body.Content[j].Value}
+			if neutral[w.Neutral] {
+				l.errf("lexicon.yaml:%d %s: 中立の語「%s」が 2 回あります", body.Content[j].Line, kind, w.Neutral)
+				continue
+			}
+			neutral[w.Neutral] = true
 			v := body.Content[j+1]
 			switch v.Kind {
 			case yaml.ScalarNode:
@@ -864,9 +1009,13 @@ func (l *loader) lexicon() {
 				l.errf("lexicon.yaml %s.%s: 値が読めません", kind, w.Neutral)
 				continue
 			}
-			for _, vendor := range append([]string{w.Out}, w.Aliases...) {
-				if prev, dup := owner[vendor]; dup && prev != w.Neutral {
-					l.errf("lexicon.yaml %s: メーカーの語「%s」に中立の語が 2 つ当たります（%s と %s）", kind, vendor, prev, w.Neutral)
+			for k, vendor := range append([]string{w.Out}, w.Aliases...) {
+				prev, dup := owner[vendor]
+				switch {
+				case dup && prev != w.Neutral:
+					l.errf("lexicon.yaml:%d %s: メーカーの語「%s」に中立の語が 2 つ当たります（%s と %s）", body.Content[j].Line, kind, vendor, prev, w.Neutral)
+				case dup && k > 0:
+					l.errf("lexicon.yaml:%d %s.%s: 別名「%s」が 2 回あります（out と同じ語は書きません）", body.Content[j].Line, kind, w.Neutral, vendor)
 				}
 				owner[vendor] = w.Neutral
 			}
@@ -892,7 +1041,7 @@ func (l *loader) defaults() {
 			l.errf("defaults.yaml %d 件目: table・column・value（1 つの値）が要ります", i+1)
 			continue
 		}
-		l.p.Defaults = append(l.p.Defaults, Default{d.Table, d.Column, d.Value.Value, d.When})
+		l.p.Defaults = append(l.p.Defaults, Default{d.Table, d.Column, d.Value.Value, d.When, d.Value.Line})
 	}
 }
 

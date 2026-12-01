@@ -163,6 +163,13 @@ func TestBlockNotClosed(t *testing.T) {
 	if len(tr.Root.Children) != 1 || len(tr.Root.Children[0].Children) != 2 {
 		t.Errorf("tree:\n%s", dump(tr))
 	}
+	if !tr.Root.Children[0].Unclosed {
+		t.Error("the block is not marked as not closed")
+	}
+	tr, _ = Parse("indent", "banner motd ^C\ntext\n^C\nhostname rt-a01\n", Options{Blocks: []Block{banner}})
+	if tr.Root.Children[0].Unclosed {
+		t.Error("a closed block is marked as not closed")
+	}
 }
 
 func TestUnknownKind(t *testing.T) {
@@ -173,6 +180,10 @@ func TestUnknownKind(t *testing.T) {
 
 func TestNormalize(t *testing.T) {
 	if got := Normalize("  ip   address\t192.0.2.1  255.255.255.0  "); got != "ip address 192.0.2.1 255.255.255.0" {
+		t.Errorf("got %q", got)
+	}
+	// Only the space and the tab are blanks: a wide space is part of a value.
+	if got := Normalize(" description sample　site  1F "); got != "description sample　site 1F" {
 		t.Errorf("got %q", got)
 	}
 }

@@ -17,6 +17,7 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"github.com/kojio145/configchief/internal/conftree"
+	"github.com/kojio145/configchief/internal/fsx"
 	"github.com/kojio145/configchief/internal/importer"
 	"github.com/kojio145/configchief/internal/model"
 	"github.com/kojio145/configchief/internal/pack"
@@ -72,12 +73,12 @@ func RunImport(p *pack.Pack, sc *schema.Set, fsys fs.FS) ([]Case, error) {
 		name := path.Base(dir)
 		text, err := fs.ReadFile(fsys, in)
 		if err != nil {
-			return nil, fmt.Errorf("%s: %w", in, err)
+			return nil, fmt.Errorf("%s: 読めません（%s）", in, fsx.Why(err))
 		}
 		var ex expect
 		data, err := fs.ReadFile(fsys, dir+"/expect.yaml")
 		if err != nil {
-			return nil, fmt.Errorf("%s/expect.yaml: 読めません（%w）", dir, err)
+			return nil, fmt.Errorf("%s/expect.yaml: 読めません（%s）", dir, fsx.Why(err))
 		}
 		dec := yaml.NewDecoder(bytes.NewReader(data))
 		dec.KnownFields(true)

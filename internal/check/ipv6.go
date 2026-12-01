@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"net/netip"
 	"strconv"
-	"strings"
 
 	"github.com/kojio145/configchief/internal/model"
 )
@@ -80,7 +79,7 @@ func (x *values) ipv6() {
 		x.tally.Look("V-261", a.device, 1)
 		for _, b := range list[:i] {
 			if b.device == a.device && b.vrf == a.vrf && b.name != a.name && a.prefix.Masked().Overlaps(b.prefix.Masked()) {
-				x.add("V-261", t, a.row, a.column, fmt.Sprintf("%s の IPv6 のサブネットと重なっています", b.name),
+				x.add("V-261", t, a.row, a.column, fmt.Sprintf("IPv6 アドレス %s が、%s の IPv6 のサブネットと重なっています", a.prefix, b.name),
 					model.KV{Name: a.name, Value: a.prefix.String()}, model.KV{Name: b.name, Value: b.prefix.String()})
 				break
 			}
@@ -91,7 +90,7 @@ func (x *values) ipv6() {
 		x.tally.Look("V-262", a.device, 1)
 		key := a.vrf + "\x00" + a.prefix.Addr().String()
 		if b, ok := seen[key]; ok && b.row != a.row {
-			x.add("V-262", t, a.row, a.column, fmt.Sprintf("同じ IPv6 アドレスが %s にも付いています", b.where()),
+			x.add("V-262", t, a.row, a.column, fmt.Sprintf("IPv6 アドレス %s が、%s にも付いています", a.prefix.Addr(), b.where()),
 				model.KV{Name: a.where(), Value: a.prefix.String()}, model.KV{Name: b.where(), Value: b.prefix.String()})
 		} else if !ok {
 			seen[key] = a
@@ -221,7 +220,7 @@ func (x *values) ipv6() {
 			}
 			x.tally.Look("V-269", dev, 1)
 			if !said[k] {
-				x.add("V-269", t, r, "name", fmt.Sprintf("%s は IPv6 のサブネットを持ちますが、「RA を送る」（シート「IPv6 インタフェース」）が空です（何も書かないとき、Cisco は送り、NEC IX は送りません）", name))
+				x.add("V-269", t, r, "name", fmt.Sprintf("%s は IPv6 のサブネットを持ちますが、「RA を送る」（シート「IPv6 インタフェース」）が空です（何も書かないときに RA を送るかどうかは、メーカーで違います）", name))
 			}
 		}
 	}
@@ -255,7 +254,7 @@ func (x *values) ipv6() {
 				if v6 == "" && fqdn == "" {
 					x.add("V-268", t, r, "destination_v6", "種類が ipv4_over_ipv6 のトンネルに、「宛先（IPv6）」も「宛先（名前）」もありません")
 				} else if v6 != "" && fqdn != "" {
-					x.add("V-268", t, r, "destination_fqdn", "「宛先（IPv6）」と「宛先（名前）」の両方が書かれています（どちらか片方です）",
+					x.add("V-268", t, r, "destination_fqdn", "「宛先（IPv6）」と「宛先（名前）」の両方が書かれています（どちらか 1 つにします）",
 						model.KV{Name: "宛先（IPv6）", Value: v6}, model.KV{Name: "宛先（名前）", Value: fqdn})
 				}
 			case "map_e", "auto_ds_lite", "auto_ipip":
@@ -345,6 +344,21 @@ func (c *cross) ipv6() {
 	c.bgp6(all)
 }
 
+// ospf3Auth is the authentication an interface of OSPFv3 uses.
+type ospf3Auth struct {
+	on             bool
+	hash, spi, key string
+}
+
+// shown gives the authentication for a finding: the algorithm, the SPI and
+// the key sealed. An empty cell is told as empty.
+func (a ospf3Auth) shown() string {
+	if !a.on {
+		return "認証なし"
+	}
+	return a.hash + " SPI " + orNone(a.spi) + " 鍵 " + orNone(Seal(a.key))
+}
+
 type ospf3If struct {
 	row  *model.Row
 	i    *x6If
@@ -382,14 +396,15 @@ func (c *cross) ospfv3(get func(dev, name string) *x6If, all []*x6If) {
 		return "normal"
 	}
 	// The authentication an interface uses (2026-11-21): its own, or that of
-	// its area unless it says none.
-	auth := func(o ospf3If) string {
-		pick := func(r *model.Row) string {
-			return r.Get("auth_hash") + " " + r.Get("auth_spi") + " " + r.Get("auth_key")
+	// its area unless it says none. What is compared (hash, spi, key) and
+	// what is shown are kept apart: the key is never in the text shown.
+	auth := func(o ospf3If) ospf3Auth {
+		pick := func(r *model.Row) ospf3Auth {
+			return ospf3Auth{on: true, hash: r.Get("auth_hash"), spi: r.Get("auth_spi"), key: r.Get("auth_key")}
 		}
 		switch o.row.Get("auth_hash") {
 		case "none":
-			return ""
+			return ospf3Auth{}
 		case "":
 		default:
 			return pick(o.row)
@@ -399,7 +414,7 @@ func (c *cross) ospfv3(get func(dev, name string) *x6If, all []*x6If) {
 				return pick(a)
 			}
 		}
-		return ""
+		return ospf3Auth{}
 	}
 	for n, a := range list {
 		dev := a.i.device
@@ -437,19 +452,15 @@ func (c *cross) ospfv3(get func(dev, name string) *x6If, all []*x6If) {
 				diff("X-393", "network_type", fmt.Sprintf("OSPFv3 の網の種類が、同じ IPv6 のサブネットの %s と違います", wb), x, y)
 			}
 			c.tally.Look("X-404", dev, 1)
-			if x, y := auth(a), auth(b); x != y {
-				show := func(v string) string {
-					if v == "" {
-						return "認証なし"
-					}
-					f := strings.Fields(v)
-					return f[0] + " SPI " + f[1]
-				}
-				msg := fmt.Sprintf("OSPFv3 の認証（アルゴリズム・SPI・鍵）が、同じ IPv6 のサブネットの %s と違います", wb)
-				if x == "" || y == "" {
-					msg = fmt.Sprintf("同じ IPv6 のサブネットの %s と、片側だけ OSPFv3 の認証があります", wb)
-				}
-				diff("X-404", "auth_hash", msg, show(x), show(y))
+			switch x, y := auth(a), auth(b); {
+			case x.on != y.on:
+				diff("X-404", "auth_hash", fmt.Sprintf("同じ IPv6 のサブネットの %s と、片側だけ OSPFv3 の認証があります", wb), x.shown(), y.shown())
+			case x.hash != y.hash || x.spi != y.spi:
+				diff("X-404", "auth_hash", fmt.Sprintf("OSPFv3 の認証のアルゴリズム・SPI が、同じ IPv6 のサブネットの %s と違います", wb), x.shown(), y.shown())
+			case x.on:
+				// The key is compared sealed; the other values are the same.
+				c.secrets("X-404", t, a.row, "auth_hash", "OSPFv3 の認証の鍵", fmt.Sprintf("OSPFv3 の認証の鍵が、同じ IPv6 のサブネットの %s と違います", wb),
+					wa, x.key, wb, y.key)
 			}
 			if a.passive() != b.passive() {
 				diff("X-395", "passive", fmt.Sprintf("同じ IPv6 のサブネットの %s と、片側だけ OSPFv3 が受動になっています", wb), strconv.FormatBool(a.passive()), strconv.FormatBool(b.passive()))
@@ -534,8 +545,11 @@ func (c *cross) bgp6(all []*x6If) {
 		}
 		done[rev] = true
 		c.tally.Look("X-399", dev, 1)
-		if r.Get("password") != rev.Get("password") {
-			c.add("X-399", t, r, "password", fmt.Sprintf("パスワードが、相手の %s と違います（不一致）", peer.device))
+		wa, wb := where(dev, "→ "+addr.String()), where(peer.device, "→ "+rev.Get("neighbor"))
+		if a, b := r.Get("password"), rev.Get("password"); (a == "") != (b == "") {
+			c.add("X-399", t, r, "password", fmt.Sprintf("BGP IPv6 のパスワードが、相手の %s との間で片側にだけあります", peer.device), sealed(wa, a, wb, b)...)
+		} else {
+			c.secrets("X-399", t, r, "password", "BGP IPv6 のパスワード", fmt.Sprintf("BGP IPv6 のパスワードが、相手の %s と違います", peer.device), wa, a, wb, b)
 		}
 	}
 }

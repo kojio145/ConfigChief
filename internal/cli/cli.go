@@ -24,7 +24,7 @@ var Version = "0.0.0-dev"
 
 // Commands are the first words that make an invocation a command. Anything
 // else given to the program of the window is a case folder to open.
-var Commands = []string{"version", "--version", "help", "--help", "init", "import", "book", "clone", "compare", "generate", "check", "approve",
+var Commands = []string{"version", "--version", "help", "--help", "-h", "init", "import", "book", "clone", "compare", "generate", "check", "approve",
 	"judge", "customer", "fill", "case", "sites", "logs", "verify", "export", "diff", "pack"}
 
 // IsCommand tells whether the arguments of the program are a command.
@@ -40,46 +40,6 @@ func IsCommand(args []string) bool {
 	return false
 }
 
-const usage = `usage:
-  ConfigChief.exe [<案件フォルダ>]          (画面を開く)
-  ConfigChief.exe version
-  ConfigChief.exe init    <dir> [--name <案件名>] [--kind migration|new] [--from <設定を写す元の案件フォルダ>]
-  ConfigChief.exe init    <dir> --sample
-  ConfigChief.exe import  --project <dir> [--source old|new] [--pack <ID>] [--use <ファイル>]
-  ConfigChief.exe book    --project <dir> [--from old|new] [--replace]
-  ConfigChief.exe book    --project <dir> --new
-  ConfigChief.exe clone   --project <dir> --from <ホスト名> --to <ホスト名>[,<ホスト名>…]
-  ConfigChief.exe compare --project <dir> --a old|new|book --b old|new|book
-  ConfigChief.exe generate --project <dir> [--device <hostname>]
-  ConfigChief.exe generate --project <dir> --delta old|new|logs [--device <機器>[,<機器>...]]
-  ConfigChief.exe check   --project <dir>
-  ConfigChief.exe approve --project <dir> --finding <指紋> --reason <理由> --by <名前>
-  ConfigChief.exe approve --project <dir> --rule <ID> --devices <*|@グループ|ホスト名,...> [--table <表>] [--column <列>] --reason <理由> --by <名前>
-  ConfigChief.exe approve --project <dir> --remove <承認の ID>
-  ConfigChief.exe judge   --project <dir> [--source old|new] [--all]
-  ConfigChief.exe judge   --project <dir> [--source old|new] --group <ID> --verdict manual|not_needed|hold|none [--devices <*|ホスト名,...>] [--reason <理由>] --by <名前>
-  ConfigChief.exe customer --project <dir>
-  ConfigChief.exe customer --project <dir> --draft <一覧のファイル名> [--sheet <シート名>]
-  ConfigChief.exe customer --project <dir> --apply <指紋>[,<指紋>...]
-  ConfigChief.exe customer --project <dir> --apply-rule S-501|S-503 [--devices <*|@グループ|ホスト名,...>]
-  ConfigChief.exe fill    --project <dir> --list
-  ConfigChief.exe fill    --project <dir> --template <名前> [--diff old|new|logs] [--device <機器>[,<機器>...]]
-  ConfigChief.exe fill    --project <dir> --draft <コンフィグのファイル> --device <機器> [--name <ひな形の名前>]
-  ConfigChief.exe case export --project <dir> --out <ファイル> [--no-secrets] [--password-env <環境変数名>]
-  ConfigChief.exe case import <ファイル> --to <親フォルダ> [--password-env <環境変数名>]
-  ConfigChief.exe export  --project <dir> --what sheet|peer [--secrets show|mask]
-  ConfigChief.exe export  --project <dir> --what unhandled [--source old|new]
-  ConfigChief.exe export  --project <dir> --what delivery [--secrets show|mask] [--allow-unverified] [--revision <版> [--summary <変更内容>] [--by <名前>]]
-  ConfigChief.exe logs    --project <dir>
-  ConfigChief.exe verify  --project <dir>
-  ConfigChief.exe sites   --project <dir> [--source book|old|new|logs]
-  ConfigChief.exe diff    <fileA> <fileB>
-  ConfigChief.exe diff    --tree <fileA> <fileB> [--keep-stamps] [--keep-secrets]
-  ConfigChief.exe diff    --tree --project <dir> --a <old|new|logs|generated|フォルダ> --b <…> [--keep-stamps] [--keep-secrets]
-  ConfigChief.exe pack test <packdir> [--lines] [--dump]
-  ConfigChief.exe pack columns <packdir>
-`
-
 // Run gives the exit code: 0 = fine, 1 = something to look at, 2 = could not
 // run (spec 15).
 func Run(args []string, out, errOut io.Writer) (code int) {
@@ -93,58 +53,87 @@ func Run(args []string, out, errOut io.Writer) (code int) {
 		held.Release()
 		held = nil
 	}()
-	writing = len(args) > 0 && (writes[args[0]] || (args[0] == "import" && hasArg(args, "--use")) || (args[0] == "export" && hasArg(args, "--revision")))
-	switch {
-	case len(args) == 1 && (args[0] == "version" || args[0] == "--version"):
+	current = commandName(args)
+	writing = writesCase(args)
+	if len(args) == 0 {
+		fmt.Fprint(errOut, "ConfigChief "+Version+"\n"+usage())
+		return 2
+	}
+	switch args[0] {
+	case "help", "--help", "-h":
+		if len(args) == 1 {
+			fmt.Fprint(out, "ConfigChief "+Version+"\n"+usage())
+			return 0
+		}
+		name := commandName(args[1:])
+		if len(helpsOf(name)) == 0 {
+			return unknownCommand(errOut, args[1])
+		}
+		fmt.Fprint(out, commandHelp(name))
+		return 0
+	case "version", "--version":
+		if len(args) > 1 {
+			return wrong(errOut, fmt.Sprintf("『%s』は何の値か分かりません（version には何も付けません）", args[1]))
+		}
 		fmt.Fprintln(out, "ConfigChief "+Version)
 		return 0
-	case len(args) >= 1 && args[0] == "init":
-		return cmdInit(args[1:], out, errOut)
-	case len(args) >= 1 && args[0] == "import":
-		return cmdImport(args[1:], out, errOut)
-	case len(args) >= 1 && args[0] == "book":
-		return cmdBook(args[1:], out, errOut)
-	case len(args) >= 1 && args[0] == "clone":
-		return cmdClone(args[1:], out, errOut)
-	case len(args) >= 1 && args[0] == "compare":
-		return cmdCompare(args[1:], out, errOut)
-	case len(args) >= 1 && args[0] == "generate":
-		return cmdGenerate(args[1:], out, errOut)
-	case len(args) >= 1 && args[0] == "check":
-		return cmdCheck(args[1:], out, errOut)
-	case len(args) >= 1 && args[0] == "approve":
-		return cmdApprove(args[1:], out, errOut)
-	case len(args) >= 1 && args[0] == "judge":
-		return cmdJudge(args[1:], out, errOut)
-	case len(args) >= 1 && args[0] == "customer":
-		return cmdCustomer(args[1:], out, errOut)
-	case len(args) >= 1 && args[0] == "fill":
-		return cmdFill(args[1:], out, errOut)
-	case len(args) >= 2 && args[0] == "case" && args[1] == "export":
-		return cmdCaseExport(args[2:], out, errOut)
-	case len(args) >= 2 && args[0] == "case" && args[1] == "import":
-		return cmdCaseImport(args[2:], out, errOut)
-	case len(args) >= 1 && args[0] == "sites":
-		return cmdSites(args[1:], out, errOut)
-	case len(args) >= 1 && args[0] == "logs":
-		return cmdLogs(args[1:], out, errOut)
-	case len(args) >= 1 && args[0] == "verify":
-		return cmdVerify(args[1:], out, errOut)
-	case len(args) >= 1 && args[0] == "export":
-		return cmdExport(args[1:], out, errOut)
-	case len(args) >= 1 && args[0] == "diff":
-		return cmdDiff(args[1:], out, errOut)
-	case len(args) >= 3 && args[0] == "pack" && args[1] == "test":
-		return packTest(args[2], args[3:], out, errOut)
-	case len(args) == 3 && args[0] == "pack" && args[1] == "columns":
-		return packColumns(args[2], out, errOut)
 	}
-	if len(args) == 1 && (args[0] == "help" || args[0] == "--help") {
-		fmt.Fprint(out, "ConfigChief "+Version+"\n"+usage)
+	if !IsCommand(args) {
+		return unknownCommand(errOut, args[0])
+	}
+	// "<command> --help": what the command does, and examples.
+	if hasArg(args[1:], "--help") || hasArg(args[1:], "-h") {
+		fmt.Fprint(out, commandHelp(current))
 		return 0
 	}
-	fmt.Fprint(errOut, "ConfigChief "+Version+"\n"+usage)
-	return 2
+	switch current {
+	case "init":
+		return cmdInit(args[1:], out, errOut)
+	case "import":
+		return cmdImport(args[1:], out, errOut)
+	case "book":
+		return cmdBook(args[1:], out, errOut)
+	case "clone":
+		return cmdClone(args[1:], out, errOut)
+	case "compare":
+		return cmdCompare(args[1:], out, errOut)
+	case "generate":
+		return cmdGenerate(args[1:], out, errOut)
+	case "check":
+		return cmdCheck(args[1:], out, errOut)
+	case "approve":
+		return cmdApprove(args[1:], out, errOut)
+	case "judge":
+		return cmdJudge(args[1:], out, errOut)
+	case "customer":
+		return cmdCustomer(args[1:], out, errOut)
+	case "fill":
+		return cmdFill(args[1:], out, errOut)
+	case "case export":
+		return cmdCaseExport(args[2:], out, errOut)
+	case "case import":
+		return cmdCaseImport(args[2:], out, errOut)
+	case "sites":
+		return cmdSites(args[1:], out, errOut)
+	case "logs":
+		return cmdLogs(args[1:], out, errOut)
+	case "verify":
+		return cmdVerify(args[1:], out, errOut)
+	case "export":
+		return cmdExport(args[1:], out, errOut)
+	case "diff":
+		return cmdDiff(args[1:], out, errOut)
+	case "pack test":
+		return packTest(args[2:], out, errOut)
+	case "pack columns":
+		return packColumns(args[2:], out, errOut)
+	}
+	// "case" or "pack" without the word that goes after it.
+	words := strings.Join(subs[args[0]], " か ")
+	if len(args) > 1 {
+		return wrong(errOut, fmt.Sprintf("『%s %s』というコマンドはありません。%s の後は %s です", args[0], args[1], args[0], words))
+	}
+	return wrong(errOut, fmt.Sprintf("%s の後に %s を書いてください", args[0], words))
 }
 
 func loadPack(dir string, errOut io.Writer) (*pack.Pack, bool) {
@@ -161,19 +150,15 @@ func loadPack(dir string, errOut io.Writer) (*pack.Pack, bool) {
 }
 
 // packTest checks a pack and runs the tests in its folder (appendix B 7, 8).
-func packTest(dir string, flags []string, out, errOut io.Writer) int {
-	var lines, dump bool
-	for _, f := range flags {
-		switch f {
-		case "--lines":
-			lines = true
-		case "--dump":
-			dump = true
-		default:
-			fmt.Fprint(errOut, usage)
-			return 2
-		}
+func packTest(args []string, out, errOut io.Writer) int {
+	pos, _, on, err := options(args, nil, []string{"--lines", "--dump"})
+	if why := argsWhy(err, pos, 1, false); why != "" {
+		return wrong(errOut, why)
 	}
+	if len(pos) == 0 {
+		return wrong(errOut, "パックのフォルダを書いてください")
+	}
+	dir, lines, dump := pos[0], on["--lines"], on["--dump"]
 	p, ok := loadPack(dir, errOut)
 	if !ok {
 		return 2
@@ -243,8 +228,15 @@ func packTest(dir string, flags []string, out, errOut io.Writer) int {
 
 // packColumns lists the tables and columns a pack fills, for comparing with
 // the table definitions.
-func packColumns(dir string, out, errOut io.Writer) int {
-	p, ok := loadPack(dir, errOut)
+func packColumns(args []string, out, errOut io.Writer) int {
+	pos, _, _, err := options(args, nil, nil)
+	if why := argsWhy(err, pos, 1, false); why != "" {
+		return wrong(errOut, why)
+	}
+	if len(pos) == 0 {
+		return wrong(errOut, "パックのフォルダを書いてください")
+	}
+	p, ok := loadPack(pos[0], errOut)
 	if !ok {
 		return 2
 	}
@@ -264,9 +256,26 @@ func packColumns(dir string, out, errOut io.Writer) int {
 	return 0
 }
 
-// writes are the commands that write the case beyond a new folder of out/
-// (spec 14.8.3): a case used by a newer ConfigChief stops them.
-var writes = map[string]bool{"book": true, "clone": true, "generate": true, "check": true, "approve": true, "judge": true, "customer": true, "fill": true}
+// writesCase tells whether the command of args writes the case beyond a new
+// folder of out/ and the log (spec 14.8.3): a case used by a newer
+// ConfigChief stops it. "import" writes the book, the files that were chosen
+// and the mark of what was taken; "customer" keeps the marks of the lists.
+func writesCase(args []string) bool {
+	if len(args) == 0 {
+		return false
+	}
+	switch args[0] {
+	case "import", "book", "clone", "generate", "check", "approve", "customer":
+		return true
+	case "judge": // the list writes nothing
+		return hasArg(args, "--group") || hasArg(args, "--verdict")
+	case "fill": // --template writes into out/ alone, the list nothing
+		return hasArg(args, "--draft")
+	case "export":
+		return hasArg(args, "--revision")
+	}
+	return false
+}
 
 // writing: the command that runs writes the case.
 var writing bool

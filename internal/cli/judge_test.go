@@ -45,7 +45,7 @@ func TestJudgeCommand(t *testing.T) {
 		t.Fatalf("judge = %d: %s%s", code, list, errOut)
 	}
 	wants(t, "the list", list,
-		"読めなかった行（旧コンフィグ）: 未判定 12 行、保留 0 行、追加コンフィグで書く 0 行、要らない 0 行。かたまり 3 個",
+		"読めなかった行（旧コンフィグ）: 未判定 12 行、保留 0 行、追加コンフィグで書く 0 行、要らない 0 行。まとまり 3 個",
 		"  未判定  2 台  3 行  cisco_ios  interface GigabitEthernet<n> > no mop enabled",
 		"  未判定  2 台  3 行（下に 4 行）  cisco_ios  ip sla <n>",
 	)
@@ -87,8 +87,8 @@ func TestJudgeCommand(t *testing.T) {
 		t.Fatalf("judge for a device = %d: %s%s", code, out, errOut)
 	}
 	wants(t, "judge for a device", out,
-		"かたまり "+sla+" に「保留」を付けました（機器 1 台、2 行）",
-		"このかたまりの判定: 未判定 1 台、保留 1 台",
+		"まとまり "+sla+" に「保留」を付けました（機器 1 台、2 行）",
+		"このまとまりの判定: 未判定 1 台、保留 1 台",
 		"残り（旧コンフィグ）: 未判定 10 行、保留 2 行",
 	)
 	// The beginning of an ID is enough when no other group begins the same.
@@ -97,11 +97,11 @@ func TestJudgeCommand(t *testing.T) {
 		t.Fatalf("judge for all = %d: %s%s", code, out, errOut)
 	}
 	wants(t, "judge for all", out,
-		"かたまり "+sla+" に「追加コンフィグで書く」を付けました（機器 1 台、5 行）",
+		"まとまり "+sla+" に「追加コンフィグで書く」を付けました（機器 1 台、5 行）",
 		"機器を指定した判定が 1 台に残っています",
-		"このかたまりの判定: 保留 1 台、追加コンフィグで書く 1 台",
+		"このまとまりの判定: 保留 1 台、追加コンフィグで書く 1 台",
 		"残り（旧コンフィグ）: 未判定 5 行、保留 2 行",
-		"パラメータブックがまだ無い",
+		"パラメータブックがまだないので、追加コンフィグがあるかは見ていません（M-402）",
 	)
 	for _, id := range []string{policy, schedule} {
 		if code, out, errOut = do("judge", "--project", dir, "--group", id, "--verdict", "not_needed", "--reason", "sample reason", "--by", "admin"); code != 0 {
@@ -117,7 +117,7 @@ func TestJudgeCommand(t *testing.T) {
 	wants(t, "the list of the open groups", list,
 		"未判定 0 行、保留 2 行、追加コンフィグで書く 5 行、要らない 5 行",
 		sla+"  保留 1 台、追加コンフィグで書く 1 台  2 台",
-		"判定の済んだかたまりが 2 個あります",
+		"判定の済んだまとまりが 2 個あります",
 	)
 	if strings.Contains(list, policy) {
 		t.Errorf("a judged group is in the list without --all:\n%s", list)
@@ -130,8 +130,8 @@ func TestJudgeCommand(t *testing.T) {
 	if code, out, errOut = do("judge", "--project", dir, "--group", sla, "--verdict", "none", "--devices", "rt-a02"); code != 0 {
 		t.Fatalf("clear = %d: %s%s", code, out, errOut)
 	}
-	wants(t, "clear", out, "かたまり "+sla+" の判定を取り消しました（機器 1 台、2 行）", "このかたまりの判定: 追加コンフィグで書く")
-	if code, list, _ = do("judge", "--project", dir); code != 0 || !strings.Contains(list, "未判定・保留のかたまりはありません") {
+	wants(t, "clear", out, "まとまり "+sla+" の判定を取り消しました（機器 1 台、2 行）", "このまとまりの判定: 追加コンフィグで書く")
+	if code, list, _ = do("judge", "--project", dir); code != 0 || !strings.Contains(list, "未判定・保留のまとまりはありません") {
 		t.Errorf("the list with every line judged = %d:\n%s", code, list)
 	}
 
@@ -143,8 +143,8 @@ func TestJudgeCommand(t *testing.T) {
 	}
 	wants(t, "import", out,
 		"読めなかった行: 12 行（未判定 0、保留 0、追加コンフィグで書く 7、要らない 5）",
-		"M-402: rt-a01 に「追加コンフィグで書く」の行が 5 行ありますが",
-		"M-402: rt-a02 に「追加コンフィグで書く」の行が 2 行ありますが",
+		"M-402: rt-a01 に「追加コンフィグで書く」と判定した行が 5 行ありますが、この機器の追加コンフィグがまだありません。追加コンフィグを書いてください（追加コンフィグのファイルは extra/_all.j2・extra/@グループ名.j2・extra/<ホスト名>.j2）",
+		"M-402: rt-a02 に「追加コンフィグで書く」と判定した行が 2 行ありますが",
 	)
 	if strings.Contains(out, "judge で付けます") {
 		t.Errorf("the import asks for judgments although every line is judged:\n%s", out)

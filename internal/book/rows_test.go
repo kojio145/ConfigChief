@@ -93,11 +93,12 @@ func TestFillRowsReadsBack(t *testing.T) {
 	}
 	a, b := read(fast.Bytes()), read(slow.Bytes())
 	// Every cell reads back as it was written (cut at the limit of a cell;
-	// a character the format cannot hold becomes the mark for one).
+	// a character the format cannot hold is written by its number and is
+	// the same character again).
 	for _, g := range grids {
 		for r, row := range g.Rows {
 			for c, v := range row {
-				want := strings.ReplaceAll(clip(v), "", "�")
+				want := clip(v)
 				got := ""
 				if r+1 < len(a[g.Name]) && c < len(a[g.Name][r+1]) {
 					got = a[g.Name][r+1][c]
@@ -109,8 +110,7 @@ func TestFillRowsReadsBack(t *testing.T) {
 		}
 	}
 	// And as the library writes it, cell by cell: the same rows, the same
-	// formats. (A text like "_x0041_" is left out: the library writes it so
-	// that it reads back as the character of that number.)
+	// formats.
 	for name := range b {
 		if strings.HasSuffix(name, " styles") {
 			if !reflect.DeepEqual(a[name], b[name]) {
@@ -123,7 +123,11 @@ func TestFillRowsReadsBack(t *testing.T) {
 			continue
 		}
 		for r := range b[name] {
-			if strings.Contains(strings.Join(b[name][r], ""), "x00") || strings.Contains(strings.Join(a[name][r], ""), "_x") {
+			// The library reads a text it keeps among the shared ones through
+			// the escape twice: "_x005F_x0041_" comes back as "_x0041_" from
+			// there (the reader of the tool, sheet.Read, gives it as written;
+			// TestOddTextsReadBackTheSame).
+			if strings.Contains(strings.Join(a[name][r], ""), "_x005F_") {
 				continue
 			}
 			if !reflect.DeepEqual(a[name][r], b[name][r]) {

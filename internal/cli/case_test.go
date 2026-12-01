@@ -108,7 +108,7 @@ func TestCase(t *testing.T) {
 		"レポート: "+reports+"import_old.xlsx",
 		reports+"import_old.html",
 	)
-	if strings.Contains(out, "決まっていない") {
+	if strings.Contains(out, "決まっていない") || strings.Contains(out, "未決") {
 		t.Errorf("the mapping is open although the new side has the same names:\n%s", out)
 	}
 	for _, rel := range []string{"parameters.xlsx", reports + "import_old.xlsx", reports + "import_old.html", "state/log.txt"} {
@@ -131,7 +131,7 @@ func TestCase(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("book = %d: %s%s", code, out, errOut)
 	}
-	wants(t, "book", out, "パラメータブック parameters.xlsx に足しました（旧コンフィグ から ", "控え: state/backup/parameters_2026-01-02_030405.xlsx", "インタフェース: 足した ")
+	wants(t, "book", out, "パラメータブック parameters.xlsx に足しました（旧コンフィグから ", "控え: state/backup/parameters_2026-01-02_030405.xlsx", "インタフェース: 足した ")
 	code, out, _ = do("book", "--project", dir)
 	if code != 0 {
 		t.Errorf("a second book = %d", code)
@@ -141,7 +141,7 @@ func TestCase(t *testing.T) {
 	if code != 0 {
 		t.Errorf("book --replace = %d:\n%s", code, out)
 	}
-	wants(t, "book --replace", out, "設計データのシートを空にしてから書きました（新コンフィグ から ", "控え: state/backup/parameters_2026-01-02_030405_2.xlsx")
+	wants(t, "book --replace", out, "設計データのシートを空にしてから書きました（新コンフィグから ", "控え: state/backup/parameters_2026-01-02_030405_2.xlsx")
 
 	code, out, errOut = do("compare", "--project", dir, "--a", "old", "--b", "new")
 	if code != 1 {

@@ -66,10 +66,7 @@ func (s *Session) SaveExtra(name, text string, from *ExtraFrom) (*ExtraSavedView
 	if err != nil {
 		return nil, err
 	}
-	v := &ExtraSavedView{Message: "extra/" + name + " を保存しました", Notes: saved.Notes}
-	if saved.Backup != "" {
-		v.Message += "（前の中身の控え: " + saved.Backup + "）"
-	}
+	v := &ExtraSavedView{Message: "追加コンフィグ " + name + " を保存しました", Notes: saved.Notes}
 	if from == nil || from.Group == "" || from.Device == "" {
 		return v, nil
 	}
@@ -79,7 +76,7 @@ func (s *Session) SaveExtra(name, text string, from *ExtraFrom) (*ExtraSavedView
 	}
 	j, err := e.Review(from.Source)
 	if err != nil {
-		v.Notes = append(v.Notes, "読めなかった行に判定を付けられませんでした: "+err.Error())
+		v.Notes = append(v.Notes, "読めなかった行に判定を付けられませんでした（"+err.Error()+"）")
 		return v, nil
 	}
 	for _, g := range j.Groups {
@@ -91,17 +88,17 @@ func (s *Session) SaveExtra(name, text string, from *ExtraFrom) (*ExtraSavedView
 				continue
 			}
 			if by == "" {
-				v.Notes = append(v.Notes, "判定した人の名前が無いので、読めなかった行に判定を付けていません（読めなかった行の画面で付けてください）")
+				v.Notes = append(v.Notes, "判定した人の名前がないので、読めなかった行に判定を付けていません。「読めなかった行」の画面で付けてください")
 				return v, nil
 			}
 			o, err := e.JudgeLines(ops.JudgeRequest{Source: from.Source, Group: from.Group, Devices: from.Device,
 				Verdict: project.VerdictManual, Reason: "追加コンフィグ extra/" + name + " に書いた", By: by}, now)
 			if err != nil {
-				v.Notes = append(v.Notes, "読めなかった行に判定を付けられませんでした: "+err.Error())
+				v.Notes = append(v.Notes, "読めなかった行に判定を付けられませんでした（"+err.Error()+"）")
 				return v, nil
 			}
 			s.judged(from.Source, o.Judging)
-			v.Message += fmt.Sprintf("。%s のかたまり %s に「追加コンフィグで書く」を付けました", from.Device, from.Group)
+			v.Message += fmt.Sprintf("。%s の読めなかった行に「追加コンフィグで書く」を付けました", from.Device)
 		}
 	}
 	return v, nil
@@ -115,11 +112,10 @@ func (s *Session) DeleteExtra(name string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	to, err := e.DeleteExtra(name, s.now())
-	if err != nil {
+	if _, err := e.DeleteExtra(name, s.now()); err != nil {
 		return "", err
 	}
-	return "extra/" + name + " を消しました（" + to + " に移しました）", nil
+	return "追加コンフィグ " + name + " を消しました（控えを残しました）", nil
 }
 
 // DraftExtra gives the extra configuration of a device with the lines of a

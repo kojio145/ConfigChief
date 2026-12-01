@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/kojio145/configchief/internal/book"
+	"github.com/kojio145/configchief/internal/fsx"
 	"github.com/kojio145/configchief/internal/listimport"
 	"github.com/kojio145/configchief/internal/model"
 	"github.com/kojio145/configchief/internal/sheet"
@@ -34,6 +35,8 @@ type ReflectOutcome struct {
 	Rows   int // rows added to the book
 	Cells  int // cells of the book that were changed
 	Backup string
+	// Unwritten tells the rows that were not written (UnwrittenText).
+	Unwritten []string
 }
 
 // Skipped counts the findings whose value was not written.
@@ -53,7 +56,7 @@ func (o *ReflectOutcome) Skipped() int {
 // written for the device itself is changed.
 func (e *Env) Reflect(req ReflectRequest, now time.Time) (*ReflectOutcome, error) {
 	if (len(req.Findings) == 0) == (req.Rule == "") {
-		return nil, fmt.Errorf("反映する指摘の指紋か、チェックの ID（S-501・S-503）のどちらか一方を指定してください")
+		return nil, fmt.Errorf("反映する指摘の指摘 ID か、チェックの ID（S-501・S-503）のどちらか一方を指定してください")
 	}
 	if req.Rule != "" && req.Rule != "S-501" && req.Rule != "S-503" {
 		return nil, fmt.Errorf("ブックに反映できるのは、S-501（一覧にだけある行）と S-503（値が違うセル）です")
@@ -97,9 +100,9 @@ func (e *Env) Reflect(req ReflectRequest, now time.Time) (*ReflectOutcome, error
 		}
 		switch {
 		case len(found) == 0:
-			return nil, fmt.Errorf("指紋 %s の指摘は、今の結果にありません（値を直したか、根拠の値が変わりました）", want)
+			return nil, fmt.Errorf("指摘 ID %s の指摘は、今の結果にありません（値を直したか、根拠の値が変わりました）", want)
 		case len(found) > 1:
-			return nil, fmt.Errorf("指紋 %s で始まる指摘が %d 件あります。もう少し長く書いてください", want, len(found))
+			return nil, fmt.Errorf("指摘 ID %s で始まる指摘が %d 件あります。もう少し長く書いてください", want, len(found))
 		}
 		if !seen[found[0].Key] {
 			seen[found[0].Key] = true
@@ -148,6 +151,7 @@ func (e *Env) Reflect(req ReflectRequest, now time.Time) (*ReflectOutcome, error
 		return nil, err
 	}
 	out.Rows, out.Cells = sum.Rows(), sum.Cells
+	out.Unwritten = UnwrittenText(sum)
 	if sum.Changed() {
 		if out.Backup, err = e.saveBook(now, next); err != nil {
 			return nil, err
@@ -189,10 +193,10 @@ func (e *Env) DraftMapping(file, sheetName string) (string, error) {
 		return "", fmt.Errorf("%s は、すでにあります（書き換えません。直すか、消してからやり直してください）", out)
 	}
 	if err := os.MkdirAll(e.Proj.Path("mappings"), 0o755); err != nil {
-		return "", fmt.Errorf("mappings を作れません: %v", err)
+		return "", fmt.Errorf("mappings を作れません（%s）", fsx.Why(err))
 	}
 	if err := os.WriteFile(e.Proj.Path(out), []byte(listimport.Draft(s, path.Base(rel))), 0o644); err != nil {
-		return "", fmt.Errorf("%s を書けません: %v", out, err)
+		return "", fmt.Errorf("%s を書けません（%s）", out, fsx.Why(err))
 	}
 	return out, nil
 }

@@ -46,6 +46,14 @@ type Env struct {
 	draftBook []byte
 }
 
+// packIDs gives the IDs of the packs that were loaded, in one order (by
+// ID), for the texts of the checks that name them.
+func (e *Env) packIDs() []string {
+	ids := append([]string{}, e.PackIDs...)
+	sort.Strings(ids)
+	return ids
+}
+
 // Open opens a case folder and loads the table definitions and the packs:
 // the bundled ones, and those under packs/ of the case folder, which win over
 // a bundled pack of the same ID (appendix B 1).

@@ -155,7 +155,7 @@ func TestJudgeLines(t *testing.T) {
 	}
 	// The log tells the group by its ID: the shape stays out (spec 6.7).
 	log := read(t, e, "state/log.txt")
-	if !strings.Contains(log, "judge: old "+sla.ID+" 追加コンフィグで書く（全台、機器 2 台、7 行、判定した人 admin）") || strings.Contains(log, "ip sla") {
+	if !strings.Contains(log, "judge: old "+sla.ID+" 追加コンフィグで書く（全機器、機器 2 台、7 行、判定した人 admin）") || strings.Contains(log, "ip sla") {
 		t.Errorf("log = %q", log)
 	}
 
@@ -181,7 +181,7 @@ func TestJudgeLines(t *testing.T) {
 	if d := o.Group.Device("rt-a02"); d.Own || d.Verdict != project.VerdictNotNeeded || o.Devices != 1 || o.Judging.NotNeeded != 7 {
 		t.Errorf("after taking the judgment of rt-a02 away = %+v, %+v", d, o)
 	}
-	if _, err := e.JudgeLines(JudgeRequest{Group: sla.ID, Verdict: "none", Devices: "rt-a02"}, at); err == nil || !strings.Contains(err.Error(), "全台への判定が当たっています") {
+	if _, err := e.JudgeLines(JudgeRequest{Group: sla.ID, Verdict: "none", Devices: "rt-a02"}, at); err == nil || !strings.Contains(err.Error(), "全機器への判定が当たっています") {
 		t.Errorf("taking away what is not there: %v", err)
 	}
 	o = judgeLines(t, e, JudgeRequest{Group: sla.ID, Verdict: "none"})
@@ -223,9 +223,9 @@ func TestJudgeNoExtra(t *testing.T) {
 	}
 	h := read(t, e, o.Report.HTML)
 	for _, want := range []string{
-		"読めなかった行の形", sla.ID, "ip sla &lt;n&gt;", "interface GigabitEthernet&lt;n&gt;",
+		"読めなかった行のまとまり", sla.ID, "ip sla &lt;n&gt;", "interface GigabitEthernet&lt;n&gt;",
 		"追加コンフィグで書く（上の行に従う）", "うち未判定（M-401）", "うち追加コンフィグで書く",
-		"M-402: rt-a01（新ホスト名 rt-b01）", "rt-b01.j2",
+		"rt-a01（新ホスト名 rt-b01） に「追加コンフィグで書く」と判定した行が", "この機器の追加コンフィグがまだありません",
 	} {
 		if !strings.Contains(h, want) {
 			t.Errorf("the report lacks %q", want)
@@ -277,7 +277,7 @@ func TestJudgeStaleAndFaults(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if h := read(t, e, o.Report.HTML); !strings.Contains(h, "当たる行がありません") || !strings.Contains(h, "ip sla responder") {
+	if h := read(t, e, o.Report.HTML); !strings.Contains(h, "当たる行がなくなりました") || !strings.Contains(h, "ip sla responder") {
 		t.Error("the report does not tell the judgment no line takes")
 	}
 	if list, _ := e.Proj.Judgments(); len(list) != 3 {

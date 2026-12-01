@@ -13,8 +13,10 @@ import (
 
 	"github.com/kojio145/configchief/internal/book"
 	"github.com/kojio145/configchief/internal/casefile"
+	"github.com/kojio145/configchief/internal/fsx"
 	"github.com/kojio145/configchief/internal/model"
 	"github.com/kojio145/configchief/internal/project"
+	"github.com/kojio145/configchief/internal/sheet"
 )
 
 // The case written out to one file and read back (spec 14.9).
@@ -60,6 +62,40 @@ func textFile(rel string) bool {
 	return true
 }
 
+// maskedPlace tells a file the secret values are replaced in wherever they
+// stand: what a person put into the case (spec 14.30.1). The settings
+// (project.yaml, packs/, rules/, mappings/, vars/, state/) are not: a
+// secret that is a common word would break them.
+func maskedPlace(rel string) bool {
+	for _, dir := range []string{"input/", "extra/", "fill/"} {
+		if strings.HasPrefix(rel, dir) {
+			return true
+		}
+	}
+	return false
+}
+
+// importedPlace tells a file of the folders the tool reads configurations
+// from.
+func importedPlace(rel string) bool {
+	for _, dir := range []string{"input/old/", "input/new/", "input/logs/"} {
+		if strings.HasPrefix(rel, dir) {
+			return true
+		}
+	}
+	return false
+}
+
+// SecretLeftError stops a case from being written out without its secrets:
+// a value taken out is still in a file that was masked.
+type SecretLeftError struct {
+	Files []string // where, as shown to the user
+}
+
+func (e *SecretLeftError) Error() string {
+	return "秘密の値が残るので、書き出していません（残っている所: " + strings.Join(e.Files, "、") + "）。「秘密の値を外す」を外し、パスワードを付けて書き出してください"
+}
+
 // ExportCase writes the open case out to one file (spec 14.9.1). password ""
 // leaves it unsealed; noSecrets masks the secret values of the book and of
 // the texts.
@@ -90,55 +126,95 @@ func (e *Env) ExportCase(noSecrets bool, password string, now time.Time) (*CaseE
 		return nil
 	})
 	if err != nil {
-		return nil, fmt.Errorf("案件のフォルダを読めません: %v", err)
+		return nil, fmt.Errorf("案件のフォルダを読めません（%s）", fsx.Why(err))
 	}
 	out := &CaseExport{Encrypted: password != "", NoSecrets: noSecrets}
+	// The name of the book as project.yaml writes it and as the folder has
+	// it may differ in case: Windows opens both as the same file.
 	bookRel := filepath.ToSlash(e.Proj.Config.Book)
+	isBook := func(rel string) bool { return strings.EqualFold(rel, bookRel) }
 	var mask *secretSet
 	var bookData []byte
+	var bookRep *book.MaskReport
+	var twice []string        // the sheets of the book that stand for a table another sheet has
+	read := map[string]bool{} // the files whose secret columns were read
 	if noSecrets {
 		mask = &secretSet{byLine: map[string]map[int][]string{}}
 		if data, err := os.ReadFile(e.Proj.BookPath()); err == nil {
-			masked, taken, err := book.MaskSecrets(data, filepath.Base(e.Proj.BookPath()), e.Schema, e.Proj.Config.Language)
+			// The error of the book says the file and the reason already.
+			masked, rep, err := book.MaskSecretsReport(data, filepath.Base(e.Proj.BookPath()), e.Schema, e.Proj.Config.Language)
 			if err != nil {
-				return nil, fmt.Errorf("パラメータブックの秘密の値を伏せられません: %v", err)
+				return nil, err
 			}
-			bookData = masked
-			for _, v := range taken {
+			bookData, bookRep = masked, rep
+			for _, v := range rep.Taken {
 				mask.add(v, "", 0)
 			}
+			twice = sheetsLeftOut(data, filepath.Base(e.Proj.BookPath()), e)
 		}
-		left := e.collectSecrets(mask)
+		left := e.collectSecrets(mask, read)
 		out.Left = append(out.Left, left...)
 		out.Values = len(mask.all)
 	}
 	var files []casefile.File
+	var still []string // where a value taken out is still there
 	for _, rel := range rels {
 		if noSecrets && rel == "state/draft.yaml" {
-			out.Notes = append(out.Notes, "保存していない下書き（state/draft.yaml）は入れていません（秘密の値が入っていることがあるため）")
+			out.Notes = append(out.Notes, "保存していない下書きは入れていません（秘密の値が入っていることがあるため）")
 			continue
 		}
 		var data []byte
-		if noSecrets && rel == bookRel && bookData != nil {
+		if noSecrets && isBook(rel) && bookData != nil {
 			data = bookData
 		} else {
 			data, err = os.ReadFile(filepath.Join(root, filepath.FromSlash(rel)))
 			if err != nil {
-				return nil, fmt.Errorf("%s を読めません: %v", rel, err)
+				return nil, fmt.Errorf("%s を読めません（%s）", rel, fsx.Why(err))
 			}
 		}
-		if noSecrets && rel != bookRel {
-			if textFile(rel) {
-				if m, n := mask.apply(rel, data); n > 0 {
-					data = m
-					out.Masked += n
-					out.MaskedFiles = append(out.MaskedFiles, rel)
-				}
-			} else if strings.HasPrefix(rel, "input/") || strings.HasPrefix(rel, "templates/") {
+		switch {
+		case !noSecrets:
+		case isBook(rel):
+			// The watch after the masking (spec 14.30.1): no value taken
+			// out stays in a part of the book that no cell uses.
+			parts, used, err := bookLeft(data, mask.all)
+			if err != nil {
+				return nil, fmt.Errorf("伏せたパラメータブックを確かめられません（%v）", err)
+			}
+			for _, p := range parts {
+				still = append(still, rel+" の "+p)
+			}
+			out.Left = append(out.Left, bookNotMasked(rel, bookRep, twice, used)...)
+		case !textFile(rel):
+			// A book that is not the book of the case, a list of the
+			// customer, a picture: wherever it is, its inside is as it was.
+			if IsExcel(rel) || strings.EqualFold(filepath.Ext(rel), ".xlsm") {
 				out.Left = append(out.Left, rel+"（Excel のファイルの中は伏せられません）")
+			} else if maskedPlace(rel) || strings.HasPrefix(rel, "templates/") {
+				out.Left = append(out.Left, rel+"（文字のファイルでないので、中は伏せられません）")
+			}
+		case maskedPlace(rel):
+			if m, n := mask.apply(rel, data); n > 0 {
+				data = m
+				out.Masked += n
+				out.MaskedFiles = append(out.MaskedFiles, rel)
+			}
+			if importedPlace(rel) && !read[rel] {
+				out.Left = append(out.Left, rel+"（取り込めなかったファイルです。このファイルにだけある秘密の値は伏せられません）")
+			}
+			if mask.hits(data) > 0 {
+				still = append(still, rel)
+			}
+		default:
+			// A file of the settings: never replaced, only told.
+			if n := mask.hits(data); n > 0 {
+				out.Left = append(out.Left, fmt.Sprintf("%s（秘密の値と同じ文字が %d か所あります。設定のファイルなので伏せていません）", rel, n))
 			}
 		}
 		files = append(files, casefile.File{Path: rel, Data: data})
+	}
+	if len(still) > 0 {
+		return nil, &SecretLeftError{Files: still}
 	}
 	m := casefile.Manifest{Name: e.Proj.Config.Name, Written: now.Format(time.RFC3339), Version: e.Version, NoSecret: noSecrets}
 	out.Data, err = casefile.Pack(m, files, password, now)
@@ -146,16 +222,93 @@ func (e *Env) ExportCase(noSecrets bool, password string, now time.Time) (*CaseE
 		return nil, err
 	}
 	out.Files = len(files)
-	out.Name = SafeFileName(e.Proj.Config.Name, "case") + "_" + project.Stamp(now) + ".ccase"
+	out.Name = CaseFileName(e.Proj.Config.Name, now)
 	e.Proj.Log(now, "案件を書き出した（%d ファイル・暗号化 %v・秘密の値を外す %v）", out.Files, out.Encrypted, noSecrets)
 	return out, nil
 }
 
+// placesShown is how many places of a book one line of CaseExport.Left names.
+const placesShown = 10
+
+// bookNotMasked tells what of the book written out without its secrets was
+// not masked (spec 14.30.1): the cells of secret columns that hold a
+// formula, the sheets that are not read, and the places where the letters of
+// a value taken out still stand. None of them stops the export: the same
+// letters in another cell are no secret by themselves, and a person looks
+// at the places. used is the count of the watch (bookLeft), told when the
+// book itself named no place.
+func bookNotMasked(rel string, rep *book.MaskReport, twice []string, used int) []string {
+	var out []string
+	places := func(list []book.MaskPlace, all int) string {
+		var names []string
+		for i, p := range list {
+			if i == placesShown {
+				break
+			}
+			names = append(names, p.String())
+		}
+		text := strings.Join(names, "、")
+		if rest := all - len(names); rest > 0 {
+			text += fmt.Sprintf("、ほか %d か所", rest)
+		}
+		return text
+	}
+	if rep != nil {
+		if n := len(rep.Formulas); n > 0 {
+			out = append(out, fmt.Sprintf("%s（秘密の列に数式のセルが %d 個あります。数式は伏せられません: %s）", rel, n, places(rep.Formulas, n)))
+		}
+		for _, name := range rep.Unread {
+			out = append(out, fmt.Sprintf("%s（シート「%s」は読めないシートです。中の秘密の値は伏せていません）", rel, name))
+		}
+	}
+	for _, name := range twice {
+		out = append(out, fmt.Sprintf("%s（シート「%s」は、同じ表のシートがほかにあるので読みません。中の秘密の値は伏せていません）", rel, name))
+	}
+	switch {
+	case rep != nil && rep.LeftCount > 0:
+		out = append(out, fmt.Sprintf("%s（秘密の値と同じ文字が %d か所に残っています。伏せていません: %s）", rel, rep.LeftCount, places(rep.Left, rep.LeftCount)))
+	case used > 0:
+		out = append(out, fmt.Sprintf("%s（秘密の列でないセルに、秘密の値と同じ文字が %d 種類あります。伏せていません）", rel, used))
+	}
+	return out
+}
+
+// sheetsLeftOut names the sheets of the book that are neither read as a
+// table nor left alone as a sheet the tool does not know: a second sheet of
+// a table another sheet has. Its secrets are not masked.
+func sheetsLeftOut(data []byte, file string, e *Env) []string {
+	bk, err := book.Read(data, file, e.Schema)
+	if err != nil {
+		return nil
+	}
+	src, err := sheet.Read(data)
+	if err != nil {
+		return nil
+	}
+	known := map[string]bool{}
+	for _, info := range bk.Sheets {
+		known[info.Name] = true
+	}
+	for _, n := range bk.Memo {
+		known[n] = true
+	}
+	var out []string
+	for _, s := range src.Sheets {
+		if !known[s.Name] {
+			out = append(out, s.Name)
+		}
+	}
+	return out
+}
+
 // collectSecrets reads the configurations of input/old, input/new and
 // input/logs and keeps the values of their secret columns, with the line
-// each came from. It gives what it could not look into: the files with
-// unhandled lines (a secret there is not known as one).
-func (e *Env) collectSecrets(mask *secretSet) (left []string) {
+// each came from. read gets the files that were read. It gives what it could
+// not look into: the files with unhandled lines (a secret there is not known
+// as one). A file that was not imported at all (its vendor not told, left
+// out for another file of the same host name, a fault of the import) is not
+// in read: the caller tells it (spec 14.30.1).
+func (e *Env) collectSecrets(mask *secretSet, read map[string]bool) (left []string) {
 	tick := e.Tick
 	e.Tick = nil
 	defer func() { e.Tick = tick }()
@@ -173,6 +326,7 @@ func (e *Env) collectSecrets(mask *secretSet) (left []string) {
 			if f.Result == nil {
 				continue
 			}
+			read[f.Path] = true
 			if n := f.Result.Count().Unknown; n > 0 {
 				left = append(left, fmt.Sprintf("%s（読めなかった行 %d 行。その中の秘密の値は伏せられません）", f.Path, n))
 			}
@@ -252,6 +406,16 @@ func (m *secretSet) add(v, file string, line int) {
 	m.byLine[file][line] = append(m.byLine[file][line], v)
 }
 
+// hits counts the places of a text that hold a long value.
+func (m *secretSet) hits(data []byte) int {
+	text := string(data)
+	n := 0
+	for _, v := range m.long {
+		n += strings.Count(text, v)
+	}
+	return n
+}
+
 // apply masks the values in the text of a file and gives how many places.
 func (m *secretSet) apply(rel string, data []byte) ([]byte, int) {
 	if len(m.long) == 0 && len(m.byLine[rel]) == 0 {
@@ -269,11 +433,16 @@ func (m *secretSet) apply(rel string, data []byte) ([]byte, int) {
 	}
 	if short := m.byLine[rel]; len(short) > 0 {
 		lines := strings.SplitAfter(text, "\n")
-		for no, vals := range short {
+		nos := make([]int, 0, len(short))
+		for no := range short {
+			nos = append(nos, no)
+		}
+		sort.Ints(nos)
+		for _, no := range nos {
 			if no-1 >= len(lines) {
 				continue
 			}
-			for _, v := range vals {
+			for _, v := range short[no] {
 				re := regexp.MustCompile(`(^|[\s"'])` + regexp.QuoteMeta(v) + `($|[\s"'\r\n])`)
 				l := lines[no-1]
 				if re.MatchString(l) {
@@ -285,6 +454,12 @@ func (m *secretSet) apply(rel string, data []byte) ([]byte, int) {
 		text = strings.Join(lines, "")
 	}
 	return []byte(text), n
+}
+
+// CaseFileName is the name the file of a case written out at now is offered
+// under.
+func CaseFileName(name string, now time.Time) string {
+	return SafeFileName(name, "case") + "_" + project.Stamp(now) + ".ccase"
 }
 
 // SafeFileName keeps a name to what a Windows file name may hold (def when
@@ -313,8 +488,38 @@ type CaseImport struct {
 	Version   string // the ConfigChief that wrote it
 }
 
+// halfDone begins the name of the folder a case file is spread into before
+// it takes its name.
+const halfDone = ".ccase-"
+
+// halfDoneAge is how old such a folder is before it is taken for one left
+// behind (a window that is spreading a case right now keeps its own).
+const halfDoneAge = 10 * time.Minute
+
+// clearHalfDone takes away the folders a spreading that ended halfway (the
+// program was closed, the PC went down) left under parent. What cannot be
+// taken away stays: the list of the cases does not show it.
+func clearHalfDone(parent string) {
+	entries, err := os.ReadDir(parent)
+	if err != nil {
+		return
+	}
+	for _, ent := range entries {
+		if !ent.IsDir() || !strings.HasPrefix(ent.Name(), halfDone) {
+			continue
+		}
+		if info, err := ent.Info(); err == nil && time.Since(info.ModTime()) > halfDoneAge {
+			os.RemoveAll(filepath.Join(parent, ent.Name()))
+		}
+	}
+}
+
 // ImportCase spreads the file of a case under parent, in a new folder named
 // after the case (spec 14.9.2). A folder that is there is never written into.
+// The files go to a folder with a temporary name first (its name begins with
+// "." so that the list of the cases does not show it) and the folder takes
+// its name when all of them are written; a failure takes the temporary
+// folder away (spec 14.30.4).
 func ImportCase(data []byte, password, parent string) (*CaseImport, error) {
 	m, files, err := casefile.Unpack(data, password)
 	if err != nil {
@@ -325,36 +530,51 @@ func ImportCase(data []byte, password, parent string) (*CaseImport, error) {
 		has = has || f.Path == project.ConfigFile
 	}
 	if !has {
-		return nil, errors.New("ファイルに project.yaml がありません（案件のファイルではありません）")
+		return nil, errors.New("案件のファイルではありません（中に project.yaml がありません）")
 	}
 	if st, err := os.Stat(parent); err != nil || !st.IsDir() {
 		return nil, fmt.Errorf("広げる場所のフォルダがありません: %s", parent)
+	}
+	clearHalfDone(parent)
+	tmp, err := os.MkdirTemp(parent, halfDone+"*")
+	if err != nil {
+		return nil, fmt.Errorf("フォルダを作れません（%s）", fsx.Why(err))
+	}
+	done := false
+	defer func() {
+		if !done {
+			os.RemoveAll(tmp)
+		}
+	}()
+	for _, f := range files {
+		p := filepath.Join(tmp, filepath.FromSlash(f.Path))
+		if rel, err := filepath.Rel(tmp, p); err != nil || strings.HasPrefix(rel, "..") {
+			return nil, fmt.Errorf("ファイルの名前 %q は使えません", f.Path)
+		}
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			return nil, fmt.Errorf("%s を書けません（%s）", f.Path, fsx.Why(err))
+		}
+		if err := os.WriteFile(p, f.Data, 0o644); err != nil {
+			return nil, fmt.Errorf("%s を書けません（%s）", f.Path, fsx.Why(err))
+		}
 	}
 	base := SafeFileName(m.Name, "case")
 	dir := filepath.Join(parent, base)
 	for i := 2; ; i++ {
 		if _, err := os.Lstat(dir); errors.Is(err, fs.ErrNotExist) {
-			break
+			// A folder made by someone else in this instant makes the
+			// rename fail: the next name is tried.
+			if err := os.Rename(tmp, dir); err == nil {
+				break
+			} else if _, serr := os.Lstat(dir); serr != nil {
+				return nil, fmt.Errorf("フォルダを作れません（%s）", fsx.Why(err))
+			}
 		}
 		if i > 999 {
 			return nil, fmt.Errorf("%s に同じ名前のフォルダが多すぎます", parent)
 		}
 		dir = filepath.Join(parent, fmt.Sprintf("%s_%d", base, i))
 	}
-	if err := os.Mkdir(dir, 0o755); err != nil {
-		return nil, fmt.Errorf("フォルダを作れません: %v", err)
-	}
-	for _, f := range files {
-		p := filepath.Join(dir, filepath.FromSlash(f.Path))
-		if rel, err := filepath.Rel(dir, p); err != nil || strings.HasPrefix(rel, "..") {
-			return nil, fmt.Errorf("ファイルの名前 %q は使えません", f.Path)
-		}
-		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
-			return nil, err
-		}
-		if err := os.WriteFile(p, f.Data, 0o644); err != nil {
-			return nil, fmt.Errorf("%s を書けません: %v", f.Path, err)
-		}
-	}
+	done = true
 	return &CaseImport{Dir: dir, Name: m.Name, Files: len(files), NoSecrets: m.NoSecret, Written: m.Written, Version: m.Version}, nil
 }

@@ -122,7 +122,7 @@
 | NTP サーバとして動く | ntp_serve | 有効・無効 |  |  |  | ほかの機器からの時刻の問い合わせに答える |
 | 転送のキャッシュ | forward_cache | 有効・無効 |  |  |  | 転送を速くするキャッシュを使う（行が要るメーカーだけが書く） |
 | 転送のキャッシュ（IPv6） | forward_cache_ipv6 | 有効・無効 |  |  |  | IPv6 の転送を速くするキャッシュを使う（行が要るメーカーだけが書く） |
-| DNS サーバの VRF | name_servers_vrf | 参照（vrfs.name） |  |  |  | 空 = VRF なし。DNS サーバは全部が同じ VRF |
+| DNS サーバの VRF | name_servers_vrf | 参照（vrfs.name） |  |  |  | 空 = VRF なし。DNS サーバはすべて同じ VRF |
 | 備考 | note | 文字 |  |  |  | 生成には使わない コンフィグには書きません |
 | 機器自身の通信のポリシールーティング（IPv6） | local_policy_route_v6 | 文字 |  |  |  | 機器が自分で出す IPv6 の通信に当てる経路制御の方針の名前 |
 | VRRP の版（IPv4） | vrrp_version | 選択（2、3） |  |  |  | 空 = 2。3 = 機器全体を VRRPv3 にする（Cisco の fhrp version vrrp v3。IPv6 の VRRP に要る） |
@@ -427,7 +427,7 @@
 | 送信フィルタ | prefix_list_out | 参照（prefix_lists.name） |  |  |  |  |
 | 受信の経路制御 | filter_in | 文字 |  |  |  | 経路制御の方針の表の名前。方針を追加コンフィグに書くときは、その名前 |
 | 送信の経路制御 | filter_out | 文字 |  |  |  | 経路制御の方針の表の名前。方針を追加コンフィグに書くときは、その名前 |
-| コミュニティを送る | send_community | 有効・無効 |  |  |  | Cisco は、これが無いと相手にコミュニティを送らない。NEC IX には当たる行が無い |
+| コミュニティを送る | send_community | 有効・無効 |  |  |  | 相手にコミュニティを送る。この設定が要るか（無いと送らないか）はメーカーで違う |
 | デフォルト経路の広告の条件 | default_originate_filter | 文字 |  |  |  | デフォルト経路を送る条件にする経路制御の方針の名前。Cisco だけ |
 | 受信の AS パスのリスト | as_path_filter_in | 参照（as_path_lists.name） |  |  |  | 受け取る経路を AS パスのリストで絞る。Cisco だけ |
 | 送信の AS パスのリスト | as_path_filter_out | 参照（as_path_lists.name） |  |  |  | 送る経路を AS パスのリストで絞る。Cisco だけ |
@@ -486,7 +486,7 @@
 | 鍵 | auth_key | 秘密の値 |  |  |  | 画面とレポートでは伏せます |
 | 回線監視 | track | 参照（tracks.id） |  |  |  |  |
 | 監視断のときの減点 | track_decrement | 数 |  |  |  |  |
-| 版 2 の相手とも話す | vrrpv2 | 有効・無効 |  |  |  | VRRP の版（IPv4）が 3 の機器の IPv4 のグループを、版 2 だけの機器ともつなぐ（Cisco の vrrpv2） |
+| 版 2 の相手とも話す | vrrpv2 | 有効・無効 |  |  |  | VRRP の版（IPv4）が 3 の機器の IPv4 のグループを、版 2 だけの機器ともつなぐ |
 
 ## ACL
 
@@ -585,7 +585,7 @@
 | 正常とみなす条件 | up_when | 選択（reachable、within_threshold） |  |  |  | 空・reachable = 届けば正常。within_threshold = しきい値より遅い応答も断とみなす |
 | 断の間の監視間隔（秒） | restore_interval | 数 |  |  |  | NEC IX |
 | まとめる監視 | members | 参照（tracks.id）。複数可 |  |  |  | 監視の方法が list の行だけ。まとめる行の「番号・名前」 |
-| まとめ方 | list_rule | 選択（all_up、any_up） |  |  |  | all_up = 全部が正常のときだけ正常。any_up = 1 つでも正常なら正常 |
+| まとめ方 | list_rule | 選択（all_up、any_up） |  |  |  | all_up = すべて正常のときだけ正常。any_up = 1 つでも正常なら正常 |
 | 断のとき止める IF | shutdown_ifs | IF 名。複数可 |  |  |  | NEC IX |
 
 ## PPPoE
@@ -1110,7 +1110,7 @@
 | 最大エージ（秒） | stp_max_age | 数 |  |  |  |  |
 | MST リージョン名 | mst_name | 文字 |  |  |  |  |
 | MST リビジョン | mst_revision | 数（0〜65535） |  |  |  |  |
-| ループ検出をする VLAN（全体） | loop_detect_vlans | 文字。複数可 |  |  |  | 全部のポートでループ検出をする VLAN。10,20,30-40 の形か all |
+| ループ検出をする VLAN（全体） | loop_detect_vlans | 文字。複数可 |  |  |  | すべてのポートでループ検出をする VLAN。10,20,30-40 の形か all |
 | ループのときの動作（全体） | loop_detect_action | 選択（shutdown） |  |  |  | 空 = 記録するだけ |
 | ループ検出の間隔（秒） | loop_detect_interval | 数 |  |  |  |  |
 | DHCP スヌーピング | dhcp_snooping | 有効・無効 |  |  |  |  |
@@ -1335,7 +1335,7 @@
 | 既定経路のコスト | default_cost | 数 |  |  |  |  |
 | 集約して広告する範囲 | ranges | IPv6 ネットワーク。複数可 |  |  |  |  |
 | 集約して広告しない範囲 | ranges_hidden | IPv6 ネットワーク。複数可 |  |  |  |  |
-| 認証のアルゴリズム | auth_hash | 選択（md5、sha1） |  |  |  | エリアの全部の IF の隣接を IPsec の AH で認証する（Cisco の area … authentication） |
+| 認証のアルゴリズム | auth_hash | 選択（md5、sha1） |  |  |  | エリアのすべての IF の隣接を IPsec の AH で認証する（Cisco の area … authentication） |
 | 認証の SPI | auth_spi | 数（256〜4294967295） |  |  |  |  |
 | 認証の鍵 | auth_key | 秘密の値 |  |  |  | 16 進の数字（md5 は 32 字、sha1 は 40 字） 画面とレポートでは伏せます |
 

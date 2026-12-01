@@ -49,9 +49,10 @@ ip access-list standard ACL-2000
  permit 192.0.2.0 0.0.0.127
 !
 ip access-list extended ACL-3000
- permit tcp 192.0.2.0 0.0.0.127 any eq 443 time-range sample-hours
- permit icmp any any 8 0
- permit ip any any
+ 10 remark sample office in
+ 10 permit tcp 192.0.2.0 0.0.0.127 any eq 443 time-range sample-hours
+ 20 permit icmp any any 8 0
+ 30 permit ip any any
 !
 ip prefix-list sample-in seq 10 permit 198.51.100.0/24 le 28
 !

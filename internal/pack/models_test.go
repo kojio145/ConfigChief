@@ -52,3 +52,60 @@ func TestModelsForChecks(t *testing.T) {
 		t.Errorf("lint: %v", res.Problems)
 	}
 }
+
+// What models.yaml says of the names of interfaces (appendix B 6.1, names):
+// the VLAN a name tells and the interface a subinterface is under. A pack
+// that says nothing gets no form from the tool.
+func TestModelsNames(t *testing.T) {
+	load := func(models string) (*Pack, error) {
+		return Load(fstest.MapFS{
+			"pack.yaml":            {Data: []byte(read(t, "pack.yaml"))},
+			"import/10_rules.yaml": {Data: []byte(read(t, "import/10_rules.yaml"))},
+			"models.yaml":          {Data: []byte(models)},
+		})
+	}
+	const model = "models:\n  - id: sample-a\n    ports: [{name: GigabitEthernet0/0}]\n"
+	p, err := load("names:\n  vlan_of: '^Sample\\d+:(?P<vlan>\\d+)\\.0$'\n  parent_if: \"{parent}.0\"\n" + model)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, want := range map[string]string{"Sample1:30.0": "30", " Sample2:4.0 ": "4", "Sample1:30.1": "", "Vlan30": "", "": ""} {
+		if got := p.VlanOfIf(name); got != want {
+			t.Errorf("VlanOfIf(%q) = %q, want %q", name, got, want)
+		}
+	}
+	if parent, n := p.SubifOf("GigabitEthernet0/0.12"); parent != "GigabitEthernet0/0.0" || n != "12" {
+		t.Errorf("SubifOf with parent_if = %q, %q", parent, n)
+	}
+
+	p, err = load(model)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := p.VlanOfIf("Sample1:30.0"); got != "" {
+		t.Errorf("a pack that names no form: VlanOfIf = %q", got)
+	}
+	if parent, n := p.SubifOf("GigabitEthernet0/0.12"); parent != "GigabitEthernet0/0" || n != "12" {
+		t.Errorf("SubifOf without parent_if = %q, %q", parent, n)
+	}
+	if parent, _ := p.SubifOf("GigabitEthernet0/0"); parent != "" {
+		t.Errorf("SubifOf of a port = %q", parent)
+	}
+	var none *Pack
+	if parent, _ := none.SubifOf("GigabitEthernet0/0.12"); parent != "" || none.VlanOfIf("Sample1:30.0") != "" {
+		t.Error("no pack tells a name")
+	}
+
+	for what, text := range map[string]string{
+		"no group vlan":      "names: {vlan_of: '^Sample:(\\d+)$'}\n",
+		"not an expression":  "names: {vlan_of: '^Sample:(?P<vlan>\\d+$'}\n",
+		"no {parent}":        "names: {parent_if: \"Sample.0\"}\n",
+		"two marks":          "names: {parent_if: \"{parent}.{n}\"}\n",
+		"a key not known":    "names: {vlan: '^x$'}\n",
+		"{parent} two times": "names: {parent_if: \"{parent}{parent}\"}\n",
+	} {
+		if _, err := load(text + model); err == nil || !strings.Contains(err.Error(), "models.yaml") {
+			t.Errorf("%s: %v", what, err)
+		}
+	}
+}

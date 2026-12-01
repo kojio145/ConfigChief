@@ -149,7 +149,7 @@ func TestLoadCheck(t *testing.T) {
 		t.Errorf("count %+v, left %d", c, o.Left())
 	}
 	html := read(t, e, o.Report.HTML)
-	for _, s := range []string{"投入ログのチェック", "Invalid input detected", "ip multicast-routing", "途中で切れた疑い", "機器の取り違えの疑い"} {
+	for _, s := range []string{"検証機のログのチェック", "Invalid input detected", "ip multicast-routing", "途中で切れた疑い", "機器の取り違えの疑い"} {
 		if !strings.Contains(html, s) {
 			t.Errorf("the report lacks %q", s)
 		}

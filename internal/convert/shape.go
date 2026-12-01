@@ -69,7 +69,9 @@ func number(name string) string {
 // byShape proposes the new names of the interfaces of one old device from
 // the model of the new one (appendix B 6.3). An interface it has no answer
 // for is not in the result; "-" stands for a port that is not in use.
-func byShape(old *model.Dataset, host string, sh *Shape) map[string]string {
+// nm is what the pack of the old vendor tells of the names (nil: nothing; a
+// subinterface then has no parent the tool could tell).
+func byShape(old *model.Dataset, host string, sh *Shape, nm Names) map[string]string {
 	of := func(table string) []*model.Row {
 		var out []*model.Row
 		for _, r := range rows(old, table) {
@@ -92,23 +94,24 @@ func byShape(old *model.Dataset, host string, sh *Shape) map[string]string {
 	for _, s := range of("switchports") {
 		sw[s.Get("if_name")] = s
 	}
-	// The parent of a subinterface: "X.10" is under "X", or under "X.0".
-	parentOf := func(name string) string {
-		i := strings.LastIndex(name, ".")
-		if i < 0 {
-			return ""
+	// The parent of a subinterface and its number, as the pack of the old
+	// vendor tells them from the name.
+	parentOf := func(name string) (parent, n string) {
+		if nm == nil {
+			return "", ""
 		}
-		for _, p := range []string{name[:i], name[:i] + ".0"} {
-			if r := byName[p]; r != nil && p != name && r.Get("kind") == "physical" {
-				return p
-			}
+		p, n := nm.SubifOf(name)
+		if r := byName[p]; r != nil && p != name && r.Get("kind") == "physical" {
+			return p, n
 		}
-		return ""
+		return "", n
 	}
 	hasSub, pppPhys, pppLogic := map[string]bool{}, map[string]bool{}, map[string]string{}
 	for _, i := range ifs {
 		if i.Get("kind") == "subif" {
-			hasSub[parentOf(i.Get("name"))] = true
+			if p, _ := parentOf(i.Get("name")); p != "" {
+				hasSub[p] = true
+			}
 		}
 	}
 	for _, p := range of("pppoe") {
@@ -299,8 +302,8 @@ func byShape(old *model.Dataset, host string, sh *Shape) map[string]string {
 				got = fill(sh.Logical["vlan"], map[string]string{"{vlan}": vid, "{n}": number(name)})
 			}
 		case kind == "subif":
-			at := strings.LastIndex(name, ".")
-			got = fill(sh.Logical["subif"], map[string]string{"{parent}": sub(parentOf(name)), "{vlan}": i.Get("encap_vlan"), "{n}": name[at+1:]})
+			parent, n := parentOf(name)
+			got = fill(sh.Logical["subif"], map[string]string{"{parent}": sub(parent), "{vlan}": i.Get("encap_vlan"), "{n}": n})
 		case kind == "loopback" || kind == "tunnel" || kind == "lag":
 			got = fill(sh.Logical[kind], map[string]string{"{n}": number(name)})
 		}
@@ -339,8 +342,9 @@ func expand(list string) []string {
 
 // ProposeWith is Propose with the models of the packs: the new names of the
 // interfaces of a device whose new vendor and model are known come from
-// the model first (appendix B 6.3).
-func ProposeWith(old, new *model.Dataset, have []book.DeviceMap, shapes Shapes) (dev []book.DeviceMap, ifs []book.IfMap) {
+// the model first (appendix B 6.3). names tells what the names of the old
+// interfaces say (the parent of a subinterface).
+func ProposeWith(old, new *model.Dataset, have []book.DeviceMap, shapes Shapes, names Namers) (dev []book.DeviceMap, ifs []book.IfMap) {
 	dev, ifs = Propose(old, new, have)
 	if shapes == nil {
 		return dev, ifs
@@ -351,7 +355,11 @@ func ProposeWith(old, new *model.Dataset, have []book.DeviceMap, shapes Shapes) 
 			byHost[d.NewHost] = d
 		}
 	}
-	names := map[string]map[string]string{}
+	vendorOf := map[string]string{} // old host → its vendor
+	for _, r := range rows(old, "devices") {
+		vendorOf[r.Get("hostname")] = r.Get("vendor")
+	}
+	byOld := map[string]map[string]string{}
 	for i := range ifs {
 		m := &ifs[i]
 		d := byHost[m.NewHost]
@@ -359,10 +367,10 @@ func ProposeWith(old, new *model.Dataset, have []book.DeviceMap, shapes Shapes) 
 		if sh == nil {
 			continue
 		}
-		if names[d.OldHost] == nil {
-			names[d.OldHost] = byShape(old, d.OldHost, sh)
+		if byOld[d.OldHost] == nil {
+			byOld[d.OldHost] = byShape(old, d.OldHost, sh, names.of(vendorOf[d.OldHost]))
 		}
-		if name := names[d.OldHost][m.OldIf]; name != "" {
+		if name := byOld[d.OldHost][m.OldIf]; name != "" {
 			m.NewIf, m.Basis = name, BasisShape(sh.ID)
 		}
 	}

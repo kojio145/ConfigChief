@@ -11,7 +11,7 @@ func TestCrossVendorIPv6Destinations(t *testing.T) {
 	crossSites(t, "ipv6_dest", []site{
 		{
 			old: "rt-w01.txt", oldHost: "rt-w01", newHost: "ix-w01", pack: "nec_ix",
-			ifs:   map[string]string{"GigabitEthernet0/0": "GigaEthernet0.0", "GigabitEthernet0/1": "GigaEthernet1.0"},
+			ifs: map[string]string{"GigabitEthernet0/0": "GigaEthernet0.0", "GigabitEthernet0/1": "GigaEthernet1.0"},
 			// Nothing to mend: the source of the probe becomes the address
 			// of its interface, and its output interface the one of the
 			// route to the target.
@@ -20,7 +20,7 @@ func TestCrossVendorIPv6Destinations(t *testing.T) {
 		},
 		{
 			old: "ix-w01.txt", oldHost: "ix-w01", newHost: "rt-w01", pack: "cisco_ios",
-			ifs:   map[string]string{"GigaEthernet0.0": "GigabitEthernet0/0", "GigaEthernet1.0": "GigabitEthernet0/1"},
+			ifs: map[string]string{"GigaEthernet0.0": "GigabitEthernet0/0", "GigaEthernet1.0": "GigabitEthernet0/1"},
 			// Nothing to mend: the named watch gets a number, the source
 			// address becomes its interface, and the output interface (the
 			// one of the route anyway) is not written.

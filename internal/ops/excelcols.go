@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/kojio145/configchief/internal/fsx"
 	"github.com/kojio145/configchief/internal/listimport"
 	"github.com/kojio145/configchief/internal/sheet"
 )
@@ -81,7 +82,7 @@ func openExcel(path, sheetName string) (*sheet.Book, *sheet.Sheet, error) {
 	}
 	bk, err := sheet.ReadFile(path)
 	if err != nil {
-		return nil, nil, fmt.Errorf("%s を読めません: %v", filepath.Base(path), err)
+		return nil, nil, fmt.Errorf("%s を読めません（%s）", filepath.Base(path), fsx.Why(err))
 	}
 	if len(bk.Sheets) == 0 {
 		return nil, nil, fmt.Errorf("%s にシートがありません", filepath.Base(path))
@@ -164,6 +165,7 @@ func names(sheetName string, cols []ExcelColumn) {
 		if base == "" {
 			base = SafeFileName(sheetName+"_"+cols[i].Letter, cols[i].Letter)
 		}
+		base = readName(base)
 		name := base
 		for n := 2; seen[strings.ToLower(name)] > 0; n++ {
 			name = fmt.Sprintf("%s_%d", base, n)
@@ -171,6 +173,20 @@ func names(sheetName string, cols []ExcelColumn) {
 		seen[strings.ToLower(name)]++
 		cols[i].Name = name + ".txt"
 	}
+}
+
+// readName gives a name that input/ reads and Windows takes: a name that
+// begins with "." or "~$" (left out of input/, spec 4.2) or that Windows
+// keeps for a device gets "_" in front (spec 14.30.4).
+func readName(base string) string {
+	dev := strings.ToUpper(base)
+	if i := strings.IndexByte(dev, '.'); i >= 0 {
+		dev = dev[:i]
+	}
+	if strings.HasPrefix(base, ".") || strings.HasPrefix(base, "~$") || reservedNames[strings.TrimRight(dev, " ")] {
+		return "_" + base
+	}
+	return base
 }
 
 // AddExcelColumns makes the columns cols (1-based) of a sheet into text
@@ -229,7 +245,7 @@ func (e *Env) AddExcelColumns(source, path, sheetName string, header int, cols [
 
 func mkdirInput(e *Env, rel string) error {
 	if err := os.MkdirAll(e.Proj.Path(rel), 0o755); err != nil {
-		return fmt.Errorf("%s を作れません: %v", rel, err)
+		return fmt.Errorf("%s を作れません（%s）", rel, fsx.Why(err))
 	}
 	return nil
 }

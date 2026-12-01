@@ -9,6 +9,7 @@ import (
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 
+	"github.com/kojio145/configchief/internal/fsx"
 	"github.com/kojio145/configchief/internal/update"
 )
 
@@ -76,10 +77,10 @@ func (a *App) SwapAndRestart() (err error) {
 	if err := cmd.Start(); err != nil {
 		if back := sw.Undo(); back != nil {
 			reopen()
-			return errors.New("新しい exe を起動できませんでした（" + err.Error() + "）。元に戻すこともできませんでした: " + back.Error())
+			return errors.New("新しい exe を起動できませんでした（" + fsx.Why(err) + "）。元に戻すこともできませんでした（" + back.Error() + "）")
 		}
 		reopen()
-		return errors.New("新しい exe を起動できませんでした。元の exe のまま続けます（" + err.Error() + "）")
+		return errors.New("新しい exe を起動できませんでした（" + fsx.Why(err) + "）。元の exe のまま続けます")
 	}
 	_ = cmd.Process.Release()
 	saveMainPlacement()

@@ -9,6 +9,7 @@ import (
 
 	"github.com/kojio145/configchief/internal/book"
 	"github.com/kojio145/configchief/internal/convert"
+	"github.com/kojio145/configchief/internal/fsx"
 	"github.com/kojio145/configchief/internal/importer"
 	"github.com/kojio145/configchief/internal/judge"
 	"github.com/kojio145/configchief/internal/model"
@@ -225,7 +226,7 @@ func (j *Judging) OpenLines(file string) int {
 func (j *Judging) Group(id string) (*LineGroup, error) {
 	id = strings.ToLower(strings.TrimSpace(id))
 	if id == "" {
-		return nil, fmt.Errorf("かたまりの ID を指定してください")
+		return nil, fmt.Errorf("まとまりの ID を指定してください")
 	}
 	var hit []*LineGroup
 	for _, g := range j.Groups {
@@ -238,11 +239,11 @@ func (j *Judging) Group(id string) (*LineGroup, error) {
 	}
 	switch len(hit) {
 	case 0:
-		return nil, fmt.Errorf("ID が %s のかたまりは、%sの読めなかった行にありません", id, sourceLabel(j.Source))
+		return nil, fmt.Errorf("ID が %s のまとまりは、%sの読めなかった行にありません", id, sourceLabel(j.Source))
 	case 1:
 		return hit[0], nil
 	}
-	return nil, fmt.Errorf("%s で始まるかたまりが %d つあります。ID をもう少し長く書いてください", id, len(hit))
+	return nil, fmt.Errorf("%s で始まるまとまりが %d つあります。ID をもう少し長く書いてください", id, len(hit))
 }
 
 // hostView tells how the devices of a side are called on the new side.
@@ -259,6 +260,13 @@ type hostView struct {
 // sideView reads what the book says about the devices of a side. It writes
 // nothing.
 func (e *Env) sideView(src *Source) hostView {
+	v, _, _ := e.sideApplied(src)
+	return v
+}
+
+// sideApplied is sideView, with the book and, for the old side with a book,
+// the mapping put on (both nil otherwise).
+func (e *Env) sideApplied(src *Source) (hostView, *book.Book, *convert.Applied) {
 	_, bk, err := e.readBook()
 	v := hostView{known: true}
 	switch {
@@ -270,10 +278,12 @@ func (e *Env) sideView(src *Source) hostView {
 	default:
 		v.book = bk.Data
 		if src.Name == "old" {
-			v.hosts = convert.Apply(e.Schema, src.Data, bk.Devices, bk.Ifs).Hosts
+			a := convert.Apply(e.Schema, src.Data, bk.Devices, bk.Ifs, e.names)
+			v.hosts = a.Hosts
+			return v, bk, a
 		}
 	}
-	return v
+	return v, nil, nil
 }
 
 // extraFile tells whether an entry of extra/ is an extra configuration.
@@ -286,7 +296,7 @@ func extraFile(ent os.DirEntry) bool {
 func (e *Env) extraNames() ([]string, error) {
 	entries, err := os.ReadDir(e.Proj.Path("extra"))
 	if err != nil && !os.IsNotExist(err) {
-		return nil, fmt.Errorf("extra を読めません: %v", err)
+		return nil, fmt.Errorf("追加コンフィグのフォルダ（extra）を読めません（%s）", fsx.Why(err))
 	}
 	var out []string
 	for _, ent := range entries {
@@ -525,7 +535,7 @@ func (e *Env) JudgeLines(req JudgeRequest, now time.Time) (*JudgeOutcome, error)
 			}
 		}
 		if len(missing) > 0 {
-			return nil, fmt.Errorf("次の機器には、このかたまり（%s）の行がありません: %s", g.ID, strings.Join(missing, ", "))
+			return nil, fmt.Errorf("次の機器には、このまとまり（%s）の行がありません: %s", g.ID, strings.Join(missing, ", "))
 		}
 		devices = uniq(devices)
 	}
@@ -545,11 +555,11 @@ func (e *Env) JudgeLines(req JudgeRequest, now time.Time) (*JudgeOutcome, error)
 			at, _ := judge.Find(list, g.Key, "")
 			switch {
 			case all && own > 0:
-				return nil, fmt.Errorf("このかたまり（%s）に、全台への判定はありません。機器を指定した判定が %d 台にあります。取り消すには、機器を指定してください", g.ID, own)
+				return nil, fmt.Errorf("このまとまり（%s）に、全機器への判定はありません。機器を指定した判定が %d 台にあります。取り消すには、機器を指定してください", g.ID, own)
 			case all:
-				return nil, fmt.Errorf("このかたまり（%s）に、判定はありません", g.ID)
+				return nil, fmt.Errorf("このまとまり（%s）に、判定はありません", g.ID)
 			case at >= 0:
-				return nil, fmt.Errorf("次の機器には、機器を指定した判定がありません（全台への判定が当たっています。全台の判定を取り消すか、その機器に別の判定を付けてください）: %s", strings.Join(missing, ", "))
+				return nil, fmt.Errorf("次の機器には、機器を指定した判定がありません（全機器への判定が当たっています。全機器への判定を取り消すか、その機器に別の判定を付けてください）: %s", strings.Join(missing, ", "))
 			}
 			return nil, fmt.Errorf("次の機器には、判定がありません: %s", strings.Join(missing, ", "))
 		}
@@ -587,7 +597,7 @@ func (e *Env) JudgeLines(req JudgeRequest, now time.Time) (*JudgeOutcome, error)
 	if req.Verdict == VerdictNone {
 		word = "取り消し"
 	}
-	scope := "全台"
+	scope := "全機器"
 	if !all {
 		scope = "機器を指定"
 	}

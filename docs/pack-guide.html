@@ -46,7 +46,7 @@
   templates/*.j2   テンプレート
   adapt.yaml       このメーカーの書き方への置き換え（要るときだけ）
   models.yaml      機種とポートの並び（新旧対照表（ポート）の案に使う。無くてもよい）
-  errors.yaml      機器のエラーメッセージの形（投入ログのチェック用）
+  errors.yaml      機器のエラーメッセージの形（検証機のログのチェック用）
   words.txt        コマンドの語（読めなかった行の持ち出し用レポートで残す語。無くてもよい）
   tests/import/&lt;名前&gt;/input.txt, expect.yaml
   tests/render/&lt;名前&gt;/data.yaml, expect.txt
@@ -88,7 +88,8 @@ session:                        # 端末ログから、設定の部分だけを�
 <li><b>判定</b>: 文面の先頭 500 行に <code>detect</code> を当てます。合計が 3 点未満か、1 位と 2 位の差が 2 点未満なら、人が選びます</li>
 <li><b>区切りの行で階層を閉じる</b>: <code>comment_closes: true</code> と書くと、<code>comment_prefixes</code> で始まる行が、開いている階層をすべて閉じます（区切りの次の行は、字下げがあっても一番上の階層）。設定の部分ごとに <code>#</code> の行で区切り、機器全体の 1 行の設定を 1 字下げて保存するメーカー（同梱の <code>nec_qx</code>）のためのものです。字下げのある区切りの行（<code> #</code>）は、その字下げと同じか、それより深い階層だけを閉じます。書かなければ、区切りの行は階層に関わりません</li>
 <li><b>IF 名</b>: フィルタ <code>ifname</code> が省略形を正式な名前に直します。<code>Null</code>・<code>on</code>・<code>yes</code>・<code>no</code> のような名前は、YAML が別の値として読むので引用符で囲みます（<code>name: &#34;Null&#34;</code>）</li>
-<li><b>端末ログ</b>: <code>show_config</code> は行の終わり（<code>$</code>）まで書きます（<code>show running-config interface …</code> のような一部の表示を、全体として拾わないため）。<code>pager</code> は跡そのものだけを書きます</li>
+<li><b>端末ログ</b>: <code>show_config</code> は行の終わり（<code>$</code>）まで書きます（<code>show running-config interface …</code> のような一部の表示を、全体として拾わないため）。<code>pager</code> は跡そのものだけを書きます。設定の表示は次のプロンプトの行で終わりますが、<code>end_marker</code> のあるパックでは、終わりの印より前の「プロンプトと同じ形で始まる行」（バナーの文面など）では切りません</li>
+<li><b>複数行のまとまり</b>（<code>blocks</code>。バナーなど）: 終わりの印が出てこないまま文面が終わったら、先頭の行から後ろはすべて「読めなかった」（理由「終わりの印がありません」）になります</li>
 <li><b>変更の投入</b>（<code>change</code>。書かなくてもよい）: 「ひな形から作る」で、今のコンフィグとの差から投入を作るときの書き方です（使い方 8 章）。書かないパックの機器には、差の投入を作りません</li>
 </ul>
 <pre><code>change:
@@ -134,12 +135,15 @@ session:                        # 端末ログから、設定の部分だけを�
 <tr><td>children</td><td>子の行に当てる規則</td></tr>
 <tr><td>children_from</td><td>別の規則の ID。その規則の <code>children</code> を、ここでも使います</td></tr>
 <tr><td>ignore</td><td>理由の文。この行を「無視」にします（子の行の中で使います）</td></tr>
+<tr><td>same_as</td><td>別の規則の ID。機器に 1 行の設定を、機器が 2 つ以上のまとまりで出すとき（<code>line vty 0 4</code> と <code>line vty 5 15</code> など）に使います。下の行が、その規則が最初に取り込んだ行の下の行と同じなら「同じ設定」として取り込み済みに、1 行でも違えば「読めなかった」にします（値は入れません）。一緒に書けるのは <code>id</code>・<code>match</code>・<code>when</code> だけです</td></tr>
 </table>
 <p>当て方の決まり:</p>
 <ul>
-<li>照合する文面は、行頭の字下げと行末の空白を除き、連続した空白を 1 つにしたものです</li>
+<li>照合する文面は、行頭の字下げと行末の空白を除き、連続した空白を 1 つにしたものです（空白は、半角の空白とタブだけです。全角の空白は値として残ります）</li>
 <li>同じ階層の規則は、ファイル名の順 → 書いた順に試し、<b>最初に当たった 1 つ</b>を使います。限定的な規則を先に書きます</li>
-<li>どの規則にも当たらない行は「読めなかった」です。その子もすべて「読めなかった」です</li>
+<li>どの規則にも当たらない行は「読めなかった」です。その子もすべて「読めなかった」です。大文字と小文字の違いを無視すれば当たる規則があるときは、理由にその規則の ID が出ます</li>
+<li>同じ列に 2 回値が入ったら、後の値を使い、注意に出します（行のキーと、1 回目の行の番号・文面つき）。複数の値を持つ列（<code>append</code>）は、前の行が入れた値をもう 1 度は入れません</li>
+<li>取り込まない理由を規則が自分で言えます: 値の式の中で <code>{{ fail(&#39;理由&#39;) }}</code> と書くと、その行は「読めなかった」になり、理由にその文がそのまま出ます（derive でも同じです）</li>
 <li>値は、入れるときに列の型の書き方に直します（<code>01500</code> → <code>1500</code>、<code>Gi0/1</code> → 正式な IF 名）。型に合わない値の行は、何も入れずに「読めなかった」になります</li>
 <li><code>row</code> のキーには、機器（ホスト名）が自動で入ります</li>
 <li><code>match</code> だけで値を入れない規則が書けるのは、子の行を持つ入れ物の行（<code>address-family ipv4</code> など）と、「列が空であること」と同じ意味の行（<code>no ip address</code> など）だけです。README に一覧を書きます</li>
@@ -147,10 +151,10 @@ session:                        # 端末ログから、設定の部分だけを�
 <p>式（<code>{{ }}</code> の中と <code>when</code>）は Jinja2 の書き方です。取り出した名前のほか、<code>parent</code>（直近の親の規則で取った値）、<code>row</code>（開いている行）、<code>device</code>（ホスト名）が使えます。</p>
 <h3>4.1 無視する行（ignore.yaml）</h3>
 <pre><code>ignore:
-  - {match: &#39;^Building configuration&#39;, reason: 表示上の行}
-  - {match: &#39;^version \d&#39;, reason: 機器が自動で付ける行}
+  - {match: &#39;^Building configuration\.\.\.$&#39;, reason: 表示上の行}
+  - {match: &#39;^version \d+\.\d+$&#39;, reason: 機器が自動で付ける行}
   - {match: &#39;^end$&#39;, reason: 終わりの印}</code></pre>
-<p>入れてよいのは、表示上の行・機器が自動で付ける行・終わりの印だけです。</p>
+<p>入れてよいのは、表示上の行・機器が自動で付ける行・終わりの印だけです。<code>match</code> は <code>^</code> で始めて <code>$</code> で終えます（そうでない式は、パックの読み込みの誤りです。行の一部に当たる式は、設定の行まで黙って「無視」にするためです）。</p>
 <h3>4.2 分かれて書かれた設定をまとめる（derive）</h3>
 <p>1 つの設定がいくつかの場所に分かれているメーカーでは、いったん作業用の表（名前が <code>x_</code> で始まる。列は自由）に入れ、すべての行を読み終えてからまとめます。</p>
 <pre><code>derive:
@@ -166,6 +170,7 @@ session:                        # 端末ログから、設定の部分だけを�
 <li><code>lookup(表, 列=値, …)</code> は 1 行、<code>first(表, …)</code> は最初の 1 行、<code>rows(表, …)</code> はすべての行を返します。<code>covering(表, 列, アドレス)</code> は、アドレスを含むいちばん細かいネットワークの行を返します</li>
 <li><b>どの derive にも使われなかった作業用の行は、元の行が「読めなかった」に戻ります。</b> 使われなかった値も同じです。作業用の表に入れただけでは「取り込み済み」になりません</li>
 <li><code>remove: true</code> の derive は、別の表に写し終えた行を表から外します（例: IPsec が通信を選ぶためだけに使うアクセスリスト）。<code>when</code> に「写し終えたこと」と「ほかの設定が使っていないこと」を必ず書きます</li>
+<li><code>each</code> の手順は、途中の項目で失敗すると、先の項目が作った行も元に戻します（全部作るか、1 つも作らないか）</li>
 <li><code>each: {名前: 式}</code> を書くと、式が返す並びの 1 つずつについて行を作ります（1 行から複数の行。例: <code>each: {p: &#34;g.ports | split(&#39; &#39;)&#34;}</code>）。並びの中身は <code>名前</code>、1 から数えた順番は <code>名前_n</code> で読めます。<code>let</code> は先に 1 度だけ実行されます（<code>let</code> から <code>名前</code> は読めません）。書けるのは 1 組だけで、<code>remove</code> の手順には書けません</li>
 <li>値を並べる列を <code>列=値</code> で引くと、並びの中にその値を持つ行に当たります（<code>rows(&#39;tracks&#39;, members=&#39;5&#39;)</code>）。行が無いときに <code>lookup(…).列</code> を式の中でじかに読むと誤りになるので、<code>let</code> に受けるか、<code>rows(…) | length</code> で数えます</li>
 <li><code>let</code> の値が空（行が見つからない）なら、その列を読んでも空の文字です。<code>when</code> があって <code>each</code> が無い手順では、<code>when</code> が読む <code>let</code> だけが先に評価され、<code>when</code> が偽ならそこで終わります</li>
@@ -329,13 +334,17 @@ findings: []             # 出るはずの指摘の ID（例 [G-601]）。書か
 <h2>8. パックの検査</h2>
 <p><code>pack test</code> と起動のときに、次を確かめます。誤りがあるパックは読み込みません。</p>
 <ul>
-<li>YAML として読める。正規表現が読める（<code>^</code> <code>$</code> の無い規則は警告）</li>
+<li>YAML として読める。正規表現が読める（<code>^</code> <code>$</code> の無い規則は警告。<code>ignore.yaml</code> は誤り）</li>
+<li>式とテンプレート（規則の <code>when</code>・値、derive と adapt の <code>let</code>・<code>when</code>・<code>each</code>・<code>only_if</code>・値・<code>note</code>、既定値の <code>when</code>）が読める</li>
+<li>使われない項目が無い（derive に <code>clear</code>・<code>note</code>・<code>replace</code>・<code>drop</code>、<code>remove</code> の手順に <code>each</code>、<code>row</code> の無い adapt の手順に <code>set</code>・<code>append</code>）</li>
+<li><code>same_as</code> が指す規則があり、値を入れる規則である</li>
 <li>規則・derive・既定値が指す表と列が、定義にある。キーの列がその表のキーである。複数の値の列に <code>append</code>、1 つの値の列に <code>set</code> を使っている</li>
 <li>決まった値（<code>set: {speed: auto}</code>）と既定値が、列の型に合う</li>
-<li><code>lex</code>・<code>unlex</code> の種類が lexicon.yaml にある。メーカーの語が重なっていない</li>
+<li><code>lex</code>・<code>unlex</code> の種類が lexicon.yaml にある。メーカーの語・中立の語・別名が重なっていない</li>
 <li>規則と derive の ID が重なっていない</li>
 <li>入れる規則があるのに、どこからも使われない作業用の表がない</li>
 </ul>
+<p>誤りと警告は <code>ファイル:行 規則の ID: …</code> の形で出ます（行は、その規則・手順が始まる行です）。</p>
 <h2>9. README に書くこと</h2>
 <p>使う人が「取り込み済み」の意味を確かめられるように、次を書きます。</p>
 <ul>

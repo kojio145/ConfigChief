@@ -1,7 +1,6 @@
 package ui
 
 import (
-	"errors"
 	"fmt"
 	"strings"
 
@@ -271,9 +270,9 @@ func (s *Session) Export(what string, mask bool) (*ExportView, error) {
 		if len(o.Files) > 0 {
 			v.Dir = o.Dir
 		}
-		v.Summary = fmt.Sprintf("納品用パラメータシートを %d ファイル出しました（%s）。", len(o.Files), secrets)
+		v.Summary = fmt.Sprintf("納品用シートを %d ファイル出しました（%s）。", len(o.Files), secrets)
 		if o.Standard {
-			v.Summary += "templates にひな形（xlsx）が無いので、標準の形です。"
+			v.Summary += "ひな形（xlsx）がないので、標準の形です。"
 		}
 		if len(o.Problems) > 0 {
 			v.Summary += fmt.Sprintf("ひな形の誤りが %d 件あります（誤りのあるひな形の分は、出していません）。", len(o.Problems))
@@ -292,7 +291,7 @@ func (s *Session) Export(what string, mask bool) (*ExportView, error) {
 		v.Dir = o.Files.XLSX[:strings.LastIndex(o.Files.XLSX, "/")]
 		v.Summary = fmt.Sprintf("相手に渡すパラメータ表を出しました: 管理外の相手 %d、項目 %d（%s）。", o.Peers, o.Items, secrets)
 	default:
-		return nil, fmt.Errorf("出すものが分かりません: %s", what)
+		return nil, fmt.Errorf("「%s」は出せません", what)
 	}
 	return v, nil
 }
@@ -324,11 +323,11 @@ func (s *Session) Logs(what string) (*LogsView, error) {
 		}
 		d, files, verdicts = e.VerifyDoc(o, now), o.Report, o.Verdicts
 	default:
-		return nil, fmt.Errorf("調べるものが分かりません: %s", what)
+		return nil, fmt.Errorf("「%s」は調べられません", what)
 	}
 	v := &LogsView{What: what, Title: d.Title, Counts: pairs(d.Counts), Notes: strs(d.Notes), Tables: []Table{}, Report: Files{files.XLSX, files.HTML},
 		Items: migFindings(e, verdicts), By: s.name}
-	s.mig = verdicts
+	s.keepMig(MigLogs+what, verdicts)
 	for _, sh := range d.Sheets {
 		v.Tables = append(v.Tables, table(sh))
 	}
@@ -352,7 +351,7 @@ func (s *Session) Customer() (*CustomerView, error) {
 	d := e.CustomerDoc(o, now)
 	v := &CustomerView{Title: d.Title, Counts: pairs(d.Counts), Notes: strs(d.Notes), Tables: []Table{}, Report: Files{o.Report.XLSX, o.Report.HTML},
 		Findings: o.Findings(), Items: migFindings(e, o.Verdicts), By: s.name}
-	s.mig = o.Verdicts
+	s.keepMig(MigCustomer, o.Verdicts)
 	for _, sh := range d.Sheets {
 		v.Tables = append(v.Tables, table(sh))
 	}
@@ -367,7 +366,7 @@ func (s *Session) Reflect(keys []string, rule string) (string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.env == nil {
-		return "", errors.New("案件を開いていません")
+		return "", errNoCase
 	}
 	e, err := s.beginWrite()
 	if err != nil {
@@ -377,9 +376,20 @@ func (s *Session) Reflect(keys []string, rule string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	msg := fmt.Sprintf("パラメータブックに反映しました（足した行 %d、書き換えたセル %d）", o.Rows, o.Cells)
-	if o.Backup != "" {
-		msg += "。書き換える前の控え: " + o.Backup
+	// The kinds that have a number only, as the save tells it (spec 14.30.6).
+	var did []string
+	if o.Cells > 0 {
+		did = append(did, fmt.Sprintf("変えた %d セル", o.Cells))
+	}
+	if o.Rows > 0 {
+		did = append(did, fmt.Sprintf("足した %d 行", o.Rows))
+	}
+	msg := "パラメータブックに反映しました"
+	if len(did) > 0 {
+		msg += "（" + strings.Join(did, "・") + "）"
+	}
+	for _, line := range o.Unwritten {
+		msg += "\n" + line
 	}
 	var skipped []string
 	for _, it := range o.Items {

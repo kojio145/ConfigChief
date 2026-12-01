@@ -112,7 +112,7 @@ func (e *Env) detect(text string) (cands []Candidate, clear string) {
 // read or told does not stop the others: it is listed with its reason.
 func (e *Env) Import(source, choose string) (*Source, error) {
 	if source != "old" && source != "new" {
-		return nil, fmt.Errorf("データ源「%s」は取り込めません（old か new）", source)
+		return nil, fmt.Errorf("「%s」は取り込めません（取り込めるのは、旧コンフィグ old と新コンフィグ new です）", source)
 	}
 	if choose != "" && e.Packs[choose] == nil {
 		return nil, fmt.Errorf("パック %s はありません（使えるパック: %s）", choose, strings.Join(e.PackIDs, ", "))
@@ -230,7 +230,7 @@ func (e *Env) Import(source, choose string) (*Source, error) {
 		chosen.Choose(path, choose)
 		changed = true
 	}
-	if changed {
+	if changed && !e.Proj.ReadOnly {
 		if err := e.Proj.SaveSources(chosen); err != nil {
 			return nil, err
 		}

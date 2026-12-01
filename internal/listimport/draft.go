@@ -60,12 +60,12 @@ func yamlText(s string) string {
 func Draft(s *sheet.Sheet, file string) string {
 	row, devices, t := Suggest(s, Rule{})
 	var sb strings.Builder
-	sb.WriteString("# 外部一覧の列の割り当て（仕様書 6.5）。下書きです: 見出しの行と行き先を確かめて直してください。\n")
+	sb.WriteString("# 外部一覧の列の割り当て。下書きです: 見出しの行と行き先を確かめて直してください。\n")
 	sb.WriteString("version: 1\n")
 	fmt.Fprintf(&sb, "file: %s\n", yamlText(file))
 	fmt.Fprintf(&sb, "sheet: %s\n", yamlText(s.Name))
 	fmt.Fprintf(&sb, "header_row: %d\n", row)
-	sb.WriteString("names: new          # 一覧の機器名が今の（旧の）名前なら old\n")
+	sb.WriteString("names: new          # 一覧のホスト名が今の（旧の）名前なら old\n")
 	if t != nil {
 		sb.WriteString("# この表の見出し:\n")
 		for _, h := range t.Headers {
@@ -82,7 +82,7 @@ func Draft(s *sheet.Sheet, file string) string {
 		}
 	}
 	if host == "" {
-		sb.WriteString("  # 機器名らしい見出しが見つかりませんでした。column に見出しを書いてください。\n")
+		sb.WriteString("  # ホスト名らしい見出しが見つかりませんでした。column に見出しを書いてください。\n")
 		sb.WriteString("  - table: devices\n    columns:\n      - {to: hostname, column: \"\", steps: [{type: trim}]}\n")
 	} else {
 		sb.WriteString("  - table: devices\n    columns:\n")

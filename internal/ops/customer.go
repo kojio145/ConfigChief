@@ -14,6 +14,7 @@ import (
 	"github.com/kojio145/configchief/internal/check"
 	"github.com/kojio145/configchief/internal/compare"
 	"github.com/kojio145/configchief/internal/convert"
+	"github.com/kojio145/configchief/internal/fsx"
 	"github.com/kojio145/configchief/internal/listimport"
 	"github.com/kojio145/configchief/internal/model"
 	"github.com/kojio145/configchief/internal/project"
@@ -164,7 +165,7 @@ func (e *Env) Customer(write bool, now time.Time) (*CustomerOutcome, error) {
 		return nil, err
 	}
 	if len(rules) == 0 {
-		return nil, fmt.Errorf("mappings/ に列の割り当てファイル（.yaml）がありません。画面の「外部一覧」か customer --draft で作ってください")
+		return nil, fmt.Errorf("列の割り当てファイル（.yaml）がありません。左メニューの「外部一覧」で作ってください（コマンドラインは customer --draft）")
 	}
 	inputs, err := e.Proj.Inputs("customer")
 	if err != nil {
@@ -186,7 +187,7 @@ func (e *Env) Customer(write bool, now time.Time) (*CustomerOutcome, error) {
 			l.File, used[file] = file, true
 			data, err := os.ReadFile(e.Proj.Path(file))
 			if err != nil {
-				l.Err = fmt.Sprintf("読めません: %v", err)
+				l.Err = fmt.Sprintf("読めません（%s）", fsx.Why(err))
 				return
 			}
 			sum := sha256.Sum256(data)
@@ -219,7 +220,7 @@ func (e *Env) Customer(write bool, now time.Time) (*CustomerOutcome, error) {
 				note("%s: %s", file, w)
 			}
 			if len(l.Result.Missing) > 0 {
-				note("%s: 一覧のシート「%s」に、見出し「%s」がありません。その列は空として読みました（%s を直すか、一覧の見出しを確かめてください）",
+				note("%s: 一覧のシート「%s」に、見出し「%s」がありません。その列は空として読みました。列の割り当て（%s）か、一覧の見出しを直してください",
 					file, l.Result.Sheet, strings.Join(l.Result.Missing, "」「"), r.Path)
 			}
 		}()
@@ -269,14 +270,14 @@ func (e *Env) Customer(write bool, now time.Time) (*CustomerOutcome, error) {
 		} else {
 			a := convert.ApplyList(e.Schema, byOld, bk.Devices, bk.Ifs)
 			for _, h := range a.Unmapped {
-				note("一覧の機器 %s は、「新旧対照表（機器）」で新ホスト名が決まっていないので、比べていません", h)
+				note("一覧の機器 %s は、「新旧対照表（機器）」で新ホスト名が未決なので、比べていません", h)
 			}
 			type key struct{ dev, name string }
 			seen := map[key]bool{}
 			for _, n := range a.Undecided {
 				if k := (key{n.Device, n.Value}); !seen[k] {
 					seen[k] = true
-					note("一覧の機器 %s の IF %s は、「新旧対照表（ポート）」で新 IF 名が決まっていないので、今の名前のまま比べています", n.Device, n.Value)
+					note("一覧の機器 %s の IF %s は、「新旧対照表（ポート）」で新 IF 名が未決なので、今の名前のまま比べています", n.Device, n.Value)
 				}
 			}
 			for _, n := range a.Dropped {
@@ -386,8 +387,10 @@ func (e *Env) Customer(write bool, now time.Time) (*CustomerOutcome, error) {
 		keep = append(keep, f)
 	}
 	sort.Slice(keep, func(i, j int) bool { return keep[i].File < keep[j].File })
-	if err := e.Proj.SaveListFiles(keep); err != nil {
-		return nil, err
+	if !e.Proj.ReadOnly {
+		if err := e.Proj.SaveListFiles(keep); err != nil {
+			return nil, err
+		}
 	}
 	c := out.Verdicts.Count()
 	e.Proj.Log(now, "customer: 一覧 %d 個、一覧にだけある行 %d、ブックにだけある行 %d、値が違うセル %d、読めなかった値 %d（未承認のエラー %d、警告 %d）、レポート %s",

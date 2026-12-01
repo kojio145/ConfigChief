@@ -209,3 +209,56 @@ func TestTreeBannerAndBlank(t *testing.T) {
 		t.Fatalf("%+v", r.Rows)
 	}
 }
+
+// A block of secrets that is never closed hides nothing: a "-----BEGIN" in
+// a banner, a quoted key or a certificate without their ends must not turn
+// every line after them into a secret (B7).
+func TestTreeUnclosedSecrets(t *testing.T) {
+	for _, open := range []string{
+		"banner motd ^\n-----BEGIN NOTICE-----\nauthorized use only\n^\n",
+		"banner motd ^\n-----BEGIN NOTICE-----\n^\n",
+		"config system sample\n set private-key \"-----BEGIN ENCRYPTED PRIVATE KEY-----\n set alias sample\nend\n",
+		"crypto pki certificate chain TP-EXAMPLE\n certificate self-signed 01\n  30820122 0A0B0C0D\n",
+	} {
+		a := open + "interface GigabitEthernet0/5\n description before\n"
+		b := open + "interface GigabitEthernet0/5\n description after\n"
+		r := tree(t, a, b, TreeOptions{Secrets: true})
+		if r.Changed != 1 {
+			t.Errorf("%q: changed %d, secrets %d: the line after the open block was not compared", open, r.Changed, r.Secrets)
+		}
+	}
+	// A block that is closed is left out as before, with a short last line.
+	cert := func(hex string) string {
+		return "crypto pki certificate chain TP-EXAMPLE\n certificate self-signed 01\n  " + hex + " 0A0B0C0D\n  0E0F\n  quit\nntp server 203.0.113.1\n"
+	}
+	if r := tree(t, cert("30820122"), cert("30820999"), TreeOptions{Secrets: true}); r.Differs() || r.Secrets != 8 {
+		t.Errorf("a closed certificate: %+v", r)
+	}
+	pem := func(body string) string {
+		return "set key sample\n-----BEGIN CERTIFICATE-----\n" + body + "\n-----END CERTIFICATE-----\nntp server 203.0.113.1\n"
+	}
+	if r := tree(t, pem("QUJDREVGRw=="), pem("SElKS0xNTg=="), TreeOptions{Secrets: true}); r.Differs() {
+		t.Errorf("a closed PEM block: %+v", r)
+	}
+}
+
+// A line of one keyword after a long line is a line of its own, not the end
+// of the long line cut off by the terminal.
+func TestWrappedOneWord(t *testing.T) {
+	long := " description " + strings.Repeat("sample-text ", 6)
+	if len(long) < 70 {
+		t.Fatal("the long line is too short for the test")
+	}
+	a := "interface GigabitEthernet0/5\n" + long + "\nmop\nntp server 203.0.113.1\n"
+	b := "interface GigabitEthernet0/5\n" + long + "\nntp server 203.0.113.1\n"
+	r := tree(t, a, b, TreeOptions{})
+	gone := rowsOf(r, Del)
+	if len(gone) != 1 || gone[0].A != "mop" || gone[0].Level != 0 {
+		t.Errorf("removed = %+v", gone)
+	}
+	// The cut-off end of a value still goes with its line.
+	a = "ip access-list extended ACL-IN\n permit tcp 192.0.2.0 0.0.0.255 198.51.100.0 0.0.0.255 range 8000 8080 established\nlog\n"
+	if r := tree(t, a, a, TreeOptions{}); r.Rows[len(r.Rows)-1].Level != 1 {
+		t.Errorf("the cut-off word stands at level %d", r.Rows[len(r.Rows)-1].Level)
+	}
+}

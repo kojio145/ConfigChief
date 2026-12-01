@@ -38,7 +38,11 @@ func (s *Session) Delta() (*DeltaView, error) {
 		if ins, err := e.Proj.Inputs(side); err == nil {
 			n = len(ins)
 		}
-		v.Sides = append(v.Sides, DeltaSideInfo{Side: side, Title: "input/" + side, Files: n})
+		title := sourceWord(side)
+		if side == "logs" {
+			title = "ログ"
+		}
+		v.Sides = append(v.Sides, DeltaSideInfo{Side: side, Title: title, Files: n})
 	}
 	hosts, err := e.BookHosts()
 	if err != nil {

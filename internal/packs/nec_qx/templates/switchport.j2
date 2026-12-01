@@ -15,9 +15,11 @@
 {% if s.access_vlan != '' %}
 {{ fail(what ~ ': トランクのポートに、アクセス VLAN は書けません（セルを空にしてください）') }}
 {% endif %}
-{% set all = 'all' in s.allowed_vlans %}
-{% set nothing = 'none' in s.allowed_vlans %}
-{% if (all or nothing) and s.allowed_vlans | length > 1 %}
+{# all and none count in upper case too. #}
+{% set av = s.allowed_vlans | map('lower') | list %}
+{% set all = 'all' in av %}
+{% set nothing = 'none' in av %}
+{% if (all or nothing) and av | length > 1 %}
 {{ fail(what ~ 'の許可 VLAN: all・none は、それだけを書きます') }}
 {% endif %}
 {% if not s.allowed_vlans %}
@@ -26,11 +28,11 @@
 {% if all %}
  port trunk permit vlan all
 {% else %}
-{% if nothing or 1 not in (s.allowed_vlans | ranges) %}
+{% if nothing or 1 not in (av | ranges) %}
  undo port trunk permit vlan 1
 {% endif %}
 {% if not nothing %}
-{% for part in s.allowed_vlans | batch(10) %}
+{% for part in av | batch(10) %}
  port trunk permit vlan {{ part | join(' ') | replace('-', ' to ') }}
 {% endfor %}
 {% endif %}

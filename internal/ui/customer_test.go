@@ -154,16 +154,16 @@ func TestCustomer(t *testing.T) {
 		t.Fatalf("findings = %+v", v.Items)
 	}
 	msg, err := s.Reflect([]string{addr.Key}, "")
-	if err != nil || !strings.Contains(msg, "足した行 0、書き換えたセル 1") || !strings.Contains(msg, "state/backup/") {
+	if err != nil || !strings.Contains(msg, "反映しました（変えた 1 セル）") || strings.Contains(msg, "state/") {
 		t.Fatalf("reflect a cell: %v, %s", err, msg)
 	}
-	if msg, err = s.Reflect(nil, "S-501"); err != nil || !strings.Contains(msg, "足した行 1、書き換えたセル 0") {
+	if msg, err = s.Reflect(nil, "S-501"); err != nil || !strings.Contains(msg, "反映しました（足した 1 行）") {
 		t.Fatalf("reflect the rows: %v, %s", err, msg)
 	}
 	if v, err = s.Customer(); err != nil || len(v.Tables[1].Rows) != 0 || len(v.Tables[2].Rows) != 1 {
 		t.Fatalf("after reflecting: %v", err)
 	}
-	if msg, err = s.ApproveMigration(site.Key, "", "the list is old", "sample-user"); err != nil || !strings.Contains(msg, "承認しました") {
+	if msg, err = s.ApproveMigration(MigCustomer, site.Key, "", "the list is old", "sample-user"); err != nil || !strings.Contains(msg, "承認しました") {
 		t.Fatalf("approve: %v, %s", err, msg)
 	}
 	if v, err = s.Customer(); err != nil || v.Findings != 0 || v.By != "sample-user" || v.Items[0].State != "approved" {

@@ -94,7 +94,7 @@ func IfNow(sc *schema.Set, old *model.Dataset, host string, r *model.Row) string
 		add("音声 VLAN ", sp.Get("voice_vlan"))
 	}
 	if r.Get("enabled") == "false" {
-		parts = append(parts, "無効（shutdown）")
+		parts = append(parts, nowDown)
 	}
 	add("ACL 入: ", r.Get("acl_in"))
 	add("ACL 出: ", r.Get("acl_out"))
@@ -106,9 +106,44 @@ func IfNow(sc *schema.Set, old *model.Dataset, host string, r *model.Row) string
 		parts = append(parts, "使っている所: "+strings.Join(used, "・"))
 	}
 	if len(parts) == 0 {
-		return "（設定なし）"
+		return nowNone
 	}
 	return strings.Join(parts, " / ")
+}
+
+// What the settings of an old interface read as when it has none, and when
+// all it has is that it is shut down.
+const (
+	nowNone = "（設定なし）"
+	nowDown = "無効（shutdown）"
+)
+
+// BareNow tells whether the settings of an old interface, as the sheet
+// shows them, are those of an interface that is not used: none, or shut
+// down only. The page asks this instead of reading the sentence itself.
+func BareNow(now string) bool {
+	now = strings.TrimSpace(now)
+	return now == nowNone || now == nowDown
+}
+
+// IfVlans gives, as values, what IfNow says of the VLANs of an old
+// interface: the VLAN it is the interface of, and the VLAN it is an access
+// port of ("" = none). A screen reads these, not the sentence.
+func IfVlans(old *model.Dataset, host string, r *model.Row) (vlan, access string) {
+	if old == nil || r == nil {
+		return "", ""
+	}
+	vlan = r.Get("vlan_id")
+	if sp := old.Tables["switchports"].Find([]model.KV{{Name: "device", Value: host}, {Name: "if_name", Value: r.Get("name")}}); sp != nil {
+		switch mode := sp.Get("mode"); mode {
+		case "trunk", "routed":
+		default:
+			if access = sp.Get("access_vlan"); access == "" && mode == "access" {
+				access = "1"
+			}
+		}
+	}
+	return vlan, access
 }
 
 // usedBy names the tables, other than the interfaces, that have a row of

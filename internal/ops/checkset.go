@@ -12,6 +12,7 @@ import (
 
 	"github.com/kojio145/configchief/internal/book"
 	"github.com/kojio145/configchief/internal/check"
+	"github.com/kojio145/configchief/internal/fsx"
 	"github.com/kojio145/configchief/internal/project"
 )
 
@@ -134,7 +135,7 @@ func (e *Env) SaveCheckSettings(set map[string]string, now time.Time) (string, e
 	path := e.Proj.Path(project.ConfigFile)
 	data, err := os.ReadFile(path)
 	if err != nil {
-		return "", fmt.Errorf("%s を読めません: %v", project.ConfigFile, err)
+		return "", fmt.Errorf("%s を読めません（%s）", project.ConfigFile, fsx.Why(err))
 	}
 	next, err := putChecks(data, sev, off)
 	if err != nil {
@@ -144,11 +145,11 @@ func (e *Env) SaveCheckSettings(set map[string]string, now time.Time) (string, e
 	if err != nil {
 		return "", err
 	}
-	if err := os.WriteFile(path, next, 0o644); err != nil {
-		return "", fmt.Errorf("%s を書けません: %v", project.ConfigFile, err)
+	if err := fsx.WriteAtomic(path, next, 0o644); err != nil {
+		return "", fmt.Errorf("%s を書けません（%s）", project.ConfigFile, fsx.Why(err))
 	}
 	e.Proj.Config.Checks.Severity, e.Proj.Config.Checks.Disable = sev, off
-	e.Proj.Log(now, "チェックの設定を %s に書きました（重さを変えた %d 個・止めた %d 個。控え %s）", project.ConfigFile, len(sev), len(off), copyTo)
+	e.Proj.Log(now, "チェックの設定を %s に書きました（重大度を変えた %d 個・止めた %d 個。控え %s）", project.ConfigFile, len(sev), len(off), copyTo)
 	return copyTo, nil
 }
 
@@ -171,6 +172,22 @@ func sameChecks(sevA map[string]string, offA []string, sevB map[string]string, o
 	return true
 }
 
+// keepBefore keeps the file rel in state/backup before next is written over
+// it, under the time it was written at (spec 14.30.4). Nothing is kept
+// when the file is not there or holds next already.
+func (e *Env) keepBefore(rel, prefix string, next []byte) error {
+	old, err := os.ReadFile(e.Proj.Path(rel))
+	if err != nil || bytes.Equal(old, next) {
+		return nil
+	}
+	at := time.Time{}
+	if info, err := os.Stat(e.Proj.Path(rel)); err == nil {
+		at = info.ModTime()
+	}
+	_, err = e.copyToBackup(rel, prefix, old, at)
+	return err
+}
+
 // copyToBackup keeps the bytes of a file of the case in state/backup
 // (prefix_<name>_<time>), the file staying where it is.
 func (e *Env) copyToBackup(rel, prefix string, data []byte, now time.Time) (string, error) {
@@ -188,10 +205,10 @@ func (e *Env) copyToBackup(rel, prefix string, data []byte, now time.Time) (stri
 		to = fmt.Sprintf("%s_%d%s", base, n, ext)
 	}
 	if err := os.MkdirAll(e.Proj.Path("state/backup"), 0o755); err != nil {
-		return "", fmt.Errorf("state/backup を作れません: %v", err)
+		return "", fmt.Errorf("控えのフォルダを作れません（%s）", fsx.Why(err))
 	}
 	if err := os.WriteFile(e.Proj.Path(to), data, 0o644); err != nil {
-		return "", fmt.Errorf("%s を書けません: %v", to, err)
+		return "", fmt.Errorf("%s を書けません（%s）", to, fsx.Why(err))
 	}
 	return to, nil
 }
@@ -282,10 +299,10 @@ func (e *Env) MakeSample(kind string, now time.Time) (string, error) {
 		rel = fmt.Sprintf("%s_%d%s", base, n, ext)
 	}
 	if err := os.MkdirAll(e.Proj.Path("templates"), 0o755); err != nil {
-		return "", fmt.Errorf("templates を作れません: %v", err)
+		return "", fmt.Errorf("templates を作れません（%s）", fsx.Why(err))
 	}
 	if err := os.WriteFile(e.Proj.Path(rel), data, 0o644); err != nil {
-		return "", fmt.Errorf("%s を書けません: %v", rel, err)
+		return "", fmt.Errorf("%s を書けません（%s）", rel, fsx.Why(err))
 	}
 	e.Proj.Log(now, "納品用シートのひな形の見本を作りました: %s", rel)
 	return rel, nil

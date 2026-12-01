@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/kojio145/configchief/internal/fsx"
 	"github.com/kojio145/configchief/internal/listimport"
 	"github.com/kojio145/configchief/internal/model"
 	"github.com/kojio145/configchief/internal/project"
@@ -256,11 +257,17 @@ func (e *Env) SaveMapping(rel string, r *listimport.Rule) (string, error) {
 		return "", err
 	}
 	if err := os.MkdirAll(e.Proj.Path("mappings"), 0o755); err != nil {
-		return "", fmt.Errorf("mappings を作れません: %v", err)
+		return "", fmt.Errorf("mappings を作れません（%s）", fsx.Why(err))
 	}
-	head := "# 外部一覧の列の割り当て（仕様書 6.5）。画面の「外部一覧」で保存したものです。\n"
-	if err := os.WriteFile(e.Proj.Path(rel), append([]byte(head), data...), 0o644); err != nil {
-		return "", fmt.Errorf("%s を書けません: %v", rel, err)
+	head := "# 外部一覧の列の割り当て。画面の「外部一覧」で保存したものです。\n"
+	next := append([]byte(head), data...)
+	// What is written over is kept in state/backup, under the time it was
+	// written at (spec 14.30.4).
+	if err := e.keepBefore(rel, "mappings", next); err != nil {
+		return "", err
+	}
+	if err := fsx.WriteAtomic(e.Proj.Path(rel), next, 0o644); err != nil {
+		return "", fmt.Errorf("%s を書けません（%s）", rel, fsx.Why(err))
 	}
 	return rel, nil
 }
@@ -291,10 +298,10 @@ func (e *Env) DeleteMapping(rel string, now time.Time) (string, error) {
 		to = fmt.Sprintf("%s_%d%s", base, n, ext)
 	}
 	if err := os.MkdirAll(e.Proj.Path("state/backup"), 0o755); err != nil {
-		return "", fmt.Errorf("state/backup を作れません: %v", err)
+		return "", fmt.Errorf("state/backup を作れません（%s）", fsx.Why(err))
 	}
 	if err := os.Rename(e.Proj.Path(rel), e.Proj.Path(to)); err != nil {
-		return "", fmt.Errorf("%s を消せません: %v", rel, err)
+		return "", fmt.Errorf("%s を消せません（%s）", rel, fsx.Why(err))
 	}
 	return to, nil
 }
@@ -303,7 +310,9 @@ func (e *Env) DeleteMapping(rel string, now time.Time) (string, error) {
 // the lists of the report, with the secrets masked.
 // LoadDoc and VerifyDoc are the reports of the checks of the logs as the
 // screen shows them: the secret values are hidden whatever the case says.
-func (e *Env) LoadDoc(o *LoadOutcome, now time.Time) *report.Doc { return e.forScreen().loadDoc(o, now) }
+func (e *Env) LoadDoc(o *LoadOutcome, now time.Time) *report.Doc {
+	return e.forScreen().loadDoc(o, now)
+}
 
 func (e *Env) VerifyDoc(o *VerifyOutcome, now time.Time) *report.Doc {
 	return e.forScreen().verifyDoc(o, now)

@@ -1,5 +1,8 @@
 {# Static routes. Syntax: cmdref 4.3. The name of a route is one word. #}
 {% for r in t.static_routes %}
+{% if not r.next_hop and not r.out_if %}
+{{ fail('経路 ' ~ r.prefix ~ ' に、次ホップも出力 IF もありません') }}
+{% endif %}
 {% if ' ' in r.description %}
 {{ fail('経路 ' ~ r.prefix ~ ' の説明に空白があります（Cisco の経路の名前は 1 語です）') }}
 {% endif %}

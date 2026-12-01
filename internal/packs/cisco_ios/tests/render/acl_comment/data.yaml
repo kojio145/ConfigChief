@@ -1,0 +1,16 @@
+# The note of an entry of an access list (made-up values): a remark with the
+# number of the entry, right before it. A list that has one is written with
+# its numbers, also when they are 10, 20, 30 ...
+tables:
+  devices:
+    - hostname: rt-v03
+      vendor: cisco_ios
+  acls:
+    - {name: ACL-SAMPLE-NOTE, type: extended}
+    - {name: ACL-SAMPLE-PLAIN, type: standard}
+  acl_entries:
+    - {acl: ACL-SAMPLE-NOTE, seq: 10, action: permit, protocol: tcp, src: any, dst: 198.51.100.80, dst_port: "443", comment: web servers}
+    - {acl: ACL-SAMPLE-NOTE, seq: 20, action: remark, remark: a note of its own}
+    - {acl: ACL-SAMPLE-NOTE, seq: 30, action: deny, protocol: ip, src: any, dst: any, comment: the rest}
+    - {acl: ACL-SAMPLE-PLAIN, seq: 10, action: remark, remark: no number here}
+    - {acl: ACL-SAMPLE-PLAIN, seq: 20, action: permit, src: 192.0.2.1}

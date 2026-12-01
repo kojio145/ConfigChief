@@ -11,6 +11,8 @@ import (
 
 	"github.com/kojio145/configchief/internal/book"
 	"github.com/kojio145/configchief/internal/fill"
+	"github.com/kojio145/configchief/internal/fsx"
+	"github.com/kojio145/configchief/internal/importer"
 	"github.com/kojio145/configchief/internal/listimport"
 	"github.com/kojio145/configchief/internal/model"
 	"github.com/kojio145/configchief/internal/project"
@@ -46,7 +48,7 @@ func (e *Env) FillTemplates() ([]FillTemplate, error) {
 		if os.IsNotExist(err) {
 			return nil, nil
 		}
-		return nil, fmt.Errorf("%s を読めません: %v", fillDir, err)
+		return nil, fmt.Errorf("%s を読めません（%s）", fillDir, fsx.Why(err))
 	}
 	var out []FillTemplate
 	for _, ent := range entries {
@@ -233,6 +235,62 @@ type FillDevice struct {
 	Removed   []fill.Item
 	Kept      []fill.Item
 	Left      []string
+
+	// secrets are the secret values of the device (of the variables of the
+	// template and of the configuration now), the longest first.
+	secrets []string
+}
+
+// ShownFill gives a line of the change of a template as the report and the
+// screen show it: with masking on, the secrets hidden (as Shown does for the
+// change made from the book).
+func (e *Env) ShownFill(d *FillDevice, text string) string {
+	if !e.mask() {
+		return text
+	}
+	return hide(text, d.secrets)
+}
+
+func longestFirst(values []string) []string {
+	seen := map[string]bool{}
+	var out []string
+	for _, v := range values {
+		if v != "" && !seen[v] {
+			seen[v] = true
+			out = append(out, v)
+		}
+	}
+	sort.SliceStable(out, func(i, j int) bool { return len(out[i]) > len(out[j]) })
+	return out
+}
+
+// fillSecrets are the values a device gives to the secret names of a
+// template: the variables of a list whose name tells a secret, and the
+// secret columns of the book. Every row, not only the first.
+func (e *Env) fillSecrets(b *fill.Bound, src *fill.Sources, key string) []string {
+	var out []string
+	for _, u := range b.Names {
+		if u.List != "" {
+			if !secretName.MatchString(u.Var) {
+				continue
+			}
+			for _, l := range src.Lists {
+				if l.Name == u.List {
+					for _, r := range l.Rows[key] {
+						out = append(out, r.Values[u.Var])
+					}
+				}
+			}
+		} else if src.Book != nil && src.Book.Secret(u.Table, u.Column) {
+			for _, r := range src.Book.Rows(key, u.Table) {
+				for _, v := range strings.Split(r[u.Column], ",") {
+					out = append(out, strings.TrimSpace(v))
+				}
+				out = append(out, r[u.Column])
+			}
+		}
+	}
+	return longestFirst(out)
 }
 
 // FillOutcome is the outcome of filling one template.
@@ -347,15 +405,17 @@ func (e *Env) Fill(opt FillOptions, now time.Time) (*FillOutcome, error) {
 	// The configurations now, by folded host name.
 	type now_ struct{ text, pack, file string }
 	current := map[string]now_{}
+	twice := map[string][]string{}
 	var hosts, readNotes []string
 	if opt.Diff != "" {
-		files, fails, err := e.treeSide(opt.Diff, now, nil)
+		files, fails, sideNotes, err := e.treeSide(opt.Diff, now, nil)
 		if err != nil {
 			return nil, err
 		}
 		for _, f := range fails {
 			readNotes = append(readNotes, "読めなかったファイル: "+f.Path+": "+f.Why)
 		}
+		readNotes = append(readNotes, sideNotes...)
 		for _, f := range files {
 			var lines []string
 			for i, l := range f.Listing.Source.Lines {
@@ -363,7 +423,17 @@ func (e *Env) Fill(opt FillOptions, now time.Time) (*FillOutcome, error) {
 					lines = append(lines, l)
 				}
 			}
-			current[listimport.DeviceKey(f.Host)] = now_{strings.Join(lines, "\n") + "\n", f.Listing.Pack, f.Listing.Path}
+			// Host names that differ only in case are one device here: the
+			// tool does not pick one of the two files (spec 14.30.4).
+			key := listimport.DeviceKey(f.Host)
+			if first, ok := current[key]; ok {
+				if len(twice[key]) == 0 {
+					twice[key] = []string{first.file}
+				}
+				twice[key] = append(twice[key], f.Listing.Path)
+				continue
+			}
+			current[key] = now_{strings.Join(lines, "\n") + "\n", f.Listing.Pack, f.Listing.Path}
 			hosts = append(hosts, f.Host)
 		}
 	}
@@ -382,7 +452,7 @@ func (e *Env) Fill(opt FillOptions, now time.Time) (*FillOutcome, error) {
 	}
 	for _, l := range b.Lists {
 		if err := failed[l.Name]; err != nil {
-			return nil, fmt.Errorf("変数ルール「%s」の一覧を読めません: %v", l.Name, err)
+			return nil, fmt.Errorf("変数ルール「%s」の一覧を読めません（%s）", l.Name, fsx.Why(err))
 		}
 	}
 	if b.UsesBook && src.Book == nil {
@@ -410,17 +480,21 @@ func (e *Env) Fill(opt FillOptions, now time.Time) (*FillOutcome, error) {
 				miss = append(miss, k)
 			}
 			sort.Strings(miss)
-			return nil, fmt.Errorf("ひな形「%s」の対象に無い機器です: %s", tp.Name, strings.Join(miss, "、"))
+			return nil, fmt.Errorf("ひな形「%s」の対象にない機器です: %s", tp.Name, strings.Join(miss, "、"))
 		}
 		devices = keep
 	}
 	if len(devices) == 0 {
-		return nil, fmt.Errorf("ひな形「%s」の対象の機器がありません（変数ルールの一覧に機器の行が無いか、ブックに機器がありません）", tp.Name)
+		return nil, fmt.Errorf("ひな形「%s」の対象の機器がありません（変数ルールの一覧に機器の行がないか、ブックに機器がありません）", tp.Name)
 	}
 	mask := e.mask()
-	o.Dir = e.outDir(now) + "/" + fillDir + "/" + safeName(tp.Name)
+	base := e.outDir(now)
+	defer e.dropEmptyOut(base) // a step that fails from here leaves no empty folder
+	o.Dir = base + "/" + fillDir + "/" + safeName(tp.Name)
+	names := map[string]string{} // file name, folded → the device it is of
 	for _, dv := range devices {
 		d := &FillDevice{Name: dv.Name, Values: e.fillValues(b, src, dv.Key, mask)}
+		d.secrets = e.fillSecrets(b, src, dv.Key)
 		o.Devices = append(o.Devices, d)
 		out, err := b.Fill(dv.Name)
 		if err != nil {
@@ -431,7 +505,10 @@ func (e *Env) Fill(opt FillOptions, now time.Time) (*FillOutcome, error) {
 		text := out.Text(tp.CRLF)
 		if opt.Diff != "" {
 			cur, ok := current[dv.Key]
-			switch {
+			switch list := twice[dv.Key]; {
+			case len(list) > 0:
+				d.Why = fmt.Sprintf("今のコンフィグが %d つあります（%s）。この機器のファイルを 1 つにしてください", len(list), strings.Join(list, "、"))
+				continue
 			case !ok:
 				d.Why = fmt.Sprintf("今のコンフィグ（%s）に、この機器のファイルがありません", sideTitle(opt.Diff))
 				continue
@@ -440,6 +517,11 @@ func (e *Env) Fill(opt FillOptions, now time.Time) (*FillOutcome, error) {
 				continue
 			}
 			d.Pack = cur.pack
+			// The secrets of the configuration now are hidden in the report
+			// as those of the template are (spec 9.7.3).
+			if res, err := importer.Import(e.Packs[cur.pack], e.Schema, cur.file, cur.text); err == nil {
+				d.secrets = longestFirst(append(d.secrets, e.secretValues(res.Data)...))
+			}
 			delta, err := fill.MakeDelta(out, cur.text, e.Packs[cur.pack])
 			if err != nil {
 				d.Why = err.Error()
@@ -456,9 +538,15 @@ func (e *Env) Fill(opt FillOptions, now time.Time) (*FillOutcome, error) {
 			}
 			text = strings.Join(delta.Commands, nl) + nl
 		}
+		file := safeName(dv.Name) + ".txt"
+		if other := names[strings.ToLower(file)]; other != "" {
+			d.Why = fmt.Sprintf("ファイル名 %s が、機器 %s と重なります。ホスト名を変えてください", file, other)
+			continue
+		}
+		names[strings.ToLower(file)] = dv.Name
 		d.Made, d.Text = true, text
 		d.Lines = strings.Count(text, "\n")
-		d.File = o.Dir + "/" + safeName(dv.Name) + ".txt"
+		d.File = o.Dir + "/" + file
 	}
 	made := 0
 	for _, d := range o.Devices {
@@ -468,12 +556,12 @@ func (e *Env) Fill(opt FillOptions, now time.Time) (*FillOutcome, error) {
 	}
 	if made > 0 {
 		if err := os.MkdirAll(e.Proj.Path(o.Dir), 0o755); err != nil {
-			return nil, fmt.Errorf("%s を作れません: %v", o.Dir, err)
+			return nil, fmt.Errorf("%s を作れません（%s）", o.Dir, fsx.Why(err))
 		}
 		for _, d := range o.Devices {
 			if d.Made {
 				if err := os.WriteFile(e.Proj.Path(d.File), []byte(d.Text), 0o644); err != nil {
-					return nil, fmt.Errorf("%s を書けません: %v", d.File, err)
+					return nil, fmt.Errorf("%s を書けません（%s）", d.File, fsx.Why(err))
 				}
 			}
 		}
@@ -560,7 +648,7 @@ func (e *Env) fillDoc(o *FillOutcome, now time.Time) *report.Doc {
 	d.Counts = append(d.Counts, report.Pair{Label: "作らなかった", Value: num(o.NotMade())})
 	d.Notes = append(d.Notes, o.Notes...)
 	if o.Diff != "" {
-		d.Notes = append(d.Notes, "消す行（no …）は、ひな形の {{#sync}} の印の所だけです。「残る行」は、ひな形が書くブロックにあってひな形に無い今の行で、消していません。")
+		d.Notes = append(d.Notes, "消す行（no …）は、ひな形の {{#sync}} の印の所だけです。「残る行」は、ひな形が書くブロックにあってひな形にない今の行で、消していません。")
 	}
 	devs := report.Sheet{Name: "機器", Header: []string{"機器", "結果", "理由", "行数", "ファイル"}}
 	vals := report.Sheet{Name: "値", Lead: "機器ごとの変数の値です（同じ機器の行が複数あるときは最初の行）。", Header: []string{"機器"}}
@@ -601,16 +689,19 @@ func (e *Env) fillDoc(o *FillOutcome, now time.Time) *report.Doc {
 	}
 	d.Sheets = append(d.Sheets, devs, vals)
 	if o.Diff != "" {
-		df := report.Sheet{Name: "差", Lead: "+ 足す行、- 消す行（右は消すコマンド）、= 残る行（ひな形に無いが消していない）。", Header: []string{"機器", "印", "行", "消すコマンド"}}
+		if e.mask() {
+			d.Notes = append(d.Notes, "秘密の値（ひな形の変数の値と、今のコンフィグから取り込んだ値）は "+masked+" に伏せています。作ったファイルにはそのまま入っています。")
+		}
+		df := report.Sheet{Name: "差", Lead: "+ 足す行、- 消す行（右は消すコマンド）、= 残る行（ひな形にないが消していない）。", Header: []string{"機器", "印", "行", "消すコマンド"}}
 		for _, dv := range o.Devices {
 			for _, it := range dv.Added {
-				df.Rows = append(df.Rows, []string{dv.Name, "+", itemText(it), ""})
+				df.Rows = append(df.Rows, []string{dv.Name, "+", e.ShownFill(dv, itemText(it)), ""})
 			}
 			for _, it := range dv.Removed {
-				df.Rows = append(df.Rows, []string{dv.Name, "-", itemText(it), it.Cmd})
+				df.Rows = append(df.Rows, []string{dv.Name, "-", e.ShownFill(dv, itemText(it)), e.ShownFill(dv, it.Cmd)})
 			}
 			for _, it := range dv.Kept {
-				df.Rows = append(df.Rows, []string{dv.Name, "=", itemText(it), ""})
+				df.Rows = append(df.Rows, []string{dv.Name, "=", e.ShownFill(dv, itemText(it)), ""})
 			}
 		}
 		d.Sheets = append(d.Sheets, df)

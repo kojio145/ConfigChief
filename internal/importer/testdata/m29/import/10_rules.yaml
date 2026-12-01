@@ -1,0 +1,55 @@
+rules:
+  - id: host
+    match: '^hostname (?P<name>\S+)$'
+    row: {table: devices, key: {}}
+
+  - id: banner
+    match: '^banner login .*$'
+    row: {table: devices, key: {}}
+    set: {banner: "{{ body }}"}
+
+  - id: if
+    match: '^interface (?P<name>\S+)$'
+    row: {table: interfaces, key: {name: "{{ name | ifname }}"}}
+    children:
+      - id: if.description
+        match: '^description (?P<text>.+)$'
+        set: {description: "{{ text }}"}
+      - id: if.helper
+        match: '^helper (?P<servers>.+)$'
+        append: {dhcp_relay: "{{ servers }}"}
+      # What the pack says itself about a line it does not take.
+      - id: if.no
+        match: '^forbidden (?P<what>\S+)$'
+        set: {description: "{{ fail('この機器では ' ~ what ~ ' を使えません') }}"}
+
+  # The lines for remote login come in blocks; the table has one row.
+  - id: lines
+    match: '^lines 0(?: \d+)?$'
+    row: {table: remote_access, key: {}}
+    children:
+      - id: lines.auth
+        match: '^auth (?P<how>local|aaa)$'
+        set: {auth: "{{ how }}"}
+      - id: lines.timeout
+        match: '^timeout (?P<min>\d+)$'
+        set: {idle_timeout: "{{ min }}"}
+  - id: lines.more
+    match: '^lines [1-9]\d*(?: \d+)?$'
+    same_as: lines
+
+  - id: group
+    match: '^group (?P<name>\S+) (?P<members>.+)$'
+    emit:
+      - table: x_group
+        key: {name: "{{ name }}"}
+        set: {members: "{{ members }}"}
+
+derive:
+  # One route for each member: a member that is no prefix stops the step.
+  - id: group.routes
+    for: x_group
+    as: g
+    each: {m: "g.members | split(' ')"}
+    row: {table: static_routes, key: {prefix: "{{ m }}", next_hop: "192.0.2.1"}}
+    set: {description: "{{ g.name }}"}

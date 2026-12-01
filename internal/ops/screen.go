@@ -24,6 +24,12 @@ func (e *Env) forScreen() *Env {
 	return &c
 }
 
+// ScreenFill gives a text of the change of a template as a screen shows it:
+// the secrets of the device hidden, whatever the case says of its reports.
+func (e *Env) ScreenFill(d *FillDevice, text string) string {
+	return e.forScreen().ShownFill(d, text)
+}
+
 // Line is a line of an imported file as a screen shows it.
 type Line struct {
 	No     int
@@ -76,7 +82,7 @@ func (e *Env) Lines(f *File) []Line {
 // the log is written.
 func (e *Env) ChooseFile(source, path string, now time.Time) error {
 	if source != "old" && source != "new" {
-		return fmt.Errorf("データ源「%s」では選べません（old か new）", source)
+		return fmt.Errorf("「%s」では選べません（選べるのは、旧コンフィグ old と新コンフィグ new です）", source)
 	}
 	src, err := e.Import(source, "")
 	if err != nil {
@@ -160,7 +166,7 @@ func (e *Env) Mapping() (*Mapping, error) {
 	}
 	m := &Mapping{Source: src, Book: bk}
 	if bk != nil {
-		m.Applied = convert.Apply(e.Schema, src.Data, bk.Devices, bk.Ifs)
+		m.Applied = convert.Apply(e.Schema, src.Data, bk.Devices, bk.Ifs, e.names)
 		if m.Mig, err = e.verdicts(mappingFindings(m.Applied), bk.Data); err != nil {
 			return nil, err
 		}

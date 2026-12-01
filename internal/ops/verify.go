@@ -35,6 +35,9 @@ type VerifyLog struct {
 	// of them no rule of the pack read.
 	Lines, Unknown int
 	Notes          []string
+	// Log tells which command of a terminal log gave the configuration
+	// (nil for a file that is a configuration as a whole).
+	Log *importer.LogUse
 }
 
 // ExtraLine is a line of an extra configuration that the device does not
@@ -92,11 +95,11 @@ func pathKey(parents []string, text string) string {
 }
 
 // noConfigShown tells why a log is not compared.
-const noConfigShown = "設定全体の表示（show running-config など）がありません。反映確認には使いません"
+const noConfigShown = "設定全体の表示（show running-config など）がありません。投入後の確認には使いません"
 
 // AppliedApprovalNote stands in the list of the approvals of the generation
 // for an approval of a check of what is on the devices.
-const AppliedApprovalNote = "投入ログ・反映確認のチェックの承認（当たった件数は、そのレポートにあります）"
+const AppliedApprovalNote = "検証機のログ・投入後の確認のチェックの承認です。当たった件数は、そのレポートにあります"
 
 // Verify reads the logs of input/logs and compares what each device shows
 // with the configuration the book gives. It writes the report.
@@ -172,7 +175,7 @@ func (e *Env) verify(now time.Time, write bool) (*VerifyOutcome, error) {
 			if prompts && !shows {
 				l.State, l.Why = LogSkipped, noConfigShown
 			} else {
-				l.Why = "メーカーを判定できません（" + candidateText(cands) + "）。state/sources.yaml にパックを書いてください"
+				l.Why = "メーカーを判定できません（" + candidateText(cands) + "）。このファイルは使っていません"
 			}
 			out.Logs = append(out.Logs, l)
 			continue
@@ -190,7 +193,7 @@ func (e *Env) verify(now time.Time, write bool) (*VerifyOutcome, error) {
 			out.Logs = append(out.Logs, l)
 			continue
 		}
-		l.Device, l.Notes = res.Device, res.Warnings
+		l.Device, l.Notes, l.Log = res.Device, res.Warnings, res.Log
 		c := res.Count()
 		l.Lines, l.Unknown = c.Total-c.Separators, c.Unknown
 		run := runs[res.Device]
@@ -206,10 +209,7 @@ func (e *Env) verify(now time.Time, write bool) (*VerifyOutcome, error) {
 			out.Strays = append(out.Strays, rule("R-806", res.Device, model.Ref{}, fmt.Sprintf("ログ %s は %s の形ですが、機器 %s のメーカーは %s です（別の機器のログの疑い）", path, l.Pack, res.Device, run.Pack),
 				model.KV{Name: "ログ", Value: path}, model.KV{Name: "ログのメーカー", Value: l.Pack}, model.KV{Name: "機器のメーカー", Value: run.Pack}))
 		case run.Output == nil || run.Output.Failed:
-			l.State, l.Why = LogSkipped, "この機器は、いまコンフィグを生成できないので比べられません（check で理由を確かめてください）"
-			if run.Why != "" {
-				l.Why += ": " + run.Why
-			}
+			l.State, l.Why = LogSkipped, cannotGenerateText(run)
 		}
 		if l.Why != "" {
 			out.Logs = append(out.Logs, l)
@@ -232,7 +232,7 @@ func (e *Env) verify(now time.Time, write bool) (*VerifyOutcome, error) {
 		}
 	}
 	if len(out.Untold) > 0 {
-		out.Notes = append(out.Notes, fmt.Sprintf("ログが無い機器が %d 台あります（比べていません）: %s", len(out.Untold), strings.Join(out.Untold, ", ")))
+		out.Notes = append(out.Notes, fmt.Sprintf("ログがない機器が %d 台あります（比べていません）: %s", len(out.Untold), strings.Join(out.Untold, ", ")))
 	}
 	var bookData *model.Dataset
 	if bk != nil {
@@ -342,7 +342,7 @@ func (e *Env) verifyDevice(out *VerifyOutcome, rule func(id, device string, ref 
 
 // verifyDoc builds the report of the check (spec 11.7, 13.5).
 func (e *Env) verifyDoc(o *VerifyOutcome, now time.Time) *report.Doc {
-	d := &report.Doc{Title: "反映確認（投入後の設定とパラメータブック）", Facts: e.facts(now)}
+	d := &report.Doc{Title: "投入後の確認（投入後の設定とパラメータブック）", Facts: e.facts(now)}
 	c := o.Verdicts.Count()
 	compared := 0
 	for _, l := range o.Logs {
@@ -363,7 +363,7 @@ func (e *Env) verifyDoc(o *VerifyOutcome, now time.Time) *report.Doc {
 		{Label: "承認済みの指摘", Value: num(c.Approved)},
 	}
 	d.Notes = append(d.Notes,
-		"input/logs のログから設定全体の表示を切り出して取り込み、パラメータブックから今生成したコンフィグ（同じメーカーパックで取り込み直したもの）と、値で比べています。並び・省略形・機器が自動で足す行の違いは、指摘になりません。",
+		"置いたログから設定全体の表示を切り出して取り込み、パラメータブックから今生成したコンフィグ（同じメーカーパックで取り込み直したもの）と、値で比べています。並び・省略形・機器が自動で足す行の違いは、指摘になりません。",
 		"パックが書けない値（生成のチェックの G-602）は、ここでは比べていません。チェック結果表を見てください。")
 	d.Notes = append(d.Notes, o.Notes...)
 	if e.mask() {
@@ -402,8 +402,8 @@ func (e *Env) verifyDoc(o *VerifyOutcome, now time.Time) *report.Doc {
 		}
 		d.Sheets = append(d.Sheets, s)
 	}
-	rows("機器の設定にない行", "パラメータブックから生成したコンフィグにはあって、機器の設定に無い行です（R-801）。", o.Missing, false)
-	rows("ブックにない行", "機器の設定にあって、パラメータブックに無い行です（R-802）。", o.Surplus, true)
+	rows("機器の設定にない行", "パラメータブックから生成したコンフィグにはあって、機器の設定にない行です（R-801）。", o.Missing, false)
+	rows("ブックにない行", "機器の設定にあって、パラメータブックにない行です（R-802）。", o.Surplus, true)
 
 	cells := report.Sheet{Name: "値が違うセル", Lead: "両方にある行のうち、値が違うセルです（R-803）。機器がハッシュで持つ秘密は、比べていません（R-807）。",
 		Header: append([]string{"表", "機器", "行", "列", "パラメータブック", "機器の設定", "備考", "ログの場所"}, stateHeader...)}
@@ -439,7 +439,7 @@ func (e *Env) verifyDoc(o *VerifyOutcome, now time.Time) *report.Doc {
 		d.Sheets = append(d.Sheets, s)
 	}
 	lines("追加コンフィグ", "追加コンフィグに書いた行のうち、機器の設定に見つからない行です（R-804）。行番号は、生成したコンフィグの行です。", "書いた所", o.Extras)
-	lines("機器にだけある読めなかった行", "機器の設定のうち、パックが読めず、追加コンフィグにも無い行です（R-805）。行番号は、ログの行です。", "ログ", o.Unknown)
+	lines("機器にだけある読めなかった行", "機器の設定のうち、パックが読めず、追加コンフィグにもない行です（R-805）。行番号は、ログの行です。", "ログ", o.Unknown)
 
 	if len(o.Strays) > 0 {
 		s := report.Sheet{Name: "機器に当たらないログ", Lead: "ホスト名が案件の機器に当たらない・メーカーが違う、というログです（R-806）。", Header: append([]string{"機器", "内容"}, stateHeader...)}

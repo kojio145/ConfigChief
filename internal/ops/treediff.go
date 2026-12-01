@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/kojio145/configchief/internal/conftree"
+	"github.com/kojio145/configchief/internal/fsx"
 	"github.com/kojio145/configchief/internal/importer"
 	"github.com/kojio145/configchief/internal/pack"
 	"github.com/kojio145/configchief/internal/packs"
@@ -191,11 +192,16 @@ func (o *TreeOutcome) Total() (t textdiff.TreeResult) {
 
 // treeSide reads one side: the files of a folder of input/, the
 // configurations the book gives now, or the files of any folder.
-func (e *Env) treeSide(name string, now time.Time, tick func(file string) error) (files []*TreeFile, failed []TreeFail, err error) {
+//
+// A host name two or more files of input/old or input/new have: the file a
+// person chose at the import is taken (the others are told in notes); until
+// one is chosen none is taken, as the import does (spec 8.1 step 4,
+// 14.30.2). Elsewhere the first file by name is taken.
+func (e *Env) treeSide(name string, now time.Time, tick func(file string) error) (files []*TreeFile, failed []TreeFail, notes []string, err error) {
 	if name == "generated" {
 		gen, err := e.Generate(GenOptions{Dry: true}, now)
 		if err != nil {
-			return nil, nil, err
+			return nil, nil, nil, err
 		}
 		for _, d := range gen.Devices {
 			if d.Output == nil || d.Output.Failed {
@@ -205,24 +211,24 @@ func (e *Env) treeSide(name string, now time.Time, tick func(file string) error)
 			l := e.Packset().listing(d.Host+"（生成）", d.Output.Text, d.Pack)
 			files = append(files, &TreeFile{Listing: l, Host: d.Host})
 		}
-		return files, failed, nil
+		return files, failed, nil, nil
 	}
 	var paths []string // as shown
 	read := func(p string) string { return p }
 	chosen, err := e.Proj.Sources()
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	switch name {
 	case "old", "new", "logs":
 		if paths, err = e.Proj.Inputs(name); err != nil {
-			return nil, nil, err
+			return nil, nil, nil, err
 		}
 		read = e.Proj.Path
 	default:
 		entries, err := os.ReadDir(name)
 		if err != nil {
-			return nil, nil, fmt.Errorf("%s を読めません。側は old・new・logs・generated か、フォルダです: %v", name, err)
+			return nil, nil, nil, fmt.Errorf("%s を読めません（%s）。比べる側は old・new・logs・generated か、フォルダで指定します", name, fsx.Why(err))
 		}
 		for _, ent := range entries {
 			if n := ent.Name(); !ent.IsDir() && !strings.HasPrefix(n, ".") && !strings.HasPrefix(n, "~$") {
@@ -232,13 +238,14 @@ func (e *Env) treeSide(name string, now time.Time, tick func(file string) error)
 		sort.Strings(paths)
 	}
 	if len(paths) == 0 {
-		return nil, nil, fmt.Errorf("%s にファイルがありません", sideTitle(name))
+		return nil, nil, nil, fmt.Errorf("%s にファイルがありません", sideTitle(name))
 	}
-	seen := map[string]string{}
+	var all []*TreeFile
+	same := map[string][]string{} // host name → the files that have it
 	for _, p := range paths {
 		if tick != nil {
 			if err := tick(p); err != nil {
-				return nil, nil, err
+				return nil, nil, nil, err
 			}
 		}
 		text, err := project.ReadText(read(p))
@@ -263,14 +270,36 @@ func (e *Env) treeSide(name string, now time.Time, tick func(file string) error)
 				l.Notes = append(l.Notes, "コンフィグからホスト名を読めないので、ファイル名で組にしました")
 			}
 		}
-		if first := seen[host]; first != "" {
-			failed = append(failed, TreeFail{name, p, fmt.Sprintf("ホスト名 %s が %s と同じです。このファイルは比べません", host, first)})
-			continue
-		}
-		seen[host] = p
-		files = append(files, &TreeFile{Listing: l, Host: host})
+		all = append(all, &TreeFile{Listing: l, Host: host})
+		same[host] = append(same[host], p)
 	}
-	return files, failed, nil
+	for _, f := range all {
+		list := same[f.Host]
+		if len(list) > 1 {
+			if name != "old" && name != "new" {
+				if list[0] != f.Path {
+					failed = append(failed, TreeFail{name, f.Path, fmt.Sprintf("ホスト名 %s が %s と同じです。このファイルは比べません", f.Host, list[0])})
+					continue
+				}
+			} else {
+				use := chosen.Use(name, f.Host)
+				found := false
+				for _, p := range list {
+					found = found || p == use
+				}
+				switch {
+				case !found:
+					failed = append(failed, TreeFail{name, f.Path, fmt.Sprintf("ホスト名 %s のファイルが %d つあります（%s）。取り込みで、どれを使うか選んでください", f.Host, len(list), strings.Join(list, "、"))})
+					continue
+				case use != f.Path:
+					notes = append(notes, fmt.Sprintf("%s: ホスト名 %s は、取り込みで選んだ %s を使います。このファイルは使いません", f.Path, f.Host, use))
+					continue
+				}
+			}
+		}
+		files = append(files, f)
+	}
+	return files, failed, notes, nil
 }
 
 func sideTitle(name string) string {
@@ -297,7 +326,7 @@ func (e *Env) TreeDiff(a, b string, opt textdiff.TreeOptions, now time.Time) (*T
 	var sides [2][]*TreeFile
 	done := 0
 	for i, name := range []string{a, b} {
-		files, failed, err := e.treeSide(name, now, func(file string) error {
+		files, failed, notes, err := e.treeSide(name, now, func(file string) error {
 			if e.Tick == nil {
 				return nil
 			}
@@ -309,6 +338,7 @@ func (e *Env) TreeDiff(a, b string, opt textdiff.TreeOptions, now time.Time) (*T
 		}
 		sides[i] = files
 		o.Failed = append(o.Failed, failed...)
+		o.Notes = append(o.Notes, notes...)
 	}
 	// The new names of the old devices.
 	renamed := map[string]string{}

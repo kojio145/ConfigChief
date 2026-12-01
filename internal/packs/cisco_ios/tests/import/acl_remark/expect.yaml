@@ -1,0 +1,21 @@
+# Remarks of access lists (made-up values). A remark with the number of an
+# entry is the note of that entry ("行の注記"); a remark with a number of its
+# own, or in a list without numbers, is a line of its own. A remark without
+# a number in a list with written numbers, and a second remark with the same
+# number, stay unknown: nothing tells which line they belong to.
+tables:
+  acl_entries:
+    - {acl: ACL-SAMPLE-NUM, seq: 10, action: permit, protocol: tcp, dst: 198.51.100.80, dst_port: "443", comment: web servers, remark: ""}
+    - {acl: ACL-SAMPLE-NUM, seq: 20, action: permit, protocol: tcp, dst: 198.51.100.81, comment: ""}
+    - {acl: ACL-SAMPLE-NUM, seq: 25, action: remark, remark: a note of its own}
+    - {acl: ACL-SAMPLE-NUM, seq: 30, action: deny, protocol: ip, comment: the rest, remark: ""}
+    - {acl: ACL-SAMPLE-PLAIN, seq: 10, action: remark, remark: first}
+    - {acl: ACL-SAMPLE-PLAIN, seq: 20, action: permit, src: 192.0.2.1}
+    - {acl: ACL-SAMPLE-PLAIN, seq: 30, action: remark, remark: second}
+    - {acl: ACL-SAMPLE-PLAIN, seq: 40, action: deny}
+    - {acl: ACL-SAMPLE-MIXED, seq: 10, action: permit, comment: ""}
+    - {acl: ACL-SAMPLE-MIXED, seq: 20, action: deny, comment: "", remark: ""}
+    - {acl: ACL-SAMPLE-TWICE, seq: 10, action: permit, src: 192.0.2.3, comment: one}
+unknown:
+  - remark between two numbered lines
+  - 10 remark two

@@ -8,12 +8,8 @@ import (
 // cmdSites sets the devices of one source side by side (spec 12.5, 15).
 func cmdSites(args []string, out, errOut io.Writer) int {
 	pos, val, _, err := options(args, []string{"--project", "--source"}, nil)
-	if err != nil || len(pos) != 0 {
-		if err != nil {
-			fmt.Fprintln(errOut, err)
-		}
-		fmt.Fprint(errOut, usage)
-		return 2
+	if why := argsWhy(err, pos, 0, val["--project"] == ""); why != "" {
+		return wrong(errOut, why)
 	}
 	source := val["--source"]
 	if source == "" {
@@ -39,7 +35,7 @@ func cmdSites(args []string, out, errOut io.Writer) int {
 			}
 		}
 		if differ+split > 0 {
-			fmt.Fprintf(out, "  %s: 違う機器がある項目 %d、ばらばらの項目 %d（全台で同じ項目 %d）\n", t.Title, differ, split, t.Same)
+			fmt.Fprintf(out, "  %s: 違う機器がある項目 %d、ばらばらの項目 %d（全機器で同じ項目 %d）\n", t.Title, differ, split, t.Same)
 		}
 	}
 	const show = 20

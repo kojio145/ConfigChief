@@ -10,7 +10,7 @@ import (
 
 // migFindings gives the findings of a migration (appendix C 1.3) for a
 // screen: the comparison and the mapping show them in their lists, and a
-// row is tied to its finding by the fingerprint in the column 指紋.
+// row is tied to its finding by the fingerprint in the column 指摘 ID.
 func migFindings(e *ops.Env, v *ops.Verdicts) []FindingView {
 	out := []FindingView{}
 	if v == nil {
@@ -22,20 +22,38 @@ func migFindings(e *ops.Env, v *ops.Verdicts) []FindingView {
 	return out
 }
 
-// ApproveMigration approves a finding of a migration that the comparison or
-// the mapping shows. scope: "" = this finding only, "device" = the findings
+// The screens that show findings of a migration and approve them. Each
+// keeps its own list (spec 14.30.2): the mapping, the comparison, the lists
+// of the customer, the logs of the work and the logs after it.
+const (
+	MigMapping  = "mapping"
+	MigCompare  = "compare"
+	MigCustomer = "customer"
+	MigLogs     = "logs:" // + "load" | "verify"
+)
+
+func (s *Session) keepMig(screen string, v *ops.Verdicts) {
+	if s.mig == nil {
+		s.mig = map[string]*ops.Verdicts{}
+	}
+	s.mig[screen] = v
+}
+
+// ApproveMigration approves a finding of a migration that a screen shows
+// (screen: MigMapping and the like; the list that screen showed last is the
+// one looked into). scope: "" = this finding only, "device" = the findings
 // of the same check, table and column on its device, "all" = those on every
 // device. Nothing but state/approvals.yaml is written: the screen asks for
 // the list again.
-func (s *Session) ApproveMigration(key, scope, reason, by string) (string, error) {
+func (s *Session) ApproveMigration(screen, key, scope, reason, by string) (string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.env == nil {
-		return "", errors.New("案件を開いていません")
+		return "", errNoCase
 	}
-	f := s.mig.Of(key)
+	f := s.mig[screen].Of(key)
 	if f == nil {
-		return "", errors.New("その指摘は、今の一覧にありません。比べ直すか、読み直してください")
+		return "", errGone
 	}
 	req := ops.ApproveRequest{Reason: reason, By: by}
 	switch scope {
@@ -43,7 +61,7 @@ func (s *Session) ApproveMigration(key, scope, reason, by string) (string, error
 		req.Finding = key
 	case "device":
 		if f.Device == "" {
-			return "", errors.New("機器を 1 台に決められない指摘です。「この指摘だけ」か「全機器」で承認してください")
+			return "", errOneDevice
 		}
 		req.Rule, req.Devices, req.Table, req.Column = f.RuleID, f.Device, f.Ref.Table, f.Ref.Column
 	case "all":
@@ -60,10 +78,9 @@ func (s *Session) ApproveMigration(key, scope, reason, by string) (string, error
 		return "", err
 	}
 	if name := strings.TrimSpace(by); name != s.name {
-		s.name = name
-		s.save()
+		s.setName(name)
 	}
-	return fmt.Sprintf("承認しました（%s。当たった指摘 %d 件）", a.Approval.ID, a.Hits), nil
+	return approved(a.Hits), nil
 }
 
 // UnapproveMigration takes an approval back; the screen asks for the list
@@ -72,7 +89,7 @@ func (s *Session) UnapproveMigration(id string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.env == nil {
-		return errors.New("案件を開いていません")
+		return errNoCase
 	}
 	e, err := s.beginWrite()
 	if err != nil {
@@ -84,14 +101,15 @@ func (s *Session) UnapproveMigration(id string) error {
 // ApproveMigrationMany approves findings of a migration that the mapping or
 // the comparison shows, picked together: one approval each, with the same
 // reason (spec 14.22.10; appendix C 3.2). The screen asks for the list again.
-func (s *Session) ApproveMigrationMany(keys []string, reason, by string) (string, error) {
+func (s *Session) ApproveMigrationMany(screen string, keys []string, reason, by string) (string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.env == nil {
-		return "", errors.New("案件を開いていません")
+		return "", errNoCase
 	}
-	if s.mig == nil {
-		return "", errors.New("指摘の一覧がありません。読み直してください")
+	list := s.mig[screen]
+	if list == nil {
+		return "", errGone
 	}
 	if len(keys) == 0 {
 		return "", errors.New("承認する指摘を選んでください")
@@ -100,17 +118,12 @@ func (s *Session) ApproveMigrationMany(keys []string, reason, by string) (string
 	if err != nil {
 		return "", err
 	}
-	done, left, err := e.ApproveFindings(s.mig.Items, keys, reason, by, s.now())
+	done, left, err := e.ApproveFindings(list.Items, keys, reason, by, s.now())
 	if err != nil {
 		return "", err
 	}
 	if name := strings.TrimSpace(by); name != s.name {
-		s.name = name
-		s.save()
+		s.setName(name)
 	}
-	msg := fmt.Sprintf("%d 件を承認しました", len(done))
-	if len(left) > 0 {
-		msg += fmt.Sprintf("。%d 件は承認できませんでした: %s", len(left), firstKinds(left))
-	}
-	return msg, nil
+	return manyApproved(len(done), left), nil
 }

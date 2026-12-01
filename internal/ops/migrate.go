@@ -211,11 +211,11 @@ func (e *Env) diffFindings(r *compare.Result, oldIsA bool) []check.Finding {
 // The findings of the mapping (M-406 to M-408). The device of M-406, of
 // M-407 and of a row that was left out is the old host name.
 func noReasonFinding(host string) check.Finding {
-	return migFinding("M-407", host, model.Ref{}, "新ホスト名が空です。「新旧対照表（機器）」に新ホスト名を書くか、持っていかない機器なら新ホスト名に - を書いてください")
+	return migFinding("M-407", host, model.Ref{}, "旧機器の新ホスト名が未決です（備考もありません）")
 }
 
 func undecidedFinding(n convert.Note) check.Finding {
-	return migFinding("M-406", n.Device, model.Ref{}, "新 IF 名が決まっていません（旧の名前のままです）。「新旧対照表（ポート）」に新 IF 名を書いてください。持っていかない IF は - と書きます",
+	return migFinding("M-406", n.Device, model.Ref{}, "旧 IF の新 IF 名が未決です（旧の名前のまま、新しい機器に入ります）",
 		model.KV{Name: "旧 IF", Value: n.Value})
 }
 
@@ -260,9 +260,9 @@ func (e *Env) Migration() (*Verdicts, error) {
 		return nil, err
 	}
 	if bk == nil {
-		return nil, fmt.Errorf("%s がありません。先に import --source old を実行してください", e.Proj.Config.Book)
+		return nil, fmt.Errorf("%s がありません。先に旧コンフィグを取り込んでください（コマンドラインでは import --source old）", e.Proj.Config.Book)
 	}
-	a := convert.Apply(e.Schema, src.Data, bk.Devices, bk.Ifs)
+	a := convert.Apply(e.Schema, src.Data, bk.Devices, bk.Ifs, e.names)
 	findings := mappingFindings(a)
 	design, _, _ := e.bookDataAs(bk, false)
 	findings = append(findings, e.diffFindings(compare.Datasets(e.Schema, a.Data, design), true)...)
@@ -303,13 +303,13 @@ func stateCellsOf(j *Judged) ([]string, string) {
 	return []string{j.RuleID, "未承認（" + sev + "）", "", j.Key}, report.MarkWarn
 }
 
-var stateHeader = []string{"チェック", "状態", "承認", "指紋", "直し方"}
+var stateHeader = []string{"チェック", "状態", "承認", "指摘 ID", "直し方"}
 
 // approvalSheet lists the approvals of the checks of a migration with the
 // findings each covers here.
 func approvalSheet(v *Verdicts) report.Sheet {
-	s := report.Sheet{Name: "承認", Lead: "state/approvals.yaml にある移行のチェック（M-403〜M-408）の承認と、今回それぞれが当たった指摘の件数です。",
-		Header: []string{"ID", "対象", "チェック", "機器", "理由", "承認者", "日時", "当たった件数", "備考"}}
+	s := report.Sheet{Name: "承認", Lead: "移行のチェック（M-403〜M-408）の承認と、今回それぞれが当たった指摘の件数です。",
+		Header: []string{"ID", "対象", "チェック", "機器", "理由", "承認者", "日時", "今回の件数", "備考"}}
 	for _, a := range v.Approvals() {
 		rule, dev := a.Rule, a.Device
 		if a.Scope != nil {

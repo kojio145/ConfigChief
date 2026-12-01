@@ -372,10 +372,26 @@ func (d *deliver) fill(f *excelize.File, sheet, host string) {
 				}
 			}
 		}
-		if err := f.SetCellStr(sheet, cell, val); err != nil {
+		if err := f.SetCellStr(sheet, cell, guard(val)); err != nil {
 			d.problems = append(d.problems, fmt.Sprintf("シート「%s」の %s: %v", sheet, cell, err))
 		}
 	}
+	// The cells of a row the copies of a row take: a cell without a value
+	// may have a format (a border). The size the sheet says it has (a file
+	// the library wrote says none), the widest row with a value, and some
+	// cells more.
+	width := 0
+	if dim, err := f.GetSheetDimension(sheet); err == nil {
+		if _, last, ok := strings.Cut(dim, ":"); ok {
+			if c, _, err := excelize.CellNameToCoordinates(last); err == nil {
+				width = c
+			}
+		}
+	}
+	for _, cells := range rows {
+		width = max(width, len(cells))
+	}
+	width = min(width+repeatMargin, maxRepeatCols)
 	shift := 0 // how far the rows below have moved
 	for i, cells := range rows {
 		line := i + 1 + shift
@@ -416,11 +432,9 @@ func (d *deliver) fill(f *excelize.File, sheet, host string) {
 				shift--
 				continue
 			}
-			for k := 1; k < n; k++ {
-				if err := f.DuplicateRow(sheet, line); err != nil {
-					d.problems = append(d.problems, fmt.Sprintf("シート「%s」の %d 行目を増やせません: %v", sheet, line, err))
-					break
-				}
+			if err := repeatRow(f, sheet, line, n, cells, width); err != nil {
+				d.problems = append(d.problems, fmt.Sprintf("シート「%s」の %d 行目を増やせません: %v", sheet, line, err))
+				continue
 			}
 			for k := range d.opt.Revisions {
 				d.revRow = d.opt.Revisions[k].vars()
@@ -444,11 +458,9 @@ func (d *deliver) fill(f *excelize.File, sheet, host string) {
 			shift--
 			continue
 		}
-		for k := 1; k < len(data); k++ {
-			if err := f.DuplicateRow(sheet, line); err != nil {
-				d.problems = append(d.problems, fmt.Sprintf("シート「%s」の %d 行目を増やせません: %v", sheet, line, err))
-				break
-			}
+		if err := repeatRow(f, sheet, line, len(data), cells, width); err != nil {
+			d.problems = append(d.problems, fmt.Sprintf("シート「%s」の %d 行目を増やせません: %v", sheet, line, err))
+			continue
 		}
 		for k, r := range data {
 			for c, src := range cells {
@@ -461,6 +473,239 @@ func (d *deliver) fill(f *excelize.File, sheet, host string) {
 		}
 		shift += len(data) - 1
 	}
+}
+
+// maxRepeatCols is the number of cells of a row repeatRow looks at, at most,
+// and repeatMargin the cells it looks at right of the last one with a value.
+const (
+	maxRepeatCols = 1024
+	repeatMargin  = 32
+)
+
+// repeatRow makes n rows of the row line of a sheet: n-1 copies below it,
+// put in at once. Putting them in one by one moves all the rows below every
+// time, which takes a minute for some ten thousand rows (spec 14.30.5).
+//
+// A copy takes what the row has: the formats of its cells, its height, its
+// merged cells, the lists to choose from and the conditional formats of its
+// cells, the formulas (a reference to a cell of the row itself points to the
+// copy) and the values of the cells without an expression. cells are the
+// texts of the row as the sheet was read; the cells with an expression are
+// written by the caller.
+func repeatRow(f *excelize.File, sheet string, line, n int, cells []string, width int) error {
+	if n < 2 {
+		return nil
+	}
+	width = max(width, len(cells))
+	at := func(col, row int) string {
+		name, _ := excelize.CoordinatesToCellName(col+1, row)
+		return name
+	}
+	// What the row holds, read before the rows are put in.
+	type held struct {
+		style   int
+		formula string
+		kind    excelize.CellType
+		raw     string
+		copied  bool
+	}
+	row := make([]held, width)
+	for c := range row {
+		cell := at(c, line)
+		row[c].style, _ = f.GetCellStyle(sheet, cell)
+		if row[c].formula, _ = f.GetCellFormula(sheet, cell); row[c].formula != "" {
+			continue
+		}
+		if c < len(cells) && cells[c] != "" && !strings.Contains(cells[c], "{{") {
+			row[c].kind, _ = f.GetCellType(sheet, cell)
+			row[c].raw, _ = f.GetCellValue(sheet, cell, excelize.Options{RawCellValue: true})
+			row[c].copied = true
+		}
+	}
+	height, _ := f.GetRowHeight(sheet, line)
+	plain, _ := f.GetRowHeight(sheet, excelize.TotalRows)
+	merges, err := f.GetMergeCells(sheet, true)
+	if err != nil {
+		return err
+	}
+	type span struct{ from, to int } // columns, from 1
+	var spans []span
+	for _, m := range merges {
+		c1, r1, err1 := excelize.CellNameToCoordinates(m.GetStartAxis())
+		c2, r2, err2 := excelize.CellNameToCoordinates(m.GetEndAxis())
+		if err1 == nil && err2 == nil && r1 == line && r2 == line {
+			spans = append(spans, span{c1, c2})
+		}
+	}
+
+	last := line + n - 1
+	if err := f.InsertRows(sheet, line+1, n-1); err != nil {
+		return err
+	}
+	for c, h := range row {
+		if h.style != 0 {
+			if err := f.SetCellStyle(sheet, at(c, line+1), at(c, last), h.style); err != nil {
+				return err
+			}
+		}
+		if h.formula == "" && !h.copied {
+			continue
+		}
+		for r := line + 1; r <= last; r++ {
+			cell := at(c, r)
+			var err error
+			switch {
+			case h.formula != "":
+				err = f.SetCellFormula(sheet, cell, shiftRow(h.formula, line, r))
+			case h.kind == excelize.CellTypeBool:
+				err = f.SetCellBool(sheet, cell, h.raw == "1" || strings.EqualFold(h.raw, "true"))
+			case h.kind == excelize.CellTypeNumber || h.kind == excelize.CellTypeUnset:
+				if _, bad := strconv.ParseFloat(h.raw, 64); bad == nil {
+					err = f.SetCellDefault(sheet, cell, h.raw)
+				} else {
+					err = f.SetCellStr(sheet, cell, h.raw)
+				}
+			default:
+				err = f.SetCellStr(sheet, cell, h.raw)
+			}
+			if err != nil {
+				return err
+			}
+		}
+	}
+	if height != plain {
+		for r := line + 1; r <= last; r++ {
+			if err := f.SetRowHeight(sheet, r, height); err != nil {
+				return err
+			}
+		}
+	}
+	for _, s := range spans {
+		for r := line + 1; r <= last; r++ {
+			if err := f.MergeCell(sheet, at(s.from-1, r), at(s.to-1, r)); err != nil {
+				return err
+			}
+		}
+	}
+	// The lists to choose from and the conditional formats of the cells of
+	// the row cover the copies too.
+	grow := func(sqref string) (string, bool) {
+		parts := strings.Fields(sqref)
+		changed := false
+		for i, p := range parts {
+			a, b, two := strings.Cut(p, ":")
+			if !two {
+				b = a
+			}
+			c1, r1, err1 := excelize.CellNameToCoordinates(strings.ReplaceAll(a, "$", ""))
+			c2, r2, err2 := excelize.CellNameToCoordinates(strings.ReplaceAll(b, "$", ""))
+			if err1 != nil || err2 != nil || r1 != line || r2 != line {
+				continue
+			}
+			parts[i] = at(c1-1, line) + ":" + at(c2-1, last)
+			changed = true
+		}
+		return strings.Join(parts, " "), changed
+	}
+	if dvs, err := f.GetDataValidations(sheet); err == nil {
+		changed := false
+		for _, dv := range dvs {
+			if ref, ok := grow(dv.Sqref); ok {
+				dv.Sqref, changed = ref, true
+			}
+		}
+		if changed {
+			if err := f.DeleteDataValidation(sheet); err != nil {
+				return err
+			}
+			for _, dv := range dvs {
+				if err := f.AddDataValidation(sheet, dv); err != nil {
+					return err
+				}
+			}
+		}
+	}
+	if cfs, err := f.GetConditionalFormats(sheet); err == nil {
+		refs := make([]string, 0, len(cfs))
+		for ref := range cfs {
+			refs = append(refs, ref)
+		}
+		sort.Strings(refs)
+		for _, ref := range refs {
+			to, ok := grow(ref)
+			if !ok {
+				continue
+			}
+			if err := f.UnsetConditionalFormat(sheet, ref); err != nil {
+				return err
+			}
+			if err := f.SetConditionalFormat(sheet, to, cfs[ref]); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// shiftRow gives the formula of a cell of the row from for its copy in the
+// row to: a reference to a cell of the row from ("B5", "$B5"; not "B$5")
+// points to the row to. Texts in quotes are left alone.
+func shiftRow(formula string, from, to int) string {
+	word := func(b byte) bool {
+		return b >= 'A' && b <= 'Z' || b >= 'a' && b <= 'z' || b >= '0' && b <= '9' || b == '_' || b == '.'
+	}
+	letter := func(b byte) bool { return b >= 'A' && b <= 'Z' || b >= 'a' && b <= 'z' }
+	var sb strings.Builder
+	for i := 0; i < len(formula); {
+		b := formula[i]
+		if b == '"' || b == '\'' {
+			j := i + 1
+			for j < len(formula) && formula[j] != b {
+				j++
+			}
+			j = min(j+1, len(formula))
+			sb.WriteString(formula[i:j])
+			i = j
+			continue
+		}
+		if (b == '$' || letter(b)) && (i == 0 || !word(formula[i-1]) && formula[i-1] != '$') {
+			j := i
+			if formula[j] == '$' {
+				j++
+			}
+			l := j
+			for j < len(formula) && letter(formula[j]) {
+				j++
+			}
+			if n := j - l; n >= 1 && n <= 3 && j < len(formula) && formula[j] >= '1' && formula[j] <= '9' {
+				k := j
+				for k < len(formula) && formula[k] >= '0' && formula[k] <= '9' {
+					k++
+				}
+				if k == len(formula) || !word(formula[k]) && formula[k] != '(' && formula[k] != '!' {
+					if row, err := strconv.Atoi(formula[j:k]); err == nil && row == from {
+						sb.WriteString(formula[i:j])
+						sb.WriteString(strconv.Itoa(to))
+						i = k
+						continue
+					}
+				}
+			}
+		}
+		// A name or a number is passed over as a whole.
+		if word(b) || b == '$' {
+			j := i + 1
+			for j < len(formula) && (word(formula[j]) || formula[j] == '$') {
+				j++
+			}
+			sb.WriteString(formula[i:j])
+			i = j
+			continue
+		}
+		sb.WriteByte(b)
+		i++
+	}
+	return sb.String()
 }
 
 // Standard lays the design data out as the book does, one sheet for each

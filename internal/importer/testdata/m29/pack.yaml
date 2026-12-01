@@ -1,0 +1,26 @@
+# A made-up vendor for the tests of the lines that must not be taken twice
+# or by halves. It describes no real device.
+id: m29
+title: {ja: "試験用のパック（取り違えの試験）", en: "Test pack (lines not to be mixed up)"}
+version: 0.0.1
+schema: 1
+syntax: indent
+comment_prefixes: ["!"]
+end_marker: '^end$'
+
+blocks:
+  - id: banner
+    start: '^banner (?P<kind>\S+) (?P<delim>.)'
+    end_by: delim
+
+hostname: '^hostname (?P<name>\S+)$'
+
+session:
+  prompt: '^(?P<host>[\w.\-]+)[>#]'
+  show_config:
+    - '^show config$'
+    - '^show saved$'
+
+interfaces:
+  types:
+    - {name: GigabitEthernet, short: [Gi], kind: physical}

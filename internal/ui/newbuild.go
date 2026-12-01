@@ -3,6 +3,8 @@ package ui
 import (
 	"fmt"
 	"strings"
+
+	"github.com/kojio145/configchief/internal/ops"
 )
 
 // The helps for a new build (spec 3.2 and 6.6), as the commands "book --new"
@@ -20,8 +22,7 @@ func (s *Session) NewBook() ([]string, error) {
 		return nil, err
 	}
 	return []string{
-		fmt.Sprintf("空のパラメータブック %s を作りました（見出しのセルに、列の説明があります）", e.Proj.Config.Book),
-		"1 台目をシート「機器」から書いてください。似た機器は「機器の複製」で増やせます",
+		"空のパラメータブックを作りました。1 台目を、シート「機器」から書いてください",
 	}, nil
 }
 
@@ -41,9 +42,10 @@ func (s *Session) CloneDevice(from, to string) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	out := []string{fmt.Sprintf("機器 %s の行を、%s に複製しました（%d 行。控え: %s）", o.From, strings.Join(o.To, "、"), o.Summary.Rows(), o.Backup)}
+	out := []string{fmt.Sprintf("機器 %s の行を、%s に複製しました（%d 行）", o.From, strings.Join(o.To, "、"), o.Summary.Rows())}
+	out = append(out, ops.UnwrittenText(o.Summary)...)
 	if o.Shared > 0 {
 		out = append(out, fmt.Sprintf("機器の列が * か @グループ の行（%d 行）は複製していません（新しい機器にも、同じ決まりで当たります）", o.Shared))
 	}
-	return append(out, "値は元の機器のままです。アドレスや説明など、機器ごとに違う値を、画面の表（「表で編集」）か Excel で直してください（重なりは「チェックだけ」で分かります）"), nil
+	return append(out, "値は元の機器のままです。アドレスや説明など、機器ごとに違う値を直してください"), nil
 }

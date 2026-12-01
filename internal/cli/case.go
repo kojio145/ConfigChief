@@ -4,12 +4,14 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path"
 	"path/filepath"
 	"sort"
 	"strings"
 	"time"
 
 	"github.com/kojio145/configchief/internal/convert"
+	"github.com/kojio145/configchief/internal/importer"
 	"github.com/kojio145/configchief/internal/ops"
 	"github.com/kojio145/configchief/internal/project"
 	"github.com/kojio145/configchief/internal/textdiff"
@@ -43,6 +45,8 @@ func options(args, values, switches []string) (pos []string, val map[string]stri
 			on[a] = true
 		case strings.HasPrefix(a, "--"):
 			return nil, nil, nil, fmt.Errorf("%s という指定はありません", a)
+		case len(a) > 1 && a[0] == '-':
+			return nil, nil, nil, fmt.Errorf("%s という指定はありません（指定の名前は --project のように、- を 2 つ付けて書きます）", a)
 		default:
 			pos = append(pos, a)
 		}
@@ -53,7 +57,7 @@ func options(args, values, switches []string) (pos []string, val map[string]stri
 // openCase opens the case folder named by --project.
 func openCase(dir string, out, errOut io.Writer) (*ops.Env, bool) {
 	if dir == "" {
-		fmt.Fprintln(errOut, "--project <案件フォルダ> を指定してください")
+		wrong(errOut, "--project <案件フォルダ> を指定してください")
 		return nil, false
 	}
 	// The mark of a case in use (spec 14.8.2): a case open in the window is
@@ -96,12 +100,14 @@ func sourceWord(name string) string {
 
 func cmdInit(args []string, out, errOut io.Writer) int {
 	pos, val, on, err := options(args, []string{"--name", "--kind", "--from"}, []string{"--sample"})
-	if err != nil || len(pos) != 1 || (on["--sample"] && len(val) > 0) {
-		if err != nil {
-			fmt.Fprintln(errOut, err)
-		}
-		fmt.Fprint(errOut, usage)
-		return 2
+	if why := argsWhy(err, pos, 1, false); why != "" {
+		return wrong(errOut, why)
+	}
+	if len(pos) == 0 {
+		return wrong(errOut, "案件フォルダを書いてください")
+	}
+	if on["--sample"] && len(val) > 0 {
+		return wrong(errOut, "--sample は、--name・--kind・--from と一緒には使えません")
 	}
 	dir := pos[0]
 	if on["--sample"] {
@@ -117,7 +123,7 @@ func cmdInit(args []string, out, errOut io.Writer) int {
 		}
 		fmt.Fprintf(out, "見本の案件: %s（%s）\n", dir, ops.SampleName)
 		fmt.Fprintf(out, "  架空の旧コンフィグ %d ファイルを input/old に置きました\n", n)
-		fmt.Fprintf(out, "  次に: ConfigChief.exe import --project %s\n", dir)
+		fmt.Fprintf(out, "  次に: ConfigChief.exe import --project %s\n", quoted(dir))
 		return 0
 	}
 	name := val["--name"]
@@ -160,18 +166,14 @@ func cmdInit(args []string, out, errOut io.Writer) int {
 		}
 	}
 	fmt.Fprintln(out, "  旧コンフィグを input/old に、手で書いた新コンフィグがあれば input/new に置きます（1 台 1 ファイル）")
-	fmt.Fprintf(out, "  次に: ConfigChief.exe import --project %s\n", dir)
+	fmt.Fprintf(out, "  次に: ConfigChief.exe import --project %s\n", quoted(dir))
 	return 0
 }
 
 func cmdImport(args []string, out, errOut io.Writer) int {
 	pos, val, _, err := options(args, []string{"--project", "--source", "--pack", "--use"}, nil)
-	if err != nil || len(pos) != 0 {
-		if err != nil {
-			fmt.Fprintln(errOut, err)
-		}
-		fmt.Fprint(errOut, usage)
-		return 2
+	if why := argsWhy(err, pos, 0, val["--project"] == ""); why != "" {
+		return wrong(errOut, why)
 	}
 	e, ok := openCase(val["--project"], out, errOut)
 	if !ok {
@@ -204,7 +206,7 @@ func cmdImport(args []string, out, errOut io.Writer) int {
 		if f.Err != "" {
 			fmt.Fprintf(out, "  %s: 取り込めません: %s\n", f.Path, f.Err)
 			if len(f.Same) > 1 {
-				fmt.Fprintf(out, "    選ぶには: ConfigChief.exe import --project %s --source %s --use <ファイル>\n", val["--project"], source)
+				fmt.Fprintf(out, "    選ぶには: ConfigChief.exe import --project %s --source %s --use <ファイル>\n", quoted(val["--project"]), source)
 			}
 			continue
 		}
@@ -219,16 +221,23 @@ func cmdImport(args []string, out, errOut io.Writer) int {
 		}
 		fmt.Fprintf(out, "  %s: %s %s %d 行（取り込み済み %d、無視 %d、読めなかった %d）\n",
 			f.Path, f.Result.Device, pack, n.Total, n.Taken, n.Ignored+n.Separators, n.Unknown)
+		used := logUse(f.Result.Log)
+		if used != "" {
+			fmt.Fprintf(out, "    %s: %s\n", path.Base(f.Path), used)
+		}
 		for _, w := range f.Result.Warnings {
 			fmt.Fprintf(out, "    注意: %s\n", w)
 		}
-		for _, s := range f.Result.Notes {
-			fmt.Fprintf(out, "    お知らせ: %s\n", s)
+		for _, note := range f.Result.Notes {
+			if used != "" && strings.HasPrefix(note, logNoteHead) {
+				continue // said by the line above
+			}
+			fmt.Fprintf(out, "    お知らせ: %s\n", note)
 		}
 	}
 	if n := src.Count().Unknown; n > 0 {
 		j := o.Judging
-		fmt.Fprintf(out, "読めなかった行: %d 行（未判定 %d、保留 %d、追加コンフィグで書く %d、要らない %d）。レポートの「読めなかった行の形」「読めなかった行」に一覧があります\n",
+		fmt.Fprintf(out, "読めなかった行: %d 行（未判定 %d、保留 %d、追加コンフィグで書く %d、要らない %d）。レポートの「読めなかった行のまとまり」「読めなかった行」に一覧があります\n",
 			n, j.Open, j.Hold, j.Manual, j.NotNeeded)
 		if j.Open+j.Hold > 0 {
 			fmt.Fprintln(out, "  判定は、画面の「読めなかった行」か judge で付けます")
@@ -266,18 +275,46 @@ func cmdImport(args []string, out, errOut io.Writer) int {
 	return 0
 }
 
+// logNoteHead is how the note of the importer about a terminal log begins:
+// the line of logUse says the same in fewer words.
+const logNoteHead = "端末ログとして読みました"
+
+// logUse tells in one line which command of a terminal log gave the
+// configuration ("" for a file that is a configuration as a whole, and for
+// a log whose command showed nothing: a warning tells that).
+func logUse(u *importer.LogUse) string {
+	if u == nil || u.First > u.Last {
+		return ""
+	}
+	s := fmt.Sprintf("%d 行目の %s の出力を使いました", u.Line, u.Command)
+	if n := len(u.Shows); n > 1 {
+		nth := 0
+		for i, x := range u.Shows {
+			if x.Line == u.Line {
+				nth = i + 1
+			}
+		}
+		if nth == n {
+			s += fmt.Sprintf("（設定を表示するコマンドは %d 回あり、その最後のものです）", n)
+		} else {
+			s += fmt.Sprintf("（設定を表示するコマンドは %d 回あり、その %d 回目です）", n, nth)
+		}
+	}
+	return s
+}
+
 // printMapping tells what of the mapping is open; with all set, also what
 // was left out of the data.
 func printMapping(out io.Writer, e *ops.Env, a *convert.Applied, v *ops.Verdicts, all bool) {
 	if c := v.Count(); c.Errors+c.Warnings+c.Approved > 0 {
-		fmt.Fprintf(out, "新旧対照表で決まっていないところの指摘（M-406〜M-408）: 未承認 %d 件、承認済み %d 件（指紋はレポートの「新旧対照表で決まっていないところ」「新旧対照表のメモ」にあります）\n", c.Errors+c.Warnings, c.Approved)
+		fmt.Fprintf(out, "新旧対照表の未決の指摘（M-406〜M-408）: 未承認 %d 件、承認済み %d 件（指摘 ID はレポートの「新旧対照表の未決」「新旧対照表のメモ」にあります）\n", c.Errors+c.Warnings, c.Approved)
 	}
 	if len(a.Unmapped) > 0 {
 		fmt.Fprintf(out, "新ホスト名が空の旧機器（書き換えの対象外）: %d 台（うち備考もない %d 台）\n", len(a.Unmapped), len(a.NoReason))
 		fmt.Fprintf(out, "  %s\n", strings.Join(a.Unmapped, ", "))
 	}
 	if len(a.Undecided) > 0 {
-		fmt.Fprintf(out, "新 IF 名が決まっていない旧 IF: %d 個（旧の名前のままです）\n", len(a.Undecided))
+		fmt.Fprintf(out, "新 IF 名が未決の旧 IF: %d 個（旧の名前のままです）\n", len(a.Undecided))
 		for _, n := range a.Undecided {
 			fmt.Fprintf(out, "  %s %s\n", n.Device, n.Value)
 		}
@@ -307,12 +344,11 @@ func printMapping(out io.Writer, e *ops.Env, a *convert.Applied, v *ops.Verdicts
 
 func cmdBook(args []string, out, errOut io.Writer) int {
 	pos, val, on, err := options(args, []string{"--project", "--from"}, []string{"--replace", "--new"})
-	if err != nil || len(pos) != 0 {
-		if err != nil {
-			fmt.Fprintln(errOut, err)
-		}
-		fmt.Fprint(errOut, usage)
-		return 2
+	if why := argsWhy(err, pos, 0, val["--project"] == ""); why != "" {
+		return wrong(errOut, why)
+	}
+	if on["--new"] && (val["--from"] != "" || on["--replace"]) {
+		return wrong(errOut, "--new は、--from・--replace と一緒には使えません")
 	}
 	e, ok := openCase(val["--project"], out, errOut)
 	if !ok {
@@ -320,10 +356,6 @@ func cmdBook(args []string, out, errOut io.Writer) int {
 	}
 	if on["--new"] {
 		// The empty book of a new build (spec 3.2).
-		if val["--from"] != "" || on["--replace"] {
-			fmt.Fprintln(errOut, "--new は、--from・--replace と一緒には使えません")
-			return 2
-		}
 		if _, err := e.NewBook(now()); err != nil {
 			fmt.Fprintln(errOut, err)
 			return 2
@@ -349,13 +381,13 @@ func cmdBook(args []string, out, errOut io.Writer) int {
 	s, book := o.Summary, e.Proj.Config.Book
 	switch {
 	case s.Created:
-		fmt.Fprintf(out, "パラメータブック %s を作りました（%s から %d 行）\n", book, sourceWord(from), s.Rows())
+		fmt.Fprintf(out, "パラメータブック %s を作りました（%sから %d 行）\n", book, sourceWord(from), s.Rows())
 	case s.Changed():
 		how := "足しました"
 		if s.Replaced {
 			how = "設計データのシートを空にしてから書きました"
 		}
-		fmt.Fprintf(out, "パラメータブック %s に%s（%s から %d 行）。控え: %s\n", book, how, sourceWord(from), s.Rows(), o.Backup)
+		fmt.Fprintf(out, "パラメータブック %s に%s（%sから %d 行）。控え: %s\n", book, how, sourceWord(from), s.Rows(), o.Backup)
 	default:
 		fmt.Fprintf(out, "パラメータブック %s は変えていません（足す行がありません）\n", book)
 	}
@@ -398,12 +430,11 @@ func cmdBook(args []string, out, errOut io.Writer) int {
 
 func cmdCompare(args []string, out, errOut io.Writer) int {
 	pos, val, _, err := options(args, []string{"--project", "--a", "--b"}, nil)
-	if err != nil || len(pos) != 0 || val["--a"] == "" || val["--b"] == "" {
-		if err != nil {
-			fmt.Fprintln(errOut, err)
-		}
-		fmt.Fprint(errOut, usage)
-		return 2
+	if why := argsWhy(err, pos, 0, val["--project"] == ""); why != "" {
+		return wrong(errOut, why)
+	}
+	if val["--a"] == "" || val["--b"] == "" {
+		return wrong(errOut, "--a と --b を指定してください（old・new・book のどれか）")
 	}
 	e, ok := openCase(val["--project"], out, errOut)
 	if !ok {
@@ -434,11 +465,11 @@ func cmdCompare(args []string, out, errOut io.Writer) int {
 		len(r.OnlyA), len(r.OnlyB), len(r.Cells), r.Rows, r.Same)
 	if o.Mig != nil {
 		c := o.Mig.Count()
-		fmt.Fprintf(out, "  移行のチェック（M-403〜M-408）: 未承認のエラー %d 件、未承認の警告 %d 件、承認済み %d 件（指紋はレポートの各行にあります）\n", c.Errors, c.Warnings, c.Approved)
+		fmt.Fprintf(out, "  移行のチェック（M-403〜M-408）: 未承認のエラー %d 件、未承認の警告 %d 件、承認済み %d 件（指摘 ID はレポートの各行にあります）\n", c.Errors, c.Warnings, c.Approved)
 	}
 	for _, s := range []*ops.Side{o.A, o.B} {
 		if a := s.Applied; a != nil && len(a.Unmapped)+len(a.Undecided)+len(a.Shared) > 0 {
-			fmt.Fprintf(out, "  新旧対照表で決まっていないところ: 新ホスト名が空の旧機器 %d 台、新 IF 名が決まっていない旧 IF %d 個、同じ新 IF に当たっている組 %d（レポートの「新旧対照表のメモ」に一覧があります）\n",
+			fmt.Fprintf(out, "  新旧対照表の未決: 新ホスト名が未決の旧機器 %d 台、新 IF 名が未決の旧 IF %d 個、同じ新 IF に当たっている組 %d（レポートの「新旧対照表のメモ」に一覧があります）\n",
 				len(a.Unmapped), len(a.Undecided), len(a.Shared))
 		}
 		if s.Book != nil && len(s.Book.Problems)+len(s.Expand) > 0 {
@@ -459,15 +490,18 @@ func cmdDiff(args []string, out, errOut io.Writer) int {
 			return cmdTreeDiff(args, out, errOut)
 		}
 	}
-	if len(args) != 2 {
-		fmt.Fprint(errOut, usage)
-		return 2
+	args, _, _, err := options(args, nil, nil)
+	if why := argsWhy(err, args, 2, false); why != "" {
+		return wrong(errOut, why)
+	}
+	if len(args) < 2 {
+		return wrong(errOut, "比べるファイルを 2 つ書いてください")
 	}
 	var texts [2]string
-	for i, path := range args {
-		t, err := project.ReadText(path)
+	for i, file := range args {
+		t, err := project.ReadText(file)
 		if err != nil {
-			fmt.Fprintln(errOut, err)
+			fmt.Fprintf(errOut, "%s を%v\n", file, err)
 			return 2
 		}
 		texts[i] = t
@@ -485,12 +519,11 @@ func cmdDiff(args []string, out, errOut io.Writer) int {
 // cmdClone copies the rows of one device to new host names (spec 6.6).
 func cmdClone(args []string, out, errOut io.Writer) int {
 	pos, val, _, err := options(args, []string{"--project", "--from", "--to"}, nil)
-	if err != nil || len(pos) != 0 || val["--from"] == "" || val["--to"] == "" {
-		if err != nil {
-			fmt.Fprintln(errOut, err)
-		}
-		fmt.Fprint(errOut, usage)
-		return 2
+	if why := argsWhy(err, pos, 0, val["--project"] == ""); why != "" {
+		return wrong(errOut, why)
+	}
+	if val["--from"] == "" || val["--to"] == "" {
+		return wrong(errOut, "--from <複製する元のホスト名> と --to <新しいホスト名> を指定してください")
 	}
 	e, ok := openCase(val["--project"], out, errOut)
 	if !ok {

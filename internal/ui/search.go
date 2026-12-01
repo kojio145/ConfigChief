@@ -1,7 +1,6 @@
 package ui
 
 import (
-	"errors"
 	"fmt"
 	"io/fs"
 	"os"
@@ -11,6 +10,7 @@ import (
 	"strings"
 	"unicode/utf16"
 
+	"github.com/kojio145/configchief/internal/fsx"
 	"github.com/kojio145/configchief/internal/project"
 )
 
@@ -85,7 +85,7 @@ func (s *Session) Search(o SearchOptions) (*SearchView, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.env == nil {
-		return nil, errors.New("案件を開いていません")
+		return nil, errNoCase
 	}
 	root := s.env.Proj.Dir
 	v := &SearchView{Scopes: SearchScopes, Outs: outFolders(root), Files: []SearchFile{}, Missed: []string{}, Errors: []string{}}
@@ -165,7 +165,7 @@ func matcher(o SearchOptions) (func(string) [][2]int, error) {
 	}
 	re, err := regexp.Compile(pat)
 	if err != nil {
-		return nil, fmt.Errorf("正規表現として読めません: %v", err)
+		return nil, fmt.Errorf("正規表現として読めません（%v）", err)
 	}
 	return func(line string) [][2]int {
 		locs := re.FindAllStringIndex(line, 50)
@@ -256,7 +256,7 @@ func (s *Session) ReadFile(rel string) (*TextView, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.env == nil {
-		return nil, errors.New("案件を開いていません")
+		return nil, errNoCase
 	}
 	if rel == "" || strings.ContainsAny(rel, `\:`) || strings.HasPrefix(rel, "/") {
 		return nil, fmt.Errorf("%s は開けません（案件フォルダの中の場所ではありません）", rel)
@@ -268,7 +268,7 @@ func (s *Session) ReadFile(rel string) (*TextView, error) {
 	}
 	text, err := project.ReadText(s.env.Proj.Path(rel))
 	if err != nil {
-		return nil, fmt.Errorf("%s: %v", rel, err)
+		return nil, fmt.Errorf("%s を読めません（%s）", rel, fsx.Why(err))
 	}
 	lines := strings.Split(strings.ReplaceAll(text, "\r\n", "\n"), "\n")
 	if n := len(lines); n > 0 && lines[n-1] == "" {

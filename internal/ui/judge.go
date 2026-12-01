@@ -105,17 +105,12 @@ func (s *Session) Judge(source, group, devices, verdict, reason, by string) (*Ju
 		return nil, err
 	}
 	if name := strings.TrimSpace(by); name != "" && name != s.name {
-		s.name = name
-		s.save()
+		s.setName(name)
 	}
 	s.judged(source, o.Judging)
-	id := group
-	if o.Group != nil {
-		id = o.Group.ID
-	}
-	done := fmt.Sprintf("かたまり %s に「%s」を付けました（機器 %d 台、%d 行）", id, ops.VerdictWord(o.Verdict), o.Devices, o.Lines)
+	done := fmt.Sprintf("「%s」を付けました（機器 %d 台、%d 行）", ops.VerdictWord(o.Verdict), o.Devices, o.Lines)
 	if o.Verdict == ops.VerdictNone {
-		done = fmt.Sprintf("かたまり %s の判定を取り消しました（機器 %d 台、%d 行）", id, o.Devices, o.Lines)
+		done = fmt.Sprintf("判定を取り消しました（機器 %d 台、%d 行）", o.Devices, o.Lines)
 	}
 	if o.Own > 0 {
 		done += fmt.Sprintf("。機器を指定した判定が %d 台に残っています（その機器は変わりません）", o.Own)
@@ -141,23 +136,19 @@ func (s *Session) judgeView(j *ops.Judging, done string) *JudgeView {
 		{"保留", fmt.Sprint(j.Hold) + " 行"},
 		{"追加コンフィグで書く", fmt.Sprint(j.Manual) + " 行"},
 		{"要らない", fmt.Sprint(j.NotNeeded) + " 行"},
-		{"かたまり", fmt.Sprint(len(j.Groups)) + " 個"},
+		{"まとまり", fmt.Sprint(len(j.Groups)) + " 個"},
 	}
 	for _, m := range j.NoExtra {
-		who := m.Device
-		if m.Host != m.Device {
-			who = fmt.Sprintf("%s（新ホスト名 %s）", m.Device, m.Host)
-		}
-		v.Notes = append(v.Notes, fmt.Sprintf("M-402: %s に「追加コンフィグで書く」の行が %d 行ありますが、extra に、この機器に当たる追加コンフィグ（_all.j2・@グループ名.j2・%s.j2）がありません", who, m.Lines, m.Host))
+		v.Notes = append(v.Notes, ops.NoExtraText(m))
 	}
 	if j.HostsUnknown {
-		v.Notes = append(v.Notes, "パラメータブックがまだ無いので、「追加コンフィグで書く」の機器に追加コンフィグがあるか（M-402）は見ていません")
+		v.Notes = append(v.Notes, ops.NoExtraUnknown)
 	}
 	if j.BookErr != "" {
-		v.Notes = append(v.Notes, "パラメータブックを読めないため、グループ向けの追加コンフィグは見ていません: "+j.BookErr)
+		v.Notes = append(v.Notes, "パラメータブックを読めないため、グループ向けの追加コンフィグは見ていません（"+j.BookErr+"）")
 	}
 	for _, x := range j.Stale {
-		v.Notes = append(v.Notes, fmt.Sprintf("判定「%s」（パック %s、形 %s、範囲 %s）は、当たる行がありません（文面が変わったか、パックが対応しました）", ops.VerdictWord(x.Verdict), x.Pack, x.Shape, x.Devices))
+		v.Notes = append(v.Notes, fmt.Sprintf("判定「%s」（%s、範囲 %s）は、当たる行がなくなりました（文面が変わったか、パックが読めるようになりました）", ops.VerdictWord(x.Verdict), x.Shape, x.Devices))
 	}
 	for _, f := range j.Unread {
 		v.Notes = append(v.Notes, f+" は取り込めなかったので、ここに入っていません（「取り込み」で理由が出ます）")
@@ -207,9 +198,8 @@ func (s *Session) JudgeMany(source string, groups []string, verdict, reason, by 
 		return nil, err
 	}
 	if name := strings.TrimSpace(by); name != "" && name != s.name {
-		s.name = name
-		s.save()
+		s.setName(name)
 	}
 	s.judged(source, o.Judging)
-	return s.judgeView(o.Judging, fmt.Sprintf("かたまり %d 個に「%s」を付けました（%d 行）", o.Groups, ops.VerdictWord(o.Verdict), o.Lines)), nil
+	return s.judgeView(o.Judging, fmt.Sprintf("まとまり %d 個に「%s」を付けました（%d 行）", o.Groups, ops.VerdictWord(o.Verdict), o.Lines)), nil
 }

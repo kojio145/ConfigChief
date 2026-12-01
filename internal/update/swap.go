@@ -9,6 +9,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/kojio145/configchief/internal/fsx"
 )
 
 // The downloaded exe takes the place of the running one (spec 14.11.1).
@@ -53,7 +55,7 @@ func Swap(running, downloaded, wantSHA, current string) (*Swapped, error) {
 	}
 	got, err := FileSHA256(downloaded)
 	if err != nil {
-		return nil, fmt.Errorf("ダウンロードした exe を読めません: %v", err)
+		return nil, fmt.Errorf("ダウンロードした exe を読めません（%s）", fsx.Why(err))
 	}
 	if wantSHA == "" || !strings.EqualFold(got, wantSHA) {
 		return nil, errors.New("ダウンロードした exe が、ダウンロードしたときと変わっています。もう一度「最新版をダウンロード」を押してください")
@@ -69,13 +71,13 @@ func Swap(running, downloaded, wantSHA, current string) (*Swapped, error) {
 		kept = filepath.Join(dir, fmt.Sprintf("%s_%d.exe", base, n))
 	}
 	if err := os.Rename(running, kept); err != nil {
-		return nil, fmt.Errorf("今の exe の名前を変えられません: %v", err)
+		return nil, fmt.Errorf("今の exe の名前を変えられません（%s）", fsx.Why(err))
 	}
 	if err := os.Rename(downloaded, running); err != nil {
 		if back := os.Rename(kept, running); back != nil {
-			return nil, fmt.Errorf("新しい exe を置けず（%v）、今の exe の名前も戻せませんでした（%v）。%s の名前を %s に戻してください", err, back, kept, filepath.Base(running))
+			return nil, fmt.Errorf("新しい exe を置けず（%s）、今の exe の名前も戻せませんでした（%s）。%s の名前を %s に戻してください", fsx.Why(err), fsx.Why(back), kept, filepath.Base(running))
 		}
-		return nil, fmt.Errorf("新しい exe を置けません: %v", err)
+		return nil, fmt.Errorf("新しい exe を置けません（%s）", fsx.Why(err))
 	}
 	return &Swapped{Running: running, Kept: kept, from: downloaded}, nil
 }
@@ -83,10 +85,10 @@ func Swap(running, downloaded, wantSHA, current string) (*Swapped, error) {
 // Undo puts the files back as they were before Swap.
 func (s *Swapped) Undo() error {
 	if err := os.Rename(s.Running, s.from); err != nil {
-		return fmt.Errorf("新しい exe を元の名前に戻せません: %v", err)
+		return fmt.Errorf("新しい exe を元の名前に戻せません（%s）", fsx.Why(err))
 	}
 	if err := os.Rename(s.Kept, s.Running); err != nil {
-		return fmt.Errorf("今の exe の名前を戻せません（%s を %s に戻してください）: %v", s.Kept, filepath.Base(s.Running), err)
+		return fmt.Errorf("今の exe の名前を戻せません（%s）。%s の名前を %s に戻してください", fsx.Why(err), s.Kept, filepath.Base(s.Running))
 	}
 	return nil
 }

@@ -9,7 +9,12 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"sync"
 	"time"
+
+	"github.com/kojio145/configchief/internal/convert"
+	"github.com/kojio145/configchief/internal/logscan"
+	"github.com/kojio145/configchief/internal/project"
 )
 
 // The steps of a case, from the first file to the check after the
@@ -52,35 +57,69 @@ type OpenCount struct {
 	// 14.23.4: rows approved as they are count as decided).
 	IfsOpen  int
 	IfsKnown bool
+	// NewHosts are the new host names of the old devices that were read and
+	// are carried over, and IfHosts those of them whose old device has an
+	// interface (both only with IfsKnown): a row of the mapping whose old
+	// device is not in input/old is not waited for.
+	NewHosts, IfHosts []string
+	// NoExtra is the count of the devices with lines judged "by hand" that no
+	// extra configuration is for (M-402; spec 14.30.2).
+	NoExtra int
+	// Err tells why the count could not be made ("" = it could, or was not
+	// tried yet).
+	Err string
 }
 
 // CountOpen reads the configurations of both sides again and counts the
-// unhandled lines that are not judged or on hold. It writes nothing.
+// unhandled lines that are not judged or on hold. Each side is imported
+// once. It writes nothing.
 func (e *Env) CountOpen() OpenCount {
-	n := 0
+	out := OpenCount{}
 	for _, side := range []string{"old", "new"} {
 		files, err := e.Proj.Inputs(side)
 		if err != nil {
-			return OpenCount{}
+			return OpenCount{Err: err.Error()}
 		}
 		if len(files) == 0 {
 			continue
 		}
-		j, err := e.Review(side)
+		src, err := e.importSide(side, "")
 		if err != nil {
-			return OpenCount{}
+			return OpenCount{Err: err.Error()}
 		}
-		n += j.Open + j.Hold
-	}
-	out := OpenCount{Lines: n, Known: true}
-	if m, err := e.Mapping(); err == nil && m.Mig != nil {
+		view, bk, applied := e.sideApplied(src)
+		j, err := e.judging(src, view)
+		if err != nil {
+			return OpenCount{Err: err.Error()}
+		}
+		out.Lines += j.Open + j.Hold
+		out.NoExtra += len(j.NoExtra)
+		if applied == nil {
+			continue
+		}
+		// The old side with a book: the mapping put on tells the rest.
+		mig, err := e.verdicts(mappingFindings(applied), bk.Data)
+		if err != nil {
+			return OpenCount{Err: err.Error()}
+		}
 		out.IfsKnown = true
-		for _, f := range m.Mig.Items {
+		for _, f := range mig.Items {
 			if f.RuleID == "M-406" && f.Approval == nil {
 				out.IfsOpen++
 			}
 		}
+		for _, h := range applied.Hosts {
+			out.NewHosts = append(out.NewHosts, h)
+		}
+		_, ifs := convert.Propose(src.Data, nil, bk.Devices)
+		for _, m := range ifs {
+			out.IfHosts = append(out.IfHosts, m.NewHost)
+		}
+		out.NewHosts, out.IfHosts = uniq(out.NewHosts), uniq(out.IfHosts)
+		sort.Strings(out.NewHosts)
+		sort.Strings(out.IfHosts)
 	}
+	out.Known = true
 	return out
 }
 
@@ -110,9 +149,31 @@ func (e *Env) ProgressMark() string {
 	return hex.EncodeToString(h.Sum(nil))
 }
 
+// partialText tells that the last generation was of some devices only (spec
+// 14.30.2).
+const partialText = "前回は一部の機器だけ生成しました。「生成とチェック」を押してください"
+
+// partial tells whether a record of a generation left devices out (another
+// device was asked for).
+func (f *snapFile) partial() bool {
+	if f == nil {
+		return false
+	}
+	for _, d := range f.Devices {
+		if d.State == GenSkipped {
+			return true
+		}
+	}
+	return false
+}
+
 // Progress tells the steps of the case (spec 14.12.1). open is the count
 // of the unhandled lines (CountOpen; it may not be known yet). It writes
 // nothing.
+//
+// The sentences are one sentence and one thing to do, without the name of
+// the screen and the number of the step: the band that shows them has both
+// in its heading (spec 14.30.6).
 func (e *Env) Progress(open OpenCount) (*Progress, error) {
 	old, err := e.Proj.Inputs("old")
 	if err != nil {
@@ -125,6 +186,7 @@ func (e *Env) Progress(open OpenCount) (*Progress, error) {
 	migration := e.Proj.Config.Kind != "new"
 	p := &Progress{}
 	add := func(s Step) { p.Steps = append(p.Steps, s) }
+	counting := !open.Known && open.Err == ""
 
 	// The steps up to the design data in the book.
 	bookDone := false
@@ -133,7 +195,7 @@ func (e *Env) Progress(open OpenCount) (*Progress, error) {
 		if len(old) > 0 {
 			s.State, s.Note = StepDone, fmt.Sprintf("%d ファイル", len(old))
 		} else {
-			s.State, s.Text = StepTodo, "旧コンフィグを置いてください（ファイルをここに落とすか「ファイルを足す」）"
+			s.State, s.Text = StepTodo, "旧コンフィグがまだありません。「ファイルを足す」で旧コンフィグを置いてください"
 		}
 		add(s)
 		s = Step{ID: "import", Label: "取り込み", Page: "import", Act: "import-run"}
@@ -141,14 +203,14 @@ func (e *Env) Progress(open OpenCount) (*Progress, error) {
 		case bk != nil:
 			s.State = StepDone
 		case len(old) > 0:
-			s.State, s.Text = StepTodo, fmt.Sprintf("旧コンフィグ %d ファイルを取り込んでください", len(old))
+			s.State, s.Text = StepTodo, fmt.Sprintf("旧コンフィグ %d ファイルを、まだ取り込んでいません。「取り込む」を押してください", len(old))
 		default:
 			s.State = StepWait
 		}
 		add(s)
 		dev := Step{ID: "devices", Label: "新旧対照表（機器）", Page: "mapping", Act: "edit-devices", State: StepWait}
 		ifs := Step{ID: "ifs", Label: "新旧対照表（ポート）", Page: "mapping", Act: "edit-ifs", State: StepWait}
-		book := Step{ID: "book", Label: "パラメータブックに書く", Page: "mapping", Act: "make-book", State: StepWait}
+		wr := Step{ID: "book", Label: "パラメータブックに書く", Page: "mapping", Act: "make-book", State: StepWait}
 		if bk != nil {
 			empty, hosts := 0, map[string]bool{}
 			for _, d := range bk.Devices {
@@ -159,58 +221,103 @@ func (e *Env) Progress(open OpenCount) (*Progress, error) {
 			for _, m := range bk.Ifs {
 				hosts[m.NewHost] = true
 			}
-			var noIfs []string
+			// The devices whose new host name is decided. Once the old side
+			// was read, only those whose old device is there: a row left in
+			// the sheet for a file taken away is not waited for.
+			var decided []string
 			for _, d := range bk.Devices {
-				if d.NewHost != "" && !hosts[d.NewHost] {
-					noIfs = append(noIfs, d.NewHost)
+				if d.NewHost != "" && (!open.IfsKnown || has(open.NewHosts, d.NewHost)) {
+					decided = append(decided, d.NewHost)
 				}
 			}
-			undecided := 0
+			decided = uniq(decided)
+			// Those of them without a row of the ports. An old device with
+			// no interface at all has none to wait for; whether it has one
+			// is known once the old side was read.
+			var noIfs []string
+			for _, h := range decided {
+				if !hosts[h] && (!open.IfsKnown || has(open.IfHosts, h)) {
+					noIfs = append(noIfs, h)
+				}
+			}
+			empties := 0
 			for _, m := range bk.Ifs {
 				if m.NewIf == "" {
-					undecided++
+					empties++
 				}
+			}
+			// The rows approved as they are count as decided (spec 14.23.4).
+			undecided := empties
+			if open.IfsKnown && open.IfsOpen < undecided {
+				undecided = open.IfsOpen
 			}
 			if empty > 0 {
 				dev.State, dev.Note = StepTodo, fmt.Sprintf("%d 台", empty)
-				dev.Text = fmt.Sprintf("「新旧対照表（機器）」の新ホスト名が %d 台空です。新ホスト名・新メーカー・新機種を書いてください（持っていかない機器は、新ホスト名に - を書きます）", empty)
+				dev.Text = fmt.Sprintf("新ホスト名が未決の機器が %d 台あります。新ホスト名・新メーカー・新機種を書いてください", empty)
 			} else {
 				dev.State = StepDone
 			}
 			switch {
 			case empty > 0:
+			case len(noIfs) > 0 && len(old) > 0 && counting:
+				// Whether these devices have an interface is being read.
+				ifs.State = StepCounting
 			case len(noIfs) > 0 && len(old) > 0:
-				sort.Strings(noIfs)
 				ifs.State, ifs.Note, ifs.Act = StepTodo, fmt.Sprintf("%d 台", len(noIfs)), "propose-ifs"
-				ifs.Text = fmt.Sprintf("新ホスト名を書いた %d 台（%s）に、新旧対照表（ポート）の行がありません。新旧対照表（ポート）の案を作ってください", len(noIfs), short(noIfs))
-			case undecided > 0 && open.IfsKnown && open.IfsOpen == 0:
-				// Every row left empty is approved as it is.
-				ifs.State, ifs.Note = StepDone, "承認済み"
+				ifs.Text = fmt.Sprintf("新ホスト名を決めた %d 台に、ポートの行がまだありません。「案を作る」を押してください", len(noIfs))
 			case undecided > 0:
 				ifs.State, ifs.Note = StepTodo, fmt.Sprintf("%d 行", undecided)
-				ifs.Text = fmt.Sprintf("「新旧対照表（ポート）」の新 IF 名が %d 行空です。新しい IF 名を書いてください（持っていかない IF は -）", undecided)
+				ifs.Text = fmt.Sprintf("新 IF が未決の行が %d 行あります。新 IF を選んでください", undecided)
+			case empties > 0:
+				// Every row left empty is approved as it is.
+				ifs.State, ifs.Note = StepDone, "承認済み"
 			default:
 				ifs.State = StepDone
 			}
-			t := bk.Data.Tables["devices"]
+			// Written only when every device decided is in the sheet of the
+			// devices: a device added to the mapping later is not generated
+			// until the book is written again (spec 14.30.2).
+			inBook, rows := map[string]bool{}, 0
+			if t := bk.Data.Tables["devices"]; t != nil {
+				rows = len(t.Rows)
+				for _, r := range t.Rows {
+					inBook[r.Get("hostname")] = true
+				}
+			}
+			missing := 0
+			for _, h := range decided {
+				if !inBook[h] {
+					missing++
+				}
+			}
 			switch {
-			case t != nil && len(t.Rows) > 0:
-				book.State, bookDone = StepDone, true
-			case dev.State == StepDone && ifs.State == StepDone && len(old) > 0:
-				book.State, book.Text = StepTodo, "新旧対照表が決まりました。「パラメータブックに書く」を押してください"
+			case len(old) == 0 || missing == 0:
+				if rows > 0 {
+					wr.State, bookDone = StepDone, true
+				}
+			case dev.State == StepDone && ifs.State == StepDone:
+				wr.State, wr.Note = StepTodo, fmt.Sprintf("%d 台", missing)
+				wr.Text = fmt.Sprintf("新ホスト名を決めた %d 台が、まだパラメータブックにありません。「パラメータブックに書く」を押してください", missing)
 			}
 		}
 		add(dev)
 		add(ifs)
-		add(book)
+		add(wr)
 		j := Step{ID: "judge", Label: "読めなかった行", Page: "judge", State: StepWait}
 		switch {
 		case len(old) == 0 || bk == nil:
+		case open.Err != "":
+			// Told, not waited for: the count does not come by waiting.
+			j.State, j.Note = StepTodo, "数えられません"
+			j.Text = "読めなかった行を数えられませんでした（" + strings.TrimRight(open.Err, "。") + "）。原因を直してください"
 		case !open.Known:
 			j.State = StepCounting
 		case open.Lines > 0:
 			j.State, j.Note = StepTodo, fmt.Sprintf("%d 行", open.Lines)
-			j.Text = fmt.Sprintf("未判定・保留の読めなかった行が %d 行あります。「追加コンフィグで書く」「要らない」を付けてください", open.Lines)
+			j.Text = fmt.Sprintf("読めなかった行が %d 行残っています。「追加コンフィグで書く」か「要らない」を付けてください", open.Lines)
+		case open.NoExtra > 0:
+			j.State, j.Note = StepTodo, fmt.Sprintf("%d 台", open.NoExtra)
+			j.Text = fmt.Sprintf("「追加コンフィグで書く」と判定した %d 台に、追加コンフィグがまだありません。追加コンフィグを書いてください", open.NoExtra)
 		default:
 			j.State = StepDone
 		}
@@ -220,7 +327,7 @@ func (e *Env) Progress(open OpenCount) (*Progress, error) {
 		if bk != nil {
 			s.State = StepDone
 		} else {
-			s.State, s.Text = StepTodo, "空のパラメータブックを作ってください（新規構築）"
+			s.State, s.Text = StepTodo, "パラメータブックがまだありません。「空のブックを作る」を押してください"
 		}
 		add(s)
 		s = Step{ID: "first", Label: "1 台目を書く", Page: "edit", Act: "edit-first", State: StepWait}
@@ -228,7 +335,7 @@ func (e *Env) Progress(open OpenCount) (*Progress, error) {
 			if t := bk.Data.Tables["devices"]; t != nil && len(t.Rows) > 0 {
 				s.State, s.Note, bookDone = StepDone, fmt.Sprintf("%d 台", len(t.Rows)), true
 			} else {
-				s.State, s.Text = StepTodo, "パラメータブックの「機器」のシートに、1 台目を書いてください"
+				s.State, s.Text = StepTodo, "機器がまだ 1 台もありません。「機器」のシートに 1 台目を書いてください"
 			}
 		}
 		add(s)
@@ -242,10 +349,14 @@ func (e *Env) Progress(open OpenCount) (*Progress, error) {
 	if bookDone {
 		switch changed := e.changedSince(genAt); {
 		case genAt.IsZero():
-			gen.State, gen.Text = StepTodo, "「生成とチェック」を押してください"
+			gen.State, gen.Text = StepTodo, "コンフィグをまだ生成していません。「生成とチェック」を押してください"
 		case changed != "":
 			gen.State, gen.Note = StepTodo, "やり直し"
-			gen.Text = changed + "が、最後の生成（" + e.LastGeneration() + "）の後に変わりました。もう一度「生成とチェック」を押してください"
+			gen.Text = changed + "が、最後の生成の後に変わりました。もう一度「生成とチェック」を押してください"
+		case snap.partial():
+			// One device only was generated: the rest is of before, or not
+			// there (spec 14.30.2).
+			gen.State, gen.Note, gen.Text = StepTodo, "やり直し", partialText
 		default:
 			gen.State, fresh = StepDone, true
 		}
@@ -255,10 +366,18 @@ func (e *Env) Progress(open OpenCount) (*Progress, error) {
 	if fresh {
 		switch {
 		case snap == nil || !snap.Counted:
-			fin.State, fin.Text = StepTodo, "結果の指摘を確かめてください（直すか承認）"
+			fin.State, fin.Text = StepTodo, "指摘をまだ確かめていません。値を直すか、承認してください"
+		case snap.Errors+snap.Warnings > 0 && snap.BookNotes > 0:
+			fin.State, fin.Note = StepTodo, fmt.Sprintf("%d 件", snap.Errors+snap.Warnings+snap.BookNotes)
+			fin.Text = fmt.Sprintf("未承認の指摘 %d 件（エラー %d・警告 %d）と、パラメータブックの注意 %d 件があります。直すか、承認してください", snap.Errors+snap.Warnings, snap.Errors, snap.Warnings, snap.BookNotes)
 		case snap.Errors+snap.Warnings > 0:
 			fin.State, fin.Note = StepTodo, fmt.Sprintf("%d 件", snap.Errors+snap.Warnings)
 			fin.Text = fmt.Sprintf("未承認の指摘が %d 件あります（エラー %d・警告 %d）。値を直すか、承認してください", snap.Errors+snap.Warnings, snap.Errors, snap.Warnings)
+		case snap.BookNotes > 0:
+			// What the book says cannot be approved: it is put right in the
+			// book (spec 14.30.2).
+			fin.State, fin.Note = StepTodo, fmt.Sprintf("注意 %d 件", snap.BookNotes)
+			fin.Text = fmt.Sprintf("パラメータブックの注意 %d 件が残っています。パラメータブックを直してください", snap.BookNotes)
 		default:
 			fin.State = StepDone
 		}
@@ -266,16 +385,20 @@ func (e *Env) Progress(open OpenCount) (*Progress, error) {
 	add(fin)
 
 	// The log of a check device: no log is no step to do; a log newer than
-	// its check is.
+	// its check is. A log taken after the work (it shows the whole
+	// configuration and has no command of a configuration mode) is of the
+	// check after the work, not of this step (spec 14.30.2).
 	logs := Step{ID: "logs", Label: "検証機のログ", Page: "logs", Act: "logs-run", State: StepOptional}
+	ver := Step{ID: "verify", Label: "投入後の確認", Page: "verify", Act: "verify", State: StepOptional}
+	var work, after time.Time
 	if fresh {
-		logs.Text = "1 台分を検証機に流して、その端末ログを「検証機のログ」の画面に置き、「調べる」を押してください（機器に弾かれた行が出ます）"
-		newest := e.newestIn("input/logs")
+		work, after = e.logTimes()
+		logs.Text = "任意: 検証機に 1 台分を流したら、端末ログを置いて「調べる」を押してください"
 		checked := e.newestReport("load_logs.xlsx")
 		switch {
-		case newest.IsZero():
-		case checked.IsZero() || newest.After(checked):
-			logs.State, logs.Text = StepTodo, "「検証機のログ」の画面で、置いた端末ログを調べてください（機器に弾かれた行が出ます）"
+		case work.IsZero():
+		case checked.IsZero() || work.After(checked):
+			logs.State, logs.Text = StepTodo, "置いた端末ログを、まだ調べていません。「調べる」を押してください"
 		default:
 			logs.State = StepDone
 		}
@@ -288,14 +411,17 @@ func (e *Env) Progress(open OpenCount) (*Progress, error) {
 		if !delivered.IsZero() && delivered.After(genAt) {
 			del.State = StepDone
 		} else {
-			del.State, del.Text = StepTodo, "「納品一式を作る」を押して、納品物を出してください"
+			del.State, del.Text = StepTodo, "納品物をまだ作っていません。「納品一式を作る」を押してください"
 		}
 	}
 	add(del)
-	ver := Step{ID: "verify", Label: "投入後の確認", Page: "verify", Act: "verify", State: StepOptional}
 	if del.State == StepDone {
-		ver.Text = "投入の後に、投入後の設定のログを「投入後の確認」の画面に置き、「比べる」を押してください"
-		if at := e.newestReport("verify.xlsx"); !at.IsZero() && at.After(delivered) {
+		ver.Text = "任意: 投入の後に、設定全体を表示したログを置いて「比べる」を押してください"
+		switch at := e.newestReport("verify.xlsx"); {
+		case !after.IsZero() && (at.IsZero() || after.After(at)):
+			// A log of after the work that was not compared yet.
+			ver.State, ver.Text = StepTodo, "投入後のログを、まだ比べていません。「比べる」を押してください"
+		case !at.IsZero() && at.After(delivered):
 			ver.State = StepDone
 		}
 	}
@@ -304,7 +430,7 @@ func (e *Env) Progress(open OpenCount) (*Progress, error) {
 	// The next step: the draft of the table first, then the first step to
 	// do; a step a case may leave out only when nothing else is left.
 	if n := e.DraftCount(); n > 0 {
-		p.Next = &Next{fmt.Sprintf("表の編集に、保存していない変更が %d 件あります。保存してください", n), "edit", "g-save"}
+		p.Next = &Next{fmt.Sprintf("保存していない変更が %d 件あります。「保存」を押してください", n), "edit", "g-save"}
 		return p, nil
 	}
 	for _, s := range p.Steps {
@@ -313,13 +439,13 @@ func (e *Env) Progress(open OpenCount) (*Progress, error) {
 			return p, nil
 		}
 		if s.State == StepCounting {
-			p.Next = &Next{"読めなかった行を数えています…", "", ""}
+			p.Next = &Next{"旧コンフィグを読んで、残りを数えています…", "", ""}
 			return p, nil
 		}
 	}
 	for _, s := range p.Steps {
 		if s.State == StepOptional && s.Text != "" {
-			p.Next = &Next{s.Text + "（しない案件では、このままでかまいません）", s.Page, s.Act}
+			p.Next = &Next{s.Text, s.Page, s.Act}
 			return p, nil
 		}
 	}
@@ -327,6 +453,69 @@ func (e *Env) Progress(open OpenCount) (*Progress, error) {
 		p.Next = &Next{"ひととおり済みました", "", ""}
 	}
 	return p, nil
+}
+
+// logKind tells what a log of input/logs is: one taken after the work shows
+// the whole configuration and has no command typed in a configuration mode.
+type logKind struct {
+	size  int64
+	at    time.Time
+	after bool
+}
+
+var (
+	logKindMu sync.Mutex
+	logKinds  = map[string]logKind{} // by path; kept while the file is the same
+)
+
+// afterLog tells whether a text is a log taken after the work.
+func (e *Env) afterLog(text string) bool {
+	shows, typedAny := false, false
+	for _, id := range e.PackIDs {
+		p := e.Packs[id]
+		if p.Session == nil {
+			continue
+		}
+		shows = shows || p.Session.Cut(text).Log
+		typedAny = typedAny || len(typed(p, logscan.Scan(p.Session, p.Messages, text))) > 0
+	}
+	return shows && !typedAny
+}
+
+// logTimes gives the newest time of the logs of the work in input/logs, and
+// of the logs taken after the work (zero = none). A file that cannot be
+// read counts as a log of the work.
+func (e *Env) logTimes() (work, after time.Time) {
+	paths, err := e.Proj.Inputs("logs")
+	if err != nil {
+		return e.newestIn("input/logs"), time.Time{}
+	}
+	for _, rel := range paths {
+		full := e.Proj.Path(rel)
+		info, err := os.Stat(full)
+		if err != nil {
+			continue
+		}
+		logKindMu.Lock()
+		k, ok := logKinds[full]
+		logKindMu.Unlock()
+		if !ok || k.size != info.Size() || !k.at.Equal(info.ModTime()) {
+			k = logKind{size: info.Size(), at: info.ModTime()}
+			if text, err := project.ReadText(full); err == nil {
+				k.after = e.afterLog(text)
+			}
+			logKindMu.Lock()
+			logKinds[full] = k
+			logKindMu.Unlock()
+		}
+		switch {
+		case k.after && k.at.After(after):
+			after = k.at
+		case !k.after && k.at.After(work):
+			work = k.at
+		}
+	}
+	return work, after
 }
 
 // changedSince tells what the generation depends on that changed after t

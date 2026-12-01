@@ -37,6 +37,15 @@ type Line struct {
 	Extra    bool   // written by a person (an extra configuration)
 	Values   []CellRef
 	Conds    []CellRef
+	// spans are the parts of Text that expressions wrote, in their order,
+	// each with the cells its expression read: a secret is covered only
+	// where it was written.
+	spans []span
+}
+
+type span struct {
+	from, to int // bytes of Text
+	cells    []CellRef
 }
 
 // Output is the generated configuration of one device.
@@ -314,7 +323,7 @@ func (r *Renderer) Render(ds *model.Dataset, device string, project map[string]a
 	var findings []check.Finding
 	if len(r.p.Sections) == 0 {
 		out.Failed = true
-		return out, []check.Finding{check.New("G-601", check.Error, device, model.Ref{}, fmt.Sprintf("パック %s にはコンフィグを書くテンプレートがありません", r.p.ID))}
+		return out, []check.Finding{check.New("G-601", check.Error, device, model.Ref{}, fmt.Sprintf("パック %s にはコンフィグを生成するテンプレートがありません", r.p.ID))}
 	}
 
 	w := r.of(ds)
@@ -347,7 +356,7 @@ func (r *Renderer) Render(ds *model.Dataset, device string, project map[string]a
 				cell := row.Cells[c.Name]
 				if c.Explicit && cell != nil && len(cell.Origins) > 0 && cell.Origins[0].Kind == "default" {
 					findings = append(findings, check.New("V-113", check.Info, device, check.RefOf(t, row, c.Name),
-						fmt.Sprintf("「%s」が空なので、%s の既定値で書き出します", c.Title.JA, r.p.ID),
+						fmt.Sprintf("「%s」が空なので、%s の既定値で生成します", c.Title.JA, r.p.ID),
 						model.KV{Name: "既定値", Value: check.Shown(c, cell)}))
 				}
 				// A value that has to be there, and the pack has none to
@@ -608,6 +617,8 @@ func (r *Renderer) run(name string, vars map[string]any, offset int) ([]Line, []
 		l := &lines[lineOf(off)]
 		if p.Expr {
 			l.Values = addRefs(l.Values, reads)
+			from := off - starts[lineOf(off)]
+			l.spans = append(l.spans, span{from, min(from+w.end-off, len(l.Text)), append([]CellRef(nil), reads...)})
 		} else {
 			l.Conds = addRefs(l.Conds, reads)
 		}
@@ -813,16 +824,28 @@ func (o *Output) cover(line int, with func(secret string) string) string {
 	}
 	l := o.Lines[line-1]
 	text := l.Text
-	for _, v := range l.Values {
-		c := o.sc.Table(v.Row.Table).Column(v.Column)
-		if c == nil || !c.Secret {
+	// From the right, so that the places of the spans before stay true. A
+	// short secret ("1") is replaced where its expression wrote it and
+	// nowhere else in the line.
+	for k := len(l.spans) - 1; k >= 0; k-- {
+		sp := l.spans[k]
+		to := min(sp.to, len(text))
+		if sp.from >= to {
 			continue
 		}
-		for _, val := range v.Row.Cells[v.Column].Values {
-			if val != "" {
-				text = strings.ReplaceAll(text, val, with(val))
+		part := text[sp.from:to]
+		for _, v := range sp.cells {
+			c := o.sc.Table(v.Row.Table).Column(v.Column)
+			if c == nil || !c.Secret {
+				continue
+			}
+			for _, val := range v.Row.Cells[v.Column].Values {
+				if val != "" {
+					part = strings.ReplaceAll(part, val, with(val))
+				}
 			}
 		}
+		text = text[:sp.from] + part + text[to:]
 	}
 	return text
 }

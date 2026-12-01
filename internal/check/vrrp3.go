@@ -20,7 +20,6 @@ var (
 	vrrp3CrossIDs = []string{"X-405", "X-406"}
 )
 
-
 // vrrpVersion gives the version the IPv4 groups of a device run: "3" or
 // "2" (an empty cell is 2, the default of every vendor).
 func (x *values) vrrpVersion(dev string) string {

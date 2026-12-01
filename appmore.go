@@ -10,6 +10,7 @@ import (
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 
 	"github.com/kojio145/configchief/internal/errlog"
+	"github.com/kojio145/configchief/internal/fsx"
 	"github.com/kojio145/configchief/internal/ops"
 	"github.com/kojio145/configchief/internal/ui"
 	"github.com/kojio145/configchief/internal/update"
@@ -153,7 +154,7 @@ func (a *App) SearchSave(text string) (r0 string, err error) {
 	if err != nil || p == "" {
 		return "", err
 	}
-	return p, os.WriteFile(p, []byte(strings.ReplaceAll(text, "\n", "\r\n")), 0o644)
+	return p, saveErr(p, os.WriteFile(p, []byte(strings.ReplaceAll(text, "\n", "\r\n")), 0o644))
 }
 
 // DiffSave writes the comparison of two files side by side as one HTML file
@@ -176,34 +177,48 @@ func (a *App) DiffSave(x, y string) (r0 string, err error) {
 	if err != nil || p == "" {
 		return "", err
 	}
-	return p, os.WriteFile(p, page, 0o644)
+	return p, saveErr(p, os.WriteFile(p, page, 0o644))
 }
 
 // ---- the case written out and read back (spec 14.9) ----
 
-// CaseExport writes the open case out to a file the user chooses ("" path =
-// the dialog was closed).
+// CaseExport writes the open case out to a file the user chooses (nil = the
+// dialog was closed). The dialog comes first: the case is read only when a
+// place was chosen (spec 14.30.5).
 func (a *App) CaseExport(noSecrets bool, password string) (r0 *ui.CaseExportView, err error) {
 	defer a.guard("CaseExport", &err)
-	v, data, err := a.s.CaseExport(noSecrets, password)
+	name, err := a.s.CaseExportName()
 	if err != nil {
 		return nil, err
 	}
 	p, err := runtime.SaveFileDialog(a.ctx, runtime.SaveDialogOptions{
-		Title: "案件を書き出す", DefaultFilename: v.Name,
+		Title: "案件を書き出す", DefaultFilename: name,
 		Filters: []runtime.FileFilter{{DisplayName: "ConfigChief の案件 (*.ccase)", Pattern: "*.ccase"}},
 	})
 	if err != nil || p == "" {
-		return v, err
+		return nil, err
 	}
 	if !strings.EqualFold(filepath.Ext(p), ".ccase") {
 		p += ".ccase"
 	}
-	if err := os.WriteFile(p, data, 0o600); err != nil {
+	v, data, err := a.s.CaseExport(noSecrets, password)
+	if err != nil {
 		return nil, err
+	}
+	if err := fsx.WriteAtomic(p, data, 0o600); err != nil {
+		return nil, saveErr(p, err)
 	}
 	v.Path = p
 	return v, nil
+}
+
+// saveErr tells why a file a person chose a place for could not be written
+// (nil when it could).
+func saveErr(path string, err error) error {
+	if err == nil {
+		return nil
+	}
+	return errors.New(filepath.Base(path) + " を保存できませんでした（" + fsx.Why(err) + "）")
 }
 
 // CasePick lets the user choose a case file to read (nil = the dialog was
@@ -350,9 +365,9 @@ func (a *App) ApproveMany(keys []string, reason, by string) (r0 *ui.ResultView, 
 	return a.s.ApproveMany(keys, reason, by)
 }
 
-func (a *App) ApproveMigrationMany(keys []string, reason, by string) (r0 string, err error) {
+func (a *App) ApproveMigrationMany(screen string, keys []string, reason, by string) (r0 string, err error) {
 	defer a.guard("ApproveMigrationMany", &err)
-	return a.s.ApproveMigrationMany(keys, reason, by)
+	return a.s.ApproveMigrationMany(screen, keys, reason, by)
 }
 
 // BookWritable tells whether Excel has let the book go (spec 14.10.7).

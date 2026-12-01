@@ -11,28 +11,32 @@ import (
 // side (spec 13.2, 13.5, 15).
 func cmdExport(args []string, out, errOut io.Writer) int {
 	pos, val, on, err := options(args, []string{"--project", "--what", "--secrets", "--source", "--revision", "--summary", "--by"}, []string{"--allow-unverified"})
-	what, secrets := val["--what"], val["--secrets"]
-	if err == nil && len(pos) == 0 && what == "delivery" && val["--source"] == "" && (secrets == "" || secrets == "show" || secrets == "mask") {
+	if why := argsWhy(err, pos, 0, val["--project"] == ""); why != "" {
+		return wrong(errOut, why)
+	}
+	what, secrets, source := val["--what"], val["--secrets"], val["--source"]
+	const whats = "sheet・peer・unhandled・delivery のどれか"
+	switch {
+	case what == "":
+		return wrong(errOut, "--what を指定してください（"+whats+"）")
+	case what != "sheet" && what != "peer" && what != "unhandled" && what != "delivery":
+		return wrong(errOut, fmt.Sprintf("--what に『%s』は書けません（%s）", what, whats))
+	case secrets != "" && secrets != "show" && secrets != "mask":
+		return wrong(errOut, fmt.Sprintf("--secrets に『%s』は書けません（show か mask）", secrets))
+	case what != "delivery" && (val["--revision"] != "" || val["--summary"] != "" || val["--by"] != "" || on["--allow-unverified"]):
+		return wrong(errOut, "--revision・--summary・--by・--allow-unverified は、--what delivery と一緒に使います")
+	case what != "unhandled" && source != "":
+		return wrong(errOut, "--source は、--what unhandled と一緒に使います")
+	case what == "unhandled" && secrets != "":
+		return wrong(errOut, "--secrets は、--what unhandled では使えません（このレポートは、名前をいつも伏せます）")
+	case source != "" && source != "old" && source != "new":
+		return wrong(errOut, fmt.Sprintf("--source に『%s』は書けません（old か new）", source))
+	}
+	switch what {
+	case "delivery":
 		return exportDelivery(val, on["--allow-unverified"], secrets == "mask", out, errOut)
-	}
-	if val["--revision"] != "" || val["--summary"] != "" || val["--by"] != "" || on["--allow-unverified"] {
-		what = "" // they go with "delivery" alone
-	}
-	if err == nil && len(pos) == 0 && what == "unhandled" && secrets == "" {
-		return exportUnhandled(val["--project"], val["--source"], out, errOut)
-	}
-	if val["--source"] != "" {
-		what = "" // --source goes with "unhandled" alone
-	}
-	if secrets == "" {
-		secrets = "show"
-	}
-	if err != nil || len(pos) != 0 || (what != "sheet" && what != "peer") || (secrets != "show" && secrets != "mask") {
-		if err != nil {
-			fmt.Fprintln(errOut, err)
-		}
-		fmt.Fprint(errOut, usage)
-		return 2
+	case "unhandled":
+		return exportUnhandled(val["--project"], source, out, errOut)
 	}
 	e, ok := openCase(val["--project"], out, errOut)
 	if !ok {
@@ -71,7 +75,7 @@ func cmdExport(args []string, out, errOut io.Writer) int {
 	if o.Standard {
 		fmt.Fprintln(out, "templates/ にひな形（xlsx）が無いので、標準の形で出しました")
 	}
-	fmt.Fprintf(out, "納品用パラメータシート: %d ファイル（%s）\n", len(o.Files), word)
+	fmt.Fprintf(out, "納品用シート: %d ファイル（%s）\n", len(o.Files), word)
 	for _, f := range o.Files {
 		fmt.Fprintf(out, "  %s\n", f)
 	}
@@ -88,10 +92,6 @@ func cmdExport(args []string, out, errOut io.Writer) int {
 // exportUnhandled writes the report of unhandled lines that may leave the
 // site (spec 8.6). The words that were hidden are told on the terminal only.
 func exportUnhandled(dir, source string, out, errOut io.Writer) int {
-	if source != "" && source != "old" && source != "new" {
-		fmt.Fprint(errOut, usage)
-		return 2
-	}
 	e, ok := openCase(dir, out, errOut)
 	if !ok {
 		return 2
@@ -105,7 +105,7 @@ func exportUnhandled(dir, source string, out, errOut io.Writer) int {
 	for _, s := range o.Shapes {
 		lines += s.Lines
 	}
-	fmt.Fprintf(out, "読めなかった行の持ち出し用レポート: %s、形 %d、読めなかった行 %d\n", o.Source, len(o.Shapes), lines)
+	fmt.Fprintf(out, "読めなかった行の持ち出し用レポート: %s、まとまり %d、読めなかった行 %d\n", o.Source, len(o.Shapes), lines)
 	fmt.Fprintf(out, "  %s\n  %s\n", o.Report.XLSX, o.Report.HTML)
 	for _, f := range o.Unread {
 		fmt.Fprintf(out, "注意: %s は取り込めなかったので、その行は入っていません\n", f)

@@ -8,6 +8,7 @@ import (
 
 	"github.com/kojio145/configchief/internal/book"
 	"github.com/kojio145/configchief/internal/listimport"
+	"github.com/kojio145/configchief/internal/ops"
 	"github.com/kojio145/configchief/internal/ui"
 )
 
@@ -37,9 +38,13 @@ func (a *App) beforeClose(ctx context.Context) bool {
 	return false
 }
 
-// shutdown lets the open case go: its mark is emptied (spec 14.8.2).
+// shutdown lets the open case go: its mark is emptied (spec 14.8.2). A step
+// that is still running is stopped first (before its next file or device;
+// it writes nothing then): the window that was closed does not go on
+// working behind (spec 14.30.5).
 func (a *App) shutdown(ctx context.Context) {
 	defer recoverGo("shutdown")
+	a.s.Cancel()
 	a.s.Close()
 }
 
@@ -221,9 +226,9 @@ func (a *App) Unapprove(id string) (r0 *ui.ResultView, err error) {
 	defer a.guard("Unapprove", &err)
 	return a.s.Unapprove(id)
 }
-func (a *App) ApproveMigration(key, scope, reason, by string) (r0 string, err error) {
+func (a *App) ApproveMigration(screen, key, scope, reason, by string) (r0 string, err error) {
 	defer a.guard("ApproveMigration", &err)
-	return a.s.ApproveMigration(key, scope, reason, by)
+	return a.s.ApproveMigration(screen, key, scope, reason, by)
 }
 func (a *App) UnapproveMigration(id string) (err error) {
 	defer a.guard("UnapproveMigration", &err)
@@ -260,6 +265,10 @@ func (a *App) EditSheets() (r0 *ui.EditListView, err error) {
 func (a *App) EditSheet(id string) (r0 *book.View, err error) {
 	defer a.guard("EditSheet", &err)
 	return a.s.EditSheet(id)
+}
+func (a *App) LinkFacts() (r0 *ops.LinkFacts, err error) {
+	defer a.guard("LinkFacts", &err)
+	return a.s.LinkFacts()
 }
 func (a *App) EditDraft(p book.DraftSheet) (r0 int, err error) {
 	defer a.guard("EditDraft", &err)

@@ -10,6 +10,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/kojio145/configchief/internal/fsx"
 	"go.yaml.in/yaml/v3"
 )
 
@@ -104,7 +105,7 @@ func (p *Project) readState(rel string, into any) error {
 		if errors.Is(err, os.ErrNotExist) {
 			return nil
 		}
-		return fmt.Errorf("%s を読めません: %v", rel, err)
+		return fmt.Errorf("%s を読めません（%s）", rel, fsx.Why(err))
 	}
 	dec := yaml.NewDecoder(bytes.NewReader(data))
 	dec.KnownFields(true)
@@ -123,10 +124,12 @@ func (p *Project) writeState(rel string, from any) error {
 	}
 	path := p.Path(rel)
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return err
+		return fmt.Errorf("%s を書けません（%s）", rel, fsx.Why(err))
 	}
-	if err := os.WriteFile(path, buf.Bytes(), 0o644); err != nil {
-		return fmt.Errorf("%s を書けません: %v", rel, err)
+	// Whole or not at all: a file cut short would read as "no approvals",
+	// "no draft" (spec 14.30.4).
+	if err := fsx.WriteAtomic(path, buf.Bytes(), 0o644); err != nil {
+		return fmt.Errorf("%s を書けません（%s）", rel, fsx.Why(err))
 	}
 	return nil
 }
@@ -306,13 +309,14 @@ func (p *Project) WriteDraft(from any) error { return p.writeState(draftFile, fr
 // RemoveDraft takes the draft away; none is no error.
 func (p *Project) RemoveDraft() error {
 	if err := os.Remove(p.Path(draftFile)); err != nil && !errors.Is(err, os.ErrNotExist) {
-		return fmt.Errorf("%s を消せません: %v", draftFile, err)
+		return fmt.Errorf("%s を消せません（%s）", draftFile, fsx.Why(err))
 	}
 	return nil
 }
 
 // BookWritable tells, before anything is written, whether the parameter book
-// can be replaced: a book that Excel holds open cannot (spec 4.2).
+// can be replaced: a book that Excel holds open cannot (spec 4.2; a
+// *BookOpenError). Another reason (a read-only file) is told as it is.
 func (p *Project) BookWritable() error {
 	f, err := os.OpenFile(p.BookPath(), os.O_RDWR, 0)
 	if err == nil {
@@ -322,5 +326,5 @@ func (p *Project) BookWritable() error {
 	if errors.Is(err, os.ErrNotExist) {
 		return nil
 	}
-	return fmt.Errorf("%s に書けません。Excel を閉じてください", p.Config.Book)
+	return p.bookError(err)
 }

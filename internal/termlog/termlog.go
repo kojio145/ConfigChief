@@ -19,6 +19,11 @@ type Session struct {
 	Prompt     *regexp.Regexp   // the prompt at the start of a line; may have a group "host"
 	ShowConfig []*regexp.Regexp // tried on what was typed after the prompt
 	Pager      []*regexp.Regexp // the mark a pager leaves in a line
+	// EndMark matches the line that ends a configuration (the pack's
+	// end_marker), as the rules see a line; nil: the vendor has none. With
+	// it, a line of the configuration that starts like the prompt (a line
+	// of a banner: "rt-a01# notice") does not end the output.
+	EndMark *regexp.Regexp
 }
 
 // Cut is a text split into its lines, and, if it is a terminal log, the part
@@ -31,6 +36,12 @@ type Cut struct {
 	Skip   []string // why a line is not configuration ("" for the others)
 
 	Commands []int // the lines of the commands that show the configuration
+	// Typed holds what was typed on each of Commands, without the prompt.
+	Typed []string
+	// Stretched: the output did not end at its first line that starts with
+	// the prompt (this is its number), because the end mark of the
+	// configuration came only after it. 0: it ended there.
+	Stretched int
 	// The lines of the configuration (First > Last: there are none). Only
 	// in a log.
 	First, Last int
@@ -90,6 +101,7 @@ func (s *Session) Cut(text string) *Cut {
 		for _, re := range s.ShowConfig {
 			if re.MatchString(typed) {
 				c.Commands = append(c.Commands, i+1)
+				c.Typed = append(c.Typed, typed)
 				break
 			}
 		}
@@ -99,12 +111,30 @@ func (s *Session) Cut(text string) *Cut {
 	}
 
 	// The output of the last command, up to the next prompt of the device.
+	// Where the vendor ends a configuration with a mark and the output has
+	// none up to there, the line was not a prompt but a line of the
+	// configuration that looks like one: the output goes on to the first
+	// prompt that has the mark before it. Without a mark anywhere, the
+	// first prompt stays the end.
 	c.Log = true
 	start := c.Commands[len(c.Commands)-1] - 1
 	end := len(lines)
-	for i := start + 1; i < len(lines); i++ {
-		if prompt[i] && (host[i] == host[start] || host[i] == "" || host[start] == "") {
+	ended := false
+	for i := start + 1; i <= len(lines); i++ {
+		if i < len(lines) && !(prompt[i] && (host[i] == host[start] || host[i] == "" || host[start] == "")) {
+			ended = ended || (s.EndMark != nil && s.EndMark.MatchString(conftree.Normalize(clean[i])))
+			continue
+		}
+		if end == len(lines) {
 			end = i
+		}
+		if s.EndMark == nil {
+			break
+		}
+		if ended {
+			if i != end {
+				c.Stretched, end = end+1, i
+			}
 			break
 		}
 	}

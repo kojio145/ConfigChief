@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/kojio145/configchief/internal/fsx"
 	"github.com/kojio145/configchief/internal/model"
 	"github.com/kojio145/configchief/internal/project"
 	"github.com/kojio145/configchief/internal/tmpl"
@@ -152,7 +153,7 @@ func (e *Env) ReadExtra(name string) (string, error) {
 	}
 	data, err := os.ReadFile(e.Proj.Path("extra/" + name))
 	if err != nil {
-		return "", fmt.Errorf("extra/%s を読めません: %v", name, err)
+		return "", fmt.Errorf("extra/%s を読めません（%s）", name, fsx.Why(err))
 	}
 	return strings.ReplaceAll(project.Decode(data), "\r\n", "\n"), nil
 }
@@ -197,14 +198,16 @@ func (e *Env) SaveExtra(name, text string, now time.Time) (*ExtraSaved, error) {
 	if len(e.PackIDs) > 0 {
 		if p := e.Packs[e.PackIDs[0]]; p != nil {
 			if err := p.Engine().Check("extra/"+name, body); err != nil {
-				msg := err.Error()
+				// What is wrong first, in the words of the tool; the words of
+				// the template engine (English) after it.
+				msg, where := err.Error(), ""
 				if te, ok := asTmplError(err); ok && te.Line > 0 {
-					msg = fmt.Sprintf("%d 行目: %s", te.Line+offset, te.Msg)
+					msg, where = te.Msg, fmt.Sprintf("%d 行目の", te.Line+offset)
 				} else if m := reEngineLine.FindStringSubmatchIndex(msg); m != nil {
 					n, _ := strconv.Atoi(msg[m[2]:m[3]])
-					msg = fmt.Sprintf("%d 行目: %s", n+offset, strings.TrimSpace(msg[:m[0]]+msg[m[1]:]))
+					msg, where = strings.TrimSpace(msg[:m[0]]+msg[m[1]:]), fmt.Sprintf("%d 行目の", n+offset)
 				}
-				return nil, fmt.Errorf("テンプレートとして読めないので、保存していません。%s（コンフィグの行に {{・{%%・{# があるときは、{%% raw %%} と {%% endraw %%} で囲みます）", msg)
+				return nil, fmt.Errorf("%s書き方に誤りがあるので、保存していません。コンフィグの行に {{・{%%・{# があるときは、{%% raw %%} と {%% endraw %%} で囲んでください（原文: %s）", where, msg)
 			}
 		}
 	}
@@ -218,10 +221,10 @@ func (e *Env) SaveExtra(name, text string, now time.Time) (*ExtraSaved, error) {
 		}
 	}
 	if err := os.MkdirAll(e.Proj.Path("extra"), 0o755); err != nil {
-		return nil, fmt.Errorf("extra を作れません: %v", err)
+		return nil, fmt.Errorf("extra を作れません（%s）", fsx.Why(err))
 	}
 	if err := os.WriteFile(e.Proj.Path(rel), []byte(text), 0o644); err != nil {
-		return nil, fmt.Errorf("%s を書けません: %v", rel, err)
+		return nil, fmt.Errorf("%s を書けません（%s）", rel, fsx.Why(err))
 	}
 	for _, f := range places.Files {
 		if f.Name == name && !f.Applies {
@@ -296,7 +299,7 @@ func (e *Env) DraftExtra(source, group, device string) (*ExtraDraft, error) {
 		}
 	}
 	if g == nil {
-		return nil, fmt.Errorf("読めなかった行のかたまり %s がありません（取り込み直したときは、画面を読み直してください）", group)
+		return nil, fmt.Errorf("読めなかった行のまとまり %s がありません（取り込み直したときは、画面を読み直してください）", group)
 	}
 	var gd *GroupDevice
 	for _, d := range g.Devices {
@@ -305,7 +308,7 @@ func (e *Env) DraftExtra(source, group, device string) (*ExtraDraft, error) {
 		}
 	}
 	if gd == nil {
-		return nil, fmt.Errorf("かたまり %s に、機器 %s の行がありません", group, device)
+		return nil, fmt.Errorf("まとまり %s に、機器 %s の行がありません", group, device)
 	}
 	f := src.File(device)
 	if f == nil || f.Result == nil {

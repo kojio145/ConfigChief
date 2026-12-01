@@ -281,3 +281,36 @@ func TestUnmark(t *testing.T) {
 		}
 	}
 }
+
+// A line of the configuration that starts with the prompt of the device
+// itself (a line of a banner) does not end the output where the vendor has
+// an end mark: the output goes on to the prompt after the mark (C10).
+func TestCutPromptBeforeEndMark(t *testing.T) {
+	s := session(`^\s*--More--`)
+	text := read(t, "testdata/sameprompt.txt")
+	// Without an end mark the first line that starts with the prompt ends
+	// the output, as before.
+	if c := s.Cut(text); c.First != 5 || c.Last != 6 || c.Stretched != 0 {
+		t.Errorf("without an end mark: lines %d-%d, stretched %d", c.First, c.Last, c.Stretched)
+	}
+	s.EndMark = regexp.MustCompile(`^end$`)
+	c := s.Cut(text)
+	if !c.Log || c.Command() != 4 || c.First != 5 || c.Last != 10 || c.Stretched != 7 {
+		t.Fatalf("lines %d-%d, command %d, stretched %d", c.First, c.Last, c.Command(), c.Stretched)
+	}
+	if !reflect.DeepEqual(c.Commands, []int{1, 4}) || !reflect.DeepEqual(c.Typed, []string{"show startup-config", "show running-config"}) {
+		t.Errorf("commands %v, typed %q", c.Commands, c.Typed)
+	}
+	if got := c.Section(); len(got) != 6 || got[2] != "rt-b03# sample notice in the banner" || got[5] != "end" {
+		t.Errorf("section = %q", got)
+	}
+	if c.Skip[10] != ReasonOutside || c.Skip[6] != "" {
+		t.Errorf("skip = %q", c.Skip)
+	}
+	// A log that was cut off before the mark: the first prompt ends the
+	// output (nothing tells where else it would end).
+	c = s.Cut(read(t, "testdata/sameprompt_cut.txt"))
+	if c.First != 2 || c.Last != 3 || c.Stretched != 0 {
+		t.Errorf("no mark at all: lines %d-%d, stretched %d", c.First, c.Last, c.Stretched)
+	}
+}

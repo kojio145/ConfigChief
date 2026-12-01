@@ -31,7 +31,7 @@ var rules = []Rule{
 	{ID: "V-110", Severity: Warning, Title: "値に全角の英数字、前後の空白、制御文字が含まれる"},
 	{ID: "V-111", Severity: Error, Title: "IF 名が、機種のポート一覧にも論理 IF の書き方にも当たらない"},
 	{ID: "V-112", Severity: Error, Title: "生成先のメーカーで書けない語"},
-	{ID: "V-113", Severity: Info, Title: "「明示」列が空のため、生成先の既定値で書き出す"},
+	{ID: "V-113", Severity: Info, Title: "「明示」列が空のため、生成先の既定値で生成する"},
 	{ID: "V-114", Severity: Info, Title: "機種が空、または書いた機種がパックの機種の定義にない", PerDevice: true},
 	{ID: "V-115", Severity: Warning, Title: "参照先がないが、参照先の表をその機器のメーカーパックがまだ読まない"},
 	{ID: "V-116", Severity: Warning, Title: "書いた機種が、パックの機種の定義の ID に似ているが当たらない（打ち間違い）", PerDevice: true},
@@ -151,7 +151,7 @@ var rules = []Rule{
 	{ID: "X-362", Severity: Warning, Title: "BGP: 受信の方針が待つコミュニティを、相手の送信の方針が送らない"},
 	{ID: "X-363", Severity: Error, Title: "RIP: 送る版を、同じサブネットの相手が受けない"},
 	{ID: "X-364", Severity: Error, Title: "RIP: 認証（方式・鍵・鍵の番号）が両端で違う"},
-	{ID: "X-365", Severity: Warning, Title: "IPsec: 鍵の書き方（文字・16 進）が両端で違い、鍵を比べられない"},
+	{ID: "X-365", Severity: Warning, Title: "秘密の値を両端で比べられない（機器が保存した形。IPsec の鍵の書き方が両端で違う）"},
 	{ID: "X-366", Severity: Warning, Title: "IPsec: 提案の候補（追加の値・追加の提案）が両端で違う（折り合う候補はある）"},
 	{ID: "X-371", Severity: Warning, Title: "L2 延伸: 相手アドレスは案件の中の機器のものだが、相手側に対になる行がない"},
 	{ID: "X-372", Severity: Error, Title: "L2 延伸: 回線番号・張り方・セッション ID・クッキーが両端で合わない"},
@@ -203,8 +203,8 @@ var migration = []Rule{
 	{ID: "M-403", Severity: Error, Title: "旧にあって新にない行"},
 	{ID: "M-404", Severity: Warning, Title: "新にあって旧にない行"},
 	{ID: "M-405", Severity: Warning, Title: "旧と新で値が違うセル"},
-	{ID: "M-406", Severity: Error, Title: "新旧対照表（ポート）が決まっていない旧 IF がある"},
-	{ID: "M-407", Severity: Error, Title: "新旧対照表（機器）が決まっていない旧機器がある"},
+	{ID: "M-406", Severity: Error, Title: "新旧対照表（ポート）が未決の旧 IF がある"},
+	{ID: "M-407", Severity: Error, Title: "新旧対照表（機器）が未決の旧機器がある"},
 	{ID: "M-408", Severity: Error, Title: "複数の旧 IF が、同じ新 IF に当たっている"},
 }
 
@@ -330,9 +330,9 @@ func KindTitle(kind string) string {
 	case "G":
 		return "生成物"
 	case "L":
-		return "投入ログ"
+		return "検証機のログ"
 	case "R":
-		return "反映"
+		return "投入後の確認"
 	}
 	return kind
 }

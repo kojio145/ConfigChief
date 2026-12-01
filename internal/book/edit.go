@@ -254,10 +254,20 @@ func (s DraftSheet) clean() DraftSheet {
 // values. A sheet the book does not have yet is given with its headings
 // alone (Missing). The cells are as the book has them (not put into the one
 // way of writing of their type).
+//
+// A sheet that is not read (the first row lacks the heading of a key column,
+// SheetInfo.Unread) is not given: its rows cannot be told apart, and nothing
+// is written to it.
 func ReadSheets(data []byte, file string, sc *schema.Set, lang string) ([]*EditSheet, error) {
+	out, _, err := readSheets(data, file, sc, lang)
+	return out, err
+}
+
+// readSheets is ReadSheets, with the names of the sheets that are not read.
+func readSheets(data []byte, file string, sc *schema.Set, lang string) ([]*EditSheet, []string, error) {
 	src, err := sheet.Read(data)
 	if err != nil {
-		return nil, fmt.Errorf("%s を読めません: %v", file, err)
+		return nil, nil, fmt.Errorf("%s を読めません: %v", file, err)
 	}
 	// The places of the sheets and of their columns are all that is asked of
 	// the book: making its rows into design data takes most of the time of
@@ -271,11 +281,16 @@ func ReadSheets(data []byte, file string, sc *schema.Set, lang string) ([]*EditS
 	}
 	formulas, err := formulaCells(data, bk)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
 	var out []*EditSheet
+	var unread []string
 	add := func(es *EditSheet, keys []string) {
+		if es.place.Unread {
+			unread = append(unread, es.place.Name)
+			return
+		}
 		var s *sheet.Sheet
 		if !es.Missing {
 			if s = byName[es.place.Name]; s == nil {
@@ -374,7 +389,7 @@ func ReadSheets(data []byte, file string, sc *schema.Set, lang string) ([]*EditS
 			}
 		}
 	}
-	return out, nil
+	return out, unread, nil
 }
 
 // freeColumns gives the columns of a sheet the definition does not have, as
@@ -1091,7 +1106,7 @@ func (p *plan) write(f *excelize.File, st styles, sc *schema.Set, lang string, s
 			if ci < 0 {
 				continue
 			}
-			if err := f.SetCellStr(info.Name, addr(ci, at), cells[k]); err != nil {
+			if err := st.str(f, info.Name, addr(ci, at), cells[k]); err != nil {
 				return err
 			}
 		}
@@ -1119,7 +1134,7 @@ func (p *plan) write(f *excelize.File, st styles, sc *schema.Set, lang string, s
 			sum.Skipped++
 			continue
 		}
-		if err := f.SetCellStr(info.Name, cell, s.value); err != nil {
+		if err := st.str(f, info.Name, cell, s.value); err != nil {
 			return err
 		}
 		sum.Cells++

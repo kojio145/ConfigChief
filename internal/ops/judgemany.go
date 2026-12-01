@@ -31,7 +31,7 @@ func (e *Env) JudgeMany(source string, groups []string, verdict, reason, by stri
 		return nil, fmt.Errorf("まとめて付ける判定は manual（追加コンフィグで書く）・not_needed（要らない）・hold（保留）のどれかです（「%s」）", verdict)
 	}
 	if len(groups) == 0 {
-		return nil, fmt.Errorf("判定を付けるかたまりがありません")
+		return nil, fmt.Errorf("判定を付けるまとまりがありません")
 	}
 	src, err := e.importSide(source, "")
 	if err != nil {
@@ -73,6 +73,6 @@ func (e *Env) JudgeMany(source string, groups []string, verdict, reason, by stri
 	if out.Judging, err = e.judging(src, view); err != nil {
 		return nil, err
 	}
-	e.Proj.Log(now, "judge: %s かたまり %d 個に %s（全台、%d 行、判定した人 %s）: %s", source, out.Groups, VerdictWord(verdict), out.Lines, by, strings.Join(ids, " "))
+	e.Proj.Log(now, "judge: %s まとまり %d 個に %s（全機器、%d 行、判定した人 %s）: %s", source, out.Groups, VerdictWord(verdict), out.Lines, by, strings.Join(ids, " "))
 	return out, nil
 }

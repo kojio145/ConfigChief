@@ -110,7 +110,7 @@ func TestGenerate(t *testing.T) {
 	}
 
 	h := read(t, e, o.Report.HTML)
-	for _, want := range []string{"チェック結果表", "ConfigChief 1.2.3", "rt-c01", "書き出し済み", "cisco_ios", "入力 parameters.xlsx",
+	for _, want := range []string{"チェック結果表", "ConfigChief 1.2.3", "rt-c01", "生成済み", "cisco_ios", "入力 parameters.xlsx",
 		"G-610", "未実施", "パラメータ突合", "hostname rt-c01"} {
 		if !strings.Contains(h, want) {
 			t.Errorf("the check results lack %q", want)
@@ -436,12 +436,12 @@ func TestGenerateOptions(t *testing.T) {
 		t.Errorf("count = %+v, V-208 %d", c, v208)
 	}
 	notes := strings.Join(o.Notes, "\n")
-	for _, want := range []string{"V-106 は止められません", "checks.disable の V-999", "checks.severity の V-998"} {
+	for _, want := range []string{"V-106 は止められません", "案件の設定で止めた V-999", "案件の設定で重大度を変えた V-998"} {
 		if !strings.Contains(notes, want) {
 			t.Errorf("the notes lack %q:\n%s", want, notes)
 		}
 	}
-	if s := statOf(t, e, o, "V-202"); s.State != wordNotRun || !strings.Contains(s.Note, "checks.disable") {
+	if s := statOf(t, e, o, "V-202"); s.State != wordNotRun || !strings.Contains(s.Note, "案件の設定で止めています") {
 		t.Errorf("V-202 = %+v", s)
 	}
 }

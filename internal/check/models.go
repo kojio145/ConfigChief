@@ -19,6 +19,9 @@ type PackModels struct {
 	Fits func(model, ifname string) bool
 	// Unsupported gives what the model does not have.
 	Unsupported func(model string) []Unsupported
+	// IfKind gives the kind of an interface of that name as the pack knows
+	// its names ("" if it does not); nil = not known.
+	IfKind func(ifname string) string
 }
 
 // Unsupported is a function a model does not have: the rows of a table
@@ -134,7 +137,7 @@ func (x *values) unknownModel(r *model.Row, pm *PackModels) {
 			}
 		}
 		if best != "" {
-			x.add("V-116", devT, r, "model", fmt.Sprintf("機種「%s」は、メーカーパック %s の機種の定義にありません。「%s」の打ち間違いではありませんか", written, vendor, best),
+			x.add("V-116", devT, r, "model", fmt.Sprintf("機種「%s」は、メーカーパック %s の機種の定義にありません。「%s」ではありませんか", written, vendor, best),
 				model.KV{Name: "値", Value: written}, model.KV{Name: "似ている機種", Value: best})
 			return
 		}
@@ -142,13 +145,13 @@ func (x *values) unknownModel(r *model.Row, pm *PackModels) {
 	var msg string
 	switch {
 	case written == "" && len(pm.IDs) == 0:
-		msg = fmt.Sprintf("機種が空です（メーカーパック %s には機種の定義がありません）。IF 名の確かめ（V-111）と、機種の機能の確かめ（G-607）は行いません", vendor)
+		msg = fmt.Sprintf("機種が空です（メーカーパック %s には機種の定義がありません）", vendor)
 	case written == "":
-		msg = fmt.Sprintf("機種が空です。IF 名の確かめ（V-111）と、機種の機能の確かめ（G-607）は行いません。メーカーパック %s の機種: %s", vendor, strings.Join(pm.IDs, "・"))
+		msg = fmt.Sprintf("機種が空です。メーカーパック %s の機種: %s", vendor, strings.Join(pm.IDs, "・"))
 	case len(pm.IDs) == 0:
-		msg = fmt.Sprintf("メーカーパック %s には機種の定義がありません。IF 名の確かめ（V-111）と、機種の機能の確かめ（G-607）は行いません", vendor)
+		msg = fmt.Sprintf("機種「%s」を確かめられません（メーカーパック %s には機種の定義がありません）", written, vendor)
 	default:
-		msg = fmt.Sprintf("機種「%s」は、メーカーパック %s の機種の定義にありません。IF 名の確かめ（V-111）と、機種の機能の確かめ（G-607）は行いません。定義のある機種: %s", written, vendor, strings.Join(pm.IDs, "・"))
+		msg = fmt.Sprintf("機種「%s」は、メーカーパック %s の機種の定義にありません。定義のある機種: %s", written, vendor, strings.Join(pm.IDs, "・"))
 	}
 	ev := []model.KV{}
 	if written != "" {

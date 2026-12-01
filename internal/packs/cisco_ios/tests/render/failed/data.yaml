@@ -10,6 +10,7 @@ tables:
   static_routes:
     - {prefix: 0.0.0.0/0, next_hop: 203.0.113.42}
     - {prefix: 192.0.2.64/26, next_hop: 203.0.113.42, description: sample backup}   # two words: fail (G-601)
+    - {prefix: 192.0.2.0/26}   # neither a next hop nor an interface: fail (G-601)
   users:
     - {name: operator, privilege: operator, secret: dummy-operator-secret-sample}   # no word for it: G-603
   snmp_hosts:

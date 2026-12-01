@@ -241,6 +241,9 @@ func init() {
 // value (the middle of a word, a number, a name), not a command.
 var keywordStart = regexp.MustCompile(`^[a-z][a-z-]*\s`)
 
+// keywordOnly matches a line that is one lower-case keyword.
+var keywordOnly = regexp.MustCompile(`^[a-z][a-z-]*$`)
+
 // wrapped says whether a line at the left margin is the wrapped tail of the
 // long line before it: the terminal broke the line, the log kept the break.
 // A line that starts with a known first word, or that looks like "<keyword>
@@ -256,6 +259,11 @@ func wrapped(prev, cur *dline) bool {
 	}
 	w := strings.ToLower(f[0])
 	if headWords[w] {
+		return false
+	}
+	// One word that is a keyword by its letters ("mop", "shutdown") is a
+	// command without arguments, not the cut-off end of a value.
+	if len(f) == 1 && keywordOnly.MatchString(cur.key) && !tailWords[w] {
 		return false
 	}
 	if keywordStart.MatchString(cur.key) && !tailWords[w] {

@@ -1,7 +1,6 @@
 package convert
 
 import (
-	"regexp"
 	"sort"
 	"strings"
 
@@ -120,10 +119,33 @@ type Applied struct {
 	Keys map[string]string
 }
 
+// Names is what the pack of a vendor tells of the names of its interfaces
+// (appendix B 6.1). The tool itself knows no form of a name.
+type Names interface {
+	// VlanOfIf gives the number of the VLAN a name tells ("" = none).
+	VlanOfIf(name string) string
+	// SubifOf gives the interface a subinterface is under, as the device
+	// names it, and the number of the subinterface ("" = not one).
+	SubifOf(name string) (parent, n string)
+}
+
+// Namers finds the Names of a vendor (nil: there is no pack for it). A nil
+// Namers knows no vendor.
+type Namers func(vendor string) Names
+
+func (f Namers) of(vendor string) Names {
+	if f == nil || vendor == "" {
+		return nil
+	}
+	return f(vendor)
+}
+
 // Apply rewrites the old design data for the new devices: host names by
 // 新旧対照表（機器）, the values of every interface column by 新旧対照表（ポート）.
-func Apply(sc *schema.Set, old *model.Dataset, dev []book.DeviceMap, ifs []book.IfMap) *Applied {
-	return apply(sc, old, dev, ifs, false)
+// names tells what the names of the new interfaces say (the VLAN of a port
+// of 足すポート).
+func Apply(sc *schema.Set, old *model.Dataset, dev []book.DeviceMap, ifs []book.IfMap, names Namers) *Applied {
+	return apply(sc, old, dev, ifs, false, names)
 }
 
 // ApplyList is Apply for what a customer's list says by the names of the old
@@ -132,10 +154,10 @@ func Apply(sc *schema.Set, old *model.Dataset, dev []book.DeviceMap, ifs []book.
 // 新旧対照表（機器）, and every interface name without a row in 新旧対照表（ポート） is undecided.
 // What the list says of the vendor and the model stays as it says it.
 func ApplyList(sc *schema.Set, list *model.Dataset, dev []book.DeviceMap, ifs []book.IfMap) *Applied {
-	return apply(sc, list, dev, ifs, true)
+	return apply(sc, list, dev, ifs, true, nil)
 }
 
-func apply(sc *schema.Set, old *model.Dataset, dev []book.DeviceMap, ifs []book.IfMap, list bool) *Applied {
+func apply(sc *schema.Set, old *model.Dataset, dev []book.DeviceMap, ifs []book.IfMap, list bool, names Namers) *Applied {
 	a := &Applied{Data: model.NewDataset(old.Source), Hosts: map[string]string{}, Keys: map[string]string{}}
 	devs := map[string]book.DeviceMap{}
 	for _, d := range dev {
@@ -319,18 +341,17 @@ func apply(sc *schema.Set, old *model.Dataset, dev []book.DeviceMap, ifs []book.
 		}
 	}
 	if !list {
-		addPorts(a, ifs)
+		addPorts(a, ifs, names)
 	}
 	return a
 }
 
-// groupIf is the name of the interface of a VLAN group ("<device>:<n>.0").
-var groupIf = regexp.MustCompile(`^(.+):(\d+)\.0$`)
-
 // addPorts puts the ports of 足すポート into the design data (spec 14.22.6):
 // each is an access port of the VLAN of the interface of its row, with a row
 // of its own in the interfaces. A row that is there already stays as it is.
-func addPorts(a *Applied, ifs []book.IfMap) {
+// An interface without a VLAN of its own has the one its name tells, if the
+// pack of the vendor of the new device says that names tell one.
+func addPorts(a *Applied, ifs []book.IfMap, names Namers) {
 	newOf := map[string]bool{}
 	for _, h := range a.Hosts {
 		newOf[h] = true
@@ -349,17 +370,20 @@ func addPorts(a *Applied, ifs []book.IfMap) {
 			if r := a.Data.Tables["interfaces"].Find([]model.KV{{Name: "device", Value: m.NewHost}, {Name: "name", Value: m.NewIf}}); r != nil {
 				vlan = r.Get("vlan_id")
 			}
-			if g := groupIf.FindStringSubmatch(m.NewIf); vlan == "" && g != nil {
-				vlan = g[2]
+			if vlan == "" {
+				vendor := ""
+				if d := a.Data.Tables["devices"].Find([]model.KV{{Name: "hostname", Value: m.NewHost}}); d != nil {
+					vendor = d.Get("vendor")
+				}
+				if nm := names.of(vendor); nm != nil {
+					vlan = nm.VlanOfIf(m.NewIf)
+				}
 			}
 		}
-		for _, p := range strings.Split(m.AddPorts, ",") {
-			if p = strings.TrimSpace(p); p == "" {
-				continue
-			}
+		for _, p := range book.Items(m.AddPorts) {
 			switch {
 			case m.NewIf == "" || m.NewIf == "-":
-				left(p, "旧 IF "+m.OldIf+" の新 IF 名が決まっていないので、足すポートを書きません")
+				left(p, "旧 IF "+m.OldIf+" の新 IF 名が未決なので、足すポートを書きません")
 				continue
 			case vlan == "":
 				left(p, "新 IF "+m.NewIf+" の VLAN が分からないので、足すポートを書きません（VLAN の IF の行に書きます）")

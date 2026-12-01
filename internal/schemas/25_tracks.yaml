@@ -22,5 +22,5 @@ columns:
   - {name: up_when, title: {ja: 正常とみなす条件, en: Up when}, type: enum, values: [reachable, within_threshold], note: {ja: "空・reachable = 届けば正常。within_threshold = しきい値より遅い応答も断とみなす", en: "Empty or reachable = up while the target answers. within_threshold = a slow answer counts as down"}}
   - {name: restore_interval, title: {ja: 断の間の監視間隔（秒）, en: Interval while down (s)}, type: int, note: {ja: "NEC IX", en: "NEC IX"}}
   - {name: members, title: {ja: まとめる監視, en: Members}, type: "list<ref>", ref: tracks.id, note: {ja: "監視の方法が list の行だけ。まとめる行の「番号・名前」", en: "Rows of the type list only: the IDs of the rows it holds"}}
-  - {name: list_rule, title: {ja: まとめ方, en: List rule}, type: enum, values: [all_up, any_up], note: {ja: "all_up = 全部が正常のときだけ正常。any_up = 1 つでも正常なら正常", en: "all_up = up while every member is up. any_up = up while one member is up"}}
+  - {name: list_rule, title: {ja: まとめ方, en: List rule}, type: enum, values: [all_up, any_up], note: {ja: "all_up = すべて正常のときだけ正常。any_up = 1 つでも正常なら正常", en: "all_up = up while every member is up. any_up = up while one member is up"}}
   - {name: shutdown_ifs, title: {ja: 断のとき止める IF, en: Interfaces shut on down}, type: "list<ifname>", note: {ja: "NEC IX", en: "NEC IX"}}

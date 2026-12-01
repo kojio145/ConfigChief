@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/kojio145/configchief/internal/fsx"
 )
 
 // The list of the outputs under out/ (spec 14.12.6).
@@ -34,8 +36,8 @@ var outputKinds = []struct {
 	{"reports/customer.xlsx", "外部一覧"},
 	{"sheets", "納品用シート"},
 	{"reports/peer_parameters.xlsx", "相手に渡す表"},
-	{"reports/load_logs.xlsx", "投入ログ"},
-	{"reports/verify.xlsx", "反映確認"},
+	{"reports/load_logs.xlsx", "検証機のログ"},
+	{"reports/verify.xlsx", "投入後の確認"},
 	{"reports/tree_diff.xlsx", "階層を見た比較"},
 	{"reports/sites.xlsx", "多拠点の一覧"},
 	{"reports/unhandled_shapes.xlsx", "持ち出し用レポート"},
@@ -117,15 +119,15 @@ func (e *Env) DropOutputs(dirs []string, now time.Time) (int, error) {
 		}
 		done[d] = true
 		if !known[d] {
-			return n, fmt.Errorf("%s は out の下の出力のフォルダではありません", d)
+			return n, fmt.Errorf("%s は出力フォルダではありません", d)
 		}
 		if err := os.RemoveAll(e.Proj.Path(d)); err != nil {
-			return n, fmt.Errorf("%s を消せません: %v", d, err)
+			return n, fmt.Errorf("出力フォルダ %s を消せませんでした（%s）", d, fsx.Why(err))
 		}
 		n++
 	}
 	if n > 0 {
-		e.Proj.Log(now, "outputs: %d 個の出力のフォルダを消しました（%s）", n, strings.Join(dirs, "、"))
+		e.Proj.Log(now, "outputs: %d 個の出力フォルダを消しました（%s）", n, strings.Join(dirs, "、"))
 	}
 	return n, nil
 }

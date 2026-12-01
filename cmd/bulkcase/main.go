@@ -66,6 +66,13 @@ func run(dir string, devices, lines int, sides []string) error {
 	if err != nil {
 		return err
 	}
+	// A case has only the folders it used (spec 14.15.5): the ones the
+	// configurations go into are made here.
+	for _, s := range sides {
+		if err := os.MkdirAll(p.Path("input/"+s), 0o755); err != nil {
+			return err
+		}
+	}
 	for _, f := range files {
 		for _, s := range sides {
 			if err := os.WriteFile(p.Path("input/"+s+"/"+f.Name), []byte(f.Text), 0o644); err != nil {

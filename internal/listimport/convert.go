@@ -8,6 +8,7 @@ import (
 
 	"github.com/kojio145/configchief/internal/model"
 	"github.com/kojio145/configchief/internal/schema"
+	"github.com/kojio145/configchief/internal/sheet"
 )
 
 // Problem is something of a list that could not be taken (S-504): a value
@@ -60,7 +61,7 @@ func items(c *schema.Column, raw string) []string {
 	if !c.List {
 		return []string{raw}
 	}
-	return strings.FieldsFunc(raw, func(r rune) bool { return r == ',' || r == '\n' || r == '\r' || r == '、' })
+	return sheet.Items(raw)
 }
 
 type value struct {

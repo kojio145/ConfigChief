@@ -1,0 +1,28 @@
+hostname rt-v02
+!
+interface GigabitEthernet0/0
+ ip address 203.0.113.25 255.255.255.252
+ ip access-group ACL-SAMPLE-NUM in
+!
+ip access-list extended ACL-SAMPLE-NUM
+ 10 remark web servers
+ 10 permit tcp any host 198.51.100.80 eq 443
+ 20 permit tcp any host 198.51.100.81 eq 443
+ 25 remark a note of its own
+ 30 remark the rest
+ 30 deny ip any any
+ip access-list extended ACL-SAMPLE-PLAIN
+ remark first
+ permit ip host 192.0.2.1 any
+ remark second
+ deny ip any any
+ip access-list extended ACL-SAMPLE-MIXED
+ 10 permit ip host 192.0.2.2 any
+ remark between two numbered lines
+ 20 deny ip any any
+ip access-list standard ACL-SAMPLE-TWICE
+ 10 remark one
+ 10 remark two
+ 10 permit host 192.0.2.3
+!
+end

@@ -1,6 +1,7 @@
 package ops
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -65,7 +66,7 @@ func (e *Env) Approve(req ApproveRequest, now time.Time) (*Approved, error) {
 	// The reason and the name may be empty (appendix C 3.2, 2026-11-25).
 	switch {
 	case (req.Finding == "") == (req.Rule == ""):
-		return nil, fmt.Errorf("指摘の指紋か、範囲（チェックの ID と機器）のどちらか一方を指定してください")
+		return nil, fmt.Errorf("指摘 ID か、範囲（チェックの ID と機器）のどちらか一方を指定してください")
 	}
 	// The findings as they stand now: of the generation, of the migration
 	// (appendix C 1.3) or of the customer's lists (1.4). A fingerprint does
@@ -76,7 +77,8 @@ func (e *Env) Approve(req ApproveRequest, now time.Time) (*Approved, error) {
 	var data *model.Dataset
 	var found []Judged
 	var firstErr error
-	ran := false // a step gave its findings
+	var notRun []string // the steps that could not give their findings, and why
+	ran := false        // a step gave its findings
 	pick := func() []Judged {
 		var found []Judged
 		for _, f := range items {
@@ -96,38 +98,39 @@ func (e *Env) Approve(req ApproveRequest, now time.Time) (*Approved, error) {
 		return nil
 	}
 	steps := []struct {
-		on  bool
-		run func() error
+		name string
+		on   bool
+		run  func() error
 	}{
-		{!check.Migration(req.Rule) && !check.Source(req.Rule) && !check.Applied(req.Rule) && !check.Loaded(req.Rule), func() error {
+		{"生成とチェック", !check.Migration(req.Rule) && !check.Source(req.Rule) && !check.Applied(req.Rule) && !check.Loaded(req.Rule), func() error {
 			o, err := e.Generate(GenOptions{Dry: true}, now)
 			if err == nil {
 				items, data = o.Items, o.data
 			}
 			return err
 		}},
-		{req.Rule == "" || check.Migration(req.Rule), func() error {
+		{"新旧対照表", req.Rule == "" || check.Migration(req.Rule), func() error {
 			v, err := e.Migration()
 			if err == nil {
 				items, data = v.Items, bookData()
 			}
 			return err
 		}},
-		{req.Rule == "" || check.Source(req.Rule), func() error {
+		{"外部一覧", req.Rule == "" || check.Source(req.Rule), func() error {
 			o, err := e.Customer(false, now)
 			if err == nil {
 				items, data = o.Verdicts.Items, bookData()
 			}
 			return err
 		}},
-		{req.Rule == "" || check.Applied(req.Rule), func() error {
+		{"投入後の確認", req.Rule == "" || check.Applied(req.Rule), func() error {
 			o, err := e.verify(now, false)
 			if err == nil {
 				items, data = o.Verdicts.Items, bookData()
 			}
 			return err
 		}},
-		{req.Rule == "" || check.Loaded(req.Rule), func() error {
+		{"検証機のログ", req.Rule == "" || check.Loaded(req.Rule), func() error {
 			o, err := e.loadCheck(now, false)
 			if err == nil {
 				items, data = o.Verdicts.Items, bookData()
@@ -147,6 +150,7 @@ func (e *Env) Approve(req ApproveRequest, now time.Time) (*Approved, error) {
 			if firstErr == nil {
 				firstErr = err
 			}
+			notRun = append(notRun, st.name+": "+err.Error())
 			continue
 		}
 		ran = true
@@ -169,9 +173,15 @@ func (e *Env) Approve(req ApproveRequest, now time.Time) (*Approved, error) {
 	if req.Finding != "" {
 		switch {
 		case len(found) == 0:
-			return nil, fmt.Errorf("指紋 %s の指摘は、今の結果にありません（値を直したか、根拠の値が変わりました）", req.Finding)
+			msg := fmt.Sprintf("指摘 ID %s の指摘は、今の結果にありません（値を直したか、根拠の値が変わりました）", req.Finding)
+			// Not found where it could be looked for; what could not be
+			// looked into may hold it, so that is told too.
+			if len(notRun) > 0 {
+				msg += "。確かめられなかった結果があります:\n  " + strings.Join(notRun, "\n  ")
+			}
+			return nil, errors.New(msg)
 		case len(found) > 1:
-			return nil, fmt.Errorf("指紋 %s で始まる指摘が %d 件あります。もう少し長く書いてください", req.Finding, len(found))
+			return nil, fmt.Errorf("指摘 ID %s で始まる指摘が %d 件あります。もう少し長く書いてください", req.Finding, len(found))
 		}
 		f := found[0]
 		switch {
@@ -218,7 +228,7 @@ func (e *Env) Approve(req ApproveRequest, now time.Time) (*Approved, error) {
 				continue
 			}
 			if f.Severity == check.Error && !check.ScopeOK(f.RuleID) {
-				return nil, fmt.Errorf("エラーの指摘（%s）は、範囲ではなく 1 件ずつ承認します（指紋を指定してください）", f.RuleID)
+				return nil, fmt.Errorf("エラーの指摘（%s）は、範囲ではなく 1 件ずつ承認します（指摘 ID を指定してください）", f.RuleID)
 			}
 			hits++
 		}
@@ -283,18 +293,23 @@ func (e *Env) ApproveFindings(items []Judged, keys []string, reason, by string, 
 		}
 		seen[k] = true
 		f, ok := byKey[k]
+		// Which finding was left out: its check and its device.
+		who := f.RuleID
+		if f.Device != "" {
+			who += "（" + f.Device + "）"
+		}
 		switch {
 		case !ok:
-			left = append(left, "今の結果に無い指摘です（チェックをやり直してください）")
+			left = append(left, "今の結果にない指摘です（チェックをやり直してください）")
 			continue
 		case f.Severity == check.Info:
-			left = append(left, f.RuleID+" は情報です。承認は要りません")
+			left = append(left, who+": 情報です。承認は要りません")
 			continue
 		case !check.Approvable(f.RuleID):
-			left = append(left, f.RuleID+" は承認できません。値や文面を直してください")
+			left = append(left, who+": 承認できません。値や文面を直してください")
 			continue
 		case f.Approval != nil:
-			left = append(left, "すでに承認されています")
+			left = append(left, who+": すでに承認されています")
 			continue
 		}
 		a := project.Approval{ID: project.NextApprovalID(all), Finding: f.Key, Rule: f.RuleID, Device: f.Device,

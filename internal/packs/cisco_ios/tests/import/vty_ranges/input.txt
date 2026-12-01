@@ -1,0 +1,66 @@
+hostname rt-v01
+!
+username admin privilege 15 secret 0 dummy-admin-secret-sample
+!
+interface GigabitEthernet0/0
+ description sample port 0
+ ip address 198.51.100.1 255.255.255.248
+ no shutdown
+!
+interface GigabitEthernet0/1
+ description sample port 1
+ ip address 198.51.100.9 255.255.255.248
+ no shutdown
+!
+interface GigabitEthernet0/2
+ description sample port 2
+ ip address 198.51.100.17 255.255.255.248
+ no shutdown
+!
+interface GigabitEthernet0/3
+ description sample port 3
+ ip address 198.51.100.25 255.255.255.248
+ no shutdown
+!
+interface GigabitEthernet0/4
+ description sample port 4
+ ip address 198.51.100.33 255.255.255.248
+ no shutdown
+!
+interface GigabitEthernet0/5
+ description sample port 5
+ ip address 198.51.100.41 255.255.255.248
+ no shutdown
+!
+interface GigabitEthernet0/6
+ description sample port 6
+ ip address 198.51.100.49 255.255.255.248
+ no shutdown
+!
+interface GigabitEthernet0/7
+ description sample port 7
+ ip address 198.51.100.57 255.255.255.248
+ no shutdown
+!
+ip access-list standard 10
+ permit 192.0.2.0 0.0.0.255
+!
+line con 0
+ exec-timeout 5 0
+line vty 0 4
+ access-class 10 in
+ exec-timeout 10 0
+ login local
+ transport input ssh
+line vty 5 15
+ access-class 10 in
+ exec-timeout 10 0
+ login local
+ transport input ssh
+line vty 16 31
+ exec-timeout 10 0
+ password 0 dummy-line-password-sample
+ login
+ transport input telnet
+!
+end

@@ -37,6 +37,9 @@ type Input struct {
 	// Placeholders are the words that stand for "not decided yet" in a
 	// secret; nil = DefaultPlaceholders.
 	Placeholders []string
+	// PackIDs are the IDs of the vendor packs that were loaded, for the text
+	// of V-109 (the tool itself names no vendor); nil = not told.
+	PackIDs []string
 }
 
 // DefaultPlaceholders are the words V-218 looks for.
@@ -219,7 +222,7 @@ func (x *values) cells(t *schema.Table, r *model.Row) {
 		if c.Required && !c.Explicit {
 			x.tally.Look("V-101", dev, 1)
 			if empty {
-				x.add("V-101", t, r, c.Name, fmt.Sprintf("「%s」は必須です", c.Title.JA))
+				x.add("V-101", t, r, c.Name, fmt.Sprintf("「%s」が空です（必須）", c.Title.JA))
 			}
 		}
 		if empty {
@@ -345,7 +348,11 @@ func (x *values) refs(t *schema.Table, r *model.Row) {
 		if v := r.Get("vendor"); v != "" && x.in.HasPack != nil {
 			x.tally.Look("V-109", dev, 1)
 			if !x.in.HasPack(v) {
-				x.add("V-109", t, r, "vendor", fmt.Sprintf("メーカー「%s」に当たるメーカーパックがありません", v), model.KV{Name: "値", Value: v})
+				msg := fmt.Sprintf("メーカー「%s」に当たるメーカーパックがありません", v)
+				if len(x.in.PackIDs) > 0 {
+					msg += "。読み込んだメーカーパック: " + strings.Join(x.in.PackIDs, "・")
+				}
+				x.add("V-109", t, r, "vendor", msg, model.KV{Name: "値", Value: v})
 			}
 		}
 	}
@@ -386,9 +393,51 @@ func (x *values) refs(t *schema.Table, r *model.Row) {
 					c.Title.JA, v, what, vendor), model.KV{Name: "値", Value: v})
 				continue
 			}
-			x.add("V-106", t, r, c.Name, fmt.Sprintf("「%s」の「%s」は、%sにありません", c.Title.JA, v, what), model.KV{Name: "値", Value: v})
+			msg := fmt.Sprintf("「%s」の「%s」は、%sにありません", c.Title.JA, v, what)
+			if near := x.near(table, column, lookIn, v); near != "" {
+				msg += fmt.Sprintf("。「%s」ではありませんか", near)
+			}
+			x.add("V-106", t, r, c.Name, msg, model.KV{Name: "値", Value: v})
 		}
 	}
+}
+
+// near gives the name of the table that a name not found is likely meant
+// to be ("" if none): one that differs in the case of its letters only, or
+// else the closest one within MaxModelTypo letters. Two names that differ
+// in their digits only are two things (two ports, two numbers), not a slip.
+func (x *values) near(table, column, dev, val string) string {
+	rows := x.of(table, dev)
+	if table == "devices" {
+		rows = x.rows(table)
+	}
+	letters := func(s string) string {
+		return strings.Map(func(r rune) rune {
+			if unicode.IsDigit(r) {
+				return -1
+			}
+			return unicode.ToLower(r)
+		}, s)
+	}
+	low := []rune(strings.ToLower(val))
+	best, dist := "", MaxModelTypo+1
+	for _, r := range rows {
+		name := r.Get(column)
+		switch {
+		case name == "" || name == val:
+			continue
+		case strings.EqualFold(name, val):
+			return name
+		case letters(name) == letters(val):
+			continue
+		}
+		// A short name is near every other short name: the slip has to be
+		// small against the length.
+		if d := editDistance(low, []rune(strings.ToLower(name))); d < dist && d*3 <= len(low) {
+			best, dist = name, d
+		}
+	}
+	return best
 }
 
 // vendor gives the vendor a device has in the table of devices.
@@ -512,14 +561,14 @@ func (x *values) interfaces() {
 		x.tally.Look("V-203", a.device, 1)
 		for _, b := range list[:i] {
 			if b.device == a.device && b.vrf == a.vrf && b.row != a.row && a.prefix.Masked().Overlaps(b.prefix.Masked()) {
-				x.add("V-201", t, a.row, a.column, fmt.Sprintf("%s のサブネットと重なっています", b.name),
+				x.add("V-201", t, a.row, a.column, fmt.Sprintf("アドレス %s が、%s のサブネットと重なっています", a.prefix, b.name),
 					model.KV{Name: a.name, Value: a.prefix.String()}, model.KV{Name: b.name, Value: b.prefix.String()})
 				break
 			}
 		}
 		key := a.vrf + "\x00" + a.prefix.Addr().String()
 		if b, ok := seen[key]; ok && b.row != a.row {
-			x.add("V-202", t, a.row, a.column, fmt.Sprintf("同じアドレスが %s にも付いています", b.where()),
+			x.add("V-202", t, a.row, a.column, fmt.Sprintf("アドレス %s が、%s にも付いています", a.prefix.Addr(), b.where()),
 				model.KV{Name: a.where(), Value: a.prefix.String()}, model.KV{Name: b.where(), Value: b.prefix.String()})
 		} else if !ok {
 			seen[key] = a
@@ -527,9 +576,9 @@ func (x *values) interfaces() {
 		if a.prefix.Bits() < 31 {
 			switch a.prefix.Addr() {
 			case a.prefix.Masked().Addr():
-				x.add("V-203", t, a.row, a.column, "ネットワークアドレスです（ホストのアドレスを書きます）", model.KV{Name: "値", Value: a.prefix.String()})
+				x.add("V-203", t, a.row, a.column, fmt.Sprintf("アドレス %s は、ネットワークアドレスです（ホストのアドレスを書きます）", a.prefix), model.KV{Name: "値", Value: a.prefix.String()})
 			case broadcast(a.prefix):
-				x.add("V-203", t, a.row, a.column, "ブロードキャストアドレスです（ホストのアドレスを書きます）", model.KV{Name: "値", Value: a.prefix.String()})
+				x.add("V-203", t, a.row, a.column, fmt.Sprintf("アドレス %s は、ブロードキャストアドレスです（ホストのアドレスを書きます）", a.prefix), model.KV{Name: "値", Value: a.prefix.String()})
 			}
 		}
 	}

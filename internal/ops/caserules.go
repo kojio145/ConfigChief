@@ -7,6 +7,7 @@ import (
 
 	"github.com/kojio145/configchief/internal/caserule"
 	"github.com/kojio145/configchief/internal/check"
+	"github.com/kojio145/configchief/internal/fsx"
 	"github.com/kojio145/configchief/internal/model"
 	"github.com/kojio145/configchief/internal/pack"
 	"github.com/kojio145/configchief/internal/project"
@@ -25,7 +26,7 @@ var caseChecks = []string{"G-610", "G-611", "G-612"}
 func (e *Env) caseRules() ([]*caserule.Rule, []InputFile, error) {
 	entries, err := os.ReadDir(e.Proj.Path("rules"))
 	if err != nil && !os.IsNotExist(err) {
-		return nil, nil, fmt.Errorf("rules を読めません: %v", err)
+		return nil, nil, fmt.Errorf("rules を読めません（%s）", fsx.Why(err))
 	}
 	var rules []*caserule.Rule
 	var inputs []InputFile
@@ -45,7 +46,7 @@ func (e *Env) caseRules() ([]*caserule.Rule, []InputFile, error) {
 		}
 		data, err := os.ReadFile(e.Proj.Path("rules/" + name))
 		if err != nil {
-			return nil, nil, fmt.Errorf("rules/%s を読めません: %v", name, err)
+			return nil, nil, fmt.Errorf("rules/%s を読めません（%s）", name, fsx.Why(err))
 		}
 		rs, ps := caserule.Parse("rules/"+name, []byte(project.Decode(data)), e.Schema, eng)
 		rules = append(rules, rs...)

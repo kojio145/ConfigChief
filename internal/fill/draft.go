@@ -164,7 +164,7 @@ func (d *Draft) each(lines []string, done []bool, e DraftEach) (block, bool) {
 			return fail("行ごとの行の数がそろっていないか、続いていません")
 		}
 		if i > 0 && g[0] != groups[i-1][len(groups[i-1])-1]+1 {
-			return fail("行ごとのかたまりが続いていません")
+			return fail("行ごとのまとまりが続いていません")
 		}
 	}
 	// The names in, the longest value first; every row must read the same.

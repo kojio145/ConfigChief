@@ -74,7 +74,7 @@ func (p *plan) columns(f *excelize.File, st styles, sum *EditSummary) error {
 			if _, taken := info.Cols[to]; !have || taken {
 				continue // the column is gone, or the heading belongs to another by now
 			}
-			if err := f.SetCellStr(info.Name, addr(ci, 0), c.To); err != nil {
+			if err := st.str(f, info.Name, addr(ci, 0), c.To); err != nil {
 				return err
 			}
 			delete(info.Cols, key)
@@ -134,6 +134,9 @@ func (p *plan) drop(f *excelize.File, key string, ci int) error {
 	}
 	if info.Width > ci {
 		info.Width--
+	}
+	if info.Right > ci {
+		info.Right--
 	}
 	return nil
 }

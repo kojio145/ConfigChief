@@ -204,7 +204,7 @@ func TestImport(t *testing.T) {
 			t.Errorf("%s: %d marks for %d rows", tb.Name, len(tb.Marks), len(tb.Rows))
 		}
 	}
-	if strings.Join(names, ",") != "読めなかった行の形,読めなかった行,新旧対照表で決まっていないところ,注意" {
+	if strings.Join(names, ",") != "読めなかった行のまとまり,読めなかった行,新旧対照表の未決,注意" {
 		t.Errorf("lists = %v", names)
 	}
 	if len(v.Messages) != 1 || !strings.Contains(v.Messages[0], "parameters.xlsx を作りました") {
@@ -353,7 +353,7 @@ func TestMappingBookCompare(t *testing.T) {
 		t.Fatal(err)
 	}
 	noNull(t, "book", b)
-	if len(b.Messages) < 2 || !strings.Contains(b.Messages[0], "に足しました（新コンフィグ から") || !strings.Contains(b.Messages[0], "控え: state/backup/") {
+	if len(b.Messages) < 2 || !strings.Contains(b.Messages[0], "パラメータブックに足しました（新コンフィグから") || strings.Contains(b.Messages[0], "state/") {
 		t.Errorf("messages = %v", b.Messages)
 	}
 	if b, err = s.MakeBook("old", true); err != nil {

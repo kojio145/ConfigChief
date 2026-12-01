@@ -1,0 +1,8 @@
+hostname rt-m29
+!
+banner login ^
+this banner is never closed
+interface GigabitEthernet0/1
+ description not a setting, or is it
+!
+end

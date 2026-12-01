@@ -27,7 +27,7 @@ func TestEditBookHeldOpen(t *testing.T) {
 	}
 	_, err = e.SaveEdits(nil, at)
 	syscall.CloseHandle(h)
-	if err == nil || !strings.Contains(err.Error(), "Excel を閉じてください") || !strings.Contains(err.Error(), "下書きは残っています") {
+	if err == nil || !strings.Contains(err.Error(), "Excel で閉じてから、もう一度押してください") || !strings.Contains(err.Error(), "下書きは残っています") {
 		t.Fatalf("err = %v", err)
 	}
 	if e.DraftCount() != 1 || backups(t, e) != copies || read(t, e, e.Proj.Config.Book) != before {

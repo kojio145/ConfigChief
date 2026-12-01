@@ -29,12 +29,8 @@ func generate(args []string, checkOnly bool, out, errOut io.Writer) int {
 		values = append(values, "--device", "--delta")
 	}
 	pos, val, _, err := options(args, values, nil)
-	if err != nil || len(pos) != 0 {
-		if err != nil {
-			fmt.Fprintln(errOut, err)
-		}
-		fmt.Fprint(errOut, usage)
-		return 2
+	if why := argsWhy(err, pos, 0, val["--project"] == ""); why != "" {
+		return wrong(errOut, why)
 	}
 	e, ok := openCase(val["--project"], out, errOut)
 	if !ok {
@@ -69,7 +65,7 @@ func printGenerate(out io.Writer, e *ops.Env, o *ops.GenerateOutcome, checkOnly 
 		fmt.Fprintf(out, "チェック: %d 台（確かめた %d、値の誤りで止めた %d、生成に失敗 %d）\n",
 			len(o.Devices), states[ops.GenChecked], states[ops.GenBlocked], states[ops.GenFailed])
 	} else {
-		fmt.Fprintf(out, "生成: %d 台（書いた %d、値の誤りで止めた %d、生成に失敗 %d、今回の対象外 %d）\n",
+		fmt.Fprintf(out, "生成: %d 台（生成した %d、値の誤りで止めた %d、生成に失敗 %d、今回の対象外 %d）\n",
 			len(o.Devices), states[ops.GenWritten], states[ops.GenBlocked], states[ops.GenFailed], states[ops.GenSkipped])
 	}
 	for _, d := range o.Devices {
@@ -157,12 +153,8 @@ func printGenerate(out io.Writer, e *ops.Env, o *ops.GenerateOutcome, checkOnly 
 func cmdApprove(args []string, out, errOut io.Writer) int {
 	pos, val, _, err := options(args,
 		[]string{"--project", "--finding", "--rule", "--devices", "--table", "--column", "--reason", "--by", "--remove"}, nil)
-	if err != nil || len(pos) != 0 {
-		if err != nil {
-			fmt.Fprintln(errOut, err)
-		}
-		fmt.Fprint(errOut, usage)
-		return 2
+	if why := argsWhy(err, pos, 0, val["--project"] == ""); why != "" {
+		return wrong(errOut, why)
 	}
 	e, ok := openCase(val["--project"], out, errOut)
 	if !ok {
@@ -170,8 +162,7 @@ func cmdApprove(args []string, out, errOut io.Writer) int {
 	}
 	if id := val["--remove"]; id != "" {
 		if len(val) != 2 {
-			fmt.Fprintln(errOut, "--remove は、ほかの指定と一緒に使えません")
-			return 2
+			return wrong(errOut, "--remove は、ほかの指定と一緒に使えません")
 		}
 		if err := e.Unapprove(id, now()); err != nil {
 			fmt.Fprintln(errOut, err)
@@ -181,8 +172,7 @@ func cmdApprove(args []string, out, errOut io.Writer) int {
 		return 0
 	}
 	if val["--finding"] != "" && val["--devices"]+val["--table"]+val["--column"] != "" {
-		fmt.Fprintln(errOut, "--finding と、範囲の指定（--devices・--table・--column）は一緒に使えません")
-		return 2
+		return wrong(errOut, "--finding と、範囲の指定（--devices・--table・--column）は一緒に使えません")
 	}
 	a, err := e.Approve(ops.ApproveRequest{
 		Finding: strings.TrimSpace(val["--finding"]),

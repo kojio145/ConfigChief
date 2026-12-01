@@ -3,6 +3,7 @@ package cli
 import (
 	"fmt"
 	"io"
+	"sort"
 	"strings"
 
 	"github.com/kojio145/configchief/internal/ops"
@@ -13,12 +14,8 @@ import (
 // configuration now, and a first template from one device.
 func cmdFill(args []string, out, errOut io.Writer) int {
 	pos, val, on, err := options(args, []string{"--project", "--template", "--diff", "--device", "--draft", "--name"}, []string{"--list"})
-	if err != nil || len(pos) != 0 {
-		if err != nil {
-			fmt.Fprintln(errOut, err)
-		}
-		fmt.Fprint(errOut, usage)
-		return 2
+	if why := argsWhy(err, pos, 0, val["--project"] == ""); why != "" {
+		return wrong(errOut, why)
 	}
 	modes := 0
 	for _, m := range []bool{on["--list"], val["--template"] != "", val["--draft"] != ""} {
@@ -27,9 +24,7 @@ func cmdFill(args []string, out, errOut io.Writer) int {
 		}
 	}
 	if modes != 1 {
-		fmt.Fprintln(errOut, "fill: --list・--template・--draft のどれか 1 つを書きます")
-		fmt.Fprint(errOut, usage)
-		return 2
+		return wrong(errOut, "--list・--template・--draft のどれか 1 つを書いてください")
 	}
 	e, ok := openCase(val["--project"], out, errOut)
 	if !ok {
@@ -78,8 +73,7 @@ func cmdFill(args []string, out, errOut io.Writer) int {
 		return 0
 	case val["--draft"] != "":
 		if val["--device"] == "" {
-			fmt.Fprintln(errOut, "fill --draft: --device（値を取る機器）を書きます")
-			return 2
+			return wrong(errOut, "--draft には、--device <値を取る機器のホスト名> も書いてください")
 		}
 		d, err := e.FillDraft(val["--draft"], val["--device"])
 		if err != nil {
@@ -96,8 +90,14 @@ func cmdFill(args []string, out, errOut io.Writer) int {
 			return 2
 		}
 		fmt.Fprintf(out, "ひな形の案: %s（%s の %s から）\n", rel, d.File, d.Device)
-		for n, c := range d.Replaced {
-			fmt.Fprintf(out, "  {{%s}} %d か所\n", n, c)
+		// By name: the order of a map is another one each time.
+		var names []string
+		for n := range d.Replaced {
+			names = append(names, n)
+		}
+		sort.Strings(names)
+		for _, n := range names {
+			fmt.Fprintf(out, "  {{%s}} %d か所\n", n, d.Replaced[n])
 		}
 		for _, n := range d.Notes {
 			fmt.Fprintf(out, "注意: %s\n", n)

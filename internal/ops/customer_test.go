@@ -282,7 +282,7 @@ rows:
 		t.Errorf("cells %+v, only list %+v", o.Cells, o.OnlyList)
 	}
 	notes := strings.Join(o.Notes, "\n")
-	if len(o.Notes) != 2 || !strings.Contains(notes, "機器 rt-z01 は、「新旧対照表（機器）」で新ホスト名が決まっていない") || !strings.Contains(notes, "IF GigabitEthernet0/9 は、「新旧対照表（ポート）」で新 IF 名が決まっていない") {
+	if len(o.Notes) != 2 || !strings.Contains(notes, "機器 rt-z01 は、「新旧対照表（機器）」で新ホスト名が未決なので") || !strings.Contains(notes, "IF GigabitEthernet0/9 は、「新旧対照表（ポート）」で新 IF 名が未決なので") {
 		t.Errorf("notes:\n%s", notes)
 	}
 }

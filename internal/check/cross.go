@@ -121,6 +121,17 @@ func (c *cross) others(a *xIf) []*xIf {
 	return out
 }
 
+// linked tells whether an interface shares a subnet with an interface of
+// the device.
+func (c *cross) linked(a *xIf, dev string) bool {
+	for _, b := range c.byDev[dev] {
+		if _, ok := shared(a, b); ok {
+			return true
+		}
+	}
+	return false
+}
+
 // has tells whether an address is written on an interface.
 func (i *xIf) has(addr netip.Addr) bool {
 	for _, p := range i.addrs {
@@ -200,7 +211,11 @@ func (c *cross) bgp() {
 		}
 		// The row of the other side that points back to this device: at an
 		// address on the same link, or at the one a side sends from.
-		var rev *model.Row
+		// A row that points at an address of this device that is on no link
+		// to the peer (a loopback), while this row points at such an address
+		// too, is the pair as well: neither side names what it sends from
+		// (X-324 tells so), but the row is there (not X-322).
+		var rev, loose *model.Row
 		for _, o := range rows {
 			if o.Get("device") != peer.device {
 				continue
@@ -214,6 +229,9 @@ func (c *cross) bgp() {
 					continue
 				}
 				_, link := shared(i, peer)
+				if loose == nil && !c.linked(i, peer.device) && !c.linked(peer, dev) {
+					loose = o
+				}
 				mine := c.byDev[dev][r.Get("update_source")]
 				theirs := c.byDev[peer.device][o.Get("update_source")]
 				if link || (mine != nil && mine.has(back)) || (theirs != nil && theirs.has(addr)) {
@@ -223,6 +241,9 @@ func (c *cross) bgp() {
 			if rev != nil {
 				break
 			}
+		}
+		if rev == nil {
+			rev = loose
 		}
 		if rev == nil {
 			c.add("X-322", t, r, "neighbor", fmt.Sprintf("相手の %s に、この機器を指すネイバーの行がありません", peer.device),
@@ -240,7 +261,7 @@ func (c *cross) bgp() {
 			// Without a source the session leaves from the interface of the
 			// link: the other side has to point there.
 			if _, link := shared(out, peer); !link {
-				c.add("X-324", t, r, "update_source", fmt.Sprintf("相手の %s は %s（%s）を指していますが、送信元 IF の指定がありません", peer.device, back, out.name),
+				c.add("X-324", t, r, "update_source", fmt.Sprintf("相手の %s は、この機器の %s（%s）を指していますが、この行に送信元 IF の指定がありません", peer.device, back, out.name),
 					model.KV{Name: where(peer.device, "のネイバー"), Value: back.String()})
 			}
 		}
@@ -250,13 +271,11 @@ func (c *cross) bgp() {
 		}
 		c.tally.Look("X-323", dev, 1)
 		c.tally.Look("X-325", dev, 1)
-		pair := []model.KV{{Name: "こちら", Value: where(dev, "→ "+addr.String())}, {Name: "相手", Value: where(peer.device, "→ "+rev.Get("neighbor"))}}
-		if a, b := r.Get("password"), rev.Get("password"); a != b {
-			msg := "パスワードが両端で違います（不一致）"
-			if a == "" || b == "" {
-				msg = "パスワードが片側にだけあります"
-			}
-			c.add("X-323", t, r, "password", msg, pair...)
+		wa, wb := where(dev, "→ "+addr.String()), where(peer.device, "→ "+rev.Get("neighbor"))
+		if a, b := r.Get("password"), rev.Get("password"); (a == "") != (b == "") {
+			c.add("X-323", t, r, "password", fmt.Sprintf("BGP のパスワードが、相手の %s との間で片側にだけあります", peer.device), sealed(wa, a, wb, b)...)
+		} else {
+			c.secrets("X-323", t, r, "password", "BGP のパスワード", fmt.Sprintf("BGP のパスワードが、相手の %s と違います", peer.device), wa, a, wb, b)
 		}
 		if a, b := r.Get("ebgp_multihop"), rev.Get("ebgp_multihop"); (a == "") != (b == "") {
 			c.add("X-324", t, r, "ebgp_multihop", "eBGP マルチホップの指定が片側にだけあります",
@@ -387,8 +406,9 @@ func (c *cross) ospf() {
 				diff("X-334", "auth_type", fmt.Sprintf("認証の方式が、同じサブネットの %s と違います", wb), x, y)
 			case both(a.row.Get("auth_key_id"), b.row.Get("auth_key_id")):
 				diff("X-334", "auth_key_id", fmt.Sprintf("認証の鍵番号が、同じサブネットの %s と違います", wb), a.row.Get("auth_key_id"), b.row.Get("auth_key_id"))
-			case x != "none" && a.row.Get("auth_key") != b.row.Get("auth_key"):
-				c.add("X-334", t, a.row, "auth_key", fmt.Sprintf("認証の鍵が、同じサブネットの %s と違います（不一致）", wb))
+			case x != "none":
+				c.secrets("X-334", t, a.row, "auth_key", "OSPF の認証の鍵", fmt.Sprintf("OSPF の認証の鍵が、同じサブネットの %s と違います", wb),
+					wa, a.row.Get("auth_key"), wb, b.row.Get("auth_key"))
 			}
 			if both(a.i.mtu, b.i.mtu) {
 				diff("X-336", "if_name", fmt.Sprintf("IF の MTU が、同じサブネットの %s と違います", wb), a.i.mtu, b.i.mtu)
@@ -495,8 +515,9 @@ func (c *cross) fhrp() {
 			switch x, y := auth(a.row.Get("auth_type")), auth(b.row.Get("auth_type")); {
 			case x != y:
 				c.add("X-344", t, a.row, "auth_type", fmt.Sprintf("グループ %s の認証の方式が、%s と違います", no, wb), model.KV{Name: wa, Value: x}, model.KV{Name: wb, Value: y})
-			case x != "none" && a.row.Get("auth_key") != b.row.Get("auth_key"):
-				c.add("X-344", t, a.row, "auth_key", fmt.Sprintf("グループ %s の認証の鍵が、%s と違います（不一致）", no, wb))
+			case x != "none":
+				c.secrets("X-344", t, a.row, "auth_key", fmt.Sprintf("グループ %s の認証の鍵", no), fmt.Sprintf("グループ %s の認証の鍵が、%s と違います", no, wb),
+					wa, a.row.Get("auth_key"), wb, b.row.Get("auth_key"))
 			}
 			for _, col := range []string{"advert_interval", "hold"} {
 				if x, y := get(col); both(x, y) {
@@ -532,21 +553,25 @@ func (c *cross) subnets() {
 			if b.device == a.device || b.vrf != a.vrf || len(b.addrs) == 0 {
 				continue
 			}
-			pa, pb := a.addrs[0], b.addrs[0]
 			wa, wb := where(a.device, a.name), where(b.device, b.name)
-			switch {
-			case pa.Masked() == pb.Masked():
-				if both(a.mtu, b.mtu) && !(ospf[a] && ospf[b]) {
-					col := "ip_mtu"
-					if a.row.Get(col) == "" {
-						col = "mtu"
-					}
-					c.add("X-351", t, a.row, col, fmt.Sprintf("MTU が、同じサブネットの %s と違います", wb),
-						model.KV{Name: wa, Value: a.mtu}, model.KV{Name: wb, Value: b.mtu})
+			// Every address of the one against every address of the other
+			// (the secondary ones too): the MTU once for the two interfaces,
+			// the length for each two addresses that overlap.
+			if _, ok := shared(a, b); ok && both(a.mtu, b.mtu) && !(ospf[a] && ospf[b]) {
+				col := "ip_mtu"
+				if a.row.Get(col) == "" {
+					col = "mtu"
 				}
-			case pa.Bits() < 32 && pb.Bits() < 32 && pa.Masked().Overlaps(pb.Masked()):
-				c.add("X-351", t, a.row, "ipv4", fmt.Sprintf("プレフィックス長が、同じネットワークの %s と違います", wb),
-					model.KV{Name: wa, Value: pa.String()}, model.KV{Name: wb, Value: pb.String()})
+				c.add("X-351", t, a.row, col, fmt.Sprintf("MTU が、同じサブネットの %s と違います", wb),
+					model.KV{Name: wa, Value: a.mtu}, model.KV{Name: wb, Value: b.mtu})
+			}
+			for _, pa := range a.addrs {
+				for _, pb := range b.addrs {
+					if pa.Masked() != pb.Masked() && pa.Bits() < 32 && pb.Bits() < 32 && pa.Masked().Overlaps(pb.Masked()) {
+						c.add("X-351", t, a.row, "ipv4", fmt.Sprintf("プレフィックス長（%s）が、同じネットワークの %s（%s）と違います", pa, wb, pb),
+							model.KV{Name: wa, Value: pa.String()}, model.KV{Name: wb, Value: pb.String()})
+					}
+				}
 			}
 		}
 	}

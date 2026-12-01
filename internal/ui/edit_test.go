@@ -46,7 +46,7 @@ func TestEditOnScreen(t *testing.T) {
 	}
 
 	saved, err := s.EditSave(nil)
-	if err != nil || !saved.Saved || saved.Draft != 0 || !strings.Contains(saved.Message, "追加 1 行") || strings.Contains(saved.Message, "sample-pass-1") {
+	if err != nil || !saved.Saved || saved.Draft != 0 || saved.Message != "保存しました（足した 1 行）" || len(saved.Detail) != 1 || !strings.Contains(saved.Detail[0], "書く前の控え: ") || strings.Contains(saved.Detail[0], "sample-pass-1") {
 		t.Fatalf("saved = %+v, %v", saved, err)
 	}
 	noNull(t, "the save", saved)

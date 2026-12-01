@@ -14,6 +14,11 @@ type Node struct {
 	Block    string // id of the block this line starts (see Options.Blocks)
 	Body     bool   // a line inside a block: kept verbatim, never matched on its own
 	BodyText string // on the first line of a block: its text without the delimiters
+	// Unclosed: on the first line of a block whose closing delimiter never
+	// came. Its children are every line up to the end of the text, and
+	// nobody knows which of them are settings: none of them may count as
+	// read.
+	Unclosed bool
 }
 
 // Tree is a parsed configuration text.
@@ -150,7 +155,8 @@ func Parse(kind, text string, opt Options) (*Tree, error) {
 			}
 			n.BodyText = strings.Join(text, "\n")
 			if !closed {
-				t.Warnings = append(t.Warnings, Warning{n.Line, fmt.Sprintf("「%s」で始まるかたまりが、終わりの印「%s」のないまま文面の終わりまで続いています", strings.TrimSpace(n.Text), delim)})
+				n.Unclosed = true
+				t.Warnings = append(t.Warnings, Warning{n.Line, fmt.Sprintf("「%s」で始まる複数行の設定が、終わりの印「%s」のないまま文面の終わりまで続いています。この行から後ろを「読めなかった」にしました", strings.TrimSpace(n.Text), delim)})
 			}
 			break
 		}
@@ -182,9 +188,11 @@ func width(ws string) int {
 }
 
 // Normalize gives the text that rules match against: no indentation, no
-// trailing white space, runs of white space made one space.
+// trailing blanks, runs of blanks made one space. A blank is the space and
+// the tab only: any other white space (the wide space of a Japanese text,
+// the no-break space) is part of a value and stays as it is.
 func Normalize(s string) string {
-	return strings.Join(strings.Fields(s), " ")
+	return strings.Join(strings.FieldsFunc(s, func(r rune) bool { return r == ' ' || r == '\t' }), " ")
 }
 
 // Walk calls f for every node below n, parents first.

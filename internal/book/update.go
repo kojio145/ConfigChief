@@ -56,8 +56,11 @@ type Summary struct {
 	IfFilled   int            // rows of 新旧対照表（ポート） whose empty new interface name was filled
 	IfSet      int            // rows of 新旧対照表（ポート） whose new interface name was put anew
 	IfRef      int            // rows of 新旧対照表（ポート） whose old host name or settings were written anew (spec 14.19.5)
-	Replaced   bool           // the sheets of the tables were emptied first
-	Problems   []Problem      // what Read said about the book as it was
+	// Unwritten are the rows that were not written, by the name of the
+	// sheet: the sheet is not read (SheetInfo.Unread; Problems tells why).
+	Unwritten map[string]int
+	Replaced  bool      // the sheets of the tables were emptied first
+	Problems  []Problem // what Read said about the book as it was
 }
 
 // Changed tells whether the bytes differ from the book as it was, so that the
@@ -155,8 +158,20 @@ func Update(old []byte, file string, sc *schema.Set, lang string, ch Change) ([]
 		}
 	}
 
+	unwritten := func(info *SheetInfo, n int) {
+		if n > 0 {
+			if sum.Unwritten == nil {
+				sum.Unwritten = map[string]int{}
+			}
+			sum.Unwritten[info.Name] += n
+		}
+	}
 	for _, t := range sc.Tables {
 		info := bk.Sheets[t.Name]
+		if info != nil && info.Unread {
+			unwritten(info, len(rows(t.Name)))
+			continue
+		}
 		if info == nil || info.Last < 0 {
 			g := TableGrid(t, rows(t.Name), lang)
 			if info != nil {
@@ -191,7 +206,7 @@ func Update(old []byte, file string, sc *schema.Set, lang string, ch Change) ([]
 				if err != nil {
 					return nil, nil, err
 				}
-				if err := f.SetCellStr(info.Name, addr(ci, line), v); err != nil {
+				if err := st.str(f, info.Name, addr(ci, line), v); err != nil {
 					return nil, nil, err
 				}
 			}
@@ -200,7 +215,7 @@ func Update(old []byte, file string, sc *schema.Set, lang string, ch Change) ([]
 				if err != nil {
 					return nil, nil, err
 				}
-				if err := f.SetCellStr(info.Name, addr(ci, line), kv.Value); err != nil {
+				if err := st.str(f, info.Name, addr(ci, line), kv.Value); err != nil {
 					return nil, nil, err
 				}
 			}
@@ -223,7 +238,7 @@ func Update(old []byte, file string, sc *schema.Set, lang string, ch Change) ([]
 		if err != nil {
 			return nil, nil, err
 		}
-		if err := f.SetCellStr(info.Name, addr(ci, line), Show(c, cs.Cell, lang)); err != nil {
+		if err := st.str(f, info.Name, addr(ci, line), Show(c, cs.Cell, lang)); err != nil {
 			return nil, nil, err
 		}
 		sum.Cells++
@@ -252,7 +267,7 @@ func Update(old []byte, file string, sc *schema.Set, lang string, ch Change) ([]
 				if err != nil {
 					return nil, nil, err
 				}
-				if err := f.SetCellStr(info.Name, addr(ci, m.Row-1), cv.v); err != nil {
+				if err := st.str(f, info.Name, addr(ci, m.Row-1), cv.v); err != nil {
 					return nil, nil, err
 				}
 			}
@@ -281,7 +296,7 @@ func Update(old []byte, file string, sc *schema.Set, lang string, ch Change) ([]
 				if cv.v == "" {
 					err = emptyCell(f, info.Name, addr(ci, m.Row-1))
 				} else {
-					err = f.SetCellStr(info.Name, addr(ci, m.Row-1), cv.v)
+					err = st.str(f, info.Name, addr(ci, m.Row-1), cv.v)
 				}
 				if err != nil {
 					return nil, nil, err
@@ -316,7 +331,7 @@ func Update(old []byte, file string, sc *schema.Set, lang string, ch Change) ([]
 				if cv.v == "" {
 					err = emptyCell(f, info.Name, addr(ci, m.Row-1))
 				} else {
-					err = f.SetCellStr(info.Name, addr(ci, m.Row-1), cv.v)
+					err = st.str(f, info.Name, addr(ci, m.Row-1), cv.v)
 				}
 				if err != nil {
 					return nil, nil, err
@@ -327,6 +342,14 @@ func Update(old []byte, file string, sc *schema.Set, lang string, ch Change) ([]
 	}
 
 	dev, ifs := uniqueMaps(bk, ch)
+	if info := bk.Sheets[deviceSheet.id]; info != nil && info.Unread {
+		unwritten(info, len(dev))
+		dev = nil
+	}
+	if info := bk.Sheets[ifSheet.id]; info != nil && info.Unread {
+		unwritten(info, len(ifs))
+		ifs = nil
+	}
 	sum.DeviceRows, sum.IfRows = len(dev), len(ifs)
 	var devRows, ifRows [][]string
 	for _, d := range dev {
@@ -362,7 +385,7 @@ func Update(old []byte, file string, sc *schema.Set, lang string, ch Change) ([]
 				if err != nil {
 					return nil, nil, err
 				}
-				if err := f.SetCellStr(info.Name, addr(ci, line), v); err != nil {
+				if err := st.str(f, info.Name, addr(ci, line), v); err != nil {
 					return nil, nil, err
 				}
 			}
@@ -405,19 +428,29 @@ func Update(old []byte, file string, sc *schema.Set, lang string, ch Change) ([]
 }
 
 // column gives the place of a column of a sheet, adding a header cell at the
-// right end if the sheet does not have the column.
+// right end if the sheet does not have the column: right of every column
+// with a value (a person's notes in columns without a heading stay notes),
+// and with the text format on the whole column, as the columns of a sheet the
+// tool makes have it ("0010" stays "0010" when it is typed in Excel).
 func column(f *excelize.File, info *SheetInfo, st styles, name, title string) (int, error) {
 	if ci, ok := info.Cols[name]; ok {
 		return ci, nil
 	}
-	ci := info.Width
-	info.Width++
+	ci := info.next()
+	info.Width, info.Right = ci+1, max(info.Right, ci+1)
 	info.Cols[name] = ci
 	if info.Last < 1 {
 		info.Last = 1
 	}
+	letter, err := excelize.ColumnNumberToName(ci + 1)
+	if err != nil {
+		return 0, err
+	}
+	if err := f.SetColStyle(info.Name, letter, st.text); err != nil {
+		return 0, err
+	}
 	cell := addr(ci, 0)
-	if err := f.SetCellStr(info.Name, cell, title); err != nil {
+	if err := st.str(f, info.Name, cell, title); err != nil {
 		return 0, err
 	}
 	if err := f.SetCellStyle(info.Name, cell, cell, st.head); err != nil {

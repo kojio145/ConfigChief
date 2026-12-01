@@ -7,7 +7,9 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"time"
 
+	"github.com/kojio145/configchief/internal/fsx"
 	"github.com/kojio145/configchief/internal/ops"
 	"github.com/kojio145/configchief/internal/project"
 )
@@ -47,7 +49,14 @@ type PlaceView struct {
 	Default bool     `json:"default"` // the place next to the exe
 	Shared  string   `json:"shared"`  // why it is a shared place ("" = it is not)
 	Cases   []Recent `json:"cases"`   // the cases in it, by name
+	// Err: why the cases of the place could not be listed ("" = they were).
+	Err string `json:"err"`
 }
+
+// placeWait is how long the list of the cases waits for a place on the
+// network before it gives up (a place that does not answer would hold the
+// start of the tool for the time the system waits).
+var placeWait = 3 * time.Second
 
 // Place tells the place of the cases and the cases in it.
 func (s *Session) Place() PlaceView {
@@ -65,29 +74,67 @@ func (s *Session) placeView() PlaceView {
 	if why := project.SharedPlace(dir); why != "" {
 		v.Shared = why
 	}
+	list := func() []Recent { return s.casesIn(dir) }
+	if !networkPlace(dir) {
+		v.Cases = list()
+		return v
+	}
+	// A place on the network: listed aside, and given up on when it does
+	// not answer in time.
+	got := make(chan []Recent, 1)
+	go func() { got <- list() }()
+	select {
+	case v.Cases = <-got:
+	case <-time.After(placeWait):
+		v.Err = "置き場所につながらないので、案件の一覧を読めません"
+		v.Shared += "。今はつながらず、案件の一覧を読めません"
+	}
+	return v
+}
+
+// casesIn lists the cases right under dir, by the name of their folder. A
+// folder with a project.yaml that cannot be read is listed with the reason
+// (spec 14.30.4); a folder without one is no case.
+func (s *Session) casesIn(dir string) []Recent {
+	out := []Recent{}
 	entries, err := os.ReadDir(dir)
 	if err != nil {
-		return v
+		return out
 	}
 	for _, en := range entries {
 		if !en.IsDir() || strings.HasPrefix(en.Name(), ".") {
 			continue
 		}
 		sub := filepath.Join(dir, en.Name())
+		if _, err := os.Stat(filepath.Join(sub, project.ConfigFile)); err != nil {
+			continue
+		}
 		p, err := project.Open(sub)
 		if err != nil {
+			out = append(out, Recent{Dir: sub, Name: en.Name(), Err: s.cannotOpen(sub, err)})
 			continue
 		}
 		name := p.Config.Name
 		if name == "" {
 			name = en.Name()
 		}
-		v.Cases = append(v.Cases, Recent{Dir: sub, Name: name})
+		row := Recent{Dir: sub, Name: name, Kind: "更改"}
+		if p.Config.Kind == "new" {
+			row.Kind = "新規"
+		}
+		// One look at one file: the list counts nothing of a case.
+		for _, f := range []string{p.Config.Book, project.ConfigFile} {
+			if st, err := os.Stat(filepath.Join(sub, f)); err == nil {
+				row.Wrote = st.ModTime().Format("2006-01-02")
+				break
+			}
+		}
+		out = append(out, row)
 	}
-	sort.SliceStable(v.Cases, func(i, j int) bool {
-		return strings.ToLower(filepath.Base(v.Cases[i].Dir)) < strings.ToLower(filepath.Base(v.Cases[j].Dir))
+	sort.SliceStable(out, func(i, j int) bool {
+		return strings.ToLower(filepath.Base(out[i].Dir)) < strings.ToLower(filepath.Base(out[j].Dir))
 	})
-	return v
+	return out
 }
 
 // SetPlace makes dir the place of the cases ("" = the one next to the exe).
@@ -98,7 +145,7 @@ func (s *Session) SetPlace(dir string) (PlaceView, error) {
 	if dir != "" {
 		abs, err := filepath.Abs(dir)
 		if err != nil {
-			return PlaceView{}, fmt.Errorf("%s を置き場所にできません: %v", dir, err)
+			return PlaceView{}, fmt.Errorf("%s を置き場所にできません（%s）", dir, fsx.Why(err))
 		}
 		if _, err := os.Stat(filepath.Join(abs, project.ConfigFile)); err == nil {
 			return PlaceView{}, fmt.Errorf("%s は案件フォルダです。置き場所には、案件フォルダを並べる親のフォルダを選んでください", abs)
@@ -108,8 +155,7 @@ func (s *Session) SetPlace(dir string) (PlaceView, error) {
 			dir = ""
 		}
 	}
-	s.place = dir
-	s.save()
+	s.update(func(f *settingsFile) { f.Place = dir })
 	return s.placeView(), nil
 }
 
@@ -127,7 +173,7 @@ func (s *Session) makePlace() (string, error) {
 }
 
 func placeError(dir string, err error) error {
-	return fmt.Errorf("置き場所 %s に書けません（%v）。ConfigChief.exe を書ける場所（例: C:\\ConfigChief）に置くか、「置き場所を変える」で選んでください", dir, err)
+	return fmt.Errorf("置き場所 %s に書けません（%s）。ConfigChief.exe を書ける場所に置くか、「置き場所を変える」で選んでください", dir, fsx.Why(err))
 }
 
 // CaseDir gives the folder a new case named name is made in (spec 14.15.2):
@@ -145,6 +191,9 @@ func (s *Session) caseDir(name string) (dir, clean string, err error) {
 	}
 	place, err := s.makePlace()
 	if err != nil {
+		return "", "", err
+	}
+	if err := project.CheckPathLength(place, clean); err != nil {
 		return "", "", err
 	}
 	dir = filepath.Join(place, clean)
@@ -237,7 +286,7 @@ func (s *Session) RenameCase(name string) (*Home, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.env == nil {
-		return nil, errors.New("案件を開いていません")
+		return nil, errNoCase
 	}
 	if _, err := s.beginWrite(); err != nil {
 		return nil, err
@@ -247,6 +296,9 @@ func (s *Session) RenameCase(name string) (*Home, error) {
 		return nil, err
 	}
 	oldDir := s.env.Proj.Dir
+	if err := project.CheckPathLength(filepath.Dir(oldDir), clean); err != nil {
+		return nil, err
+	}
 	newDir := filepath.Join(filepath.Dir(oldDir), clean)
 	if newDir != oldDir {
 		if !sameDir(newDir, oldDir) {
@@ -261,20 +313,14 @@ func (s *Session) RenameCase(name string) (*Home, error) {
 		s.held = nil
 		if err := os.Rename(oldDir, newDir); err != nil {
 			if _, again := s.open(oldDir); again != nil {
-				return nil, fmt.Errorf("フォルダの名前を変えられませんでした（%v）。開き直すこともできませんでした: %v", err, again)
+				return nil, fmt.Errorf("フォルダの名前を変えられませんでした（%s）。案件も開き直せませんでした（%v）", renameWhy(err), again)
 			}
-			return nil, fmt.Errorf("フォルダの名前を変えられません。案件のファイルを Excel やエクスプローラで開いていれば、閉じてからもう一度押してください（%v）", err)
+			return nil, fmt.Errorf("フォルダの名前を変えられませんでした（%s）。案件のファイルを Excel やエクスプローラで開いていれば、閉じてからもう一度押してください", renameWhy(err))
 		}
-		var list []Recent
-		for _, r := range s.recent {
-			if !sameDir(r.Dir, oldDir) {
-				list = append(list, r)
-			}
-		}
-		s.recent = list
+		s.drop(oldDir)
 		s.edit = ops.EditCache{}
 		if _, err := s.open(newDir); err != nil {
-			return nil, fmt.Errorf("フォルダの名前は %s に変えましたが、開けませんでした: %v", newDir, err)
+			return nil, fmt.Errorf("フォルダの名前は %s に変えましたが、開けませんでした（%v）", newDir, err)
 		}
 	}
 	if err := s.env.SetCaseName(clean, s.now()); err != nil {
@@ -282,4 +328,13 @@ func (s *Session) RenameCase(name string) (*Home, error) {
 	}
 	s.remember(newDir, clean)
 	return s.home(s.env)
+}
+
+// renameWhy tells why a folder could not be renamed, in a few words: the
+// reason "a program has it open" is what the sentence after it says.
+func renameWhy(err error) string {
+	if fsx.InUse(err) {
+		return "使用中"
+	}
+	return fsx.Why(err)
 }

@@ -14,7 +14,6 @@ ospf_network:
 # row of IPsec says which version it is.
 tunnel_mode:
   gre: gre
-  ipsec: ipsec
   ipv4_over_ipv6: 4-over-6
   ipv6_over_ipv4: 6-over-4
   ipsec: {out: ipsec, aliases: [ipsec-ikev2]}

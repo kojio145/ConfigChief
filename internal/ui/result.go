@@ -130,6 +130,15 @@ type written struct {
 	rewrite    Files
 }
 
+// errNoResult is what a step on the result says when none is shown.
+var errNoResult = errors.New("先に「生成とチェック」か「チェックだけ」を押してください")
+
+// errDraftResult is what an approval says on a check over the draft.
+var errDraftResult = errors.New("下書きでチェックした結果では承認できません。保存してから「チェックだけ」を押してください")
+
+// approved tells an approval that was given.
+func approved(hits int) string { return fmt.Sprintf("承認しました（指摘 %d 件）", hits) }
+
 // Generate reads the parameter book, checks it and writes the configurations,
 // the check results and the list of changes, as the command "generate" does.
 func (s *Session) Generate() (*ResultView, error) { return s.generate(false) }
@@ -157,7 +166,7 @@ func (s *Session) generate(checkOnly bool) (*ResultView, error) {
 	v := s.result(e, o, now)
 	v.Title = "生成とチェックの結果"
 	if checkOnly {
-		v.Title = "チェックの結果（コンフィグは書き出していません）"
+		v.Title = "チェックの結果（コンフィグは生成していません）"
 	}
 	return v, nil
 }
@@ -170,10 +179,10 @@ func (s *Session) Approve(key, scope, reason, by string) (*ResultView, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.env == nil || s.shown == nil {
-		return nil, errors.New("先に「生成とチェック」か「チェックだけ」を行ってください")
+		return nil, errNoResult
 	}
 	if s.draft {
-		return nil, errors.New("下書きでチェックした結果では承認できません。表の編集で保存してから「チェックだけ」を押し、その結果で承認してください")
+		return nil, errDraftResult
 	}
 	var f *ops.Judged
 	for i := range s.shown.Items {
@@ -183,7 +192,7 @@ func (s *Session) Approve(key, scope, reason, by string) (*ResultView, error) {
 		}
 	}
 	if f == nil {
-		return nil, errors.New("その指摘は、今の結果にありません。チェックをやり直してください")
+		return nil, errGone
 	}
 	req := ops.ApproveRequest{Reason: reason, By: by}
 	switch scope {
@@ -191,7 +200,7 @@ func (s *Session) Approve(key, scope, reason, by string) (*ResultView, error) {
 		req.Finding = key
 	case "device":
 		if f.Device == "" {
-			return nil, errors.New("機器を 1 台に決められない指摘です。「この指摘だけ」か「全機器」で承認してください")
+			return nil, errOneDevice
 		}
 		req.Rule, req.Devices, req.Table = f.RuleID, f.Device, f.Ref.Table
 	case "all":
@@ -209,10 +218,9 @@ func (s *Session) Approve(key, scope, reason, by string) (*ResultView, error) {
 		return nil, err
 	}
 	if name := strings.TrimSpace(by); name != s.name {
-		s.name = name
-		s.save()
+		s.setName(name)
 	}
-	return s.recheck(e, now, fmt.Sprintf("承認しました（%s。当たった指摘 %d 件）", a.Approval.ID, a.Hits))
+	return s.recheck(e, now, approved(a.Hits))
 }
 
 // Unapprove takes an approval back. The checks then run again; no file is
@@ -221,7 +229,7 @@ func (s *Session) Unapprove(id string) (*ResultView, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.env == nil || s.shown == nil {
-		return nil, errors.New("先に「生成とチェック」か「チェックだけ」を行ってください")
+		return nil, errNoResult
 	}
 	e, err := s.beginWrite()
 	if err != nil {
@@ -231,30 +239,36 @@ func (s *Session) Unapprove(id string) (*ResultView, error) {
 	if err := e.Unapprove(id, now); err != nil {
 		return nil, err
 	}
-	return s.recheck(e, now, fmt.Sprintf("承認 %s を取り消しました", id))
+	return s.recheck(e, now, "承認を取り消しました")
 }
 
 // recheck runs the checks again after the approvals changed, and writes
 // nothing: the files of the last step stay as they are, and the screen says
-// so (spec 14.2).
+// so (spec 14.2). The result keeps pointing at them: the configurations of
+// the last generation can still be looked at (spec 14.30.2).
 func (s *Session) recheck(e *ops.Env, now time.Time, done string) (*ResultView, error) {
 	o, err := e.Generate(ops.GenOptions{CheckOnly: true, Dry: true, Rewrite: true}, now)
 	if err != nil {
 		return nil, fmt.Errorf("%s。ただし、チェックをやり直せませんでした: %v", done, err)
 	}
+	// The checks ran over the book as it is saved: a check over the draft
+	// that was shown before is not what the screen shows any more.
+	if s.draft {
+		s.wrote, s.kept, s.draft = s.kept, written{}, false
+	}
+	if s.wrote.dir != "" {
+		o.Attach(e, s.wrote.dir)
+	}
 	s.shown = o
 	v := s.result(e, o, now)
 	v.Title = "チェックの結果（承認の変更を反映）"
 	v.Message = done
-	what := "チェック結果表"
-	if s.wrote.configs {
-		what = "コンフィグ・チェック結果表・UNVERIFIED.txt"
-	}
-	v.Notice = fmt.Sprintf("承認の変更を反映して、チェックをやり直しました（ファイルは書いていません）。出力フォルダ %s の%sは、変更の前のままです。", s.wrote.dir, what)
-	if s.wrote.configs {
-		v.Notice += "もう一度「生成とチェック」を押すと、新しく書き出します。"
-	} else {
-		v.Notice += "もう一度「チェックだけ」か「生成とチェック」を押すと、新しく書き出します。"
+	if s.wrote.dir != "" {
+		again := "「チェックだけ」か「生成とチェック」"
+		if s.wrote.configs {
+			again = "「生成とチェック」"
+		}
+		v.Notice = fmt.Sprintf("出力フォルダのファイルは、承認の変更の前のままです（%sで作り直せます）", again)
 	}
 	return v, nil
 }

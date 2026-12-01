@@ -330,23 +330,22 @@ func (c *cross) ipsec() [][2]*model.Row {
 		if fa, fb := orElse(r.Get("psk_form"), "text"), orElse(rev.Get("psk_form"), "text"); fa != fb {
 			c.add("X-365", t, r, "psk_form", "「鍵の書き方」が両端で違うので、鍵が同じかどうかを比べられません",
 				model.KV{Name: dev, Value: fa}, model.KV{Name: other, Value: fb})
-		} else if saved := func(v string) bool { return strings.Contains(v, " ") }; saved(r.Get("psk")) || saved(rev.Get("psk")) || saved(r.Get("psk_remote")) || saved(rev.Get("psk_remote")) {
-			// A key in the form a device saved it ("<kind> <value>",
-			// appendix A 3.26) cannot be compared (V-283 tells the cell).
 		} else {
+			// Each way by itself: the key this side proves itself with
+			// against the key the other side checks it with. A key in the
+			// form a device saved it ("<kind> <value>", appendix A 3.26)
+			// cannot be compared: the pair is told once as such (X-365).
 			checks := func(x *model.Row) string { return orElse(x.Get("psk_remote"), x.Get("psk")) }
-			col := ""
-			if both(r.Get("psk"), checks(rev)) {
-				col = "psk"
-			} else if both(rev.Get("psk"), checks(r)) {
-				col = "psk"
+			wa, wb := where(dev, r.Get("name")), where(other, rev.Get("name"))
+			col, a, b := "psk", r.Get("psk"), checks(rev)
+			if a == "" || b == "" || a == b {
+				a, b = checks(r), rev.Get("psk")
 				if r.Get("psk_remote") != "" {
 					col = "psk_remote"
 				}
 			}
-			if col != "" {
-				c.add("X-305", t, r, col, "事前共有鍵が両端で違います（不一致）",
-					model.KV{Name: "こちら", Value: where(dev, r.Get("name"))}, model.KV{Name: "相手", Value: where(other, rev.Get("name"))})
+			if a != "" && b != "" {
+				c.secrets("X-305", t, r, col, "事前共有鍵", fmt.Sprintf("事前共有鍵が、相手の %s（%s）と違います", other, rev.Get("name")), wa, a, wb, b)
 			}
 		}
 		c.tally.Look("X-309", dev, 1)
@@ -373,7 +372,10 @@ func (c *cross) ipsec() [][2]*model.Row {
 		if r.Get("style") == "policy" && rev.Get("style") == "policy" {
 			c.tally.Look("X-307", dev, 1)
 			mine, theirs := c.selectors(r, false), c.selectors(rev, true)
-			if strings.Join(mine, "\n") != strings.Join(theirs, "\n") {
+			// A side that waits for any peer and names no traffic takes
+			// what the peer proposes: there is nothing to mirror.
+			open := func(x *model.Row, sel []string) bool { return x.Get("peer_address") == "any" && len(sel) == 0 }
+			if !open(r, mine) && !open(rev, theirs) && strings.Join(mine, "\n") != strings.Join(theirs, "\n") {
 				c.add("X-307", t, r, "name", fmt.Sprintf("対象通信が、相手の %s（%s）と鏡写しになっていません", other, rev.Get("name")),
 					model.KV{Name: where(dev, "の対象通信（自分側 → 相手側）"), Value: strings.Join(mine, "、")},
 					model.KV{Name: where(other, "の対象通信（相手側 → 自分側）"), Value: strings.Join(theirs, "、")})

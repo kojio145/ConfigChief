@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/kojio145/configchief/internal/book"
+	"github.com/kojio145/configchief/internal/fsx"
 	"github.com/kojio145/configchief/internal/project"
 	"go.yaml.in/yaml/v3"
 )
@@ -29,7 +30,7 @@ const revisionsFile = "state/revisions.yaml"
 // set, in the language the case chose (spec 14.15.4). done is written last
 // into the set: a set without it was not finished.
 type deliveryNames struct {
-	prefix, done                      string
+	prefix, done                   string
 	checks, rewrite, changes, peer string
 }
 
@@ -80,11 +81,11 @@ func (e *Env) Revisions() ([]Revision, error) {
 		return nil, nil
 	}
 	if err != nil {
-		return nil, fmt.Errorf("%s を読めません: %v", revisionsFile, err)
+		return nil, fmt.Errorf("%s を読めません（%s）", revisionsFile, fsx.Why(err))
 	}
 	var doc revisionsDoc
 	if err := yaml.Unmarshal(data, &doc); err != nil {
-		return nil, fmt.Errorf("%s を読めません: %v", revisionsFile, err)
+		return nil, fmt.Errorf("%s を読めません（%s）", revisionsFile, fsx.Why(err))
 	}
 	return doc.Revisions, nil
 }
@@ -94,11 +95,11 @@ func (e *Env) saveRevisions(list []Revision) error {
 	if err != nil {
 		return err
 	}
-	head := []byte("# 改版履歴（納品一式を作るときに書いた版。13.7）\n")
+	head := []byte("# 改版履歴（納品一式を作るときに書いた版）\n")
 	if err := os.MkdirAll(e.Proj.Path("state"), 0o755); err != nil {
 		return err
 	}
-	return os.WriteFile(e.Proj.Path(revisionsFile), append(head, data...), 0o644)
+	return fsx.WriteAtomic(e.Proj.Path(revisionsFile), append(head, data...), 0o644)
 }
 
 // DeliveryPlan is what the screen shows before the set is made.
@@ -114,6 +115,14 @@ type DeliveryPlan struct {
 	Errors   int  `json:"errors"`
 	Warnings int  `json:"warnings"`
 	Known    bool `json:"known"`
+	// Devices counts the devices of that generation (Configs those of them
+	// with a configuration), and BookNotes what the book said then that is
+	// no finding of a check (spec 14.30.2).
+	Devices   int `json:"devices"`
+	BookNotes int `json:"bookNotes"`
+	// Left tells in words what is left to look at before the set is made
+	// ("" = nothing): the findings not approved, what the book says.
+	Left string `json:"left"`
 	// The history of the versions, the version proposed next and what
 	// changed since the last one.
 	Revisions   []Revision `json:"revisions"`
@@ -151,14 +160,20 @@ func (e *Env) PlanDelivery() (*DeliveryPlan, error) {
 	dir := e.latestGeneration()
 	switch {
 	case genAt.IsZero() || dir == "":
-		p.Why = "まだ「生成とチェック」をしていません。先に「生成とチェック」を押してください"
+		p.Why = "コンフィグをまだ生成していません。先に「生成とチェック」を押してください"
 		return p, nil
 	}
 	if changed := e.changedSince(genAt); changed != "" {
-		p.Why = changed + "が、最後の生成（" + e.LastGeneration() + "）の後に変わりました。先にもう一度「生成とチェック」を押してください"
+		p.Why = changed + "が、最後の生成（" + e.LastGeneration() + "）の後に変わりました。もう一度「生成とチェック」を押してください"
 		return p, nil
 	}
 	snap, name, _ := e.lastSnapshot()
+	// A generation of one device only: the configurations of the others are
+	// of before, or not there (spec 14.30.2).
+	if snap.partial() {
+		p.Why = partialText
+		return p, nil
+	}
 	// The newest output folder must be the one of the newest generation: a
 	// folder deleted on the outputs page, or a generation that stopped
 	// before its report, leaves an older folder that is not what was
@@ -170,11 +185,27 @@ func (e *Env) PlanDelivery() (*DeliveryPlan, error) {
 	p.Generation, p.When = dir, Stamped(dir)
 	p.Configs = len(e.configFiles(dir))
 	if p.Configs == 0 {
-		p.Why = "最後の生成で、コンフィグを書いた機器がありません（値の誤りのある機器は書きません）。指摘を直して、もう一度「生成とチェック」を押してください"
+		p.Why = "最後の生成で、コンフィグを生成できた機器がありません（値の誤りのある機器は生成しません）。指摘を直して、もう一度「生成とチェック」を押してください"
 		return p, nil
+	}
+	if snap != nil {
+		for _, d := range snap.Devices {
+			if d.Host != "" {
+				p.Devices++
+			}
+		}
 	}
 	if snap != nil && snap.Counted {
 		p.Errors, p.Warnings, p.Known = snap.Errors, snap.Warnings, true
+		p.BookNotes = snap.BookNotes
+		var left []string
+		if n := p.Errors + p.Warnings; n > 0 {
+			left = append(left, fmt.Sprintf("未承認の指摘 %d 件（エラー %d・警告 %d）", n, p.Errors, p.Warnings))
+		}
+		if p.BookNotes > 0 {
+			left = append(left, fmt.Sprintf("パラメータブックの注意 %d 件", p.BookNotes))
+		}
+		p.Left = strings.Join(left, "・")
 	}
 	p.Summary = e.revisionSummary(revs, snap, strings.TrimSuffix(name, ".json"))
 	p.Ready = true
@@ -301,8 +332,11 @@ type DeliveryOutcome struct {
 	Unverified bool
 	Errors     int
 	Warnings   int
-	Revision   *Revision
-	Notes      []string
+	// Left tells what was left to look at when the set was made all the
+	// same ("" = nothing): "未承認の指摘 3 件（…）が残っています".
+	Left     string
+	Revision *Revision
+	Notes    []string
 }
 
 // MakeDelivery gathers the configurations and the check results of the
@@ -323,31 +357,19 @@ func (e *Env) MakeDelivery(opt DeliveryOptions, now time.Time) (*DeliveryOutcome
 	if plan.Known && plan.Errors+plan.Warnings > 0 {
 		unverified = true
 	}
+	// The numbers are said only when there are some: a generation marked
+	// as not verified whose numbers are not known, or are zero (a note of
+	// the book left the mark), is not "0 errors, 0 warnings".
+	leftText := "未承認の指摘か、パラメータブックの注意が残っています"
+	if plan.Left != "" {
+		leftText = plan.Left + "が残っています"
+	}
 	if unverified && !opt.AllowUnverified {
-		return nil, fmt.Errorf("未承認の指摘が残っています（エラー %d・警告 %d）。直すか承認してから作るか、残したまま作ることを選んでください", plan.Errors, plan.Warnings)
-	}
-	words := e.deliveryNames()
-	name := words.prefix + fileSafe(e.Proj.Config.Name)
-	base := e.outDir(now)
-	dir := base + "/" + name
-	if _, err := os.Stat(e.Proj.Path(dir)); err == nil {
-		return nil, fmt.Errorf("%s がもうあります。少し待ってから、もう一度作ってください", dir)
-	}
-	out := &DeliveryOutcome{Dir: dir, Unverified: unverified, Errors: plan.Errors, Warnings: plan.Warnings}
-	_, had := os.Stat(e.Proj.Path(base))
-	fail := func(err error) (*DeliveryOutcome, error) {
-		// What this run wrote goes: the folder of the set, and the whole
-		// folder of the run when it was made for it (the table for the
-		// peers is written beside the set).
-		if os.IsNotExist(had) {
-			_ = os.RemoveAll(e.Proj.Path(base))
-		} else {
-			_ = os.RemoveAll(e.Proj.Path(dir))
-		}
-		return nil, err
+		return nil, fmt.Errorf("%s。直すか承認してから作るか、残したまま作ることを選んでください", leftText)
 	}
 
-	// The history first: the sheets made now show this version.
+	// The history first: the sheets made now show this version. Nothing is
+	// made in the case before what can be refused is looked at.
 	revs := plan.Revisions
 	var cur *Revision
 	if v := strings.TrimSpace(opt.Version); v != "" {
@@ -361,16 +383,42 @@ func (e *Env) MakeDelivery(opt DeliveryOptions, now time.Time) (*DeliveryOutcome
 		revs = append(append([]Revision{}, revs...), *cur)
 	}
 
+	words := e.deliveryNames()
+	name := words.prefix + fileSafe(e.Proj.Config.Name)
+	base := e.outDir(now)
+	// fresh: the folder of the run was made for this step and holds nothing
+	// yet. A failure then takes the whole of it away, else only the set.
+	fresh := e.outDirFresh(base)
+	dir := base + "/" + name
+	if _, err := os.Stat(e.Proj.Path(dir)); err == nil {
+		return nil, fmt.Errorf("同じ名前の納品一式が、もうあります。少し待ってから、もう一度作ってください")
+	}
+	out := &DeliveryOutcome{Dir: dir, Unverified: unverified, Errors: plan.Errors, Warnings: plan.Warnings}
+	if unverified {
+		out.Left = leftText
+	}
+	fail := func(err error) (*DeliveryOutcome, error) {
+		// What this run wrote goes: the folder of the set, and the whole
+		// folder of the run when it was made for it (the table for the
+		// peers is written beside the set).
+		if fresh {
+			_ = os.RemoveAll(e.Proj.Path(base))
+		} else {
+			_ = os.RemoveAll(e.Proj.Path(dir))
+		}
+		return nil, err
+	}
+
 	copyFile := func(from, to string) error {
 		data, err := os.ReadFile(e.Proj.Path(from))
 		if err != nil {
-			return fmt.Errorf("%s を読めません: %v", from, err)
+			return fmt.Errorf("%s を読めません（%s）", from, fsx.Why(err))
 		}
 		if err := os.MkdirAll(filepath.Dir(e.Proj.Path(to)), 0o755); err != nil {
-			return err
+			return fmt.Errorf("%s を書けません（%s）", to, fsx.Why(err))
 		}
 		if err := os.WriteFile(e.Proj.Path(to), data, 0o644); err != nil {
-			return fmt.Errorf("%s を書けません: %v", to, err)
+			return fmt.Errorf("%s を書けません（%s）", to, fsx.Why(err))
 		}
 		out.Files = append(out.Files, to)
 		return nil
@@ -398,9 +446,9 @@ func (e *Env) MakeDelivery(opt DeliveryOptions, now time.Time) (*DeliveryOutcome
 		}
 	}
 	if unverified {
-		text := fmt.Sprintf("未承認の指摘が残っています（エラー %d・警告 %d）。チェック結果表を見てください。\r\n", plan.Errors, plan.Warnings)
+		text := leftText + "。チェック結果表を見てください。\r\n"
 		if err := os.WriteFile(e.Proj.Path(dir+"/UNVERIFIED.txt"), []byte(text), 0o644); err != nil {
-			return fail(err)
+			return fail(fmt.Errorf("UNVERIFIED.txt を書けません（%s）", fsx.Why(err)))
 		}
 		out.Files = append(out.Files, dir+"/UNVERIFIED.txt")
 	}
@@ -425,38 +473,50 @@ func (e *Env) MakeDelivery(opt DeliveryOptions, now time.Time) (*DeliveryOutcome
 		}
 		to := dir + "/" + words.peer + filepath.Ext(f)
 		if err := os.Rename(e.Proj.Path(f), e.Proj.Path(to)); err != nil {
-			return fail(fmt.Errorf("%s を写せません: %v", f, err))
+			return fail(fmt.Errorf("%s を写せません（%s）", f, fsx.Why(err)))
 		}
 		out.Files = append(out.Files, to)
 	}
 	_ = os.Remove(e.Proj.Path(base + "/reports")) // only when the table for the peers left it empty
 
-	// What the set holds, written last.
+	// What the set holds, written last. The customer reads it: no folder of
+	// the case, no word of the tool.
 	var sb strings.Builder
-	fmt.Fprintf(&sb, "案件: %s\r\n作った日時: %s\r\nもとにした生成: %s（%s）\r\n", e.Proj.Config.Name, now.Format("2006-01-02 15:04:05"), plan.When, plan.Generation)
+	fmt.Fprintf(&sb, "案件: %s\r\n作成日時: %s\r\nコンフィグを生成した日時: %s\r\n", e.Proj.Config.Name, now.Format("2006-01-02 15:04:05"), plan.When)
+	if plan.Devices > 0 {
+		fmt.Fprintf(&sb, "機器: %d 台中、コンフィグ %d 台\r\n", plan.Devices, plan.Configs)
+	}
 	if cur != nil {
 		fmt.Fprintf(&sb, "版: %s\r\n", cur.Version)
 	}
-	if unverified {
-		fmt.Fprintf(&sb, "未承認の指摘: エラー %d・警告 %d（UNVERIFIED.txt）\r\n", plan.Errors, plan.Warnings)
+	switch {
+	case unverified && plan.Left != "":
+		fmt.Fprintf(&sb, "残っているもの: %s（UNVERIFIED.txt）\r\n", plan.Left)
+	case unverified:
+		fmt.Fprintf(&sb, "未承認の指摘: あります（チェック結果表を見てください。UNVERIFIED.txt）\r\n")
 	}
-	fmt.Fprintf(&sb, "秘密の値: 納品用シート・相手に渡す表は%s。コンフィグにはそのまま入っています\r\n\r\nファイル:\r\n", secretWord(opt.Mask))
+	if opt.Mask {
+		fmt.Fprintf(&sb, "パスワードなどの値: 表では %s で伏せています。コンフィグには入っています\r\n", masked)
+	} else {
+		fmt.Fprintf(&sb, "パスワードなどの値: 表にもコンフィグにも入っています\r\n")
+	}
+	sb.WriteString("\r\nファイル:\r\n")
 	for _, f := range out.Files {
 		fmt.Fprintf(&sb, "  %s\r\n", strings.TrimPrefix(f, dir+"/"))
 	}
 	if err := os.WriteFile(e.Proj.Path(dir+"/"+words.done), []byte(sb.String()), 0o644); err != nil {
-		return fail(err)
+		return fail(fmt.Errorf("%s を書けません（%s）", words.done, fsx.Why(err)))
 	}
 	out.Files = append(out.Files, dir+"/"+words.done)
 
 	out.Zip = base + "/" + name + "_" + now.Format("20060102") + ".zip"
 	if err := zipFolder(e.Proj.Path(dir), e.Proj.Path(out.Zip), name, now); err != nil {
 		_ = os.Remove(e.Proj.Path(out.Zip))
-		return fail(fmt.Errorf("zip を作れません: %v", err))
+		return fail(fmt.Errorf("zip を作れません（%s）", fsx.Why(err)))
 	}
 	if cur != nil {
 		if err := e.saveRevisions(revs); err != nil {
-			return nil, fmt.Errorf("%s を書けません: %v（納品一式はできています）", revisionsFile, err)
+			return nil, fmt.Errorf("改版履歴を書けませんでした（%s）。納品一式はできています", fsx.Why(err))
 		}
 		out.Revision = cur
 	}
@@ -578,11 +638,11 @@ func (e *Env) SetDeliveryNames(lang string, now time.Time) (string, error) {
 	path := e.Proj.Path(project.ConfigFile)
 	info, err := os.Stat(path)
 	if err != nil {
-		return "", fmt.Errorf("%s を読めません: %v", project.ConfigFile, err)
+		return "", fmt.Errorf("%s を読めません（%s）", project.ConfigFile, fsx.Why(err))
 	}
 	data, err := os.ReadFile(path)
 	if err != nil {
-		return "", fmt.Errorf("%s を読めません: %v", project.ConfigFile, err)
+		return "", fmt.Errorf("%s を読めません（%s）", project.ConfigFile, fsx.Why(err))
 	}
 	next, err := putValue(data, "export", "delivery_names", lang)
 	if err != nil {
@@ -592,8 +652,8 @@ func (e *Env) SetDeliveryNames(lang string, now time.Time) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if err := os.WriteFile(path, next, 0o644); err != nil {
-		return "", fmt.Errorf("%s を書けません: %v", project.ConfigFile, err)
+	if err := fsx.WriteAtomic(path, next, 0o644); err != nil {
+		return "", fmt.Errorf("%s を書けません（%s）", project.ConfigFile, fsx.Why(err))
 	}
 	// The names of the set do not change what is generated: the time of
 	// the file stays, so the last generation is not taken as old (spec
@@ -645,7 +705,7 @@ func (e *Env) SetCaseName(name string, now time.Time) error {
 	path := e.Proj.Path(project.ConfigFile)
 	data, err := os.ReadFile(path)
 	if err != nil {
-		return fmt.Errorf("%s を読めません: %v", project.ConfigFile, err)
+		return fmt.Errorf("%s を読めません（%s）", project.ConfigFile, fsx.Why(err))
 	}
 	next, err := putTop(data, "name", name)
 	if err != nil {
@@ -655,8 +715,8 @@ func (e *Env) SetCaseName(name string, now time.Time) error {
 	if err != nil {
 		return err
 	}
-	if err := os.WriteFile(path, next, 0o644); err != nil {
-		return fmt.Errorf("%s を書けません: %v", project.ConfigFile, err)
+	if err := fsx.WriteAtomic(path, next, 0o644); err != nil {
+		return fmt.Errorf("%s を書けません（%s）", project.ConfigFile, fsx.Why(err))
 	}
 	was := e.Proj.Config.Name
 	e.Proj.Config.Name = name

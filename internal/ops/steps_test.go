@@ -159,7 +159,7 @@ func TestRunImportOld(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := strings.Join(f.GetSheetList(), ","); got != "まとめ,機器別,読めなかった行の形,読めなかった行,新旧対照表で決まっていないところ,注意,行の一覧" {
+	if got := strings.Join(f.GetSheetList(), ","); got != "まとめ,機器別,読めなかった行のまとまり,読めなかった行,新旧対照表の未決,注意,行の一覧" {
 		t.Errorf("sheets = %s", got)
 	}
 	rows, _ := f.GetRows("行の一覧")

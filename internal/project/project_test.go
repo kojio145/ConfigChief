@@ -1,6 +1,7 @@
 package project
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -202,5 +203,40 @@ func TestBackupAndWriteBook(t *testing.T) {
 	p.Log(day, "二行目\nは一行に")
 	if got, _ := os.ReadFile(p.Path("state/log.txt")); string(got) != "2026-01-02 03:04:05 取り込み 2 台\n2026-01-02 03:04:05 二行目 は一行に\n" {
 		t.Errorf("log = %q", got)
+	}
+}
+
+// A setting this version does not know is told in the words of the tool,
+// with its name; a fault of the writing is told as one (spec 14.30.4).
+func TestOpenUnknownSetting(t *testing.T) {
+	dir := t.TempDir()
+	if _, err := Init(dir, "case", "new"); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(dir, ConfigFile)
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, append(data, []byte("review:\n  rounds: 2\n")...), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	_, err = Open(dir)
+	var unknown *UnknownSettingError
+	if !errors.As(err, &unknown) || len(unknown.Fields) != 1 || unknown.Fields[0] != "review" {
+		t.Fatalf("%v", err)
+	}
+	if msg := err.Error(); !strings.Contains(msg, "この版の知らない設定 review があります") || !strings.Contains(msg, "最新版にしてください") || strings.Contains(msg, "not found") {
+		t.Errorf("%s", msg)
+	}
+	if err := os.WriteFile(path, []byte("version: [1\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = Open(dir); err == nil || errors.As(err, &unknown) || !strings.Contains(err.Error(), "書き方に誤りがあります") {
+		t.Errorf("a fault of the writing: %v", err)
+	}
+	// The line of the mistake is told the way the tool tells lines.
+	if msg := err.Error(); !strings.Contains(msg, " 行目: ") || strings.Contains(msg, "yaml: ") || strings.Contains(msg, "line ") {
+		t.Errorf("the line of the fault: %s", msg)
 	}
 }

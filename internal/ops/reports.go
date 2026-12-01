@@ -335,13 +335,28 @@ func (e *Env) refText(ref importer.Ref, rows map[string]*model.Row) string {
 
 func num(n int) string { return strconv.Itoa(n) }
 
+// NoExtraText tells of a device with lines judged "追加コンフィグで書く" that
+// no extra configuration is for (appendix C M-402): the one sentence the
+// reports, the screens and the command line use.
+func NoExtraText(m NoExtra) string {
+	who := m.Device
+	if m.Host != m.Device {
+		who = fmt.Sprintf("%s（新ホスト名 %s）", m.Device, m.Host)
+	}
+	return fmt.Sprintf("%s に「追加コンフィグで書く」と判定した行が %d 行ありますが、この機器の追加コンフィグがまだありません。追加コンフィグを書いてください", who, m.Lines)
+}
+
+// NoExtraUnknown tells that the extra configurations were not looked for:
+// without a book, the new host names are not known.
+const NoExtraUnknown = "「追加コンフィグで書く」と判定した行がありますが、パラメータブックがまだないので、追加コンフィグがあるかは見ていません"
+
 // importDoc builds the report of an import: every line of every file with
 // its state (spec 8.3, 13.4).
 func (e *Env) importDoc(o *ImportOutcome, now time.Time) *report.Doc {
 	src := o.Source
 	old := src.Name == "old"
 	d := &report.Doc{Title: "取り込みの結果（" + sourceLabel(src.Name) + "）", Facts: e.facts(now)}
-	d.Facts = append(d.Facts, report.Pair{Label: "データ源", Value: "input/" + src.Name})
+	d.Facts = append(d.Facts, report.Pair{Label: "取り込んだもの", Value: sourceLabel(src.Name) + "（input/" + src.Name + "）"})
 
 	failed := 0
 	for _, f := range src.Files {
@@ -381,10 +396,10 @@ func (e *Env) importDoc(o *ImportOutcome, now time.Time) *report.Doc {
 		d.Counts = append(d.Counts,
 			report.Pair{Label: "新ホスト名が空の旧機器（書き換えの対象外）", Value: num(len(a.Unmapped))},
 			report.Pair{Label: "うち備考もない機器（M-407）", Value: num(len(a.NoReason))},
-			report.Pair{Label: "新 IF 名が決まっていない旧 IF（M-406）", Value: num(len(a.Undecided))},
+			report.Pair{Label: "新 IF 名が未決の旧 IF（M-406）", Value: num(len(a.Undecided))},
 			report.Pair{Label: "複数の旧 IF が当たっている新 IF（M-408）", Value: num(len(a.Shared))},
-			report.Pair{Label: "新旧対照表で決まっていないところのうち、未承認の指摘", Value: num(o.Mig.Open())},
-			report.Pair{Label: "新旧対照表で決まっていないところのうち、承認済みの指摘", Value: num(o.Mig.Count().Approved)},
+			report.Pair{Label: "新旧対照表の未決のうち、未承認の指摘", Value: num(o.Mig.Open())},
+			report.Pair{Label: "新旧対照表の未決のうち、承認済みの指摘", Value: num(o.Mig.Count().Approved)},
 		)
 		d.Notes = append(d.Notes, "書き換えの区分のうち、取り込みで数えられるのは「読めなかった行」だけです。旧の行 → 設計データ → 新の行 のつながりと残りの区分は、生成とチェックのたびに書き換えレポート（reports/rewrite.xlsx）に出ます。")
 	}
@@ -392,7 +407,7 @@ func (e *Env) importDoc(o *ImportOutcome, now time.Time) *report.Doc {
 		d.Notes = append(d.Notes, "秘密の列に入った値は "+masked+" に伏せています。読めなかった行にある秘密の値は、ツールが見分けられないため伏せられません。このレポートを人に渡す前に確かめてください。")
 	}
 	if jd.HostsUnknown {
-		d.Notes = append(d.Notes, "「追加コンフィグで書く」と判定した行がありますが、パラメータブックがまだ無いので、新ホスト名が分かりません。追加コンフィグがあるか（M-402）は見ていません。")
+		d.Notes = append(d.Notes, NoExtraUnknown+"。")
 	}
 	if jd.BookErr != "" {
 		d.Notes = append(d.Notes, "パラメータブックを読めないため、グループ向けの追加コンフィグ（@グループ名.j2）は見ていません: "+jd.BookErr)
@@ -452,9 +467,9 @@ func (e *Env) importDoc(o *ImportOutcome, now time.Time) *report.Doc {
 
 	// The groups of unhandled lines, what is open first.
 	shapes := report.Sheet{
-		Name:   "読めなかった行の形",
+		Name:   "読めなかった行のまとまり",
 		Lead:   "読めなかった行を、値を伏せた形でまとめたものです。判定は、いちばん上の読めなかった行に付けます。その下の行は「下の行数」に数えます。",
-		Header: []string{"ID", "パック", "親の行", "形", "台数", "行数", "下の行数", "判定", "判定の理由", "判定した人", "例"},
+		Header: []string{"ID", "パック", "親の行", "まとまりの行", "台数", "行数", "下の行数", "判定", "判定の理由", "判定した人", "例"},
 		Code:   []int{2, 3},
 	}
 	for _, g := range sortedGroups(jd.Groups) {
@@ -476,29 +491,25 @@ func (e *Env) importDoc(o *ImportOutcome, now time.Time) *report.Doc {
 	unknown := report.Sheet{
 		Name:   "読めなかった行",
 		Lead:   "どの規則にも当たらなかった行です。親が読めなかった行なら、その子もすべて読めなかった行になります。",
-		Header: []string{"機器", "ファイル", "行番号", "文面", "判定", "判定の理由", "かたまり", "理由"},
+		Header: []string{"機器", "ファイル", "行番号", "文面", "判定", "判定の理由", "まとまり", "理由"},
 		Code:   []int{3},
 	}
 	all := report.Sheet{
 		Name:   "行の一覧",
 		Lead:   "取り込んだファイルのすべての行です。",
-		Header: []string{"機器", "ファイル", "行番号", "文面", "状態", "行き先", "規則", "判定", "判定の理由", "かたまり", "理由"},
+		Header: []string{"機器", "ファイル", "行番号", "文面", "状態", "行き先", "規則", "判定", "判定の理由", "まとまり", "理由"},
 		Code:   []int{3},
 	}
 	notes := report.Sheet{Name: "注意", Header: []string{"ファイル", "機器", "内容"}}
 	for _, m := range jd.NoExtra {
-		who := m.Device
-		if m.Host != m.Device {
-			who = fmt.Sprintf("%s（新ホスト名 %s）", m.Device, m.Host)
-		}
-		notes.Rows = append(notes.Rows, []string{"", m.Device, fmt.Sprintf("M-402: %s に「追加コンフィグで書く」と判定した行が %d 行ありますが、extra に、この機器に当たる追加コンフィグ（_all.j2・@グループ名.j2・%s.j2）がありません", who, m.Lines, m.Host)})
+		notes.Rows = append(notes.Rows, []string{"", m.Device, NoExtraText(m)})
 	}
 	for _, j := range jd.Stale {
 		path := ""
 		if len(j.Path) > 0 {
 			path = "親の行 " + strings.Join(j.Path, " > ") + "、"
 		}
-		notes.Rows = append(notes.Rows, []string{"state/judgments.yaml", "", fmt.Sprintf("判定「%s」（パック %s、%s形 %s、範囲 %s）は、当たる行がありません（文面が変わったか、パックが対応しました）", VerdictWord(j.Verdict), j.Pack, path, j.Shape, j.Devices)})
+		notes.Rows = append(notes.Rows, []string{"", "", fmt.Sprintf("判定「%s」（メーカーパック %s、%sまとまりの行 %s、機器 %s）は、当たる行がなくなりました（コンフィグが変わったか、パックが読めるようになりました）", VerdictWord(j.Verdict), j.Pack, path, j.Shape, j.Devices)})
 	}
 	for _, p := range e.PackProblems {
 		notes.Rows = append(notes.Rows, []string{"", "", p})
@@ -577,13 +588,13 @@ func uniq(list []string) []string {
 // approvals put on.
 func (e *Env) mappingSheet(a *convert.Applied, v *Verdicts, all bool) report.Sheet {
 	s := report.Sheet{
-		Name:   "新旧対照表で決まっていないところ",
-		Lead:   "パラメータブックの「新旧対照表（機器）」「新旧対照表（ポート）」で、まだ決まっていないところです。直すか、承認します（画面では行を押します。コマンドラインでは、指紋を approve に渡します）。",
-		Header: []string{"チェック", "旧機器", "表", "行", "列", "対象", "内容", "状態", "承認", "指紋", "直し方"},
+		Name:   "新旧対照表の未決",
+		Lead:   "パラメータブックの「新旧対照表（機器）」「新旧対照表（ポート）」で、未決のところです。直すか、承認します。",
+		Header: []string{"チェック", "旧機器", "表", "行", "列", "対象", "内容", "状態", "承認", "指摘 ID", "直し方"},
 	}
 	if all {
 		s.Name = "新旧対照表のメモ"
-		s.Lead = "「新旧対照表（機器）」「新旧対照表（ポート）」を当てたときに、決まっていなかったところと、書かなかった行です。"
+		s.Lead = "「新旧対照表（機器）」「新旧対照表（ポート）」を当てたときに、未決だったところと、書かなかった行です。"
 	}
 	add := func(mark, check, dev, table, row, col, target, text string) {
 		s.Rows = append(s.Rows, []string{check, dev, table, row, col, target, text, "", "", "", ""})
@@ -664,13 +675,13 @@ func (e *Env) compareDoc(o *CompareOutcome, now time.Time) *report.Doc {
 			report.Pair{Label: "未承認の警告", Value: num(c.Warnings)},
 			report.Pair{Label: "承認済みの指摘", Value: num(c.Approved)},
 		)
-		d.Notes = append(d.Notes, "旧との違いは、移行のチェック（M-403〜M-408）の指摘です。意図した違いは、承認します（画面では行を押します。コマンドラインでは、各行の「指紋」を approve に渡すか、範囲で承認します）。")
+		d.Notes = append(d.Notes, "旧との違いは、移行のチェック（M-403〜M-408）の指摘です。意図した違いは、承認します。")
 	}
 	oldIsA := o.A.Name == "old"
 	for _, s := range []*Side{o.A, o.B} {
 		switch s.Name {
 		case "old":
-			d.Notes = append(d.Notes, "旧コンフィグの機器名と IF 名は、パラメータブックの「新旧対照表（機器）」「新旧対照表（ポート）」を当ててから比べています。新ホスト名が空の旧機器の行は、比べる対象に入っていません。")
+			d.Notes = append(d.Notes, "旧コンフィグのホスト名と IF 名は、パラメータブックの「新旧対照表（機器）」「新旧対照表（ポート）」を当ててから比べています。新ホスト名が空の旧機器の行は、比べる対象に入っていません。")
 		case "book":
 			d.Notes = append(d.Notes, "パラメータブックは、「機器」列の * と @グループ、「共通値」を機器ごとの行に広げ、空の列を機器のメーカーの既定値で埋めてから比べています（取り込んだコンフィグと同じ条件）。")
 		}

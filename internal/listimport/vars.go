@@ -12,6 +12,8 @@ import (
 
 	"go.yaml.in/yaml/v3"
 	"golang.org/x/text/unicode/norm"
+
+	"github.com/kojio145/configchief/internal/fsx"
 )
 
 // VarRule is a variable rule (vars/<name>.yaml, spec 9.7.2): where the table
@@ -142,7 +144,7 @@ func (r *VarRule) Validate() []string {
 	errf := func(format string, a ...any) { out = append(out, fmt.Sprintf(format, a...)) }
 	out = append(out, r.Location().validateLocation()...)
 	if r.Device.Source() == "" {
-		errf("device（機器名の列）を column・template・value のどれか 1 つで書きます")
+		errf("device（ホスト名の列）を column・template・value のどれか 1 つで書きます")
 	} else {
 		for _, p := range r.Device.validate() {
 			errf("device: %s", p)
@@ -218,7 +220,7 @@ func (r *VarRule) Validate() []string {
 		a := &r.Also[i]
 		at := fmt.Sprintf("also %d（%d 台目）", i+1, i+2)
 		if a.Device.Source() == "" {
-			errf("%s: device（機器名の列）を書きます", at)
+			errf("%s: device（ホスト名の列）を書きます", at)
 		}
 		for _, p := range a.Device.validate() {
 			errf("%s の device: %s", at, p)
@@ -514,7 +516,7 @@ func ReadVars(t *Table, r *VarRule) *VarResult {
 					cur[u] = ""
 				}
 				if u == 0 && any && cur[u] == "" {
-					out.Warnings = append(out.Warnings, fmt.Sprintf("%d 行目: 機器名が空で、上に続ける機器も無いので読みませんでした", src.Line))
+					out.Warnings = append(out.Warnings, fmt.Sprintf("%d 行目: ホスト名が空で、上に続ける機器も無いので読みませんでした", src.Line))
 				}
 				continue
 			}
@@ -587,7 +589,7 @@ func VarFiles(fsys fs.FS, dir string) ([]VarFile, error) {
 		if errors.Is(err, fs.ErrNotExist) {
 			return nil, nil
 		}
-		return nil, fmt.Errorf("%s を読めません: %v", dir, err)
+		return nil, fmt.Errorf("%s を読めません（%s）", dir, fsx.Why(err))
 	}
 	var names []string
 	for _, e := range entries {
@@ -613,7 +615,7 @@ func VarFiles(fsys fs.FS, dir string) ([]VarFile, error) {
 		}
 		data, err := fs.ReadFile(fsys, name)
 		if err != nil {
-			f.Problems = []string{fmt.Sprintf("読めません: %v", err)}
+			f.Problems = []string{fmt.Sprintf("読めません（%s）", fsx.Why(err))}
 			out = append(out, f)
 			continue
 		}

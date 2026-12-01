@@ -23,8 +23,8 @@ const (
 )
 
 var genStateWords = map[string]string{
-	GenWritten: "書き出し済み",
-	GenFailed:  "失敗（文面がそろっていません）",
+	GenWritten: "生成済み",
+	GenFailed:  "失敗（コンフィグを最後まで作れませんでした）",
 	GenBlocked: "生成していません",
 	GenChecked: "チェックのみ",
 	GenSkipped: "今回は対象外",
@@ -56,7 +56,7 @@ func (o *GenerateOutcome) ruleRan(r check.Rule, host string) (ran bool, why stri
 
 func (o *GenerateOutcome) ran(r check.Rule, disabled bool, host string) (ran bool, why string) {
 	if disabled {
-		return false, "設定（checks.disable）で止めています"
+		return false, "案件の設定で止めています"
 	}
 	looked, skipped := o.Tally.Looked(r.ID), o.Tally.Skipped(r.ID)
 	if why, ok := skipped[host]; ok && looked[host] == 0 {
@@ -333,11 +333,11 @@ func (e *Env) checkDoc(o *GenerateOutcome, now time.Time) *report.Doc {
 	d := &report.Doc{Title: "チェック結果表", Cover: "表紙", Facts: e.facts(now)}
 	what := "生成とチェック"
 	if o.Options.CheckOnly {
-		what = "チェックのみ（コンフィグは書き出していません）"
+		what = "チェックのみ（コンフィグは生成していません）"
 	}
 	d.Facts = append(d.Facts, report.Pair{Label: "実施内容", Value: what})
 	if o.Options.Device != "" {
-		d.Facts = append(d.Facts, report.Pair{Label: "対象の機器", Value: o.Options.Device + "（値のチェックは全台を見ています）"})
+		d.Facts = append(d.Facts, report.Pair{Label: "対象の機器", Value: o.Options.Device + "（値のチェックは全機器を見ています）"})
 	}
 	d.Facts = append(d.Facts, report.Pair{Label: "出力フォルダ", Value: o.Dir})
 	used := map[string]bool{}
@@ -376,12 +376,12 @@ func (e *Env) checkDoc(o *GenerateOutcome, now time.Time) *report.Doc {
 	}
 	d.Counts = []report.Pair{{Label: "機器", Value: num(len(o.Devices))}}
 	if !o.Options.CheckOnly {
-		d.Counts = append(d.Counts, report.Pair{Label: "コンフィグを書き出した機器", Value: num(states[GenWritten])})
+		d.Counts = append(d.Counts, report.Pair{Label: "コンフィグを生成した機器", Value: num(states[GenWritten])})
 	} else {
 		d.Counts = append(d.Counts, report.Pair{Label: "チェックだけ行った機器", Value: num(states[GenChecked])})
 	}
 	d.Counts = append(d.Counts,
-		report.Pair{Label: "文面がそろわなかった機器", Value: num(states[GenFailed])},
+		report.Pair{Label: "コンフィグを最後まで作れなかった機器", Value: num(states[GenFailed])},
 		report.Pair{Label: "値の誤りで生成していない機器", Value: num(states[GenBlocked])})
 	if states[GenSkipped] > 0 {
 		d.Counts = append(d.Counts, report.Pair{Label: "今回は対象外の機器", Value: num(states[GenSkipped])})
@@ -406,15 +406,15 @@ func (e *Env) checkDoc(o *GenerateOutcome, now time.Time) *report.Doc {
 	}
 	d.Notes = append(d.Notes, o.Notes...)
 	if e.mask() {
-		d.Notes = append(d.Notes, "秘密の列の値は伏せています（指摘の根拠は「伏せ字 #…」、コンフィグの文面は "+render.Masked+"）。書き出したコンフィグのファイルには、値がそのまま入っています。")
+		d.Notes = append(d.Notes, "秘密の列の値は伏せています（指摘の根拠は「伏せ字 #…」、コンフィグの文面は "+render.Masked+"）。生成したコンフィグのファイルには、値がそのまま入っています。")
 	} else {
-		d.Notes = append(d.Notes, "指摘の根拠にある秘密の値は「伏せ字 #…」で示します。「パラメータ突合」の文面と値には、秘密の値がそのまま入っています（secrets.mask_in_reports: false）。")
+		d.Notes = append(d.Notes, "指摘の根拠にある秘密の値は「伏せ字 #…」で示します。「パラメータ突合」の文面と値には、秘密の値がそのまま入っています（案件の設定で、レポートの秘密を伏せないことにしています）。")
 	}
 
 	// By device.
-	perDev := report.Sheet{Name: "機器別", Lead: "機器ごとの結果です。チェックの数は、チェック項目（ID）の数で数えています。",
-		Header: []string{"機器", "メーカーパック", "状態", "ファイル", "未承認のエラー", "未承認の警告", "承認済み", "情報",
-			"値のチェック: OK", "値のチェック: 指摘あり", "値のチェック: 未実施", "生成物のチェック: OK", "生成物のチェック: 指摘あり", "生成物のチェック: 未実施", "備考"}}
+	perDev := report.Sheet{Name: "機器別", Lead: "機器ごとの結果です。「エラー」「警告」は未承認の件数です。「値」「生成物」は、値のチェックと生成物のチェックの項目（ID）の数です。",
+		Header: []string{"機器", "メーカーパック", "状態", "ファイル", "エラー", "警告", "承認済み", "情報",
+			"値: OK", "値: 指摘", "値: 未実施", "生成物: OK", "生成物: 指摘", "生成物: 未実施", "備考"}}
 	type devCount struct {
 		c     Count
 		rules map[string]bool
@@ -479,8 +479,8 @@ func (e *Env) checkDoc(o *GenerateOutcome, now time.Time) *report.Doc {
 	}
 
 	// By check.
-	items := report.Sheet{Name: "チェック項目", Lead: "この版が持つチェックのすべてと、その後に案件のルール（rules/）です。実施していないものは「未実施」と理由を書いています。",
-		Header: []string{"ID", "種類", "重大度", "内容", "状態", "単位", "対象", "OK", "指摘", "承認済み", "指摘の件数", "備考"}}
+	items := report.Sheet{Name: "チェック項目", Lead: "この版が持つチェックのすべてと、その後に案件のルールです。実施していないものは「未実施」と理由を書いています。",
+		Header: []string{"ID", "種類", "重大度", "内容", "状態", "単位", "対象", "OK", "指摘のある対象", "承認済み", "指摘の件数", "備考"}}
 	for _, s := range stats {
 		sev := check.SeverityTitle(s.Severity)
 		if s.Severity == "" {
@@ -507,8 +507,10 @@ func (e *Env) checkDoc(o *GenerateOutcome, now time.Time) *report.Doc {
 	}
 
 	// The findings.
-	found := report.Sheet{Name: "指摘", Lead: "指摘の一覧です。承認は、指紋に結び付きます（根拠の値が変わると外れます）。",
-		Header: []string{"ID", "重大度", "機器", "表", "行", "列", "ブックのセル", "コンフィグの行", "文面", "内容", "根拠", "承認", "指紋", "直し方"}, Code: []int{8}}
+	// What a person reads first is on the left: how bad, which check, which
+	// device, what and how to put it right (spec 14.30.5).
+	found := report.Sheet{Name: "指摘", Lead: "指摘の一覧です。承認は、指摘 ID に結び付きます（根拠の値が変わると外れます）。",
+		Header: []string{"重大度", "ID", "機器", "内容", "直し方", "承認", "表", "行", "列", "ブックのセル", "コンフィグの行", "文面", "根拠", "指摘 ID"}, Code: []int{11}}
 	for _, f := range o.Items {
 		var ev []string
 		for _, kv := range f.Evidence {
@@ -542,14 +544,14 @@ func (e *Env) checkDoc(o *GenerateOutcome, now time.Time) *report.Doc {
 		default:
 			mark = report.MarkWarn
 		}
-		found.Rows = append(found.Rows, []string{f.RuleID, check.SeverityTitle(f.Severity), f.Device, table,
-			e.keyLabel(f.Ref.Table, f.Ref.Key), col, f.At, line, text, f.Message, strings.Join(ev, "; "), state, f.Key, check.Fix(f.RuleID)})
+		found.Rows = append(found.Rows, []string{check.SeverityTitle(f.Severity), f.RuleID, f.Device, f.Message, check.Fix(f.RuleID), state,
+			table, e.keyLabel(f.Ref.Table, f.Ref.Key), col, f.At, line, text, strings.Join(ev, "; "), f.Key})
 		found.Marks = append(found.Marks, mark)
 	}
 
 	// The approvals.
-	appr := report.Sheet{Name: "承認", Lead: "state/approvals.yaml の承認と、今回それぞれが当たった指摘の件数です。",
-		Header: []string{"ID", "対象", "チェック", "機器", "理由", "承認者", "日時", "当たった件数", "備考"}}
+	appr := report.Sheet{Name: "承認", Lead: "この案件の承認と、今回それぞれが当たった指摘の件数です。",
+		Header: []string{"ID", "対象", "チェック", "機器", "理由", "承認者", "日時", "今回の件数", "備考"}}
 	for _, a := range o.Approvals {
 		rule, dev := a.Rule, a.Device
 		if a.Scope != nil {
@@ -575,7 +577,7 @@ func (e *Env) checkDoc(o *GenerateOutcome, now time.Time) *report.Doc {
 	}
 
 	// Line by line: what each line was made from.
-	trace := report.Sheet{Name: "パラメータ突合", Lead: "生成したコンフィグの 1 行ごとに、元になった値を示します。「手書き」は追加コンフィグ（extra/）の行です。",
+	trace := report.Sheet{Name: "パラメータ突合", Lead: "生成したコンフィグの 1 行ごとに、元になった値を示します。「手書き」は追加コンフィグの行です。",
 		Header: []string{"機器", "行番号", "文面", "由来", "値", "条件"}, Code: []int{2}}
 	for _, dev := range o.Devices {
 		if dev.Output == nil {

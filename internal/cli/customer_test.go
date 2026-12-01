@@ -57,7 +57,7 @@ rows:
 	}
 	wants(t, "the output", out, "一覧にだけある行（S-501）: 1", "値が違うセル（S-503）: 2", "未承認のエラー 2 件、未承認の警告 1 件",
 		"[一覧=192.0.2.129/25] [ブック=192.0.2.130/25]", "out/2026-01-02_030405/reports/customer.xlsx")
-	m := regexp.MustCompile(`S-503 rt-a01 インタフェース.*（指紋 ([0-9a-f]+)）`).FindStringSubmatch(out)
+	m := regexp.MustCompile(`S-503 rt-a01 インタフェース.*（指摘 ID ([0-9a-f]+)）`).FindStringSubmatch(out)
 	if m == nil {
 		t.Fatalf("no fingerprint in:\n%s", out)
 	}

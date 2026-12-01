@@ -1,0 +1,13 @@
+rt-m29>show saved
+hostname rt-m28
+end
+rt-m29>show config
+hostname rt-m29
+banner login ^
+rt-m29# is the name of this device
+^
+interface GigabitEthernet0/1
+ description after the banner
+end
+rt-m29>show clock
+12:00:00

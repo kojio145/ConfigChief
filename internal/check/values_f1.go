@@ -101,7 +101,7 @@ func (x *values) remoteLists() {
 		}
 		for _, col := range []string{"acl_ssh", "acl_telnet"} {
 			if v := r.Get(col); v != "" {
-				x.add("V-278", t, r, col, "「接続元の制限」と、方式ごとの制限の両方が書かれています（どちらか片方に書きます）", model.KV{Name: "値", Value: v})
+				x.add("V-278", t, r, col, "「接続元の制限」と、方式ごとの制限の両方が書かれています（どちらか 1 つにします）", model.KV{Name: "値", Value: v})
 			}
 		}
 	}
@@ -228,7 +228,7 @@ func (x *values) trackLists() {
 			x.add("V-281", t, r, "members", fmt.Sprintf("「まとめる監視」「まとめ方」は、監視の方法が list の行にだけ書けます（この行は %s）", kind))
 		}
 		if r.Get("source_if") != "" && r.Get("source_ip") != "" {
-			x.add("V-281", t, r, "source_ip", "「送信元 IF」と「送信元アドレス」の両方が書かれています（どちらか 1 つです）", model.KV{Name: "値", Value: r.Get("source_ip")})
+			x.add("V-281", t, r, "source_ip", "「送信元 IF」と「送信元アドレス」の両方が書かれています（どちらか 1 つにします）", model.KV{Name: "値", Value: r.Get("source_ip")})
 		}
 		x.trackFamily(t, r, dev, kind)
 		if kind != "icmp" {

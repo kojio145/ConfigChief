@@ -115,9 +115,9 @@ func (s *Session) LastResult() (*ResultView, error) {
 	v := s.result(e, o, now)
 	when := ops.Stamped(dir)
 	v.Title = "前回の結果（" + when + " の出力）"
-	v.Message = "前回の出力 " + dir + " を開き、指摘は今のパラメータブックと承認で数え直しました（ファイルは書いていません）。"
+	v.Message = "前回の出力です。指摘は、今のパラメータブックと承認で数え直しています"
 	if changed := newerThan(e, dir); changed != "" {
-		v.Notice = changed + "出力フォルダのファイルは、前のブックから作ったものです。もう一度「生成とチェック」を押すと新しくなります。"
+		v.Notice = changed + "が、この出力の後に変わりました。「生成とチェック」で作り直してください"
 	}
 	return v, nil
 }
@@ -139,7 +139,7 @@ func newerThan(e *ops.Env, dir string) string {
 	if len(what) == 0 {
 		return ""
 	}
-	return strings.Join(what, "と") + "が、この出力の後に変わりました。"
+	return strings.Join(what, "と")
 }
 
 // ApproveMany approves the findings picked in the list, one approval each,
@@ -150,10 +150,10 @@ func (s *Session) ApproveMany(keys []string, reason, by string) (*ResultView, er
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.env == nil || s.shown == nil {
-		return nil, errors.New("先に「生成とチェック」か「チェックだけ」を行ってください")
+		return nil, errNoResult
 	}
 	if s.draft {
-		return nil, errors.New("下書きでチェックした結果では承認できません。表の編集で保存してから「チェックだけ」を押し、その結果で承認してください")
+		return nil, errDraftResult
 	}
 	if len(keys) == 0 {
 		return nil, errors.New("承認する指摘を選んでください")
@@ -168,14 +168,19 @@ func (s *Session) ApproveMany(keys []string, reason, by string) (*ResultView, er
 		return nil, err
 	}
 	if name := strings.TrimSpace(by); name != s.name {
-		s.name = name
-		s.save()
+		s.setName(name)
 	}
-	msg := fmt.Sprintf("%d 件を承認しました（1 件ずつの承認として残しました）", len(done))
-	if len(left) > 0 {
-		msg += fmt.Sprintf("。%d 件は承認できませんでした: %s", len(left), firstKinds(left))
-	}
+	msg := manyApproved(len(done), left)
 	return s.recheck(e, now, msg)
+}
+
+// manyApproved tells the approvals given together, and what was left out.
+func manyApproved(done int, left []string) string {
+	msg := fmt.Sprintf("%d 件を承認しました", done)
+	if len(left) > 0 {
+		msg += fmt.Sprintf("（%d 件は承認できませんでした: %s）", len(left), firstKinds(left))
+	}
+	return msg
 }
 
 // firstKinds gives the reasons of a list, each once.
@@ -231,9 +236,9 @@ func (s *Session) SaveCheckSettings(set map[string]string) (string, error) {
 		return "", err
 	}
 	if copyTo == "" {
-		return "変わったところはありません", nil
+		return "変えたところはありません", nil
 	}
-	return "チェックの設定を project.yaml に書きました（書く前の控え: " + copyTo + "）。次のチェックから効きます（下の結果は、チェックし直すまで前のままです）", nil
+	return "チェックの設定を保存しました。次のチェックから効きます", nil
 }
 
 // MakeSample writes a sample template of the delivery sheets into

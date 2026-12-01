@@ -110,7 +110,7 @@ func Lint(p *Pack, sc *schema.Set) *LintResult {
 				continue
 			}
 			visited[visit{r, open}] = true
-			where := "規則 " + r.ID
+			where := at(r.File, r.Line, "規則 "+r.ID)
 			now := open
 			if r.Row != nil {
 				now = r.Row.Table
@@ -127,7 +127,7 @@ func Lint(p *Pack, sc *schema.Set) *LintResult {
 				values(where, t, e.Set, false)
 				values(where, t, e.Append, true)
 			}
-			if r.Ignore == "" && r.Row == nil && len(r.Set)+len(r.Append)+len(r.Emit) == 0 {
+			if r.Ignore == "" && r.SameAs == "" && r.Row == nil && len(r.Set)+len(r.Append)+len(r.Emit) == 0 {
 				valueless[r.ID+"（"+r.File+"）"] = true
 			}
 			walk(r.Children, now)
@@ -137,7 +137,7 @@ func Lint(p *Pack, sc *schema.Set) *LintResult {
 	walk(p.Rules, "")
 
 	for _, d := range p.Derives {
-		where := "derive " + d.ID
+		where := at(d.File, d.Line, "derive "+d.ID)
 		if !strings.HasPrefix(d.For, "x_") && sc.Table(d.For) == nil {
 			problem("%s: for の表 %s は設計データにありません", where, d.For)
 		}
@@ -152,7 +152,7 @@ func Lint(p *Pack, sc *schema.Set) *LintResult {
 
 	// The steps of adapt.yaml work on design data only.
 	for _, d := range p.Adapts {
-		where := "adapt " + d.ID
+		where := at(d.File, d.Line, "adapt "+d.ID)
 		ft := sc.Table(d.For)
 		if ft == nil {
 			problem("%s: for の表 %s は設計データにありません", where, d.For)
@@ -180,7 +180,7 @@ func Lint(p *Pack, sc *schema.Set) *LintResult {
 	}
 
 	for _, d := range p.Defaults {
-		where := fmt.Sprintf("defaults %s.%s", d.Table, d.Column)
+		where := at("defaults.yaml", d.Line, fmt.Sprintf("defaults %s.%s", d.Table, d.Column))
 		t := table(where, d.Table)
 		if t == nil {
 			continue
@@ -263,24 +263,37 @@ func anyColumn(t *schema.Table, name string) bool {
 }
 
 // expr is one expression or template of a pack, with the place it stands in.
-type expr struct{ where, text string }
+type expr struct {
+	where string // for a message of the check against the tables: "… 規則 id"
+	at    string // for a message of the loading: "file:line id"
+	what  string // "when", "set speed" …
+	text  string
+	code  bool // an expression (when, let, each, only_if); else a template
+}
 
-// exprs lists every expression and template of the rules, the derives and
-// the defaults.
+// exprs lists every expression and template of the rules, the derives, the
+// steps of adapt.yaml and the defaults.
 func (p *Pack) exprs() []expr {
 	var out []expr
-	add := func(where string, texts ...string) {
-		for _, t := range texts {
-			if t != "" {
-				out = append(out, expr{where, t})
+	var where, place string
+	code := func(what, text string) {
+		if text != "" {
+			out = append(out, expr{where, place, what, text, true})
+		}
+	}
+	pairs := func(what string, lists ...[]model.KV) {
+		for _, l := range lists {
+			for _, kv := range l {
+				out = append(out, expr{where, place, what + " の列の名前", kv.Name, false})
+				if kv.Value != "" {
+					out = append(out, expr{where, place, what + " " + kv.Name, kv.Value, false})
+				}
 			}
 		}
 	}
-	pairs := func(where string, lists ...[]model.KV) {
-		for _, l := range lists {
-			for _, kv := range l {
-				add(where, kv.Name, kv.Value)
-			}
+	lets := func(l []model.KV) {
+		for _, kv := range l {
+			code("let "+kv.Name, kv.Value)
 		}
 	}
 	seen := map[*Rule]bool{}
@@ -291,31 +304,51 @@ func (p *Pack) exprs() []expr {
 				continue
 			}
 			seen[r] = true
-			where := "規則 " + r.ID
-			add(where, r.When)
+			where, place = at(r.File, r.Line, "規則 "+r.ID), at(r.File, r.Line, r.ID)
+			code("when", r.When)
 			if r.Row != nil {
-				pairs(where, r.Row.Key)
+				pairs("key", r.Row.Key)
 			}
-			pairs(where, r.Set, r.Append)
+			pairs("set", r.Set)
+			pairs("append", r.Append)
 			for _, e := range r.Emit {
-				pairs(where, e.Key, e.Set, e.Append)
+				pairs("emit の key", e.Key)
+				pairs("emit の set", e.Set)
+				pairs("emit の append", e.Append)
 			}
 			walk(r.Children)
 		}
 	}
 	walk(p.Rules)
-	for _, d := range p.Derives {
-		where := "derive " + d.ID
-		add(where, d.When)
-		add(where, d.OnlyIf)
-		if d.Remove {
-			pairs(where, d.Let)
-			continue
+	step := func(kind string, d *Derive) {
+		where, place = at(d.File, d.Line, kind+" "+d.ID), at(d.File, d.Line, d.ID)
+		code("when", d.When)
+		code("only_if", d.OnlyIf)
+		code("each "+d.EachAs, d.Each)
+		lets(d.Let)
+		if d.Row != nil {
+			pairs("key", d.Row.Key)
 		}
-		pairs(where, d.Let, d.Row.Key, d.Set, d.Append)
+		if d.Drop != nil {
+			pairs("drop の key", d.Drop.Key)
+		}
+		pairs("set", d.Set)
+		pairs("append", d.Append)
+		pairs("replace", d.Replace)
+		if d.Note != "" {
+			out = append(out, expr{where, place, "note", d.Note, false})
+		}
+	}
+	for _, d := range p.Derives {
+		step("derive", d)
+	}
+	for _, d := range p.Adapts {
+		step("adapt", d)
 	}
 	for _, d := range p.Defaults {
-		add(fmt.Sprintf("defaults %s.%s", d.Table, d.Column), d.When)
+		name := fmt.Sprintf("defaults %s.%s", d.Table, d.Column)
+		where, place = at("defaults.yaml", d.Line, name), at("defaults.yaml", d.Line, name)
+		code("when", d.When)
 	}
 	return out
 }

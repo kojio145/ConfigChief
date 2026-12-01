@@ -13,6 +13,7 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
+	"github.com/kojio145/configchief/internal/fsx"
 	"github.com/kojio145/configchief/internal/schema"
 )
 
@@ -404,7 +405,7 @@ func Files(fsys fs.FS, dir string, sc *schema.Set) ([]File, error) {
 		if errors.Is(err, fs.ErrNotExist) {
 			return nil, nil
 		}
-		return nil, fmt.Errorf("%s を読めません: %v", dir, err)
+		return nil, fmt.Errorf("%s を読めません（%s）", dir, fsx.Why(err))
 	}
 	var names []string
 	for _, e := range entries {
@@ -429,7 +430,7 @@ func Files(fsys fs.FS, dir string, sc *schema.Set) ([]File, error) {
 		}
 		data, err := fs.ReadFile(fsys, name)
 		if err != nil {
-			f.Problems = []string{fmt.Sprintf("読めません: %v", err)}
+			f.Problems = []string{fmt.Sprintf("読めません（%s）", fsx.Why(err))}
 			out = append(out, f)
 			continue
 		}

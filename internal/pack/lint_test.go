@@ -27,18 +27,18 @@ func lintOf(t *testing.T, dir string) (*Pack, *LintResult) {
 func TestLint(t *testing.T) {
 	p, res := lintOf(t, "testdata/lint")
 	want := []string{
-		"規則 if.fast: interfaces の speed: 「fast」は選択肢（auto, 10, 100, 1000, 2500, 5000, 10000）にありません",
-		"規則 if.shelf: 表 interfaces に、shelf_{{ dir }} に当たる列がありません",
-		"規則 if.relay: interfaces の dhcp_relay: 「standard」は IPv4 アドレスではありません",
-		"規則 route.default: static_routes の prefix: 「everything」は IPv4 の「アドレス/長さ」の形ではありません",
-		"規則 note: 表 shelves は設計データにありません",
-		"規則 note: interfaces の dhcp_relay は値を並べる列です。append で入れます",
-		"derive boxes: for の表 boxes は設計データにありません",
-		"derive boxes: 表 vrfs に列 colour はありません",
-		"defaults interfaces.mtu: interfaces の mtu: 「big」は整数ではありません",
-		"defaults interfaces.colour: 表 interfaces に列 colour はありません",
-		"defaults shelves.name: 表 shelves は設計データにありません",
-		"規則 if.colour: 語の種類「colour」が lexicon.yaml にありません",
+		"import/10_rules.yaml:22 規則 if.fast: interfaces の speed: 「fast」は選択肢（auto, 10, 100, 1000, 2500, 5000, 10000）にありません",
+		"import/10_rules.yaml:26 規則 if.shelf: 表 interfaces に、shelf_{{ dir }} に当たる列がありません",
+		"import/10_rules.yaml:34 規則 if.relay: interfaces の dhcp_relay: 「standard」は IPv4 アドレスではありません",
+		"import/10_rules.yaml:46 規則 route.default: static_routes の prefix: 「everything」は IPv4 の「アドレス/長さ」の形ではありません",
+		"import/10_rules.yaml:51 規則 note: 表 shelves は設計データにありません",
+		"import/10_rules.yaml:51 規則 note: interfaces の dhcp_relay は値を並べる列です。append で入れます",
+		"import/10_rules.yaml:78 derive boxes: for の表 boxes は設計データにありません",
+		"import/10_rules.yaml:78 derive boxes: 表 vrfs に列 colour はありません",
+		"defaults.yaml:4 defaults interfaces.mtu: interfaces の mtu: 「big」は整数ではありません",
+		"defaults.yaml:5 defaults interfaces.colour: 表 interfaces に列 colour はありません",
+		"defaults.yaml:6 defaults shelves.name: 表 shelves は設計データにありません",
+		"import/10_rules.yaml:30 規則 if.colour: 語の種類「colour」が lexicon.yaml にありません",
 	}
 	if !reflect.DeepEqual(res.Problems, want) {
 		t.Errorf("problems:\n  %s\nwant:\n  %s", strings.Join(res.Problems, "\n  "), strings.Join(want, "\n  "))
@@ -58,12 +58,12 @@ func TestLint(t *testing.T) {
 func TestLintTyped(t *testing.T) {
 	_, res := lintOf(t, "../importer/testdata/typed")
 	want := []string{
-		"規則 if.colour: 表 interfaces に列 colour はありません",
-		"規則 if.relay-one: interfaces の dhcp_relay は値を並べる列です。append で入れます",
-		"規則 if.mtu-more: interfaces の mtu は値が 1 つの列です。set で入れます",
-		"規則 if.rename: interfaces の name はキーの列です。値は row の key に書きます",
-		"規則 route.by: distance は表 static_routes のキーの列ではありません（キーは device, vrf, prefix, next_hop, out_if）",
-		"規則 shelf: 表 shelves は設計データにありません",
+		"import/10_rules.yaml:28 規則 if.colour: 表 interfaces に列 colour はありません",
+		"import/10_rules.yaml:32 規則 if.relay-one: interfaces の dhcp_relay は値を並べる列です。append で入れます",
+		"import/10_rules.yaml:35 規則 if.mtu-more: interfaces の mtu は値が 1 つの列です。set で入れます",
+		"import/10_rules.yaml:39 規則 if.rename: interfaces の name はキーの列です。値は row の key に書きます",
+		"import/10_rules.yaml:49 規則 route.by: distance は表 static_routes のキーの列ではありません（キーは device, vrf, prefix, next_hop, out_if）",
+		"import/10_rules.yaml:54 規則 shelf: 表 shelves は設計データにありません",
 	}
 	if !reflect.DeepEqual(res.Problems, want) {
 		t.Errorf("problems:\n  %s\nwant:\n  %s", strings.Join(res.Problems, "\n  "), strings.Join(want, "\n  "))

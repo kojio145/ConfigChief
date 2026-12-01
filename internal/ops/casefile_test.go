@@ -76,10 +76,7 @@ func TestExportCase(t *testing.T) {
 
 func TestExportCaseWithoutSecrets(t *testing.T) {
 	e := caseWithSecrets(t)
-	x, err := e.ExportCase(true, "correct horse", at)
-	if err != nil {
-		t.Fatal(err)
-	}
+	x := exportMasked(t, e, "correct horse")
 	if !x.Encrypted || !x.NoSecrets || x.Values == 0 || x.Masked == 0 {
 		t.Fatalf("%+v", x)
 	}

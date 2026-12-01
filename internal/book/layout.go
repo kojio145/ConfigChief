@@ -67,9 +67,9 @@ var (
 		{"old_host", schema.Text{JA: "旧ホスト名", EN: "Old hostname"}, schema.Text{JA: "ツールが書く（表示用）。その旧 IF を持つ旧機器", EN: "Written by the tool (to read): the old device of the interface"}},
 		{"old_if", schema.Text{JA: "旧 IF 名", EN: "Old interface"}, schema.Text{JA: "旧機器の IF の名前（旧コンフィグにある名前）", EN: "The name of the interface on the old device (as in the old configuration)"}},
 		{"now", schema.Text{JA: "旧 IF の設定", EN: "Old interface settings"}, schema.Text{JA: "ツールが書く（表示用）。旧 IF の今の設定。取り込むたびに書き直す", EN: "Written by the tool (to read): the settings of the old interface, written anew with every import"}},
-		{"new_if", schema.Text{JA: "新 IF 名", EN: "New interface"}, schema.Text{JA: "空なら未決。- と書くと「新機器には持っていかない」", EN: "Empty = not decided. Write - for an interface that is not carried over"}},
+		{"new_if", schema.Text{JA: "新 IF 名", EN: "New interface"}, schema.Text{JA: "空 = まだ決めていない。- と書くと、その IF は新しい機器に持っていかない", EN: "Empty = not decided yet. Write - for an interface that is not carried over"}},
 		{"basis", schema.Text{JA: "案の根拠", EN: "Basis"}, schema.Text{JA: "ツールが書く。人が直したら空にする", EN: "Written by the tool. Clear it when you change the name"}},
-		{"add_ports", schema.Text{JA: "足すポート", EN: "Add ports"}, schema.Text{JA: "VLAN の IF の行に書く。旧に無い新しい物理ポートを、この VLAN のアクセスポートとして足す（カンマで区切る。例 GigaEthernet1:port5,GigaEthernet1:port6）", EN: "On the row of a VLAN interface: new physical ports, not on the old device, that go into this VLAN as access ports (commas between)"}},
+		{"add_ports", schema.Text{JA: "足すポート", EN: "Add ports"}, schema.Text{JA: "VLAN の IF の行に書く。旧に無い新しい物理ポートを、この VLAN のアクセスポートとして足す（新機種のポートの名前をカンマで区切って書く）", EN: "On the row of a VLAN interface: new physical ports, not on the old device, that go into this VLAN as access ports (the port names of the new model, commas between)"}},
 	}, []string{"IF 対応"}}
 	commonSheet = &mgmt{"@common", schema.Text{JA: "共通値", EN: "Common values"}, []mgmtCol{
 		{"scope", schema.Text{JA: "範囲", EN: "Scope"}, schema.Text{JA: "* か @グループ名", EN: "* or @group"}},

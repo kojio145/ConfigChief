@@ -140,7 +140,7 @@ func checks() string {
 	b.WriteString("# チェックの一覧\n\n")
 	b.WriteString("このページは、プログラムが使っている定義から作っています（`go run ./cmd/docgen`）。手で直さないでください。\n\n")
 	b.WriteString("- 重大度: E = エラー、W = 警告、I = 情報。「指定」= 案件のルールに書いた重大度\n")
-	b.WriteString("- 頭の字: V = 値、X = 対向（2 台の間）、G = 生成、M = 移行（旧との違い・対応）、S = 外部一覧、L = 投入ログと反映確認\n\n")
+	b.WriteString("- 頭の字: V = 値、X = 対向（2 台の間）、G = 生成、M = 移行（旧との違い・対応）、S = 外部一覧、L = 検証機のログ、R = 投入後の確認\n\n")
 	b.WriteString("| ID | 重大度 | 内容 | 直し方 |\n|---|---|---|---|\n")
 	sev := map[string]string{check.Error: "E", check.Warning: "W", check.Info: "I", "": "指定"}
 	for _, r := range check.AllRules() {

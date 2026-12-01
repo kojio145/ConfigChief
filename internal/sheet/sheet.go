@@ -21,6 +21,8 @@ import (
 	"fmt"
 	"io"
 	"os"
+
+	"github.com/kojio145/configchief/internal/fsx"
 )
 
 // Range is a merged-cell area, 0-based, inclusive.
@@ -77,7 +79,7 @@ var oleMagic = []byte{0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1}
 func ReadFile(path string) (*Book, error) {
 	f, err := os.Open(path)
 	if err != nil {
-		return nil, fmt.Errorf("ファイルを開けませんでした（%v）", err)
+		return nil, fmt.Errorf("ファイルを開けませんでした（%s）", fsx.Why(err))
 	}
 	defer f.Close()
 	if st, err := f.Stat(); err == nil && st.Size() > maxFileSize {
@@ -85,7 +87,7 @@ func ReadFile(path string) (*Book, error) {
 	}
 	data, err := io.ReadAll(io.LimitReader(f, maxFileSize+1))
 	if err != nil {
-		return nil, fmt.Errorf("ファイルを読み込めませんでした（%v）", err)
+		return nil, fmt.Errorf("ファイルを読み込めませんでした（%s）", fsx.Why(err))
 	}
 	if len(data) > maxFileSize {
 		return nil, errTooLarge

@@ -140,7 +140,7 @@ func (e *Env) importLogs() (*Source, []string, error) {
 				notes = append(notes, path+": "+siteNoConfig)
 				src.Files = src.Files[:len(src.Files)-1]
 			} else {
-				f.Err = "メーカーを判定できません（" + candidateText(f.Candidates) + "）。state/sources.yaml にパックを書いてください"
+				f.Err = "メーカーを判定できません（" + candidateText(f.Candidates) + "）。このファイルは使っていません"
 			}
 			continue
 		}
@@ -423,14 +423,14 @@ func (e *Env) sitesDoc(o *SitesOutcome, now time.Time) *report.Doc {
 	}
 	d.Counts = []report.Pair{
 		{Label: "機器", Value: num(len(o.Devices))},
-		{Label: "全台で同じ項目", Value: num(same)},
+		{Label: "全機器で同じ項目", Value: num(same)},
 		{Label: "違う機器がある項目", Value: num(differ)},
 		{Label: "ばらばらの項目", Value: num(split)},
 		{Label: "外れ値", Value: num(len(o.Outliers))},
 		{Label: "読めなかったファイル", Value: num(len(o.Failed))},
 	}
 	d.Notes = append(d.Notes,
-		"項目は「行（機器を除くキー）＋列」です。全台で同じ値の項目は出していません。",
+		"項目は「行（機器を除くキー）＋列」です。全機器で同じ値の項目は出していません。",
 		"機器の欄は、いちばん多い値と違う機器にだけ値を書いています（空欄 = いちばん多い値と同じ、"+siteNoRow+" = その行がない、"+siteEmpty+" = 値が空）。",
 		"「"+siteSplit+"」は、いちばん多い値を持つ機器が半分以下の項目です（アドレスのように、もともと機器ごとに違う項目）。全機器の値を書いています。「外れ値」には入れていません。")
 	if e.mask() {
@@ -441,7 +441,7 @@ func (e *Env) sitesDoc(o *SitesOutcome, now time.Time) *report.Doc {
 	}
 	d.Notes = append(d.Notes, o.Notes...)
 
-	sum := report.Sheet{Name: "表", Lead: "表ごとの項目の数です。", Header: []string{"表", "全台で同じ項目", "違う機器がある項目", "ばらばらの項目"}}
+	sum := report.Sheet{Name: "表", Lead: "表ごとの項目の数です。", Header: []string{"表", "全機器で同じ項目", "違う機器がある項目", "ばらばらの項目"}}
 	for _, t := range o.Tables {
 		df, sp := 0, 0
 		for _, it := range t.Items {
@@ -463,7 +463,7 @@ func (e *Env) sitesDoc(o *SitesOutcome, now time.Time) *report.Doc {
 		if len(t.Items) == 0 {
 			continue
 		}
-		sh := report.Sheet{Name: t.Title, Lead: fmt.Sprintf("全台で同じ項目 %d 個は出していません。", t.Same),
+		sh := report.Sheet{Name: t.Title, Lead: fmt.Sprintf("全機器で同じ項目 %d 個は出していません。", t.Same),
 			Header: append([]string{"行", "項目", "いちばん多い値", "その台数", "違う台数"}, o.Devices...)}
 		for _, it := range t.Items {
 			n, df := num(it.CommonN), num(it.Differ)

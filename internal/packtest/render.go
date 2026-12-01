@@ -13,6 +13,7 @@ import (
 	"go.yaml.in/yaml/v3"
 
 	"github.com/kojio145/configchief/internal/check"
+	"github.com/kojio145/configchief/internal/fsx"
 	"github.com/kojio145/configchief/internal/model"
 	"github.com/kojio145/configchief/internal/pack"
 	"github.com/kojio145/configchief/internal/render"
@@ -53,7 +54,7 @@ func RunRender(p *pack.Pack, sc *schema.Set, fsys fs.FS) ([]RenderCase, error) {
 		dir := path.Dir(f)
 		raw, err := fs.ReadFile(fsys, f)
 		if err != nil {
-			return nil, fmt.Errorf("%s: %w", f, err)
+			return nil, fmt.Errorf("%s: 読めません（%s）", f, fsx.Why(err))
 		}
 		var d renderData
 		dec := yaml.NewDecoder(bytes.NewReader(raw))
@@ -63,7 +64,7 @@ func RunRender(p *pack.Pack, sc *schema.Set, fsys fs.FS) ([]RenderCase, error) {
 		}
 		want, err := fs.ReadFile(fsys, dir+"/expect.txt")
 		if err != nil {
-			return nil, fmt.Errorf("%s/expect.txt: 読めません（%w）", dir, err)
+			return nil, fmt.Errorf("%s/expect.txt: 読めません（%s）", dir, fsx.Why(err))
 		}
 		ds, device, err := dataset(sc, &d)
 		if err != nil {

@@ -22,7 +22,7 @@ func TestUsability(t *testing.T) {
 		t.Fatalf("next = %+v", n)
 	}
 	a, err := s.AddFiles("old", []string{src}, false)
-	if err != nil || a.Copied != 1 || a.Files != 1 || len(a.Clash) != 0 || !strings.Contains(a.Message, "input/old に 1 ファイル") {
+	if err != nil || a.Copied != 1 || a.Files != 1 || len(a.Clash) != 0 || a.Message != "旧コンフィグに 1 ファイルを写しました（rt-c01.txt）" {
 		t.Fatalf("add = %+v, %v", a, err)
 	}
 	noNull(t, "the files added", a)
@@ -60,7 +60,7 @@ func TestUsability(t *testing.T) {
 		t.Fatal(err)
 	}
 	saved, err := s.EditSave(nil)
-	if err != nil || !saved.Saved || !strings.Contains(saved.Message, "新旧対照表（ポート）に") {
+	if err != nil || !saved.Saved || !strings.Contains(strings.Join(saved.Detail, "／"), "新旧対照表（ポート）に 6 行を足し") {
 		t.Fatalf("saved = %+v, %v", saved, err)
 	}
 	if said, err := s.ProposeIfs(); err != nil || !strings.Contains(said, "ありませんでした") {

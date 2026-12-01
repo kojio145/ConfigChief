@@ -194,6 +194,17 @@ func (e *Env) loadCheck(now time.Time, write bool) (*LoadOutcome, error) {
 				best, bestHit, bestNamed = run, hit, named
 			}
 		}
+		// A log whose prompt names a device that cannot be generated now is
+		// the log of that device: it is not set beside another device whose
+		// lines happen to fit (spec 14.30.2).
+		if !bestNamed {
+			if run := cannotGenerate(gen, scans[path]); run != nil {
+				l.Pack, l.Device = run.Pack, run.Host
+				l.Why = cannotGenerateText(run)
+				out.Logs = append(out.Logs, l)
+				continue
+			}
+		}
 		if best == nil {
 			l.Why = "流したコマンドが、今のパラメータブックから生成したどの機器のコンフィグにも当たりません"
 			out.Logs = append(out.Logs, l)
@@ -222,6 +233,37 @@ func (e *Env) loadCheck(now time.Time, write bool) (*LoadOutcome, error) {
 	e.Proj.Log(now, "logs: ログ %d 個、弾かれた行 %d、機器のメッセージ %d（未承認のエラー %d、警告 %d）、レポート %s",
 		len(out.Logs), len(out.Rejected), len(out.Warned), c.Errors, c.Warnings, out.Report.XLSX)
 	return out, nil
+}
+
+// cannotGenerate finds the device a prompt of the log names that has no
+// whole configuration now (nil = none): its values are wrong, or its
+// templates failed.
+func cannotGenerate(gen *GenerateOutcome, scans map[string]*logscan.Log) *DeviceRun {
+	// The prompts as any pack reads them: the pack of a device that is not
+	// generated may be the thing that is wrong.
+	named := map[string]bool{}
+	for _, log := range scans {
+		for _, h := range log.Hosts() {
+			named[h] = true
+		}
+	}
+	for d := range gen.Devices {
+		run := &gen.Devices[d]
+		if named[run.Host] && (run.Output == nil || run.Output.Failed) {
+			return run
+		}
+	}
+	return nil
+}
+
+// cannotGenerateText tells why a log is not looked at: its device has no
+// configuration to set it beside.
+func cannotGenerateText(run *DeviceRun) string {
+	why := run.Why
+	if why == "" {
+		why = "「チェックだけ」を押すと、理由が出ます"
+	}
+	return "この機器は今コンフィグを生成できません（" + why + "）"
 }
 
 // loadDevice looks at the commands of one log against the configuration of
@@ -342,7 +384,7 @@ func (e *Env) loadDevice(out *LoadOutcome, rule func(id, device string, ref mode
 
 // loadDoc builds the report of the check (spec 11.6, 13.5).
 func (e *Env) loadDoc(o *LoadOutcome, now time.Time) *report.Doc {
-	d := &report.Doc{Title: "投入ログのチェック", Facts: e.facts(now)}
+	d := &report.Doc{Title: "検証機のログのチェック", Facts: e.facts(now)}
 	c := o.Verdicts.Count()
 	checked := 0
 	for _, l := range o.Logs {
@@ -361,12 +403,12 @@ func (e *Env) loadDoc(o *LoadOutcome, now time.Time) *report.Doc {
 		{Label: "承認済みの指摘", Value: num(c.Approved)},
 	}
 	d.Notes = append(d.Notes,
-		"input/logs の端末ログから、プロンプトの後ろに打たれたコマンドと、機器が返した行を取り出しています。機器のメッセージの形は、メーカーパックの errors.yaml にあります。",
+		"置いた端末ログから、プロンプトの後ろに打たれたコマンドと、機器が返した行を取り出しています。機器のメッセージの形は、メーカーパックが持っています。",
 		"ログがどの機器のものかは、設定モードで打たれたコマンドが、今のパラメータブックから生成したどの機器のコンフィグにいちばん多く当たるかで決めています。",
 		"コマンドの文面は、生成したコンフィグの行に当たったものだけ、秘密の値を伏せています。当たらなかったコマンドは、打たれたまま出ます。")
 	d.Notes = append(d.Notes, o.Notes...)
 
-	logs := report.Sheet{Name: "ログ", Lead: "input/logs のファイルと、それぞれをどう扱ったかです。",
+	logs := report.Sheet{Name: "ログ", Lead: "置いたログのファイルと、それぞれをどう扱ったかです。",
 		Header: []string{"ファイル", "パック", "機器", "プロンプトのホスト名", "設定モードのコマンド", "うちコンフィグの行", "状態"}}
 	for _, l := range o.Logs {
 		state, mark := "調べました", ""

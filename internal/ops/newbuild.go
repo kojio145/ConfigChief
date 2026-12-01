@@ -22,7 +22,7 @@ func (e *Env) NewBook(now time.Time) (*book.Summary, error) {
 	}
 	file := e.Proj.Config.Book
 	if old != nil {
-		return nil, fmt.Errorf("パラメータブック %s が既にあります（空のブックは、ブックが無い案件にだけ作ります）", file)
+		return nil, fmt.Errorf("パラメータブック %s がすでにあります。空のブックは、パラメータブックがない案件にだけ作れます", file)
 	}
 	next, sum, err := book.Update(nil, file, e.Schema, e.lang(), book.Change{})
 	if err != nil {
@@ -79,7 +79,7 @@ func (e *Env) CloneDevice(from string, to []string, now time.Time) (*CloneOutcom
 		case strings.ContainsAny(h, " \t*@,") || h == "(管理外)":
 			return nil, fmt.Errorf("新しいホスト名「%s」は使えません（空白・*・@・カンマは書けません）", h)
 		case hosts[h]:
-			return nil, fmt.Errorf("新しいホスト名「%s」は、シート「機器」に既にあります", h)
+			return nil, fmt.Errorf("新しいホスト名「%s」は、シート「機器」にすでにあります", h)
 		case seen[h]:
 			return nil, fmt.Errorf("新しいホスト名「%s」が 2 回あります", h)
 		}

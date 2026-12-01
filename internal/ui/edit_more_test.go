@@ -79,7 +79,7 @@ func TestEditColumnsFindAndReplaceOnScreen(t *testing.T) {
 		t.Fatalf("out = %+v, %v", out, err)
 	}
 	saved, err := s.EditSave(nil)
-	if err != nil || !saved.Saved || !strings.Contains(saved.Message, "追加 1 行") {
+	if err != nil || !saved.Saved || saved.Message != "保存しました（足した 1 行・自由列 1 列）" || len(saved.Detail) != 1 {
 		t.Fatalf("saved = %+v, %v", saved, err)
 	}
 	v, _ = s.EditSheet("users")

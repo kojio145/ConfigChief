@@ -46,8 +46,9 @@ func (c *cross) l2() {
 			continue
 		}
 		// Each pair once: from the side that comes first, or from the only
-		// side that names the other.
-		if b.row.Get("peer_device") != "" && where(b.device, b.name) < where(a.device, a.name) {
+		// side that names the other in full (a side that wrote the device
+		// and no interface is not looked at from there).
+		if b.row.Get("peer_device") != "" && b.row.Get("peer_if") != "" && where(b.device, b.name) < where(a.device, a.name) {
 			continue
 		}
 		wa, wb := where(a.device, a.name), where(b.device, b.name)

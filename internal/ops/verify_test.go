@@ -112,7 +112,7 @@ func TestVerify(t *testing.T) {
 		t.Errorf("untold: %v", o.Untold)
 	}
 	html := read(t, e, o.Report.HTML)
-	for _, s := range []string{"反映確認", "service sequence-numbers", "service tcp-keepalives-in", "設定全体の表示"} {
+	for _, s := range []string{"投入後の確認", "service sequence-numbers", "service tcp-keepalives-in", "設定全体の表示"} {
 		if !strings.Contains(html, s) {
 			t.Errorf("the report lacks %q", s)
 		}

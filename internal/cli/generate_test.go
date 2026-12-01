@@ -68,7 +68,7 @@ func TestGenerateCommands(t *testing.T) {
 	}
 	const first = "out/2026-01-02_031105/"
 	wants(t, "generate", out,
-		"生成: 1 台（書いた 1、",
+		"生成: 1 台（生成した 1、",
 		"rt-c01: "+first+"configs/rt-c01.txt",
 		"指摘: 未承認のエラー 0、未承認の警告 0、",
 		"チェック結果表: "+first+"reports/check_results.xlsx",
@@ -97,7 +97,7 @@ func TestGenerateCommands(t *testing.T) {
 		t.Fatalf("generate with findings = %d:\n%s", code, out)
 	}
 	wants(t, "generate with findings", out,
-		"生成: 2 台（書いた 1、値の誤りで止めた 1、",
+		"生成: 2 台（生成した 1、値の誤りで止めた 1、",
 		"ix-c01: 生成していません（値の誤り（V-106）",
 		"エラー V-106 ix-c01 インタフェース IF 名=",
 		"警告 V-202 ix-c01 インタフェース IF 名=",

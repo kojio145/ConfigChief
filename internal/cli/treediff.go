@@ -14,21 +14,23 @@ import (
 func cmdTreeDiff(args []string, out, errOut io.Writer) int {
 	pos, val, on, err := options(args, []string{"--project", "--a", "--b"}, []string{"--tree", "--keep-stamps", "--keep-secrets"})
 	if err != nil {
-		fmt.Fprintln(errOut, err)
-		fmt.Fprint(errOut, usage)
-		return 2
+		return wrong(errOut, err.Error())
 	}
 	opt := textdiff.TreeOptions{Stamps: !on["--keep-stamps"], Secrets: !on["--keep-secrets"]}
 	if val["--project"] != "" || val["--a"] != "" || val["--b"] != "" {
-		if len(pos) != 0 {
-			fmt.Fprint(errOut, usage)
-			return 2
+		if why := argsWhy(nil, pos, 0, val["--project"] == ""); why != "" {
+			return wrong(errOut, why)
+		}
+		if val["--a"] == "" || val["--b"] == "" {
+			return wrong(errOut, "--a と --b を指定してください（old・new・logs・generated か、フォルダ）")
 		}
 		return treeSides(val["--project"], val["--a"], val["--b"], opt, out, errOut)
 	}
-	if len(pos) != 2 {
-		fmt.Fprint(errOut, usage)
-		return 2
+	if why := argsWhy(nil, pos, 2, false); why != "" {
+		return wrong(errOut, why)
+	}
+	if len(pos) < 2 {
+		return wrong(errOut, "比べるファイルを 2 つ書いてください")
 	}
 	ps, err := ops.Bundled()
 	if err != nil {

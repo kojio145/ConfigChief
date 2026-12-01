@@ -35,7 +35,7 @@ columns:
   - {name: ntp_serve, title: {ja: NTP サーバとして動く, en: NTP server}, type: bool, note: {ja: "ほかの機器からの時刻の問い合わせに答える", en: "Answers the time requests of other devices"}}
   - {name: forward_cache, title: {ja: 転送のキャッシュ, en: Forwarding cache}, type: bool, note: {ja: "転送を速くするキャッシュを使う（行が要るメーカーだけが書く）", en: "The cache that speeds up forwarding (written by the vendors that need a line)"}}
   - {name: forward_cache_ipv6, title: {ja: 転送のキャッシュ（IPv6）, en: Forwarding cache (IPv6)}, type: bool, note: {ja: "IPv6 の転送を速くするキャッシュを使う（行が要るメーカーだけが書く）", en: "The cache that speeds up IPv6 forwarding (written by the vendors that need a line)"}}
-  - {name: name_servers_vrf, title: {ja: DNS サーバの VRF, en: Name server VRF}, type: ref, ref: vrfs.name, note: {ja: "空 = VRF なし。DNS サーバは全部が同じ VRF", en: "Empty = no VRF. Every name server is in the same VRF"}}
+  - {name: name_servers_vrf, title: {ja: DNS サーバの VRF, en: Name server VRF}, type: ref, ref: vrfs.name, note: {ja: "空 = VRF なし。DNS サーバはすべて同じ VRF", en: "Empty = no VRF. Every name server is in the same VRF"}}
   - {name: note, title: {ja: 備考, en: Note}, type: string, generate: false, note: {ja: "生成には使わない", en: "Not used for generation"}}
   - {name: local_policy_route_v6, title: {ja: 機器自身の通信のポリシールーティング（IPv6）, en: Local policy route (IPv6)}, type: string, note: {ja: "機器が自分で出す IPv6 の通信に当てる経路制御の方針の名前", en: "The route policy for the IPv6 packets the device itself sends"}}
   - {name: vrrp_version, title: {ja: VRRP の版（IPv4）, en: VRRP version (IPv4)}, type: enum, values: ["2", "3"], note: {ja: "空 = 2。3 = 機器全体を VRRPv3 にする（Cisco の fhrp version vrrp v3。IPv6 の VRRP に要る）", en: "Empty = 2. 3 = the whole device on VRRPv3 (Cisco fhrp version vrrp v3; needed for IPv6 VRRP)"}}

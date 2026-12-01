@@ -188,6 +188,13 @@ func readDelimited(text string) (*Book, error) {
 			row = splitLines(sb, text[min(int(off), len(text)):], comma, row)
 			break
 		}
+		// The reader passes over empty lines; they are rows all the same, as
+		// Excel shows them, so that the number of a row is the number of its
+		// line in the file.
+		row += emptyLines(text[min(int(off), len(text)):min(int(cr.InputOffset()), len(text))])
+		if row >= maxGridRows {
+			break
+		}
 		for c, v := range rec {
 			sb.set(row, c, v)
 		}
@@ -201,6 +208,22 @@ func readDelimited(text string) (*Book, error) {
 	}
 	sb.finish(b)
 	return b, nil
+}
+
+// emptyLines counts the empty lines a piece of the text begins with.
+func emptyLines(s string) int {
+	n := 0
+	for {
+		switch {
+		case strings.HasPrefix(s, "\r\n"):
+			s = s[2:]
+		case strings.HasPrefix(s, "\n"):
+			s = s[1:]
+		default:
+			return n
+		}
+		n++
+	}
 }
 
 func guessTab(text string) bool {
@@ -221,6 +244,10 @@ func guessTab(text string) bool {
 // splitLines is the fallback for text encoding/csv cannot parse: one record
 // per line, fields split on the delimiter, surrounding quotes removed.
 func splitLines(sb *sheetBuilder, text string, comma rune, row int) int {
+	// The piece after the last line break is no line.
+	if text = strings.TrimSuffix(text, "\n"); text == "" {
+		return row
+	}
 	for line := range strings.SplitSeq(text, "\n") {
 		if row >= maxGridRows {
 			sb.clipped = true
@@ -228,6 +255,7 @@ func splitLines(sb *sheetBuilder, text string, comma rune, row int) int {
 		}
 		line = strings.TrimSuffix(line, "\r")
 		if line == "" {
+			row++ // an empty line is a row all the same (one at the end holds no cell)
 			continue
 		}
 		for c, f := range strings.Split(line, string(comma)) {

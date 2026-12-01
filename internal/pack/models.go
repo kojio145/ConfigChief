@@ -10,11 +10,11 @@ import (
 // Model is one model of models.yaml (appendix B 6): the ports it has, how
 // its logical interfaces are named, and numbers the templates read.
 type Model struct {
-	ID, Family  string
-	Title       map[string]string
-	Ports       []Port
-	Logical     map[string]string
-	Limits      map[string]int
+	ID, Family string
+	Title      map[string]string
+	Ports      []Port
+	Logical    map[string]string
+	Limits     map[string]int
 	// OtherNames are more forms of the names of interfaces the model may
 	// have (V-111), besides its ports and the forms of Logical.
 	OtherNames []string
@@ -51,6 +51,10 @@ type portY struct {
 }
 
 type modelsY struct {
+	Names struct {
+		VlanOf   string `yaml:"vlan_of"`
+		ParentIf string `yaml:"parent_if"`
+	} `yaml:"names"`
 	Families []struct {
 		ID    string `yaml:"id"`
 		Title string `yaml:"title"`
@@ -85,6 +89,7 @@ func (l *loader) models() {
 	if !l.read("models.yaml", &y, false) {
 		return
 	}
+	l.ifNames(y.Names.VlanOf, y.Names.ParentIf)
 	families := map[string]bool{}
 	for _, f := range y.Families {
 		families[f.ID] = true
@@ -171,6 +176,79 @@ func (l *loader) models() {
 		out.names = nameForms(out)
 		l.p.Models = append(l.p.Models, out)
 	}
+}
+
+// IfNames is what the names of the interfaces of a vendor tell (models.yaml,
+// names; appendix B 6.1). The tool itself knows no form of a name.
+type IfNames struct {
+	// VlanOf fits the name of an interface that tells its VLAN: the group
+	// "vlan" is the number.
+	VlanOf *regexp.Regexp
+	// ParentIf is the name of the interface a subinterface is under, with
+	// {parent} for the parent interfaces.subif of pack.yaml gives ("" = the
+	// parent as it is).
+	ParentIf string
+}
+
+// ifNames reads the names of models.yaml.
+func (l *loader) ifNames(vlanOf, parentIf string) {
+	if vlanOf == "" && parentIf == "" {
+		return
+	}
+	n := &IfNames{ParentIf: parentIf}
+	if vlanOf != "" {
+		if re := l.re("models.yaml names.vlan_of", vlanOf); re != nil {
+			if re.SubexpIndex("vlan") < 0 {
+				l.errf("models.yaml names.vlan_of: (?P<vlan>…) が要ります（VLAN の番号に当たる所）")
+			} else {
+				n.VlanOf = re
+			}
+		}
+	}
+	if parentIf != "" {
+		if strings.Count(parentIf, "{parent}") != 1 || len(reLogMark.FindAllString(parentIf, -1)) != 1 {
+			l.errf("models.yaml names.parent_if: 「%s」は書けません（{parent} を 1 つだけ書きます。例 \"{parent}.0\"）", parentIf)
+		}
+		if l.p.Subif == nil || l.p.Subif.SubexpIndex("parent") < 0 {
+			l.errf("models.yaml names.parent_if: pack.yaml の interfaces.subif に (?P<parent>…) が要ります")
+		}
+	}
+	l.p.Names = n
+}
+
+// VlanOfIf gives the number of the VLAN the name of an interface tells (""
+// if the pack does not say, or the name is not of that form).
+func (p *Pack) VlanOfIf(name string) string {
+	if p == nil || p.Names == nil || p.Names.VlanOf == nil {
+		return ""
+	}
+	g := p.Names.VlanOf.FindStringSubmatch(strings.TrimSpace(name))
+	if g == nil {
+		return ""
+	}
+	return g[p.Names.VlanOf.SubexpIndex("vlan")]
+}
+
+// SubifOf gives the name of the interface a subinterface is under, as the
+// devices of the vendor name it, and the number of the subinterface ("" if
+// the name is not that of a subinterface).
+func (p *Pack) SubifOf(name string) (parent, n string) {
+	if p == nil || p.Subif == nil {
+		return "", ""
+	}
+	g := p.Subif.FindStringSubmatch(strings.TrimSpace(name))
+	i := p.Subif.SubexpIndex("parent")
+	if g == nil || i < 0 {
+		return "", ""
+	}
+	parent = g[i]
+	if p.Names != nil && p.Names.ParentIf != "" {
+		parent = strings.ReplaceAll(p.Names.ParentIf, "{parent}", parent)
+	}
+	if j := p.Subif.SubexpIndex("n"); j >= 0 {
+		n = g[j]
+	}
+	return parent, n
 }
 
 // nameForms turns the forms of Logical and OtherNames into expressions:

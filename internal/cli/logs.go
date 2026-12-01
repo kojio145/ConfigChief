@@ -14,12 +14,8 @@ import (
 // gives (spec 11.6, 15).
 func cmdLogs(args []string, out, errOut io.Writer) int {
 	pos, val, _, err := options(args, []string{"--project"}, nil)
-	if err != nil || len(pos) != 0 {
-		if err != nil {
-			fmt.Fprintln(errOut, err)
-		}
-		fmt.Fprint(errOut, usage)
-		return 2
+	if why := argsWhy(err, pos, 0, val["--project"] == ""); why != "" {
+		return wrong(errOut, why)
 	}
 	e, ok := openCase(val["--project"], out, errOut)
 	if !ok {
@@ -30,7 +26,7 @@ func cmdLogs(args []string, out, errOut io.Writer) int {
 		fmt.Fprintln(errOut, err)
 		return 2
 	}
-	fmt.Fprintln(out, "投入ログのチェック")
+	fmt.Fprintln(out, "検証機のログのチェック")
 	for _, l := range o.Logs {
 		switch l.State {
 		case ops.LogCompared:

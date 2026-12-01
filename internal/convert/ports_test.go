@@ -1,6 +1,7 @@
 package convert
 
 import (
+	"regexp"
 	"strings"
 	"testing"
 
@@ -55,7 +56,7 @@ func TestAddPorts(t *testing.T) {
 		{NewHost: "ix-b01", OldIf: "FastEthernet0/3", NewIf: "GigaEthernet1:port7"},
 		{NewHost: "ix-b01", OldIf: "FastEthernet0/4", NewIf: "GigaEthernet0.0", AddPorts: "GigaEthernet1:port8"},
 	}
-	a := Apply(sc, switchData(), dev, ifs)
+	a := Apply(sc, switchData(), dev, ifs, sampleNames)
 	for _, p := range []string{"GigaEthernet1:port5", "GigaEthernet1:port6"} {
 		sp := a.Data.Tables["switchports"].Find([]model.KV{{Name: "device", Value: "ix-b01"}, {Name: "if_name", Value: p}})
 		if sp == nil || sp.Get("mode") != "access" || sp.Get("access_vlan") != "10" {
@@ -80,8 +81,57 @@ func TestAddPorts(t *testing.T) {
 	}
 	// The number of a VLAN group's interface is the VLAN when the old
 	// interface has none.
-	b := Apply(sc, switchData(), dev, []book.IfMap{{NewHost: "ix-b01", OldIf: "FastEthernet0/4", NewIf: "GigaEthernet1:3.0", AddPorts: "GigaEthernet1:port2"}})
+	group := []book.IfMap{{NewHost: "ix-b01", OldIf: "FastEthernet0/4", NewIf: "GigaEthernet1:3.0", AddPorts: "GigaEthernet1:port2"}}
+	b := Apply(sc, switchData(), dev, group, sampleNames)
 	if sp := b.Data.Tables["switchports"].Find([]model.KV{{Name: "device", Value: "ix-b01"}, {Name: "if_name", Value: "GigaEthernet1:port2"}}); sp == nil || sp.Get("access_vlan") != "3" {
 		t.Errorf("group number: %+v %+v", sp, b.PortsLeft)
 	}
+	// The tool knows no form of a name (spec 14.30.7): with a pack that says
+	// nothing of the names, or without the pack, the name tells no VLAN.
+	for what, names := range map[string]Namers{"no pack": nil, "a pack that does not say": func(string) Names { return sample{} }} {
+		c := Apply(sc, switchData(), dev, group, names)
+		if sp := c.Data.Tables["switchports"].Find([]model.KV{{Name: "device", Value: "ix-b01"}, {Name: "if_name", Value: "GigaEthernet1:port2"}}); sp != nil || len(c.PortsLeft) != 1 || !strings.Contains(c.PortsLeft[0].Key, "VLAN が分からない") {
+			t.Errorf("%s: %+v %+v", what, sp, c.PortsLeft)
+		}
+	}
+	// The ports are taken apart as every cell of the book is (spec 14.30):
+	// the Japanese comma, the wide comma and a line break part them too.
+	d := Apply(sc, switchData(), dev, []book.IfMap{{NewHost: "ix-b01", OldIf: "Vlan10", NewIf: "GigaEthernet1:1.0", AddPorts: "GigaEthernet1:port5、GigaEthernet1:port6，GigaEthernet1:port7\n GigaEthernet1:port8 "}}, sampleNames)
+	if len(d.Ports) != 4 || len(d.PortsLeft) != 0 {
+		t.Errorf("ports parted: %+v, left %+v", d.Ports, d.PortsLeft)
+	}
+}
+
+// sample stands for a pack: vlanOf is the form of the names that tell a
+// VLAN, parent the name of the interface a subinterface is under.
+type sample struct {
+	vlanOf *regexp.Regexp
+	parent string // "{parent}" stands for the name before the last dot
+}
+
+func (s sample) VlanOfIf(name string) string {
+	if s.vlanOf == nil {
+		return ""
+	}
+	if g := s.vlanOf.FindStringSubmatch(name); g != nil {
+		return g[1]
+	}
+	return ""
+}
+
+func (s sample) SubifOf(name string) (string, string) {
+	i := strings.LastIndex(name, ".")
+	if i < 0 || s.parent == "" {
+		return "", ""
+	}
+	return strings.ReplaceAll(s.parent, "{parent}", name[:i]), name[i+1:]
+}
+
+// sampleNames: the vendor "nec_ix" of the samples names the interface of a
+// VLAN "<device>:<n>.0"; no other vendor tells a VLAN by a name.
+func sampleNames(vendor string) Names {
+	if vendor == "nec_ix" {
+		return sample{vlanOf: regexp.MustCompile(`^.+:(\d+)\.0$`), parent: "{parent}.0"}
+	}
+	return sample{parent: "{parent}"}
 }

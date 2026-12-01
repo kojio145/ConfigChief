@@ -20,20 +20,32 @@ func vlanSet(c *model.Cell) (set map[int]bool, all, ok bool) {
 	if c == nil || len(c.Values) == 0 {
 		return nil, true, true
 	}
-	words := 0
+	// The items one by one (a cell may hold "10,20" as one value): the
+	// words all and none in any case, a number, or a range. Any other word
+	// ("add", "except") is not read as "no VLAN": the list cannot be read.
+	var items []string
 	for _, v := range c.Values {
-		switch v {
+		items = append(items, strings.FieldsFunc(v, func(r rune) bool { return r == ',' || r == ' ' })...)
+	}
+	words := 0
+	for _, v := range items {
+		switch strings.ToLower(v) {
 		case "all":
 			all = true
 			words++
 		case "none":
 			words++
+		default:
+			lo, hi, ranged := strings.Cut(v, "-")
+			if !isNumber(lo) || (ranged && !isNumber(hi)) {
+				return nil, false, false
+			}
 		}
 	}
 	if words > 0 {
-		return map[int]bool{}, all, len(c.Values) == 1
+		return map[int]bool{}, all, len(items) == 1
 	}
-	nums, err := tmpl.Ranges(c.Values)
+	nums, err := tmpl.Ranges(items)
 	if err != nil {
 		return nil, false, false
 	}
@@ -45,6 +57,11 @@ func vlanSet(c *model.Cell) (set map[int]bool, all, ok bool) {
 		set[n] = true
 	}
 	return set, false, true
+}
+
+// isNumber tells a text of digits only.
+func isNumber(s string) bool {
+	return s != "" && strings.IndexFunc(s, func(r rune) bool { return r < '0' || r > '9' }) < 0
 }
 
 // vlans runs the checks of one device after the other.
@@ -281,6 +298,21 @@ func (x *values) bridgeGroups(dev string) {
 	ifs := x.in.Schema.Table("interfaces")
 	members := map[string][]*model.Row{}
 	var order []string
+	// The kind of an interface whose row does not tell it is what the
+	// device's pack makes of its name: the tool knows no names itself.
+	kindOf := func(r *model.Row) string {
+		if k := r.Get("kind"); k != "" {
+			return k
+		}
+		if x.in.Models != nil {
+			for _, d := range x.of("devices", dev) {
+				if pm := x.in.Models(d.Get("vendor")); pm != nil && pm.IfKind != nil {
+					return pm.IfKind(r.Get("name"))
+				}
+			}
+		}
+		return ""
+	}
 	for _, r := range x.of("interfaces", dev) {
 		g := r.Get("bridge_group")
 		if g == "" {
@@ -290,7 +322,7 @@ func (x *values) bridgeGroups(dev string) {
 			order = append(order, g)
 			members[g] = nil
 		}
-		if r.Get("kind") != "bvi" && !strings.HasPrefix(r.Get("name"), "BVI") {
+		if kindOf(r) != "bvi" {
 			members[g] = append(members[g], r)
 		}
 	}

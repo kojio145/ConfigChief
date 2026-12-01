@@ -130,7 +130,7 @@ func TestXLSX(t *testing.T) {
 	checkRows(t, b.Sheets[0], [][]string{
 		{"core-sw01", "本社3F ", "admin/x9/Lp2q"},
 		{"ops", "192.0.2.10", "", "22", "1.5"},
-		{"2025/01/01", "2025/01/01", "TRUE", "", "0.3"},
+		{"2025/01/01", "2025/01/01", "TRUE", "#N/A", "0.3"},
 	})
 	if want := []Range{{4, 0, 5, 1}}; !reflect.DeepEqual(b.Sheets[0].Merges, want) {
 		t.Errorf("merges = %v, want %v", b.Sheets[0].Merges, want)
@@ -247,10 +247,11 @@ func TestDelimited(t *testing.T) {
 func TestSplitLinesFallback(t *testing.T) {
 	sb := &sheetBuilder{name: "CSV"}
 	n := splitLines(sb, "a,\"b\"\r\n\r\nc\"d,e\n", ',', 3)
-	if n != 5 {
+	// The empty line is a row: the row numbers are the line numbers.
+	if n != 6 {
 		t.Errorf("rows = %d", n)
 	}
-	if want := [][]string{nil, nil, nil, {"a", "b"}, {`c"d`, "e"}}; !reflect.DeepEqual(sb.rows, want) {
+	if want := [][]string{nil, nil, nil, {"a", "b"}, nil, {`c"d`, "e"}}; !reflect.DeepEqual(sb.rows, want) {
 		t.Errorf("rows = %q", sb.rows)
 	}
 }

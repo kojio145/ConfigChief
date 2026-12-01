@@ -66,7 +66,7 @@ func TestMigrationApproveFinding(t *testing.T) {
 			t.Errorf("%v: findings = %d, want %d", pair, c.Findings(), before-1)
 		}
 		h = read(t, e, c.Report.HTML)
-		for _, want := range []string{"承認済み", a.Approval.ID + " 試験: 説明を新しい書き方にそろえた", "当たった件数"} {
+		for _, want := range []string{"承認済み", a.Approval.ID + " 試験: 説明を新しい書き方にそろえた", "今回の件数"} {
 			if !strings.Contains(h, want) {
 				t.Errorf("%v: the report lacks %q", pair, want)
 			}

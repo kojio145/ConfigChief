@@ -10,6 +10,7 @@ import (
 	"github.com/kojio145/configchief/internal/compare"
 	"github.com/kojio145/configchief/internal/conftree"
 	"github.com/kojio145/configchief/internal/fill"
+	"github.com/kojio145/configchief/internal/fsx"
 	"github.com/kojio145/configchief/internal/importer"
 	"github.com/kojio145/configchief/internal/listimport"
 	"github.com/kojio145/configchief/internal/model"
@@ -54,6 +55,7 @@ type DeltaDevice struct {
 	// secrets are the values of the secret columns of the device, in the
 	// book and in the configuration now, the longest first.
 	secrets []string
+	data    []byte // the bytes of File
 }
 
 // DeltaOutcome is the outcome of making the changes.
@@ -96,7 +98,7 @@ const (
 	keptListed   = "ブックのこのセルに、この行の値が残っています"
 	keptUnused   = "ブックに値があるのに、パックが書けない値です（G-602）。消すと設定が無くなるので消しません"
 	keptRow      = "ブックに同じ行があります"
-	keptPhysical = "ブックに行が無い物理ポートです。ポートは消せず、中の行を消すとポートの状態が変わる（shutdown が外れるなど）ので、触りません"
+	keptPhysical = "ブックに行がない物理ポートです。ポートは消せず、中の行を消すとポートの状態が変わる（shutdown が外れるなど）ので、触りません"
 	keptInside   = "中に消さない行があるので、この行は消さずに、中の行を 1 行ずつ見ます"
 )
 
@@ -111,7 +113,7 @@ func (e *Env) Delta(opt DeltaOptions, now time.Time) (*DeltaOutcome, error) {
 	if err != nil {
 		return nil, err
 	}
-	files, fails, err := e.treeSide(opt.Side, now, nil)
+	files, fails, sideNotes, err := e.treeSide(opt.Side, now, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -119,6 +121,7 @@ func (e *Env) Delta(opt DeltaOptions, now time.Time) (*DeltaOutcome, error) {
 	for _, f := range fails {
 		o.Notes = append(o.Notes, "読めなかったファイル: "+f.Path+": "+f.Why)
 	}
+	o.Notes = append(o.Notes, sideNotes...)
 	if c := gen.Count(); c.Errors+c.Warnings > 0 {
 		o.Notes = append(o.Notes, fmt.Sprintf("生成のチェックに、未承認のエラー %d 件・警告 %d 件があります（「生成とチェック」のチェック結果表で確かめてください）", c.Errors, c.Warnings))
 	}
@@ -149,13 +152,25 @@ func (e *Env) Delta(opt DeltaOptions, now time.Time) (*DeltaOutcome, error) {
 			}
 		}
 	}
+	// Two configurations now for one device of the book (two old devices
+	// with the same new host name, names that differ only in case): the tool
+	// does not pick one (spec 14.30.4).
 	current := map[string]*TreeFile{}
+	twice := map[string][]string{}
 	for _, f := range files {
 		h := f.Host
 		if n := newHost[h]; n != "" {
 			h = n
 		}
-		current[listimport.DeviceKey(h)] = f
+		key := listimport.DeviceKey(h)
+		if first := current[key]; first != nil {
+			if len(twice[key]) == 0 {
+				twice[key] = []string{first.Path}
+			}
+			twice[key] = append(twice[key], f.Path)
+			continue
+		}
+		current[key] = f
 	}
 
 	want := map[string]bool{}
@@ -164,10 +179,13 @@ func (e *Env) Delta(opt DeltaOptions, now time.Time) (*DeltaOutcome, error) {
 			want[k] = true
 		}
 	}
-	o.Dir = e.outDir(now) + "/" + deltaDir
+	base := e.outDir(now)
+	defer e.dropEmptyOut(base) // a step that fails from here leaves no empty folder
+	o.Dir = base + "/" + deltaDir
 	// filtered is kept apart from want: want empties as the devices asked
 	// for are found, and the devices after the last of them are not asked.
 	filtered := len(want) > 0
+	names := map[string]string{} // file name, folded → the device it is of
 	for _, run := range gen.Devices {
 		key := listimport.DeviceKey(run.Host)
 		if filtered {
@@ -178,9 +196,35 @@ func (e *Env) Delta(opt DeltaOptions, now time.Time) (*DeltaOutcome, error) {
 		}
 		d := &DeltaDevice{Name: run.Host}
 		o.Devices = append(o.Devices, d)
+		if list := twice[key]; len(list) > 0 {
+			d.Why = fmt.Sprintf("今のコンフィグが %d つあります（%s）。この機器のファイルを 1 つにしてください", len(list), strings.Join(list, "、"))
+			continue
+		}
 		e.deltaDevice(d, run, current[key], renamed[key], opt.Side)
-		if d.Made {
-			d.File = o.Dir + "/" + safeName(d.Name) + ".txt"
+		if !d.Made {
+			continue
+		}
+		// What cannot be written as it should be is not made: never in
+		// another encoding, never over the file of another device (spec
+		// 14.30.4).
+		p := e.Packs[d.Pack]
+		enc, nl := e.Proj.Config.Output.Encoding, e.Proj.Config.Output.Newline
+		if enc == "" {
+			enc = p.Output.Encoding
+		}
+		if nl == "" {
+			nl = p.Output.Newline
+		}
+		data, err := project.Encode(d.Text, enc, nl)
+		file := safeName(d.Name) + ".txt"
+		switch other := names[strings.ToLower(file)]; {
+		case err != nil:
+			d.Made, d.Why = false, "投入のファイルを書けません（"+err.Error()+"）。値を直すか、出力の文字コードを変えてください"
+		case other != "":
+			d.Made, d.Why = false, fmt.Sprintf("ファイル名 %s が、機器 %s と重なります。ホスト名を変えてください", file, other)
+		default:
+			names[strings.ToLower(file)] = d.Name
+			d.File, d.data = o.Dir+"/"+file, data
 		}
 	}
 	if len(want) > 0 {
@@ -189,30 +233,18 @@ func (e *Env) Delta(opt DeltaOptions, now time.Time) (*DeltaOutcome, error) {
 			miss = append(miss, k)
 		}
 		sort.Strings(miss)
-		return nil, fmt.Errorf("パラメータブックに無い機器です: %s", strings.Join(miss, "、"))
+		return nil, fmt.Errorf("パラメータブックにない機器です: %s", strings.Join(miss, "、"))
 	}
 	if o.Made() > 0 {
 		if err := os.MkdirAll(e.Proj.Path(o.Dir), 0o755); err != nil {
-			return nil, fmt.Errorf("%s を作れません: %v", o.Dir, err)
+			return nil, fmt.Errorf("%s を作れません（%s）", o.Dir, fsx.Why(err))
 		}
 		for _, d := range o.Devices {
 			if !d.Made {
 				continue
 			}
-			p := e.Packs[d.Pack]
-			enc, nl := e.Proj.Config.Output.Encoding, e.Proj.Config.Output.Newline
-			if enc == "" {
-				enc = p.Output.Encoding
-			}
-			if nl == "" {
-				nl = p.Output.Newline
-			}
-			data, err := project.Encode(d.Text, enc, nl)
-			if err != nil {
-				data, _ = project.Encode(d.Text, "utf-8", nl)
-			}
-			if err := os.WriteFile(e.Proj.Path(d.File), data, 0o644); err != nil {
-				return nil, fmt.Errorf("%s を書けません: %v", d.File, err)
+			if err := os.WriteFile(e.Proj.Path(d.File), d.data, 0o644); err != nil {
+				return nil, fmt.Errorf("%s を書けません（%s）", d.File, fsx.Why(err))
 			}
 		}
 	} else {
@@ -242,7 +274,7 @@ func (e *Env) deltaDevice(d *DeltaDevice, run DeviceRun, f *TreeFile, renamed bo
 		}
 		return
 	case run.Output.Failed:
-		d.Why = "テンプレートが失敗して、生成したコンフィグがそろっていません"
+		d.Why = "パックのテンプレートが失敗して、コンフィグを最後まで作れませんでした"
 		return
 	case f == nil:
 		d.Why = fmt.Sprintf("今のコンフィグ（%s）に、この機器のファイルがありません", sideTitle(side))
@@ -625,7 +657,7 @@ func (e *Env) deltaDoc(o *DeltaOutcome, now time.Time) *report.Doc {
 	d.Counts = []report.Pair{{Label: "機器", Value: num(len(o.Devices))}, {Label: "作った", Value: num(o.Made())},
 		{Label: "変更なし", Value: num(same)}, {Label: "作らなかった", Value: num(o.NotMade())}}
 	d.Notes = append(d.Notes, o.Notes...)
-	d.Notes = append(d.Notes, "消す行（no …）は、今のコンフィグを取り込んで表に入った行のうち、ブックでそのセルが空・行が無い・値が違うものだけです。取り込めない行は消していません（「残る行」）。",
+	d.Notes = append(d.Notes, "消す行（no …）は、今のコンフィグを取り込んで表に入った行のうち、ブックでそのセルが空・行がない・値が違うものだけです。取り込めない行は消していません（「残る行」）。",
 		"「置き換わる行」は、同じセルに値を入れる足す行で上書きされるとみなして、消していません。1 行に 1 つの値を書く設定で値を入れ替えたときは古い行が残ることがあるので、確かめてください。",
 		"保存のコマンドは付けていません。")
 	if e.mask() {

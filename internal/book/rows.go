@@ -143,9 +143,12 @@ func clip(s string) string {
 
 // guard keeps a text that looks like the format's way to write a character
 // by its number ("_x000D_") from being read as that character: the format
-// has the reader take "_x005F_" before such a piece as a plain "_".
+// has the reader take "_x005F_" before such a piece as a plain "_". A
+// character XML cannot hold (a control character) is written that way, by
+// its number, so that it is the same character when the book is read (it
+// was turned into another one without a word).
 func guard(s string) string {
-	if !strings.Contains(s, "_x") {
+	if !strings.Contains(s, "_x") && !hasControl(s) {
 		return s
 	}
 	var sb strings.Builder
@@ -157,8 +160,12 @@ func guard(s string) string {
 			i += 6
 			continue
 		}
-		_, n := utf8.DecodeRuneInString(s[i:])
-		sb.WriteString(s[i : i+n])
+		r, n := utf8.DecodeRuneInString(s[i:])
+		if !xmlChar(r) && r <= 0xFFFF {
+			fmt.Fprintf(&sb, "_x%04X_", r)
+		} else {
+			sb.WriteString(s[i : i+n])
+		}
 		i += n
 	}
 	return sb.String()

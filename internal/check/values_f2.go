@@ -38,8 +38,8 @@ func (x *values) basics() {
 }
 
 // savedSecrets tells the secrets a device saved in its encrypted form (V-283):
-// "<kind> <value>", as the device shows it. A plain secret has no space. The
-// tables that have a column for the form (devices, users) are not looked at.
+// "<kind> <value>", as the device shows it (SavedSecret). The tables that
+// have a column for the form (devices, users) are not looked at.
 func (x *values) savedSecrets() {
 	for _, t := range x.in.Schema.Tables {
 		if t.Column("secret_form") != nil {
@@ -55,7 +55,7 @@ func (x *values) savedSecrets() {
 					continue
 				}
 				x.tally.Look("V-283", device(t, r), 1)
-				if strings.Contains(v, " ") {
+				if SavedSecret(v) {
 					x.add("V-283", t, r, c.Name, fmt.Sprintf("「%s」は、機器が暗号化して保存した形（種別と値）です。同じメーカーの機器へはそのまま書けますが、別メーカーへは引き継げません", c.Title.JA))
 				}
 			}
@@ -96,13 +96,13 @@ func (x *values) qosActions() {
 		shape := has(r, "shape_bps") || has(r, "shape_percent")
 		police := has(r, "police_bps") || has(r, "police_percent")
 		if has(r, "shape_bps") && has(r, "shape_percent") {
-			tell("shape_percent", fmt.Sprintf("「%s」と「%s」の両方があります（どちらか 1 つ）", title("shape_bps"), title("shape_percent")))
+			tell("shape_percent", fmt.Sprintf("「%s」と「%s」の両方があります（どちらか 1 つにします）", title("shape_bps"), title("shape_percent")))
 		}
 		if has(r, "shape_mode") && !shape {
 			tell("shape_mode", fmt.Sprintf("「%s」がありますが、上限（bps か %%）がありません", title("shape_mode")))
 		}
 		if has(r, "police_bps") && has(r, "police_percent") {
-			tell("police_percent", fmt.Sprintf("「%s」と「%s」の両方があります（どちらか 1 つ）", title("police_bps"), title("police_percent")))
+			tell("police_percent", fmt.Sprintf("「%s」と「%s」の両方があります（どちらか 1 つにします）", title("police_bps"), title("police_percent")))
 		}
 		for _, col := range []string{"police_pir_bps", "police_violate"} {
 			if has(r, col) && !police {

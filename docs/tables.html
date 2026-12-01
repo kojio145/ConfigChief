@@ -145,7 +145,7 @@
 <tr><td>NTP サーバとして動く</td><td>ntp_serve</td><td>有効・無効</td><td></td><td></td><td></td><td>ほかの機器からの時刻の問い合わせに答える</td></tr>
 <tr><td>転送のキャッシュ</td><td>forward_cache</td><td>有効・無効</td><td></td><td></td><td></td><td>転送を速くするキャッシュを使う（行が要るメーカーだけが書く）</td></tr>
 <tr><td>転送のキャッシュ（IPv6）</td><td>forward_cache_ipv6</td><td>有効・無効</td><td></td><td></td><td></td><td>IPv6 の転送を速くするキャッシュを使う（行が要るメーカーだけが書く）</td></tr>
-<tr><td>DNS サーバの VRF</td><td>name_servers_vrf</td><td>参照（vrfs.name）</td><td></td><td></td><td></td><td>空 = VRF なし。DNS サーバは全部が同じ VRF</td></tr>
+<tr><td>DNS サーバの VRF</td><td>name_servers_vrf</td><td>参照（vrfs.name）</td><td></td><td></td><td></td><td>空 = VRF なし。DNS サーバはすべて同じ VRF</td></tr>
 <tr><td>備考</td><td>note</td><td>文字</td><td></td><td></td><td></td><td>生成には使わない コンフィグには書きません</td></tr>
 <tr><td>機器自身の通信のポリシールーティング（IPv6）</td><td>local_policy_route_v6</td><td>文字</td><td></td><td></td><td></td><td>機器が自分で出す IPv6 の通信に当てる経路制御の方針の名前</td></tr>
 <tr><td>VRRP の版（IPv4）</td><td>vrrp_version</td><td>選択（2、3）</td><td></td><td></td><td></td><td>空 = 2。3 = 機器全体を VRRPv3 にする（Cisco の fhrp version vrrp v3。IPv6 の VRRP に要る）</td></tr>
@@ -418,7 +418,7 @@
 <tr><td>送信フィルタ</td><td>prefix_list_out</td><td>参照（prefix_lists.name）</td><td></td><td></td><td></td><td></td></tr>
 <tr><td>受信の経路制御</td><td>filter_in</td><td>文字</td><td></td><td></td><td></td><td>経路制御の方針の表の名前。方針を追加コンフィグに書くときは、その名前</td></tr>
 <tr><td>送信の経路制御</td><td>filter_out</td><td>文字</td><td></td><td></td><td></td><td>経路制御の方針の表の名前。方針を追加コンフィグに書くときは、その名前</td></tr>
-<tr><td>コミュニティを送る</td><td>send_community</td><td>有効・無効</td><td></td><td></td><td></td><td>Cisco は、これが無いと相手にコミュニティを送らない。NEC IX には当たる行が無い</td></tr>
+<tr><td>コミュニティを送る</td><td>send_community</td><td>有効・無効</td><td></td><td></td><td></td><td>相手にコミュニティを送る。この設定が要るか（無いと送らないか）はメーカーで違う</td></tr>
 <tr><td>デフォルト経路の広告の条件</td><td>default_originate_filter</td><td>文字</td><td></td><td></td><td></td><td>デフォルト経路を送る条件にする経路制御の方針の名前。Cisco だけ</td></tr>
 <tr><td>受信の AS パスのリスト</td><td>as_path_filter_in</td><td>参照（as_path_lists.name）</td><td></td><td></td><td></td><td>受け取る経路を AS パスのリストで絞る。Cisco だけ</td></tr>
 <tr><td>送信の AS パスのリスト</td><td>as_path_filter_out</td><td>参照（as_path_lists.name）</td><td></td><td></td><td></td><td>送る経路を AS パスのリストで絞る。Cisco だけ</td></tr>
@@ -471,7 +471,7 @@
 <tr><td>鍵</td><td>auth_key</td><td>秘密の値</td><td></td><td></td><td></td><td>画面とレポートでは伏せます</td></tr>
 <tr><td>回線監視</td><td>track</td><td>参照（tracks.id）</td><td></td><td></td><td></td><td></td></tr>
 <tr><td>監視断のときの減点</td><td>track_decrement</td><td>数</td><td></td><td></td><td></td><td></td></tr>
-<tr><td>版 2 の相手とも話す</td><td>vrrpv2</td><td>有効・無効</td><td></td><td></td><td></td><td>VRRP の版（IPv4）が 3 の機器の IPv4 のグループを、版 2 だけの機器ともつなぐ（Cisco の vrrpv2）</td></tr>
+<tr><td>版 2 の相手とも話す</td><td>vrrpv2</td><td>有効・無効</td><td></td><td></td><td></td><td>VRRP の版（IPv4）が 3 の機器の IPv4 のグループを、版 2 だけの機器ともつなぐ</td></tr>
 </table>
 <h2>ACL</h2>
 <p><a id="acls"></a>内部名 <code>acls</code></p>
@@ -560,7 +560,7 @@
 <tr><td>正常とみなす条件</td><td>up_when</td><td>選択（reachable、within_threshold）</td><td></td><td></td><td></td><td>空・reachable = 届けば正常。within_threshold = しきい値より遅い応答も断とみなす</td></tr>
 <tr><td>断の間の監視間隔（秒）</td><td>restore_interval</td><td>数</td><td></td><td></td><td></td><td>NEC IX</td></tr>
 <tr><td>まとめる監視</td><td>members</td><td>参照（tracks.id）。複数可</td><td></td><td></td><td></td><td>監視の方法が list の行だけ。まとめる行の「番号・名前」</td></tr>
-<tr><td>まとめ方</td><td>list_rule</td><td>選択（all_up、any_up）</td><td></td><td></td><td></td><td>all_up = 全部が正常のときだけ正常。any_up = 1 つでも正常なら正常</td></tr>
+<tr><td>まとめ方</td><td>list_rule</td><td>選択（all_up、any_up）</td><td></td><td></td><td></td><td>all_up = すべて正常のときだけ正常。any_up = 1 つでも正常なら正常</td></tr>
 <tr><td>断のとき止める IF</td><td>shutdown_ifs</td><td>IF 名。複数可</td><td></td><td></td><td></td><td>NEC IX</td></tr>
 </table>
 <h2>PPPoE</h2>
@@ -1041,7 +1041,7 @@
 <tr><td>最大エージ（秒）</td><td>stp_max_age</td><td>数</td><td></td><td></td><td></td><td></td></tr>
 <tr><td>MST リージョン名</td><td>mst_name</td><td>文字</td><td></td><td></td><td></td><td></td></tr>
 <tr><td>MST リビジョン</td><td>mst_revision</td><td>数（0〜65535）</td><td></td><td></td><td></td><td></td></tr>
-<tr><td>ループ検出をする VLAN（全体）</td><td>loop_detect_vlans</td><td>文字。複数可</td><td></td><td></td><td></td><td>全部のポートでループ検出をする VLAN。10,20,30-40 の形か all</td></tr>
+<tr><td>ループ検出をする VLAN（全体）</td><td>loop_detect_vlans</td><td>文字。複数可</td><td></td><td></td><td></td><td>すべてのポートでループ検出をする VLAN。10,20,30-40 の形か all</td></tr>
 <tr><td>ループのときの動作（全体）</td><td>loop_detect_action</td><td>選択（shutdown）</td><td></td><td></td><td></td><td>空 = 記録するだけ</td></tr>
 <tr><td>ループ検出の間隔（秒）</td><td>loop_detect_interval</td><td>数</td><td></td><td></td><td></td><td></td></tr>
 <tr><td>DHCP スヌーピング</td><td>dhcp_snooping</td><td>有効・無効</td><td></td><td></td><td></td><td></td></tr>
@@ -1246,7 +1246,7 @@
 <tr><td>既定経路のコスト</td><td>default_cost</td><td>数</td><td></td><td></td><td></td><td></td></tr>
 <tr><td>集約して広告する範囲</td><td>ranges</td><td>IPv6 ネットワーク。複数可</td><td></td><td></td><td></td><td></td></tr>
 <tr><td>集約して広告しない範囲</td><td>ranges_hidden</td><td>IPv6 ネットワーク。複数可</td><td></td><td></td><td></td><td></td></tr>
-<tr><td>認証のアルゴリズム</td><td>auth_hash</td><td>選択（md5、sha1）</td><td></td><td></td><td></td><td>エリアの全部の IF の隣接を IPsec の AH で認証する（Cisco の area … authentication）</td></tr>
+<tr><td>認証のアルゴリズム</td><td>auth_hash</td><td>選択（md5、sha1）</td><td></td><td></td><td></td><td>エリアのすべての IF の隣接を IPsec の AH で認証する（Cisco の area … authentication）</td></tr>
 <tr><td>認証の SPI</td><td>auth_spi</td><td>数（256〜4294967295）</td><td></td><td></td><td></td><td></td></tr>
 <tr><td>認証の鍵</td><td>auth_key</td><td>秘密の値</td><td></td><td></td><td></td><td>16 進の数字（md5 は 32 字、sha1 は 40 字） 画面とレポートでは伏せます</td></tr>
 </table>

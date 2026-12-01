@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"sort"
 
+	"github.com/kojio145/configchief/internal/fsx"
 	"github.com/kojio145/configchief/internal/tmpl"
 )
 
@@ -63,7 +64,7 @@ func (l *loader) render() {
 	for _, f := range files {
 		data, err := fs.ReadFile(l.fsys, f)
 		if err != nil {
-			l.errf("%s: 読めません（%v）", f, err)
+			l.errf("%s: 読めません（%s）", f, fsx.Why(err))
 			continue
 		}
 		name := path.Base(f)

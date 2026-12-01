@@ -1,0 +1,2 @@
+ignore:
+  - {match: '^end$', reason: 終わりの印}

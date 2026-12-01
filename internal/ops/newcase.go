@@ -10,6 +10,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/kojio145/configchief/internal/fsx"
 	"github.com/kojio145/configchief/internal/project"
 	"go.yaml.in/yaml/v3"
 )
@@ -42,7 +43,7 @@ func MakeSampleCase(dir string) (int, error) {
 		}
 		data = bytes.ReplaceAll(data, []byte("\r\n"), []byte("\n"))
 		if err := os.WriteFile(filepath.Join(dir, "input", "old", ent.Name()), data, 0o644); err != nil {
-			return n, fmt.Errorf("見本のコンフィグを書けません: %v", err)
+			return n, fmt.Errorf("見本のコンフィグを書けません（%s）", fsx.Why(err))
 		}
 		n++
 	}
@@ -133,14 +134,14 @@ func CopyCaseSettings(from, to string, parts []string) (*CaseCopied, error) {
 			}
 			data, err := os.ReadFile(path)
 			if err != nil {
-				return fmt.Errorf("%s を読めません: %v", path, err)
+				return fmt.Errorf("%s を読めません（%s）", path, fsx.Why(err))
 			}
 			dst := filepath.Join(to, filepath.FromSlash(rel), sub)
 			if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
 				return err
 			}
 			if err := os.WriteFile(dst, data, 0o644); err != nil {
-				return fmt.Errorf("%s を書けません: %v", dst, err)
+				return fmt.Errorf("%s を書けません（%s）", dst, fsx.Why(err))
 			}
 			out.Files++
 			had[part] = true

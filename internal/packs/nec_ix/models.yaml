@@ -3,6 +3,14 @@
 # switch of 8 ports. The names of the ports: README, "機種の定義".
 # other_names: the base interface of the built-in switch, and the interfaces
 # of its VLAN groups and their subinterfaces (V-111; README, "VLAN とスイッチ").
+# names: what the names of the interfaces tell (appendix B 6.1).
+# vlan_of: the interface of a VLAN group, "<device>:<group>.0" (README, "VLAN
+# とスイッチ"): the group is taken as the VLAN of a port added to it.
+# parent_if: the subinterfaces "GigaEthernet0.1" and up are under the base
+# interface "GigaEthernet0.0" (pack.yaml, interfaces.subif).
+names:
+  vlan_of: '^.+:(?P<vlan>\d+)\.0$'
+  parent_if: "{parent}.0"
 models:
   - id: ix-1ge-4sw
     title: {ja: "L3 の GE×1 ＋ 内蔵スイッチ 4 ポート", en: "1 routed GE port and a built-in switch of 4 ports"}

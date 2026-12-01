@@ -19,6 +19,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/kojio145/configchief/internal/fsx"
 	"github.com/kojio145/configchief/internal/ops"
 	"github.com/kojio145/configchief/internal/project"
 )
@@ -49,16 +50,19 @@ type Session struct {
 	env     *ops.Env
 	imports map[string]*ops.ImportOutcome // the last import of "old" and of "new"
 	shown   *ops.GenerateOutcome          // the result the screen shows (nil = none)
-	mig     *ops.Verdicts                 // the findings of a migration the screen showed last (nil = none)
-	tree    *ops.TreeOutcome              // the comparison of every device the screen showed last (nil = none)
-	wrote   written                       // what the last generation or check wrote
+	// mig: the findings of a migration each screen showed last, by the name
+	// of the screen (migMapping and the like; spec 14.30.2). A screen
+	// approves from its own list, whatever the others showed since.
+	mig   map[string]*ops.Verdicts
+	tree  *ops.TreeOutcome // the comparison of every device the screen showed last (nil = none)
+	wrote written          // what the last generation or check wrote
 	// draft tells that shown is a check over the draft of the table (spec
 	// 14.12.3): nothing is approved on it. kept is what wrote was before.
 	draft bool
 	kept  written
-	stop    atomic.Bool
-	zoom    int // the zoom of the page in per cent (0 = 100; spec 14.8.6)
-	opens   openCache // the count of the unhandled lines (spec 14.12.1)
+	stop  atomic.Bool
+	zoom  int       // the zoom of the page in per cent (0 = 100; spec 14.8.6)
+	opens openCache // the count of the unhandled lines (spec 14.12.1)
 
 	// held is the mark of the open case (spec 14.8.2; nil = none could be
 	// made); newer is the version of a newer ConfigChief that used the case
@@ -90,6 +94,14 @@ type Recent struct {
 	Dir     string `json:"dir"`
 	Name    string `json:"name"`
 	Missing bool   `json:"missing"` // the folder is not a case folder any more
+	// Err: why the case cannot be opened, as the list shows it ("" = it
+	// can; spec 14.30.4).
+	Err string `json:"err"`
+	// For the list of the cases (spec 14.30.5): the kind of the case in
+	// words and the day its book (or, without one, its settings) was last
+	// written. "" where the list does not tell them.
+	Kind  string `json:"kind,omitempty"`
+	Wrote string `json:"wrote,omitempty"`
 }
 
 type settingsFile struct {
@@ -105,20 +117,31 @@ type settingsFile struct {
 	Place string `json:"place,omitempty"`
 }
 
+// readSettings reads the file of the settings (false = there is none that
+// can be read; a broken file is as good as none: it is written anew).
+func readSettings(path string) (settingsFile, bool) {
+	var f settingsFile
+	data, err := os.ReadFile(path)
+	if err != nil || json.Unmarshal(data, &f) != nil {
+		return settingsFile{}, false
+	}
+	return f, true
+}
+
 func (s *Session) load() {
 	if s.settings == "" {
 		return
 	}
-	data, err := os.ReadFile(s.settings)
-	if err != nil {
-		return
+	if f, ok := readSettings(s.settings); ok {
+		s.adopt(f)
+		s.zoom = cleanZoom(f.Zoom)
 	}
-	var f settingsFile
-	if json.Unmarshal(data, &f) != nil {
-		return // a broken file is as good as none: it is written anew
-	}
+}
+
+// adopt takes the settings of a file as those of the session, but the zoom:
+// the zoom of a window is its own until it is changed in it.
+func (s *Session) adopt(f settingsFile) {
 	s.name = strings.TrimSpace(f.Name)
-	s.zoom = cleanZoom(f.Zoom)
 	s.place = strings.TrimSpace(f.Place)
 	s.grid = map[string]GridPref{}
 	for k, p := range f.Grid {
@@ -126,6 +149,7 @@ func (s *Session) load() {
 			s.grid[k] = p
 		}
 	}
+	s.recent = nil
 	for _, r := range f.Recent {
 		if r.Dir != "" && len(s.recent) < maxRecent {
 			s.recent = append(s.recent, Recent{Dir: r.Dir, Name: r.Name})
@@ -133,36 +157,70 @@ func (s *Session) load() {
 	}
 }
 
-// save writes the settings. Settings that cannot be written do not stop the
-// work.
-func (s *Session) save() {
-	if s.settings == "" {
-		return
-	}
-	f := settingsFile{Recent: []Recent{}, Name: s.name, Grid: s.grid, Zoom: s.zoom, Place: s.place}
+// update changes the settings and writes them. The file is read anew right
+// before, and only what change touches is put into it: what another window
+// wrote meanwhile (the place, the recent cases, the widths, the name) stays
+// (spec 14.30.4). The file is written whole or not at all. Settings that
+// cannot be written do not stop the work.
+func (s *Session) update(change func(f *settingsFile)) {
+	f := settingsFile{Name: s.name, Grid: s.grid, Zoom: s.zoom, Place: s.place}
 	for _, r := range s.recent {
 		f.Recent = append(f.Recent, Recent{Dir: r.Dir, Name: r.Name})
 	}
-	data, err := json.MarshalIndent(f, "", "  ")
+	if s.settings != "" {
+		if g, ok := readSettings(s.settings); ok {
+			f = g
+		}
+	}
+	if f.Grid == nil {
+		f.Grid = map[string]GridPref{}
+	}
+	change(&f)
+	s.adopt(f)
+	if s.settings == "" {
+		return
+	}
+	out := settingsFile{Recent: []Recent{}, Name: s.name, Grid: s.grid, Zoom: cleanZoom(f.Zoom), Place: s.place}
+	out.Recent = append(out.Recent, s.recent...)
+	data, err := json.MarshalIndent(out, "", "  ")
 	if err != nil {
 		return
 	}
 	if os.MkdirAll(filepath.Dir(s.settings), 0o755) != nil {
 		return
 	}
-	os.WriteFile(s.settings, append(data, '\n'), 0o644)
+	fsx.WriteAtomic(s.settings, append(data, '\n'), 0o644)
+}
+
+// setName keeps the name the approvals and the judgments are given with.
+func (s *Session) setName(name string) {
+	s.update(func(f *settingsFile) { f.Name = name })
 }
 
 // remember puts a case at the top of the recent ones.
 func (s *Session) remember(dir, name string) {
-	list := []Recent{{Dir: dir, Name: name}}
-	for _, r := range s.recent {
-		if !sameDir(r.Dir, dir) && len(list) < maxRecent {
-			list = append(list, r)
+	s.update(func(f *settingsFile) {
+		list := []Recent{{Dir: dir, Name: name}}
+		for _, r := range f.Recent {
+			if r.Dir != "" && !sameDir(r.Dir, dir) && len(list) < maxRecent {
+				list = append(list, Recent{Dir: r.Dir, Name: r.Name})
+			}
 		}
-	}
-	s.recent = list
-	s.save()
+		f.Recent = list
+	})
+}
+
+// drop takes a case off the recent ones.
+func (s *Session) drop(dir string) {
+	s.update(func(f *settingsFile) {
+		var list []Recent
+		for _, r := range f.Recent {
+			if !sameDir(r.Dir, dir) {
+				list = append(list, r)
+			}
+		}
+		f.Recent = list
+	})
 }
 
 func sameDir(a, b string) bool {
@@ -211,12 +269,47 @@ func (s *Session) state() State {
 		if place != "" && sameDir(filepath.Dir(r.Dir), place) {
 			continue // the list of the place has it (spec 14.15.1)
 		}
-		if _, err := os.Stat(filepath.Join(r.Dir, project.ConfigFile)); err != nil {
-			r.Missing = true
+		// A case on the network is not looked at here: a place that does
+		// not answer would hold the start and the list (opening it tells).
+		if !networkPlace(r.Dir) {
+			if _, err := os.Stat(filepath.Join(r.Dir, project.ConfigFile)); err != nil {
+				r.Missing = true
+			} else if _, err := project.Open(r.Dir); err != nil {
+				r.Err = s.cannotOpen(r.Dir, err)
+			}
 		}
 		st.Recent = append(st.Recent, r)
 	}
 	return st
+}
+
+// networkPlace tells a folder on the network (a UNC path or a network
+// drive): looking into it may wait long when it does not answer. (A
+// variable: the tests have no such place.)
+var networkPlace = func(dir string) bool {
+	return strings.HasPrefix(project.SharedPlace(dir), "ネットワーク")
+}
+
+// newerCase is what a case with settings of a newer ConfigChief says.
+const newerCase = "この案件は新しい版で使われています。最新版にしてください"
+
+// openError gives the error of opening a case as the screen tells it: a
+// project.yaml with settings this version does not know, in a case a newer
+// version used, asks for the newest version (spec 14.30.4).
+func (s *Session) openError(err error) error {
+	var unknown *project.UnknownSettingError
+	if errors.As(err, &unknown) && unknown.Tool != "" && project.VersionNewer(unknown.Tool, s.version) {
+		return errors.New(newerCase)
+	}
+	return err
+}
+
+// cannotOpen is the line of the list of the cases for a case that cannot be
+// opened: the reason in one line, the files named from the case folder.
+func (s *Session) cannotOpen(dir string, err error) string {
+	why := s.openError(err).Error()
+	why = strings.ReplaceAll(why, dir+string(filepath.Separator), "")
+	return "開けません: " + strings.Join(strings.Fields(why), " ")
 }
 
 func caseOf(e *ops.Env) *Case {
@@ -260,7 +353,7 @@ func cleanDir(dir string) (string, error) {
 	}
 	abs, err := filepath.Abs(dir)
 	if err != nil {
-		return "", fmt.Errorf("%s を開けません: %v", dir, err)
+		return "", fmt.Errorf("%s を開けません（%s）", dir, fsx.Why(err))
 	}
 	return abs, nil
 }
@@ -279,8 +372,10 @@ func (s *Session) open(dir string) (*Home, error) {
 	}
 	e, err := ops.Open(dir)
 	if err != nil {
+		// Nothing was made in a folder that is no case: Lock gives no mark
+		// for it (spec 14.30.4).
 		held.Release()
-		return nil, err
+		return nil, s.openError(err)
 	}
 	if !same {
 		s.held.Release()
@@ -296,12 +391,13 @@ func (s *Session) open(dir string) (*Home, error) {
 // forget drops the outcomes of the case that was open before.
 func (s *Session) forget() {
 	s.imports = map[string]*ops.ImportOutcome{}
-	s.mig, s.tree = nil, nil
+	s.mig, s.tree = map[string]*ops.Verdicts{}, nil
 	s.shown, s.wrote, s.draft, s.kept = nil, written{}, false, written{}
 }
 
 func (s *Session) use(e *ops.Env) {
 	e.Version = s.version
+	e.Proj.ReadOnly = s.newer != "" // spec 14.8.3: the steps write nothing but under out/
 	e.Tick = s.tick
 	e.Edit = &s.edit
 	s.env = e
@@ -322,16 +418,20 @@ func (s *Session) Close() State {
 func (s *Session) Forget(dir string) State {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	var list []Recent
-	for _, r := range s.recent {
-		if !sameDir(r.Dir, dir) {
-			list = append(list, r)
-		}
-	}
-	s.recent = list
-	s.save()
+	s.drop(dir)
 	return s.state()
 }
+
+// errNoCase is what a step says when no case is open.
+var errNoCase = errors.New("案件を開いていません。「案件一覧」で案件を開いてください")
+
+// errGone is what an approval says of a finding the list of the screen does
+// not have any more.
+var errGone = errors.New("その指摘は、今の一覧にありません。チェックし直すか、画面を開き直してください")
+
+// errOneDevice is what an approval for "its device" says of a finding of no
+// one device.
+var errOneDevice = errors.New("機器を 1 台に決められない指摘です。範囲を「この指摘だけ」にしてください")
 
 // errStopped is what a step gives when the user stopped it.
 var errStopped = errors.New("止めました。途中までの結果は書いていません")
@@ -355,11 +455,11 @@ func (s *Session) tick(done, total int, file string) error {
 // does on the command line.
 func (s *Session) begin() (*ops.Env, error) {
 	if s.env == nil {
-		return nil, errors.New("案件を開いていません")
+		return nil, errNoCase
 	}
 	e, err := ops.Open(s.env.Proj.Dir)
 	if err != nil {
-		return nil, err
+		return nil, s.openError(err)
 	}
 	s.use(e)
 	s.stop.Store(false)
@@ -406,7 +506,7 @@ func (s *Session) SetZoom(z int) int {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.zoom = cleanZoom(z)
-	s.save()
+	s.update(func(f *settingsFile) { f.Zoom = s.zoom })
 	if s.zoom == 0 {
 		return 100
 	}
@@ -507,7 +607,7 @@ func (s *Session) Path(rel string) (string, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.env == nil {
-		return "", errors.New("案件を開いていません")
+		return "", errNoCase
 	}
 	if strings.ContainsAny(rel, `\:`) || strings.HasPrefix(rel, "/") {
 		return "", fmt.Errorf("%s は開けません（案件フォルダの中の場所ではありません）", rel)
@@ -519,11 +619,11 @@ func (s *Session) Path(rel string) (string, error) {
 	}
 	path := s.env.Proj.Path(rel)
 	info, err := os.Stat(path)
-	if errors.Is(err, os.ErrNotExist) && caseFolder(rel) {
+	if errors.Is(err, os.ErrNotExist) && caseFolder(rel) && !s.readOnly() {
 		// A folder of the case is made when it is first used (spec
 		// 14.15.5): opening it is a use.
 		if err := os.MkdirAll(path, 0o755); err != nil {
-			return "", fmt.Errorf("%s を作れません: %v", rel, err)
+			return "", fmt.Errorf("%s を作れません（%s）", rel, fsx.Why(err))
 		}
 		info, err = os.Stat(path)
 	}

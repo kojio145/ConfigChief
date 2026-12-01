@@ -5,6 +5,7 @@ import (
 	"html/template"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"unicode/utf16"
 )
 
@@ -132,23 +133,43 @@ th{text-align:left;font-size:12px;padding:4px 6px;border-bottom:1px solid #d1d9e
 </style></head><body>
 <h1>文面の比較</h1>
 <p>A: {{.A}}</p><p>B: {{.B}}</p>
-<p>A にだけある行 {{.Removed}} 行、B にだけある行 {{.Added}} 行。{{.When}} に ConfigChief {{.Version}} で作りました。中身はファイルのままです（秘密の値も伏せていません）。</p>
+{{if .Equal}}<p>2 つのファイルは同じです。{{.When}} に ConfigChief {{.Version}} で比べました。</p>
+{{else}}<p>A にだけある行 {{.Removed}} 行、B にだけある行 {{.Added}} 行。{{.When}} に ConfigChief {{.Version}} で作りました。中身はファイルのままです（秘密の値も伏せていません）。</p>
 <table><thead><tr><th class="n"></th><th>A</th><th class="n"></th><th>B</th></tr></thead><tbody>
 {{range .Rows}}{{if eq .Op "gap"}}<tr class="gap"><td colspan="4">… {{.TA}} …</td></tr>
 {{else}}<tr class="{{.Op}}"><td class="n">{{num .A}}</td><td class="a">{{if or .A (eq .Op "same")}}{{range cuts .TA .SA}}{{if .Mark}}<mark>{{.Text}}</mark>{{else}}{{.Text}}{{end}}{{end}}{{end}}</td><td class="n">{{num .B}}</td><td class="b">{{if or .B (eq .Op "same")}}{{range cuts .TB .SB}}{{if .Mark}}<mark>{{.Text}}</mark>{{else}}{{.Text}}{{end}}{{end}}{{end}}</td></tr>
 {{end}}{{end}}</tbody></table>
-</body></html>
+{{end}}</body></html>
 `))
 
 // DiffHTML is the comparison side by side as one HTML file: no script, no
-// address outside it (spec 14.8.9).
+// address outside it (spec 14.8.9). The file is handed to other people: a
+// file of the open case is named by its path from the case folder, any
+// other by its name alone, so that the folders of this PC (and with them
+// the name of its user) stay out of it (spec 14.30.1).
 func (s *Session) DiffHTML(v *DiffView) ([]byte, error) {
+	s.mu.Lock()
+	root := ""
+	if s.env != nil {
+		root = s.env.Proj.Dir
+	}
+	s.mu.Unlock()
 	var buf bytes.Buffer
 	err := diffPage.Execute(&buf, map[string]any{
-		"A": v.A, "B": v.B, "NameA": filepath.Base(v.A), "NameB": filepath.Base(v.B),
-		"Added": v.Added, "Removed": v.Removed, "Rows": v.Side,
+		"A": shownPath(root, v.A), "B": shownPath(root, v.B), "NameA": filepath.Base(v.A), "NameB": filepath.Base(v.B),
+		"Equal": v.Equal, "Added": v.Added, "Removed": v.Removed, "Rows": v.Side,
 		"When": s.now().Format("2006-01-02 15:04"), "Version": s.version,
 	})
 	return buf.Bytes(), err
 }
 
+// shownPath names a file for a page that leaves the PC: its path from the
+// case folder root (written with "/") when it is in it, else its name.
+func shownPath(root, path string) string {
+	if root != "" {
+		if rel, err := filepath.Rel(root, path); err == nil && rel != "." && !filepath.IsAbs(rel) && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+			return filepath.ToSlash(rel)
+		}
+	}
+	return filepath.Base(path)
+}

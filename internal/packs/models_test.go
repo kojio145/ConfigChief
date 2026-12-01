@@ -64,3 +64,41 @@ func TestFitsModel(t *testing.T) {
 		t.Errorf("ix-4ge unsupported = %+v", u)
 	}
 }
+
+// What the bundled packs say of the names of interfaces (appendix B 6.1,
+// names): only the pack whose vendor names the interface of a VLAN by a
+// number says so, and the others tell no VLAN from a name.
+func TestNamesOfPacks(t *testing.T) {
+	load := func(id string) *pack.Pack {
+		fsys, err := FS(id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		p, err := pack.Load(fsys)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	ix := load("nec_ix")
+	for name, want := range map[string]string{"GigaEthernet2:3.0": "3", "GigaEthernet1:12.0": "12", "GigaEthernet2:3.1": "", "GigaEthernet2:port3": "", "GigaEthernet0.0": "", "BVI3": ""} {
+		if got := ix.VlanOfIf(name); got != want {
+			t.Errorf("nec_ix VlanOfIf(%s) = %q, want %q", name, got, want)
+		}
+	}
+	if parent, n := ix.SubifOf("GigaEthernet0.2"); parent != "GigaEthernet0.0" || n != "2" {
+		t.Errorf("nec_ix SubifOf = %q, %q", parent, n)
+	}
+	if parent, _ := ix.SubifOf("GigaEthernet0.0"); parent != "" {
+		t.Errorf("nec_ix: the base interface is no subinterface (%q)", parent)
+	}
+	for _, id := range []string{"cisco_ios", "nec_qx"} {
+		p := load(id)
+		if got := p.VlanOfIf("GigaEthernet2:3.0"); got != "" {
+			t.Errorf("%s tells a VLAN from a name of another vendor: %q", id, got)
+		}
+		if parent, n := p.SubifOf("GigabitEthernet0/0.100"); parent != "GigabitEthernet0/0" || n != "100" {
+			t.Errorf("%s SubifOf = %q, %q", id, parent, n)
+		}
+	}
+}

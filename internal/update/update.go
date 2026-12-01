@@ -24,6 +24,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/kojio145/configchief/internal/fsx"
 )
 
 const (
@@ -180,7 +182,7 @@ func latest(ctx context.Context, version string) (*ghRelease, error) {
 	}
 	var rel ghRelease
 	if err := json.Unmarshal(data, &rel); err != nil {
-		return nil, fmt.Errorf("GitHub の応答を読めませんでした: %v", err)
+		return nil, fmt.Errorf("GitHub の応答を読めませんでした（%v）", err)
 	}
 	if rel.TagName == "" {
 		return nil, errors.New("GitHub の応答に版数がありません")
@@ -358,12 +360,12 @@ func Download(ctx context.Context, current, exeDir string) (string, error) {
 	}
 	dir := SaveDir(exeDir)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
-		return "", err
+		return "", fmt.Errorf("%s に保存できません（%s）", dir, fsx.Why(err))
 	}
 	final := filepath.Join(dir, FileName(rel.TagName))
 	tmp, err := os.CreateTemp(dir, "ConfigChief-download-*.part")
 	if err != nil {
-		return "", err
+		return "", fmt.Errorf("%s に保存できません（%s）", dir, fsx.Why(err))
 	}
 	defer os.Remove(tmp.Name())
 	h := sha256.New()
@@ -372,7 +374,7 @@ func Download(ctx context.Context, current, exeDir string) (string, error) {
 		err = cerr
 	}
 	if err != nil {
-		return "", fmt.Errorf("ダウンロードが途中で止まりました: %v", err)
+		return "", fmt.Errorf("ダウンロードが途中で止まりました（%s）", fsx.Why(err))
 	}
 	if n != size {
 		return "", fmt.Errorf("ダウンロードした大きさが合いません（%d / %d バイト）", n, size)
@@ -382,7 +384,7 @@ func Download(ctx context.Context, current, exeDir string) (string, error) {
 	}
 	_ = os.Remove(final)
 	if err := os.Rename(tmp.Name(), final); err != nil {
-		return "", err
+		return "", fmt.Errorf("%s を保存できません（%s）", filepath.Base(final), fsx.Why(err))
 	}
 	return final, nil
 }
