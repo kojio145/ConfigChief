@@ -12,6 +12,11 @@
 # アクセス VLAN").
 # parent_if: the subinterfaces "GigaEthernet0.1" and up are under the base
 # interface "GigaEthernet0.0" (pack.yaml, interfaces.subif).
+# unsupported (G-607): EIGRP is in no model of the series (README, "EIGRP":
+# the routing protocols of FD 1 and the chapter 10 of CRM).
+# The zone-based firewall and the old inspection (CBAC) of Cisco (appendix A
+# 3.33) are in no model either, but they are not "unsupported": adapt.yaml
+# turns them into the filters of the interfaces (README, "ゾーンのファイアウォール").
 # local_access_vlan: a port of the built-in switch, "<device>:port<n>". Its
 # access VLAN is the number of its VLAN group, a number of the device only:
 # the other end of the cable may have another number (checks X-384, X-389).
@@ -28,6 +33,15 @@ models:
     logical: {loopback: "Loopback{n}.0", tunnel: "Tunnel{n}.0", subif: "{parent}.{i}", pppoe: "{parent}.{i}", vlan: "BVI{j}"}
     other_names: ["GigaEthernet1.0", "GigaEthernet1:{n}.{n}"]
     limits: {switch_ports: 4}
+    unsupported:
+      - {name: EIGRP, table: eigrp_processes, hint: "OSPF かスタティックで設計し直してください（EIGRP を別の経路制御に置き換えるのは設計の判断なので、ツールは書き換えません）"}
+      - {name: EIGRP, table: eigrp_interfaces, hint: "OSPF かスタティックで設計し直してください（EIGRP を別の経路制御に置き換えるのは設計の判断なので、ツールは書き換えません）"}
+      - {name: EIGRP, table: eigrp_redistribute, hint: "OSPF かスタティックで設計し直してください（EIGRP を別の経路制御に置き換えるのは設計の判断なので、ツールは書き換えません）"}
+      - {name: EIGRP, table: eigrp_offsets, hint: "OSPF かスタティックで設計し直してください（EIGRP を別の経路制御に置き換えるのは設計の判断なので、ツールは書き換えません）"}
+      - {name: EIGRP, table: eigrp_summary_metrics, hint: "OSPF かスタティックで設計し直してください（EIGRP を別の経路制御に置き換えるのは設計の判断なので、ツールは書き換えません）"}
+      - {name: BGP の VPN の経路, table: bgp_vpn_neighbors, hint: "VRF の経路をラベル付きで交換する設定（VPNv4・VPNv6）は、NEC IX にありません。VRF ごとの BGP かスタティックで設計し直してください"}
+      - {name: MSDP, table: msdp_peers, hint: "ほかのドメインの集合点とマルチキャストの送信元を知らせ合う設定（MSDP）は、NEC IX にありません。集合点を 1 つにまとめるなどで設計し直してください"}
+      - {name: マルチキャストの静的な経路, table: multicast_routes, hint: "送信元の向きを決める経路（Cisco の ip mroute）は、NEC IX にありません（NEC IX の ip mroute はグループごとに上流の IF を決める別の設定です）。ユニキャストの経路で送信元への向きをそろえて設計し直してください"}
   - id: ix-2ge-8sw
     title: {ja: "L3 の GE×2 ＋ 内蔵スイッチ 8 ポート", en: "2 routed GE ports and a built-in switch of 8 ports"}
     ports:
@@ -37,6 +51,15 @@ models:
     logical: {loopback: "Loopback{n}.0", tunnel: "Tunnel{n}.0", subif: "{parent}.{i}", pppoe: "{parent}.{i}", vlan: "BVI{j}"}
     other_names: ["GigaEthernet2.0", "GigaEthernet2:{n}.{n}"]
     limits: {switch_ports: 8}
+    unsupported:
+      - {name: EIGRP, table: eigrp_processes, hint: "OSPF かスタティックで設計し直してください（EIGRP を別の経路制御に置き換えるのは設計の判断なので、ツールは書き換えません）"}
+      - {name: EIGRP, table: eigrp_interfaces, hint: "OSPF かスタティックで設計し直してください（EIGRP を別の経路制御に置き換えるのは設計の判断なので、ツールは書き換えません）"}
+      - {name: EIGRP, table: eigrp_redistribute, hint: "OSPF かスタティックで設計し直してください（EIGRP を別の経路制御に置き換えるのは設計の判断なので、ツールは書き換えません）"}
+      - {name: EIGRP, table: eigrp_offsets, hint: "OSPF かスタティックで設計し直してください（EIGRP を別の経路制御に置き換えるのは設計の判断なので、ツールは書き換えません）"}
+      - {name: EIGRP, table: eigrp_summary_metrics, hint: "OSPF かスタティックで設計し直してください（EIGRP を別の経路制御に置き換えるのは設計の判断なので、ツールは書き換えません）"}
+      - {name: BGP の VPN の経路, table: bgp_vpn_neighbors, hint: "VRF の経路をラベル付きで交換する設定（VPNv4・VPNv6）は、NEC IX にありません。VRF ごとの BGP かスタティックで設計し直してください"}
+      - {name: MSDP, table: msdp_peers, hint: "ほかのドメインの集合点とマルチキャストの送信元を知らせ合う設定（MSDP）は、NEC IX にありません。集合点を 1 つにまとめるなどで設計し直してください"}
+      - {name: マルチキャストの静的な経路, table: multicast_routes, hint: "送信元の向きを決める経路（Cisco の ip mroute）は、NEC IX にありません（NEC IX の ip mroute はグループごとに上流の IF を決める別の設定です）。ユニキャストの経路で送信元への向きをそろえて設計し直してください"}
   - id: ix-4ge
     title: {ja: "L3 の GE×4（内蔵スイッチなし）", en: "4 routed GE ports, no built-in switch"}
     ports:
@@ -49,3 +72,214 @@ models:
     # No built-in switch (UM): a row of a switch port that is not routed.
     unsupported:
       - {name: 内蔵スイッチ, table: switchports, when: "row.mode != 'routed'"}
+      - {name: EIGRP, table: eigrp_processes, hint: "OSPF かスタティックで設計し直してください（EIGRP を別の経路制御に置き換えるのは設計の判断なので、ツールは書き換えません）"}
+      - {name: EIGRP, table: eigrp_interfaces, hint: "OSPF かスタティックで設計し直してください（EIGRP を別の経路制御に置き換えるのは設計の判断なので、ツールは書き換えません）"}
+      - {name: EIGRP, table: eigrp_redistribute, hint: "OSPF かスタティックで設計し直してください（EIGRP を別の経路制御に置き換えるのは設計の判断なので、ツールは書き換えません）"}
+      - {name: EIGRP, table: eigrp_offsets, hint: "OSPF かスタティックで設計し直してください（EIGRP を別の経路制御に置き換えるのは設計の判断なので、ツールは書き換えません）"}
+      - {name: EIGRP, table: eigrp_summary_metrics, hint: "OSPF かスタティックで設計し直してください（EIGRP を別の経路制御に置き換えるのは設計の判断なので、ツールは書き換えません）"}
+      - {name: BGP の VPN の経路, table: bgp_vpn_neighbors, hint: "VRF の経路をラベル付きで交換する設定（VPNv4・VPNv6）は、NEC IX にありません。VRF ごとの BGP かスタティックで設計し直してください"}
+      - {name: MSDP, table: msdp_peers, hint: "ほかのドメインの集合点とマルチキャストの送信元を知らせ合う設定（MSDP）は、NEC IX にありません。集合点を 1 つにまとめるなどで設計し直してください"}
+      - {name: マルチキャストの静的な経路, table: multicast_routes, hint: "送信元の向きを決める経路（Cisco の ip mroute）は、NEC IX にありません（NEC IX の ip mroute はグループごとに上流の IF を決める別の設定です）。ユニキャストの経路で送信元への向きをそろえて設計し直してください"}
+
+# The functions this pack writes that came with a version of the software
+# (checks G-615, G-616; appendix B 6.1; README, "OS の版"). They apply to
+# every model. version is the version the public documents give, as they
+# give it: CRM ver.10.11 ("■ Version x.y コマンド変更情報", the commands
+# added) and FD ver.10.11 ("Ver.x 以降" in the text). A function the
+# documents give no version for is taken to be in every version, and so is
+# an option of a command the CRM lists as changed without saying what
+# changed. With the version of the device written ("生成先の OS 版"), a row
+# that uses a function of a later version stops (G-615); without it, the
+# device gets one notice of the functions written (G-616). Sources:
+# secretary/m0/cmdref.md, "NEC IX の OS の版（M32）".
+since:
+  # Multicast (CRM 11 PIM: Version 10.4 added bsr-candidate, rp-candidate,
+  # rp-override; FD 2.23.5 "Ver10.4 以降、BSR による RP とマルチキャスト
+  # グループのマッピングおよび RP の冗長"; PIM-SM from 8.4, FD 1.1 and
+  # CRM 11 PIM Version 8.4; IGMP and multicast routing from 5.1, CRM 11).
+  - {name: BSR の候補, version: "10.4", table: routing_settings, column: pim_bsr_candidate_if}
+  - {name: RP の候補, version: "10.4", table: routing_settings, column: pim_rp_candidate_if}
+  - {name: 固定の RP を優先する（rp-override）, version: "10.4", table: pim_rps, when: "row.override == true"}
+  - {name: PIM-SM, version: "8.4", table: interfaces, column: pim_mode}
+  - {name: PIM-SM の RP, version: "8.4", table: pim_rps}
+  - {name: IGMP の静的なグループ, version: "8.4", table: interfaces, column: igmp_static_groups}
+  - {name: マルチキャストの転送, version: "5.1", table: routing_settings, when: "row.multicast_routing == true"}
+  - {name: IGMP の版, version: "5.1", table: interfaces, column: igmp_version}
+  - {name: IGMP の問い合わせの間隔, version: "5.1", table: interfaces, column: igmp_query_interval}
+  - {name: IGMP の応答を待つ時間, version: "5.1", table: interfaces, column: igmp_query_max_response_time}
+  # SNMPv3 (CRM 22 SNMP Version 10.4: snmpv3 group, user, ip host, ipv6
+  # host); SNMP over IPv6 from 7.1 and the size of a message from 7.4.
+  - {name: SNMPv3 のグループ, version: "10.4", table: snmp_groups}
+  - {name: SNMPv3 のユーザ, version: "10.4", table: snmp_users}
+  - {name: SNMPv3 の通知先, version: "10.4", table: snmp_hosts, when: "row.version == '3'"}
+  - {name: SNMP の IPv6 の通知先, version: "7.1", table: snmp_hosts, when: "':' in row.host"}
+  - {name: SNMP のパケットの大きさ, version: "7.4", table: mgmt_settings, column: snmp_packet_size}
+  # BGP (CRM 10 BGP: neighbor passive 10.9, vrf 9.6, neighbor
+  # send-default 8.1, cluster-id and neighbor route-reflector-client 8.0,
+  # neighbor password 6.2, neighbor route-map 5.2; FD 2.17 "パッシブモード
+  # の設定（Ver.10.9 以降）"). The route maps: CRM ルートマップ, match
+  # community and set community 8.9, set as-path prepend, local-preference
+  # and origin 4.0.
+  - {name: BGP の受け身のネイバー, version: "10.9", table: bgp_neighbors, when: "row.passive == true"}
+  - {name: VRF の BGP, version: "9.6", table: bgp_processes, column: vrf}
+  - {name: BGP のデフォルト経路の広告, version: "8.1", table: bgp_neighbors, when: "row.default_originate == true"}
+  - {name: BGP のクラスタ ID, version: "8.0", table: bgp_processes, column: cluster_id}
+  - {name: BGP のルートリフレクタ, version: "8.0", table: bgp_neighbors, when: "row.route_reflector_client == true"}
+  - {name: BGP の MD5 認証, version: "6.2", table: bgp_neighbors, column: password}
+  - {name: BGP のネイバーの経路制御（受信）, version: "5.2", table: bgp_neighbors, column: filter_in}
+  - {name: BGP のネイバーの経路制御（送信）, version: "5.2", table: bgp_neighbors, column: filter_out}
+  - {name: 経路制御の方針のコミュニティ（条件）, version: "8.9", table: route_policies, column: match_community}
+  - {name: 経路制御の方針のコミュニティ（付ける）, version: "8.9", table: route_policies, column: set_community}
+  - {name: 経路制御の方針のコミュニティ（外す）, version: "8.9", table: route_policies, column: set_community_delete}
+  - {name: 経路制御の方針の AS パスに足す AS, version: "4.0", table: route_policies, column: set_as_path_prepend}
+  - {name: 経路制御の方針のローカルプリファレンス, version: "4.0", table: route_policies, column: set_local_preference}
+  - {name: 経路制御の方針のオリジン, version: "4.0", table: route_policies, column: set_origin}
+  # OSPF and RIP (CRM 10: OSPF distribute-list and area nssa 7.4,
+  # passive-interface 4.0; OSPFv3 6.3; router rip and ipv6 router rip 4.0).
+  - {name: OSPF の受信の絞り込み（プレフィックスリスト）, version: "7.4", table: ospf_processes, column: filter_in_prefix_list}
+  - {name: OSPF の受信の絞り込み（経路制御の方針）, version: "7.4", table: ospf_processes, column: filter_in_policy}
+  - {name: OSPF の NSSA, version: "7.4", table: ospf_areas, when: "row.type in ['nssa', 'totally_nssa']"}
+  - {name: OSPF の受動 IF, version: "4.0", table: ospf_interfaces, when: "row.passive == true"}
+  - {name: OSPFv3, version: "6.3", table: ospfv3_processes}
+  - {name: OSPFv3, version: "6.3", table: ospfv3_interfaces}
+  - {name: OSPFv3, version: "6.3", table: ospfv3_areas}
+  - {name: OSPFv3, version: "6.3", table: ospfv3_redistribute}
+  - {name: RIP・RIPng のプロセス, version: "4.0", table: rip_processes}
+  # VRF-Lite (FD 1.2.1 "VRF-Lite（Ver9.5 以降）"; CRM 8 IPv4 ip vrf
+  # forwarding 9.5).
+  - {name: VRF, version: "9.5", table: vrfs}
+  - {name: IF の VRF, version: "9.5", table: interfaces, column: vrf}
+  # Static routes (FD 2.18 "connected オプション … Ver8.7 以降").
+  - {name: つながっている間だけ有効な経路, version: "8.7", table: static_routes, when: "row.connected_only == true"}
+  # IPsec and IKE (FD 2.34・2.35 アルゴリズム: AES-CBC 192/256 bit 8.1,
+  # HMAC-SHA2 8.6; FD 2.36 IKEv2: AES-GCM 10.5, MODP-3072 10.9; CRM IKEv2:
+  # IKEv2 8.7, ikev2 peer-fqdn-ipv4 8.8, ipsec-mode, local-ts, remote-ts
+  # and nat-traversal 9.2; CRM IKE: ike nat-traversal 7.5).
+  - {name: IKEv2, version: "8.7", table: ipsec_tunnels, when: "row.ike_version == '2'"}
+  - {name: IKEv2 の相手の名前（FQDN）, version: "8.8", table: ipsec_tunnels, when: "row.ike_version == '2' and row.peer_address != '' and not ((row.peer_address ~ '/32') is cidr) and not ((row.peer_address ~ '/128') is cidr)"}
+  - {name: IKEv2 のトランスポートモード, version: "9.2", table: ipsec_tunnels, when: "row.ike_version == '2' and row.ipsec_mode == 'transport'"}
+  - {name: IKEv2 の NAT 越え, version: "9.2", table: ipsec_tunnels, when: "row.ike_version == '2' and row.nat_traversal == true"}
+  - {name: IKEv2 の AES-GCM, version: "10.5", table: ipsec_tunnels, when: "row.ike_version == '2' and (row.esp_encryption in ['aes128gcm', 'aes256gcm'] or row.ike_encryption in ['aes128gcm', 'aes256gcm'])"}
+  - {name: IKEv2 の DH グループ MODP-3072, version: "10.9", table: ipsec_tunnels, when: "row.ike_version == '2' and (row.ike_dh == 'dh15' or row.pfs == 'dh15')"}
+  - {name: IKE の NAT 越え, version: "7.5", table: ipsec_tunnels, when: "row.ike_version != '2' and row.nat_traversal == true"}
+  - {name: AES-CBC 192・256 bit, version: "8.1", table: ipsec_tunnels, when: "row.esp_encryption in ['aes192', 'aes256'] or row.ike_encryption in ['aes192', 'aes256']"}
+  - {name: HMAC-SHA2, version: "8.6", table: ipsec_tunnels, when: "row.esp_hash in ['sha256', 'sha384', 'sha512'] or row.ike_hash in ['sha256', 'sha384', 'sha512'] or row.ah_hash in ['sha256', 'sha384', 'sha512']"}
+  # Tunnels (FD 2.33 トンネル: GRE 5.2, EtherIP 7.2, MAP-E 10.1, the
+  # standard provisioning 10.8, GRE over IPv6 9.1; FD 2.10 EtherIP: a
+  # destination by name 9.2; FD 2.33.10 MAP-E: OCN 10.2).
+  - {name: GRE, version: "5.2", table: tunnels, when: "row.type == 'gre'"}
+  - {name: GRE の IPv6 でのカプセル化, version: "9.1", table: tunnels, when: "row.type == 'gre' and row.destination_v6 != ''"}
+  - {name: EtherIP, version: "7.2", table: tunnels, when: "row.type == 'etherip'"}
+  - {name: EtherIP の宛先の名前（FQDN）, version: "9.2", table: tunnels, when: "row.type == 'etherip' and row.destination_fqdn != ''"}
+  - {name: MAP-E, version: "10.1", table: tunnels, when: "row.type == 'map_e'"}
+  - {name: MAP-E の OCN バーチャルコネクト, version: "10.2", table: tunnels, when: "row.type == 'map_e' and row.provider == 'ocn'"}
+  - {name: 標準プロビジョニング方式（DS-Lite・IPIP の自動設定）, version: "10.8", table: tunnels, when: "row.type in ['auto_ds_lite', 'auto_ipip']"}
+  # L2TP and PPPoE (FD 1.2.1: L2TPv2 LNS 8.10, LAC 9.7; CRM PPPoE: pppoe
+  # server and pppoe l2tp interface 9.7).
+  - {name: L2TPv2 の LNS, version: "8.10", table: l2tp_groups, when: "row.role == 'lns'"}
+  - {name: L2TPv2 の LAC, version: "9.7", table: l2tp_groups, when: "row.role == 'lac'"}
+  # The switch, bridging and loops (CRM Ethernet: vlan-group and port 4.3,
+  # dot1q min-frame-size 5.2, qos scheduler 8.3, mdi-mdix 8.4; FD 2.4:
+  # port monitor 8.3, link aggregation 8.8, 10 Gbps 9.4, 2.5/5 Gbps 10.5;
+  # CRM ブリッジ: bridge 6.2, port-protected 8.6, port-table-size 9.3,
+  # bridge-only 10.2; CRM ループ検出 8.9; CRM グローバルコンフィグ:
+  # system interfaces 8.11, system subinterfaces 9.4).
+  - {name: 内蔵スイッチの VLAN グループ, version: "4.3", table: switchports, when: "row.mode != 'routed'"}
+  - {name: 802.1Q の最小フレーム長, version: "5.2", table: interfaces, column: dot1q_min_frame}
+  - {name: 内蔵スイッチのスケジューラ, version: "8.3", table: interfaces, column: switch_qos_scheduler}
+  - {name: MDI/MDI-X の固定, version: "8.4", table: interfaces, column: mdi}
+  - {name: ポートミラー, version: "8.3", table: mirror_sessions}
+  - {name: リンクアグリゲーション, version: "8.8", table: lags}
+  - {name: 10 Gbps の速度, version: "9.4", table: interfaces, when: "row.speed == '10000'"}
+  - {name: 2.5・5 Gbps の速度, version: "10.5", table: interfaces, when: "row.speed in ['2500', '5000']"}
+  - {name: ブリッジ, version: "6.2", table: bridge_groups}
+  - {name: IF のブリッジグループ, version: "6.2", table: interfaces, column: bridge_group}
+  - {name: ブリッジと L3 の併用, version: "6.2", table: l2_settings, when: "row.bridge_irb == true"}
+  - {name: ブリッジの保護ポート, version: "8.6", table: interfaces, when: "row.bridge_protected == true"}
+  - {name: ポートで覚える MAC の数, version: "9.3", table: interfaces, column: bridge_table_size}
+  - {name: PPPoE だけをブリッジする, version: "10.2", table: bridge_groups, when: "row.bridge_only_pppoe == true"}
+  - {name: ループ検出, version: "8.9", table: interfaces, when: "row.loop_detect == true or row.loop_detect_action != ''"}
+  - {name: ループ検出, version: "8.9", table: l2_settings, when: "row.loop_detect_interval != '' or row.loop_detect_threshold != '' or row.loop_detect_window != ''"}
+  - {name: BVI の数, version: "8.11", table: l2_settings, column: bvi_count}
+  - {name: サブ IF の数の上限, version: "9.4", table: interfaces, column: max_subinterfaces}
+  # Interfaces (CRM インタフェース: description 4.0, encapsulation dot1q
+  # 5.0, bandwidth 5.2; CRM IPv4: ip redirects 3.0, ip proxy-arp and ip tcp
+  # adjust-mss 4.0, ip ufs-cache enable 4.2, ip local-proxy-arp 8.8).
+  - {name: IF の説明, version: "4.0", table: interfaces, column: description}
+  - {name: 802.1Q のサブ IF, version: "5.0", table: interfaces, column: encap_vlan}
+  - {name: IF の帯域幅, version: "5.2", table: interfaces, column: bandwidth}
+  - {name: ICMP リダイレクト, version: "3.0", table: interfaces, column: icmp_redirects}
+  - {name: プロキシ ARP, version: "4.0", table: interfaces, when: "row.proxy_arp == true"}
+  - {name: TCP MSS の調整, version: "4.0", table: interfaces, column: tcp_mss}
+  - {name: ローカルプロキシ ARP, version: "8.8", table: interfaces, when: "row.local_proxy_arp == true"}
+  # IPv6 (CRM IPv6: ipv6 mtu and ipv6 redirects 3.0, ipv6 tcp adjust-mss
+  # 4.0, ipv6 nd proxy and ipv6 nd ra dns-server 10.0; FD 2.20: RA の受信
+  # でアドレス自動設定 8.1, DHCPv6-PD 6.2, PD の再配布 8.9).
+  - {name: IPv6 の MTU, version: "3.0", table: ipv6_interfaces, column: mtu}
+  - {name: IPv6 の ICMP リダイレクト, version: "3.0", table: ipv6_interfaces, column: icmp_redirects}
+  - {name: IPv6 の TCP MSS の調整, version: "4.0", table: ipv6_interfaces, column: tcp_mss}
+  - {name: ND プロキシ, version: "10.0", table: ipv6_interfaces, column: nd_proxy}
+  - {name: RA で DNS サーバを配る, version: "10.0", table: ipv6_interfaces, column: ra_dns}
+  - {name: RA を受けてアドレスを自動設定, version: "8.1", table: ipv6_interfaces, when: "row.autoconfig == true"}
+  - {name: DHCPv6-PD でプレフィックスをもらう, version: "6.2", table: ipv6_interfaces, column: pd_request}
+  - {name: DHCPv6-PD のプレフィックスの再配布, version: "8.9", table: ipv6_interfaces, column: dhcp_pd_from}
+  - {name: DHCPv6-PD のプレフィックスの再配布, version: "8.9", table: ipv6_interfaces, column: dhcp_pd_pool}
+  # VRRP (FD 1.1 and CRM VRRP: IPv6 VRRP 8.6; FD 2.6: VRRP on a BVI 8.8;
+  # FD 2.29 ネットワークモニタ: VRRP の優先度を変える 8.5).
+  - {name: IPv6 の VRRP, version: "8.6", table: ipv6_fhrp}
+  - {name: BVI の VRRP, version: "8.8", table: fhrp, when: "row.if_name is startingwith('BVI')"}
+  - {name: 回線監視で VRRP の優先度を変える, version: "8.5", table: fhrp, column: track}
+  # The network monitor (CRM ネットワークモニタ: probe-counter variance and
+  # probe-timer variance 5.0, probe-timer wait 5.1, event interface-down
+  # 9.2; FD 2.29: milliseconds 8.5, watching other watch groups 8.5,
+  # stopping a device 8.5).
+  - {name: 回線監視, version: "5.0", table: tracks}
+  - {name: 回線監視の待ち時間（ミリ秒）, version: "8.5", table: tracks, when: "row.timeout and row.timeout % 1000 != 0"}
+  - {name: 回線監視をまとめる, version: "8.5", table: tracks, when: "row.type == 'list'"}
+  - {name: 監視断のとき IF を止める, version: "8.5", table: tracks, column: shutdown_ifs}
+  - {name: IF の断の監視, version: "9.2", table: tracks, when: "row.type == 'interface'"}
+  # QoS (CRM ポリシーマップ: shape 3.0, set cos 5.2, set qos-group 6.2,
+  # priority 7.3; CRM クラスマップ: match rtp port 4.0, match cos 5.2,
+  # match qos-group 6.2, match ngn 8.8; CRM QoS: traffic-shape rate 4.0).
+  - {name: クラスごとのシェーピング, version: "3.0", table: qos_policies, column: shape_bps}
+  - {name: CoS を付ける, version: "5.2", table: qos_policies, column: set_cos}
+  - {name: QoS グループを付ける, version: "6.2", table: qos_policies, column: set_qos_group}
+  - {name: 優先して送る（LLQ）, version: "7.3", table: qos_policies, when: "row.priority == true"}
+  - {name: RTP のポートの条件, version: "4.0", table: qos_class_matches, column: rtp_port_start}
+  - {name: CoS の条件, version: "5.2", table: qos_class_matches, column: cos}
+  - {name: QoS グループの条件, version: "6.2", table: qos_class_matches, column: qos_group}
+  - {name: NGN のトンネルの条件, version: "8.8", table: qos_class_matches, column: ngn_if}
+  - {name: IF のシェーピング, version: "4.0", table: qos_bindings, column: shape_bps}
+  # Management (CRM: AAA and RADIUS 6.0, terminal authentication and
+  # service password-encryption 6.0, telnet-server authentication 6.0,
+  # ntp ip enable and ntp master 6.2, logging buffered 5.2, syslog ipv6
+  # 7.2, http-server ip enable 7.5, syslog id hostname 9.4; FD 2.42: SSH
+  # の認証リスト 8.7).
+  - {name: AAA, version: "6.0", table: devices, when: "row.aaa == true"}
+  - {name: AAA の方式, version: "6.0", table: aaa_methods}
+  - {name: RADIUS のサーバ, version: "6.0", table: aaa_servers}
+  - {name: RADIUS のサーバグループ, version: "6.0", table: aaa_server_groups}
+  - {name: コンソールの AAA のリスト, version: "6.0", table: devices, column: console_auth_list}
+  - {name: Telnet の AAA のリスト, version: "6.0", table: remote_access, when: "row.auth_list != '' and 'telnet' in row.protocols"}
+  - {name: SSH の AAA のリスト, version: "8.7", table: remote_access, when: "row.auth_list != '' and 'ssh' in row.protocols"}
+  - {name: パスワードを暗号化して保存, version: "6.0", table: devices, column: password_encryption}
+  - {name: NTP サーバとして動く, version: "6.2", table: devices, when: "row.ntp_serve == true"}
+  - {name: NTP の親として動く, version: "6.2", table: devices, column: ntp_master}
+  - {name: 機器内にログを溜める, version: "5.2", table: devices, when: "row.log_buffer == true"}
+  - {name: syslog の IPv6 のサーバ, version: "7.2", table: syslog_servers, when: "':' in row.server"}
+  - {name: Web の管理（HTTP）, version: "7.5", table: devices, when: "row.http_server == true"}
+  - {name: ログに機器の名前を付ける, version: "9.4", table: devices, when: "row.log_origin == 'hostname'"}
+  - {name: 転送のキャッシュ, version: "4.2", table: devices, when: "row.forward_cache == true"}
+  - {name: 転送のキャッシュ（IPv6）, version: "4.2", table: devices, when: "row.forward_cache_ipv6 == true"}
+  # DHCP (CRM DHCP: the server 2.0, option 4.2; FD 2.19: bootfile and
+  # next-server 7.5.50).
+  - {name: DHCP サーバ, version: "2.0", table: dhcp_pools}
+  - {name: DHCP のオプション, version: "4.2", table: dhcp_options}
+  - {name: DHCP の起動のファイル名, version: "7.5.50", table: dhcp_pools, column: bootfile}
+  - {name: DHCP の起動のサーバ, version: "7.5.50", table: dhcp_pools, column: next_servers}
+  # Filters and NAT (CRM IPv4 アクセスリスト: ip access-list dynamic and
+  # its timers 2.0, what the replacement of the zone-based firewall uses;
+  # FD 2.21 NAT: static NAT by network 6.0).
+  - {name: 動的フィルタ, version: "2.0", table: acls, when: "row.type == 'stateful'"}
+  - {name: 動的フィルタ（ゾーンのファイアウォールの置き換え）, version: "2.0", table: fw_zone_pairs}
+  - {name: ネットワーク単位の静的 NAT, version: "6.0", table: nat_rules, when: "row.type == 'static_network'"}

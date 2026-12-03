@@ -1,0 +1,12 @@
+# Multicast on NEC IX: IGMP, the groups of an RP as a prefix, BSR, the
+# static RPs over BSR (Ver.10.4 and later) (appendix A 3.36, spec 14.34.4).
+# Made-up values.
+tables:
+  routing_settings:
+    - {multicast_routing: true, pim_bsr_candidate_if: Loopback0.0, pim_bsr_hash_mask: 30, pim_bsr_priority: 10, pim_rp_candidate_if: Loopback0.0, pim_rp_candidate_priority: 5, pim_rp_candidate_group_prefix: 233.252.0.0/24}
+  pim_rps:
+    - {vrf: "", address: 192.0.2.31, group_prefix: 233.252.0.0/25, override: true}
+  interfaces:
+    - {name: GigaEthernet0.0, pim_mode: sparse}
+    - {name: GigaEthernet1.0, pim_mode: sparse, igmp_version: 2, igmp_notify: true, igmp_query_interval: 60, igmp_query_max_response_time: 5, igmp_static_groups: [233.252.0.10, 233.252.0.11]}
+    - {name: Loopback0.0, pim_mode: sparse}

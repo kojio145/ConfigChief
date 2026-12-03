@@ -32,6 +32,18 @@
 {% endif %}
 ip sla {{ k.id }}
  icmp-echo {{ target }}{{ ' source-interface ' ~ k.source_if if k.source_if else '' }}{{ ' source-ip ' ~ k.source_ip if k.source_ip else '' }}
+{# The VRF, the size of the data and the ToS of the probe (appendix A
+   3.31; IP SLAs Command Reference, "vrf (IP SLA)", "request-data-size",
+   "tos"). #}
+{% if k.vrf %}
+ vrf {{ k.vrf }}
+{% endif %}
+{% if k.data_size != '' %}
+ request-data-size {{ k.data_size }}
+{% endif %}
+{% if k.tos != '' %}
+ tos {{ k.tos }}
+{% endif %}
 {% if k.threshold != '' %}
  threshold {{ k.threshold }}
 {% elif k.timeout != '' and k.timeout < 5000 %}
@@ -45,8 +57,54 @@ ip sla {{ k.id }}
 {% endif %}
 ip sla schedule {{ k.id }} life forever start-time now
 track {{ k.id }} ip sla {{ k.id }} {{ 'state' if k.up_when == 'within_threshold' else 'reachability' }}
+{# The other kinds of IP SLA operation (appendix A 3.36; IP SLAs Command
+   Reference, "tcp-connect", "udp-echo", "udp-jitter", "http (IP SLA)",
+   "dns (IP SLA)"): an operation and a track object of the number of the
+   row, like a watch by ping. #}
+{% elif k.type in ['tcp', 'udp_echo', 'udp_jitter', 'http', 'dns'] %}
+{% set target = k.target | required(what ~ ' の監視先') %}
+{% if k.source_if or k.via_if or k.via_next_hop %}
+{{ fail(what ~ ': 監視の方法 ' ~ k.type ~ ' には、送信元 IF と監視の出口を書けません（送信元アドレスで書いてください）') }}
+{% endif %}
+{% if k.source_ip and ':' in k.source_ip %}
+{{ fail(what ~ ': 監視の方法 ' ~ k.type ~ ' の送信元アドレスは IPv4 で書きます') }}
+{% endif %}
+ip sla {{ k.id }}
+{% if k.type in ['tcp', 'udp_echo', 'udp_jitter'] %}
+{% if target and not ((target ~ '/32') is cidr) %}
+{{ fail(what ~ ' の監視先「' ~ target ~ '」は IPv4 のアドレスで書きます') }}
+{% endif %}
+{% set ctl = (' control ' ~ ('enable' if k.probe_control == true else 'disable')) if k.probe_control != '' else '' %}
+{% set head = ('tcp-connect' if k.type == 'tcp' else ('udp-echo' if k.type == 'udp_echo' else 'udp-jitter')) ~ ' ' ~ target ~ ' ' ~ (k.port | required(what ~ ' の監視先のポート')) ~ (' source-ip ' ~ k.source_ip if k.source_ip else '') ~ ctl %}
+{% if k.type == 'udp_jitter' %}
+ {{ head }}{{ ' num-packets ' ~ k.jitter_packets if k.jitter_packets != '' else '' }}{{ ' interval ' ~ k.jitter_interval if k.jitter_interval != '' else '' }}
+{% else %}
+ {{ head }}
+{% endif %}
+{% elif k.type == 'http' %}
+{% if not (target is startingwith('http://') or target is startingwith('https://')) or ' ' in target %}
+{{ fail(what ~ ' の監視先「' ~ target ~ '」は、http:// か https:// で始まる URL で書きます') }}
+{% endif %}
+ http get {{ target }}{{ ' name-server ' ~ k.name_server if k.name_server else '' }}{{ ' source-ip ' ~ k.source_ip if k.source_ip else '' }}
+{% else %}
+ dns {{ target }} name-server {{ k.name_server | required(what ~ ' の名前を引く DNS サーバ') }}{{ ' source-ip ' ~ k.source_ip if k.source_ip else '' }}
+{% endif %}
+{% if k.vrf %}
+ vrf {{ k.vrf }}
+{% endif %}
+{% if k.threshold != '' %}
+ threshold {{ k.threshold }}
+{% endif %}
+{% if k.timeout != '' %}
+ timeout {{ k.timeout }}
+{% endif %}
+{% if k.interval != '' %}
+ frequency {{ k.interval }}
+{% endif %}
+ip sla schedule {{ k.id }} life forever start-time now
+track {{ k.id }} ip sla {{ k.id }} {{ 'state' if k.up_when == 'within_threshold' else 'reachability' }}
 {% elif k.type == 'interface' %}
-track {{ k.id }} interface {{ k.target | required(what ~ ' の監視先（IF 名）') }} line-protocol
+track {{ k.id }} interface {{ k.target | required(what ~ ' の監視先（IF 名）') }} {{ 'ip routing' if k.up_when == 'ip_routing' else 'line-protocol' }}
 {% elif k.type == 'route' %}
 {% set target = k.target | required(what ~ ' の監視先') %}
 {% if target and not (target is cidr) %}
@@ -57,15 +115,64 @@ track {{ k.id }} {{ 'ipv6' if ':' in target else 'ip' }} route {{ target }} reac
 {% if not k.members %}
 {{ fail(what ~ ' の「まとめる監視」が空です') }}
 {% endif %}
+{# A list by a threshold (appendix A 3.36; IP Application Services Command
+   Reference, "track list threshold", "object ... [weight n]", "threshold
+   percentage", "threshold weight"). #}
+{% set by = k.list_rule if k.list_rule in ['percentage', 'weight'] else '' %}
+{% if by %}
+track {{ k.id }} list threshold {{ by }}
+{% else %}
 track {{ k.id }} list boolean {{ 'or' if k.list_rule == 'any_up' else 'and' }}
+{% endif %}
+{% for x in k.member_weights %}
+{% set w = x | split(':') %}
+{% if by != 'weight' or w | length != 2 or w[0] not in k.members or not (w[1] is digits) %}
+{{ fail(what ~ ' の「まとめる監視の重み」' ~ x ~ ' は、まとめ方が weight の行に、「監視の番号:重み」（番号は「まとめる監視」にあるもの）で書きます') }}
+{% endif %}
+{% endfor %}
 {% for m in k.members %}
 {% if not (m is digits) %}
 {{ fail(what ~ ' がまとめる監視「' ~ m ~ '」は、Cisco では 1〜1000 の番号で書きます') }}
 {% endif %}
- object {{ m }}
+{% set mw = namespace(v='') %}
+{% for x in k.member_weights %}
+{% set w = x | split(':') %}
+{% if w | length == 2 and w[0] == m %}
+{% set mw.v = ' weight ' ~ w[1] %}
+{% endif %}
+{% endfor %}
+ object {{ m }}{{ ' not' if m in k.members_not else '' }}{{ mw.v }}
+{% endfor %}
+{% if by %}
+{% if k.threshold_up == '' and k.threshold_down == '' %}
+{{ fail(what ~ ': まとめ方 ' ~ by ~ ' には、「正常に戻すしきい値」か「断とみなすしきい値」が要ります') }}
+{% endif %}
+ threshold {{ by }}{{ ' up ' ~ k.threshold_up if k.threshold_up != '' else '' }}{{ ' down ' ~ k.threshold_down if k.threshold_down != '' else '' }}
+{% elif k.threshold_up != '' or k.threshold_down != '' %}
+{{ fail(what ~ ': しきい値は、まとめ方が percentage・weight の行にだけ書けます') }}
+{% endif %}
+{% for m in k.members_not %}
+{% if m not in k.members %}
+{{ fail(what ~ ' の「逆にしてまとめる監視」' ~ m ~ ' が、「まとめる監視」にありません') }}
+{% endif %}
 {% endfor %}
 {% else %}
 {{ fail(what ~ ' の監視の方法「' ~ k.type ~ '」は書けません') }}
+{% endif %}
+{% if k.type not in ['tcp', 'udp_echo', 'udp_jitter'] and (k.port != '' or k.probe_control != '') %}
+{{ fail(what ~ ': 監視先のポート・「相手の機器と打ち合わせてから計る」は、監視の方法が tcp・udp_echo・udp_jitter の行にだけ書けます') }}
+{% endif %}
+{% if k.type != 'udp_jitter' and (k.jitter_packets != '' or k.jitter_interval != '') %}
+{{ fail(what ~ ': ゆらぎの計測の数・間隔は、監視の方法が udp_jitter の行にだけ書けます') }}
+{% endif %}
+{% if k.type not in ['http', 'dns'] and k.name_server %}
+{{ fail(what ~ ': 「名前を引く DNS サーバ」は、監視の方法が http・dns の行にだけ書けます') }}
+{% endif %}
+{% if k.type != 'icmp' and (k.data_size != '' or k.tos != '') %}
+{{ fail(what ~ ': 監視のパケットの大きさ・ToS は、監視の方法が icmp の行にだけ書けます') }}
+{% endif %}
+{% if k.up_when == 'ip_routing' and k.type != 'interface' %}
+{{ fail(what ~ ': 正常とみなす条件 ip_routing は、監視の方法が interface の行にだけ書けます') }}
 {% endif %}
 {% if k.type != 'list' and k.members %}
 {{ fail(what ~ ' の「まとめる監視」は、監視の方法が list の行にだけ書けます') }}

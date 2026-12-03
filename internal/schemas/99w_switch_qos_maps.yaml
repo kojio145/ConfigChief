@@ -1,0 +1,11 @@
+table: switch_qos_maps
+title: {ja: スイッチの QoS の対応表, en: Switch QoS maps}
+since: M32
+key: [device, kind, map_name, from_value]
+columns:
+  - {name: device, title: {ja: 機器, en: Device}, type: ref, ref: devices.hostname, required: true, note: {ja: "ホスト名。* は全機器、@グループ名 はそのグループの機器", en: "Host name. * = every device, @group = the devices of the group"}}
+  - {name: kind, title: {ja: 対応表, en: Map}, type: enum, values: [cos_dscp, prec_dscp, dscp_cos, policed_dscp, dscp_mutation, in_cos_queue, in_dscp_queue, out_cos_queue, out_dscp_queue], required: true, note: {ja: "cos_dscp = CoS から機器の中の DSCP へ、prec_dscp = precedence から DSCP へ、dscp_cos = DSCP から送るときの CoS へ、policed_dscp = 上限を超えた DSCP を付け直す、dscp_mutation = DSCP を別の DSCP に付け替える（名前ごと。ポートが選ぶ）、in_… / out_… = その印の通信を入れる受信・出力の待ち行列", en: "cos_dscp = CoS to the DSCP inside the device, prec_dscp = precedence to DSCP, dscp_cos = DSCP to the CoS sent, policed_dscp = the DSCP of what exceeds a policer, dscp_mutation = DSCP to another DSCP (by name; a port picks one), in_… / out_… = the ingress or egress queue of the mark"}}
+  - {name: map_name, title: {ja: 表の名前, en: Map name}, type: string, note: {ja: "dscp_mutation だけ。ほかは空", en: "dscp_mutation only; empty for the others"}}
+  - {name: from_value, title: {ja: 元の値, en: From}, type: int, min: 0, max: 63, required: true, note: {ja: "CoS・precedence は 0〜7、DSCP は 0〜63", en: "CoS and precedence 0 to 7, DSCP 0 to 63"}}
+  - {name: to_value, title: {ja: 行き先, en: To}, type: int, min: 0, max: 63, required: true, note: {ja: "付ける値（DSCP・CoS）か、入れる待ち行列の番号（1 から）", en: "The value set (DSCP, CoS) or the number of the queue (from 1)"}}
+  - {name: threshold, title: {ja: 捨て始める段, en: Drop threshold}, type: int, min: 1, max: 3, note: {ja: "待ち行列の対応だけ。混んだとき、段の小さい通信から捨てる（段ごとの割合は「スイッチの QoS の待ち行列」）。空 = 機器の既定", en: "Queue maps only. When the queue fills, the lower threshold drops first (the percentages are in the switch QoS queues). Empty = the default"}}

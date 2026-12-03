@@ -1,0 +1,24 @@
+# A Catalyst switch of IOS (made-up values; M32, appendix A 3.35): the lines
+# of the stack, the SDM template. MLS QoS as a whole and under a port goes
+# to the columns of the switch QoS (cat_qos).
+tables:
+  platform_lines:
+    - {if_name: "", section: "", line: "system mtu routing 1500", seq: "1"}
+    - {if_name: "", section: "", line: "sdm prefer dual-ipv4-and-ipv6 default", seq: "2"}
+    - {if_name: "", section: "", line: "stack-mac persistent timer 0", seq: "3"}
+  l2_settings:
+    - {qos_enabled: "true"}
+  switch_qos_maps:
+    - {kind: cos_dscp, from_value: "5", to_value: "46"}
+    - {kind: out_cos_queue, from_value: "5", to_value: "1", threshold: "3"}
+  switch_qos_ports:
+    - {if_name: GigabitEthernet1/0/1, share1: "1", share2: "30", share3: "35", share4: "5", queue_set: "2", priority_queue: "true", trust: dscp}
+  interfaces:
+    - {name: "FastEthernet0", kind: "physical"}
+    - {name: "GigabitEthernet1/0/1", kind: "physical"}
+    - {name: "GigabitEthernet1/0/2", kind: "physical"}
+    - {name: "Vlan1", kind: "vlan"}
+  stack_members:
+    - {member: "1", provision: "sample-48p"}
+    - {member: "2", provision: "sample-24t"}
+ignored_min: 5

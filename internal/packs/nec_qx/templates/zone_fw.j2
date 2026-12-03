@@ -1,0 +1,9 @@
+{# The zone-based firewall and the old inspection, CBAC (appendix A 3.33):
+   the NEC QX series has neither (README, "ゾーンのファイアウォール"). With the
+   model of the device known, check G-607 tells of the rows (models.yaml,
+   unsupported); without it the generation stops here. Nothing is written:
+   turning the inspection between zones into filters of interfaces changes
+   what passes, and is a matter of the design. #}
+{% if (t.fw_zones or t.fw_zone_pairs or t.fw_classes or t.fw_class_matches or t.fw_policies or t.fw_parameters or t.fw_inspect_rules or t.fw_inspect_bindings or t.fw_regex) and not model.id %}
+{{ fail('ゾーンのファイアウォール・古い検査（CBAC）は NEC QX シリーズにありません（シート「ファイアウォールのゾーン」「ゾーンの組」「ファイアウォールの見分け方」「ファイアウォールの見分け方の条件」「ファイアウォールのポリシー」「ファイアウォールの検査の設定」「古い検査の規則（CBAC）」「古い検査の適用（CBAC）」「ファイアウォールの正規表現」のどれかに、この機器の行があります）。パケットフィルタで設計し直すか、ファイアウォールをほかの機器に置いてください（通信の状態を見て戻りを通す検査は、この機器の資料にありません。置き換えは設計の判断なので、ツールは書き換えません）') }}
+{% endif %}

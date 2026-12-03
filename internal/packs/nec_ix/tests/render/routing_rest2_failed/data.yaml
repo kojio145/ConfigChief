@@ -1,0 +1,20 @@
+# What NEC IX cannot write of the rest of routing (appendix A 3.36, spec
+# 14.34.4): each stops with its reason. Made-up values.
+tables:
+  devices:
+    - {hostname: ix-r13, vendor: nec_ix}
+  interfaces:
+    - {name: GigaEthernet0.0, enabled: true, ipv4: 203.0.113.1/24}
+  tracks:
+    - {id: "1", type: tcp, target: 203.0.113.11, port: 443}
+    - {id: "2", type: interface, target: GigaEthernet0.0}
+    - {id: "3", type: list, list_rule: percentage, members: ["2"], threshold_up: 51}
+  pim_rps:
+    - {vrf: "", address: 192.0.2.12, group_acl: "10", override: true}
+  bgp_processes:
+    - {vrf: "", asn: 64496}
+  bgp_neighbors:
+    - {vrf: "", neighbor: 203.0.113.3, remote_as: 64496, ipv4_unicast: false}
+  bgp_networks:
+    - {vrf: "", prefix: 198.18.9.0/24, backdoor: true}
+findings: [G-601, G-614]

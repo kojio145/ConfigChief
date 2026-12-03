@@ -1,0 +1,13 @@
+{# The classes of a DHCP pool, in their order (M32; appendix A 3.37).
+   Included from dhcp.j2 with the row "p" of the pool and the text "what". #}
+{% for c in t.dhcp_pool_classes | sort(attribute='seq') %}
+{% if c.pool == p.name %}
+ class {{ c.class }}
+{% if c.range_start or c.range_end %}
+{% if p.network and c.range_start and not (c.range_start | in_net(p.network)) or p.network and c.range_end and not (c.range_end | in_net(p.network)) %}
+{{ fail(what ~ ' のクラス ' ~ c.class ~ ' の配るアドレスが、ネットワーク ' ~ p.network ~ ' の外にあります') }}
+{% endif %}
+  address range {{ c.range_start | required(what ~ ' のクラス ' ~ c.class ~ ' の配るアドレスの先頭') }} {{ c.range_end | required(what ~ ' のクラス ' ~ c.class ~ ' の配るアドレスの末尾') }}
+{% endif %}
+{% endif %}
+{% endfor %}

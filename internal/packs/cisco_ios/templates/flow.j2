@@ -1,0 +1,69 @@
+{# Flexible NetFlow: records, exporters, monitors (M31; appendix A 3.32;
+   Flexible NetFlow Command Reference). Before the interfaces that name the
+   monitors (if_flow.j2). A field is kept with its words joined by "_". #}
+{% for r in t.flow_records %}
+flow record {{ r.name }}
+{% if r.description %}
+ description {{ r.description }}
+{% endif %}
+{% for f in r.matches %}
+ match {{ f | replace('_', ' ') }}
+{% endfor %}
+{% for f in r.collects %}
+ collect {{ f | replace('_', ' ') }}
+{% endfor %}
+!
+{% endfor %}
+{% for e in t.flow_exporters %}
+flow exporter {{ e.name }}
+{% if e.description %}
+ description {{ e.description }}
+{% endif %}
+{% if e.destination %}
+ destination {{ e.destination }}{{ ' vrf ' ~ e.vrf if e.vrf else '' }}
+{% elif e.vrf %}
+{{ fail('フローの送り先 ' ~ e.name ~ ': 「送り先の VRF」は、「送り先」と一緒に書きます') }}
+{% endif %}
+{% if e.source_if %}
+ source {{ e.source_if }}
+{% endif %}
+{% if e.port != '' %}
+ transport udp {{ e.port }}
+{% endif %}
+{% if e.dscp != '' %}
+ dscp {{ e.dscp }}
+{% endif %}
+{% if e.version %}
+ export-protocol {{ e.version }}
+{% endif %}
+{% if e.template_timeout != '' %}
+ template data timeout {{ e.template_timeout }}
+{% endif %}
+!
+{% endfor %}
+{% for m in t.flow_monitors %}
+{% set what = 'フローの監視 ' ~ m.name %}
+{% for x in m.if_input + m.if_output %}
+{% if not (t.interfaces | selectattr('name', 'equalto', x) | list) %}
+{{ fail(what ~ ' の IF ' ~ x ~ ' が、インタフェースの表にありません') }}
+{% endif %}
+{% endfor %}
+flow monitor {{ m.name }}
+{% if m.description %}
+ description {{ m.description }}
+{% endif %}
+{% for e in m.exporters %}
+ exporter {{ e }}
+{% endfor %}
+{% if m.cache_entries != '' %}
+ cache entries {{ m.cache_entries }}
+{% endif %}
+{% if m.active_timeout != '' %}
+ cache timeout active {{ m.active_timeout }}
+{% endif %}
+{% if m.inactive_timeout != '' %}
+ cache timeout inactive {{ m.inactive_timeout }}
+{% endif %}
+ record {{ m.record | required(what ~ ' の記録の形') }}
+!
+{% endfor %}

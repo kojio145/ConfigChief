@@ -1,0 +1,38 @@
+table: eigrp_processes
+title: {ja: EIGRP, en: EIGRP}
+since: M31
+key: [device, family, vrf]
+columns:
+  - {name: device, title: {ja: 機器, en: Device}, type: ref, ref: devices.hostname, required: true, note: {ja: "ホスト名。* は全機器、@グループ名 はそのグループの機器", en: "Host name. * = every device, @group = the devices of the group"}}
+  - {name: family, title: {ja: 種類, en: Family}, type: enum, values: [ipv4, ipv6], required: true, note: {ja: "ipv4 = EIGRP、ipv6 = EIGRP for IPv6", en: "ipv4 = EIGRP, ipv6 = EIGRP for IPv6"}}
+  - {name: vrf, title: {ja: VRF, en: VRF}, type: ref, ref: vrfs.name, note: {ja: "空 = VRF に入れない（全体の経路表）", en: "Empty = the global routing table"}}
+  - {name: as_number, title: {ja: AS 番号, en: AS number}, type: int, min: 1, max: 65535, required: true, note: {ja: "EIGRP の AS 番号。隣のルータと同じ番号にする", en: "The autonomous system number of EIGRP. The same as the neighbors"}}
+  - {name: name, title: {ja: 名前付きの書き方の名前, en: Named mode name}, type: string, note: {ja: "空 = クラシックの書き方（Cisco の router eigrp <AS 番号>）。名前を書くと、名前付きの書き方（router eigrp <名前> の下の address-family）で書く。同じ名前の行は 1 つの router eigrp の下にまとめる", en: "Empty = the classic mode (router eigrp <AS number> on Cisco). A name = the named mode (address families under router eigrp <name>); the rows of one name go under one router eigrp"}}
+  - {name: router_id, title: {ja: ルータ ID, en: Router ID}, type: ip4}
+  - {name: enabled, title: {ja: 動かす, en: Enabled}, type: bool, note: {ja: "無効 = 設定を残したまま止める（shutdown）。空 = 動かす", en: "false = stopped with the settings kept (shutdown). Empty = runs"}}
+  - {name: auto_summary, title: {ja: クラスの境目で集約する, en: Auto summary}, type: bool, note: {ja: "ipv4 だけ。空 = 機器の既定（Cisco の IOS 15.0(1)M からは集約しない）", en: "ipv4 only. Empty = the default of the device (Cisco IOS 15.0(1)M and later: no)"}}
+  - {name: passive_default, title: {ja: 既定を受動にする, en: Passive by default}, type: bool, note: {ja: "IF の「受動」が空の IF では、隣接を作らない（Cisco の passive-interface default）", en: "Interfaces with an empty \"Passive\" form no adjacency (passive-interface default of Cisco)"}}
+  - {name: stub, title: {ja: スタブ（広告する経路）, en: Stub}, type: "list<enum>", values: [connected, static, summary, redistributed, receive_only], note: {ja: "値があれば、スタブのルータとして動く。広告する経路の種類を並べる。receive_only = 何も広告しない（ほかの値と並べない）", en: "Values = the router is a stub; the kinds of routes it advertises. receive_only = advertises nothing (alone)"}}
+  - {name: default_metric_bandwidth, title: {ja: 再配布のメトリックの既定（帯域 kbps）, en: Default metric bandwidth (kbps)}, type: int, min: 1, max: 4294967295, note: {ja: "再配布の行にメトリックが無いときに使う値。帯域・遅延・信頼性・負荷・MTU の 5 つを組で書く", en: "For a redistribution with no metric. The five values go together"}}
+  - {name: default_metric_delay, title: {ja: 再配布のメトリックの既定（遅延 10 マイクロ秒）, en: Default metric delay (10 µs)}, type: int, min: 1, max: 4294967295}
+  - {name: default_metric_reliability, title: {ja: 再配布のメトリックの既定（信頼性）, en: Default metric reliability}, type: int, min: 0, max: 255, note: {ja: "255 = 100%", en: "255 = 100%"}}
+  - {name: default_metric_load, title: {ja: 再配布のメトリックの既定（負荷）, en: Default metric load}, type: int, min: 1, max: 255, note: {ja: "255 = 100%", en: "255 = 100%"}}
+  - {name: default_metric_mtu, title: {ja: 再配布のメトリックの既定（MTU）, en: Default metric MTU}, type: int, min: 1, max: 65535}
+  - {name: distance_internal, title: {ja: 優先度（内部経路）, en: Distance (internal)}, type: int, min: 1, max: 255, note: {ja: "空 = 機器の既定（Cisco は 90）。外部経路の優先度と組で書く", en: "Empty = the default of the device (90 on Cisco). Goes with the external one"}}
+  - {name: distance_external, title: {ja: 優先度（外部経路）, en: Distance (external)}, type: int, min: 1, max: 255, note: {ja: "空 = 機器の既定（Cisco は 170）", en: "Empty = the default of the device (170 on Cisco)"}}
+  - {name: variance, title: {ja: 不等コストの負荷分散（倍率）, en: Variance}, type: int, min: 1, max: 128, note: {ja: "最良の経路のメトリックの何倍までの経路にも振り分けるか。空 = 機器の既定（1 = 等コストだけ）", en: "Routes up to this multiple of the best metric share the traffic. Empty = the default (1 = equal cost only)"}}
+  - {name: maximum_paths, title: {ja: 負荷分散する経路の数, en: Maximum paths}, type: int, min: 1, max: 32, note: {ja: "空 = 機器の既定", en: "Empty = the default of the device"}}
+  - {name: active_time, title: {ja: 応答を待つ時間（分）, en: Active time (min)}, type: int, min: 1, max: 65535, also: [disabled], note: {ja: "問い合わせの返事を待つ時間（この時間を過ぎると、隣接を切る）。disabled = 待ち続ける。空 = 機器の既定", en: "How long a query waits for its replies (stuck in active). disabled = no limit. Empty = the default"}}
+  - {name: log_neighbor_changes, title: {ja: 隣接の変化の記録, en: Log neighbor changes}, type: bool, note: {ja: "空 = 機器の既定（Cisco は記録する）", en: "Empty = the default of the device (Cisco: logged)"}}
+  - {name: filter_in_prefix_list, title: {ja: 受信フィルタ（プレフィックスリスト）, en: Distribute list in (prefix list)}, type: string, note: {ja: "受け取る経路を絞るプレフィックスリストの名前（ipv6 の行は IPv6 プレフィックスリスト）", en: "The prefix list for the routes received (an IPv6 prefix list on an ipv6 row)"}}
+  - {name: filter_out_prefix_list, title: {ja: 送信フィルタ（プレフィックスリスト）, en: Distribute list out (prefix list)}, type: string}
+  - {name: filter_in_acl, title: {ja: 受信フィルタ（ACL）, en: Distribute list in (ACL)}, type: string, note: {ja: "ipv4 だけ。標準 ACL の名前か番号", en: "ipv4 only. The name or number of a standard ACL"}}
+  - {name: filter_out_acl, title: {ja: 送信フィルタ（ACL）, en: Distribute list out (ACL)}, type: string, note: {ja: "ipv4 だけ", en: "ipv4 only"}}
+  - {name: filter_in_policy, title: {ja: 受信フィルタ（経路制御の方針）, en: Distribute list in (route policy)}, type: string, note: {ja: "ipv4 だけ。経路制御の方針の名前", en: "ipv4 only. The name of a route policy"}}
+  - {name: metric_weights, title: {ja: "メトリックの重み（K 値）", en: "Metric weights"}, type: "list<int>", note: {ja: "K1〜K5 を順に 5 つ（名前付きの書き方は K6 まで 6 つも可）。隣どうしで同じにする。空 = 機器の既定（1 0 1 0 0）", en: "K1 to K5 in order (K6 too in the named mode). The same on both neighbors. Empty = the default (1 0 1 0 0)"}}
+  - {name: max_hops, title: {ja: "経路のホップ数の上限", en: "Maximum hops"}, type: int, min: 1, max: 255, note: {ja: "これより遠い経路は届かないものとして広告する。空 = 機器の既定（100）", en: "Routes further away are advertised as unreachable. Empty = the default (100)"}}
+  - {name: rib_scale, title: {ja: "経路表に入れるときのメトリックの割る数", en: "RIB scale"}, type: int, min: 1, max: 255, note: {ja: "名前付きの書き方だけ。空 = 機器の既定（128）", en: "Named mode only. Empty = the default (128)"}}
+  - {name: log_neighbor_warnings, title: {ja: "隣接の警告を記録する間隔（秒）", en: "Log neighbor warnings (s)"}, type: int, min: 1, max: 65535, note: {ja: "同じ警告を繰り返し記録する間隔。空 = 機器の既定（10）", en: "The interval of repeated warnings. Empty = the default (10)"}}
+  - {name: event_log_size, title: {ja: "出来事の記録の行数", en: "Event log size"}, type: int, min: 0, max: 4294967295, note: {ja: "空 = 機器の既定（500）", en: "Empty = the default (500)"}}
+  - {name: filter_in_gateway, title: {ja: "受信フィルタ（広告したルータのプレフィックスリスト）", en: "Filter in by gateway"}, type: string, note: {ja: "経路を広告したルータのアドレスを見るプレフィックスリスト。ipv4 だけ", en: "A prefix list on the address of the router that advertised the route. ipv4 only"}}
+  - {name: nsf, title: {ja: "止めずに再起動する（NSF）", en: "NSF"}, type: bool, note: {ja: "Cisco だけ", en: "Cisco only"}}

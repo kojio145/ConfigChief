@@ -48,6 +48,7 @@ func TestBuiltInSwitchByModel(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	setTargetVersions(t, e, "nec_ix", testTargetVersion)
 	if a := b.Applied; len(a.Undecided)+len(a.Cleared)+len(a.Clashes)+len(b.Problems) != 0 {
 		t.Fatalf("the mapping: %+v, problems %v", a, b.Problems)
 	}
@@ -84,9 +85,13 @@ func TestBuiltInSwitchByModel(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The model stands in the book only (no line of a configuration tells
-	// it): the one difference there is.
-	if r := c.Result; len(r.OnlyA)+len(r.OnlyB) != 0 || len(r.Cells) != 1 || r.Cells[0].Column != "model" {
+	// The model and the version of the software stand in the book only (no
+	// line of a configuration tells them): the differences there are.
+	only := map[string]bool{}
+	for _, x := range c.Result.Cells {
+		only[x.Column] = true
+	}
+	if r := c.Result; len(r.OnlyA)+len(r.OnlyB) != 0 || len(r.Cells) != 2 || !only["model"] || !only["target_os_version"] {
 		t.Errorf("the book and the new configuration: only A %+v, only B %+v, cells %+v", r.OnlyA, r.OnlyB, r.Cells)
 	}
 

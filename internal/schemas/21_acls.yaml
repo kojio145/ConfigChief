@@ -5,6 +5,7 @@ key: [device, name]
 columns:
   - {name: device, title: {ja: 機器, en: Device}, type: ref, ref: devices.hostname, required: true, note: {ja: "ホスト名。* は全機器、@グループ名 はそのグループの機器", en: "Host name. * = every device, @group = the devices of the group"}}
   - {name: name, title: {ja: 名前, en: Name}, type: string, required: true, note: {ja: "番号の ACL は番号を名前として書く", en: "A numbered list has its number as the name"}}
-  - {name: type, title: {ja: 種類, en: Type}, type: enum, values: [standard, extended]}
+  - {name: type, title: {ja: 種類, en: Type}, type: enum, values: [standard, extended, stateful], note: {ja: "stateful = 「状態を見る通信の ACL」に合う通信を通し、その戻りの通信も通すリスト（NEC IX の動的フィルタ。行を持たない）", en: "stateful = passes the packets of the stateful ACL and lets their replies back (the dynamic filter of NEC IX; no entries of its own)"}}
   - {name: description, title: {ja: 説明, en: Description}, type: string}
   - {name: seq_step, title: {ja: 行の番号の刻み, en: Sequence step}, type: int, min: 1, max: 1000, note: {ja: "NEC IX の sequence-mode。値があれば、行に番号を付けて持つ。空なら、番号は 10、20、30 … で書く", en: "The sequence mode of NEC IX: with a value the entries keep their numbers. Empty = the entries are numbered 10, 20, 30 ..."}}
+  - {name: stateful_acl, title: {ja: 状態を見る通信の ACL, en: Stateful ACL}, type: ref, ref: acls.name, note: {ja: "種類 stateful の行だけ。この ACL に合う通信を通し、戻りの通信も通す", en: "On a stateful row only. Passes the packets of this ACL and lets their replies back"}}

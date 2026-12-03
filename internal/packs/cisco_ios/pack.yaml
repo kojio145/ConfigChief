@@ -58,6 +58,23 @@ interfaces:
     - {name: BVI, short: [], kind: bvi}
     - {name: Virtual-Template, short: [], kind: other}
     - {name: "Null", short: [Nu], kind: other}
+    # More kinds of interfaces the routers and the Catalyst switches show (M32;
+    # appendix B 12.4.3; the names are those of the vendor's guides).
+    - {name: TwoGigabitEthernet, short: [Tw], kind: physical}
+    - {name: FiveGigabitEthernet, short: [Fi], kind: physical}
+    - {name: TwentyFiveGigE, short: [Twe], kind: physical}
+    - {name: FortyGigabitEthernet, short: [Fo], kind: physical}
+    - {name: HundredGigE, short: [Hu], kind: physical}
+    - {name: AppGigabitEthernet, short: [Ap], kind: physical}
+    - {name: Wlan-GigabitEthernet, short: [], kind: physical}
+    - {name: Cellular, short: [], kind: physical}
+    - {name: ATM, short: [AT], kind: physical}
+    - {name: BRI, short: [], kind: physical}
+    - {name: Async, short: [], kind: other}
+    - {name: Embedded-Service-Engine, short: [], kind: other}
+    - {name: wlan-ap, short: [], kind: other}
+    - {name: BDI, short: [], kind: other}
+    - {name: VirtualPortGroup, short: [], kind: other}
   subif: '^(?P<parent>.+)\.(?P<n>\d+)$'
 
 # How a change is put in (appendix B 2.5): "configure terminal" from

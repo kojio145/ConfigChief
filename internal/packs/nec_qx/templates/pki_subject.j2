@@ -1,0 +1,39 @@
+{# The owners of the trustpoints, put in the order of the PKI entity
+   (adapt.yaml "mg3.pki.subject*"; appendix B 12.4.2): one item a
+   trustpoint with an owner, "ok|<name>|<subject>" with the attributes cn,
+   ou, o, l, st, c in this order and their names in small letters, or
+   "bad|<name>|<why>". The device keeps one value of each attribute and
+   decides the order itself. #}
+{% set order = ['cn', 'ou', 'o', 'l', 'st', 'c'] %}
+{% for p in rows('pki_trustpoints') %}
+{% if p.subject_name %}
+{% set got = namespace(k=[], v=[], why='') %}
+{% for part in p.subject_name | string | split(',') %}
+{% set kv = part | split('=', 1) %}
+{% set k = kv[0] | trim | lower %}
+{% if kv | length != 2 or k not in order %}
+{% set got.why = '持ち主の名前の「' ~ (part | trim) ~ '」は書けません（NEC QX の PKI エンティティに書けるのは cn・ou・o・l・st・c です）' %}
+{% elif not (kv[1] | trim) %}
+{% set got.why = '持ち主の名前の ' ~ k ~ ' に値がありません' %}
+{% elif k in got.k %}
+{% set got.why = '持ち主の名前の ' ~ k ~ ' が 2 つあります（NEC QX の PKI エンティティは、1 つの属性に 1 つの値です）' %}
+{% else %}
+{% set got.k = got.k + [k] %}
+{% set got.v = got.v + [kv[1] | trim] %}
+{% endif %}
+{% endfor %}
+{% if got.why %}
+bad|{{ p.name }}|{{ got.why }}
+{% else %}
+{% set out = namespace(v=[]) %}
+{% for k in order %}
+{% for i in range(got.k | length) %}
+{% if got.k[i] == k %}
+{% set out.v = out.v + [k ~ '=' ~ got.v[i]] %}
+{% endif %}
+{% endfor %}
+{% endfor %}
+ok|{{ p.name }}|{{ out.v | join(',') }}
+{% endif %}
+{% endif %}
+{% endfor %}

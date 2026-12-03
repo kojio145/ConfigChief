@@ -1,0 +1,11 @@
+table: pim_rps
+title: {ja: マルチキャストの集合点（RP）, en: PIM rendezvous points}
+since: M32
+key: [device, vrf, address]
+columns:
+  - {name: device, title: {ja: 機器, en: Device}, type: ref, ref: devices.hostname, required: true, note: {ja: "ホスト名。* は全機器、@グループ名 はそのグループの機器", en: "Host name. * = every device, @group = the devices of the group"}}
+  - {name: vrf, title: {ja: VRF, en: VRF}, type: ref, ref: vrfs.name, note: {ja: "空 = 全体の経路表", en: "Empty = the global table"}}
+  - {name: address, title: {ja: RP のアドレス, en: RP address}, type: ip4, required: true}
+  - {name: group_acl, title: {ja: 受け持つグループ（ACL）, en: Group access list}, type: ref, ref: acls.name, note: {ja: "この RP を使うグループを言う標準 ACL。空 = 全部のグループ", en: "The standard ACL of the groups of this RP. Empty = every group"}}
+  - {name: override, title: {ja: 自動で知った RP より優先する, en: Override}, type: bool, note: {ja: "Auto-RP・BSR で知った RP より、この行を使う。Cisco だけ", en: "This row wins over an RP learned by Auto-RP or BSR. Cisco only"}}
+  - {name: group_prefix, title: {ja: 受け持つグループ（範囲）, en: Group prefix}, type: net4, note: {ja: "この RP を使うグループをプレフィックスで言う。NEC IX の書き方（Cisco は「受け持つグループ（ACL）」）", en: "The groups of this RP as a prefix. As NEC IX writes it (Cisco: the group access list)"}}

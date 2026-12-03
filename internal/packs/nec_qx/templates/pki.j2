@@ -1,0 +1,88 @@
+{# PKI trustpoints (appendix A 3.34, appendix B 12.4.2): a trustpoint is a
+   PKI domain, and the owner it asks a certificate for is a PKI entity of
+   the same name. Syntax: the command manual, Security 8 章 (pki domain,
+   certificate request url, certificate request entity, public-key rsa,
+   crl check enable, pki entity, common-name, organization-unit,
+   organization, locality, state, country, ip). The certificates themselves
+   are not in the configuration. adapt.yaml has taken away what has no line
+   here and told it; what stays stops. The source interface, the VRF, the
+   hash and the usage are not read: their check of the syntax is not made. #}
+{% set keys = {'cn': 'common-name', 'ou': 'organization-unit', 'o': 'organization', 'l': 'locality', 'st': 'state', 'c': 'country'} %}
+{% for p in t.pki_trustpoints | natural(attribute='name') %}
+{% set what = '証明書の置き場所 ' ~ p.name %}
+{% for ch in ['~', '*', '\\', '|', ':', '.', '<', '>', '"', "'"] %}
+{% if ch in p.name %}
+{{ fail(what ~ ': 名前に「' ~ ch ~ '」は使えません（NEC QX の PKI ドメインの名前）') }}
+{% endif %}
+{% endfor %}
+{% if p.name | length > 31 %}
+{{ fail(what ~ ': 名前は 31 文字までです（NEC QX の PKI ドメインの名前）') }}
+{% endif %}
+{% if p.enrollment and p.enrollment != 'url' %}
+{{ fail(what ~ ': 証明書の取り方 ' ~ p.enrollment ~ ' は書けません（NEC QX の PKI ドメインに書けるのは、認証局の URL だけです）') }}
+{% endif %}
+{% if p.enrollment_pem == true or p.serial_number == true or p.auto_enroll != '' or p.auto_enroll_regenerate == true %}
+{{ fail(what ~ ': PEM の形・シリアル番号を入れる・自動で取り直すは書けません（NEC QX に当たる行がありません）') }}
+{% endif %}
+{% set rc = p.revocation_check | list %}
+{% if rc and rc != ['crl'] and rc != ['none'] %}
+{{ fail(what ~ ': 失効の確かめ方 ' ~ (rc | join(' ')) ~ ' は書けません（NEC QX は、CRL を確かめるか確かめないかです）') }}
+{% endif %}
+{# The owner: "cn=…,ou=…,o=…,l=…,st=…,c=…" (adapt.yaml has put it in
+   this order). #}
+{% set ent = namespace(lines=[]) %}
+{% if p.subject_name %}
+{% for part in p.subject_name | split(',') %}
+{% set kv = part | split('=', 1) %}
+{% set k = kv[0] | trim | lower %}
+{% if kv | length != 2 or k not in keys %}
+{{ fail(what ~ ': 持ち主の名前の「' ~ part ~ '」は書けません（NEC QX に書けるのは cn・ou・o・l・st・c です）') }}
+{% else %}
+{% set ent.lines = ent.lines + [keys[k] ~ ' ' ~ (kv[1] | trim)] %}
+{% endif %}
+{% endfor %}
+{% endif %}
+{% if p.ip_address and p.ip_address != 'none' %}
+{% if (p.ip_address ~ '/32') is cidr %}
+{% set ent.lines = ent.lines + ['ip ' ~ p.ip_address] %}
+{% else %}
+{{ fail(what ~ ': 入れる IP アドレス ' ~ p.ip_address ~ ' は書けません（NEC QX へは IPv4 アドレスで書きます。IF で書く形は確かめていません）') }}
+{% endif %}
+{% endif %}
+{% if ent.lines %}
+pki entity {{ p.name }}
+{% for l in ent.lines %}
+ {{ l }}
+{% endfor %}
+#
+{% endif %}
+pki domain {{ p.name }}
+{% if p.enrollment == 'url' %}
+ certificate request url {{ p.enrollment_url | required('認証局の URL') }}
+{% endif %}
+{% if ent.lines %}
+ certificate request entity {{ p.name }}
+{% endif %}
+{% if p.rsakeypair %}
+{% set kn = p.rsakeypair | string %}
+{% set ok = namespace(v=kn | length <= 64) %}
+{% for i in range(kn | length) %}
+{% if (kn[i] | lower) not in 'abcdefghijklmnopqrstuvwxyz0123456789-' %}
+{% set ok.v = false %}
+{% endif %}
+{% endfor %}
+{% if not ok.v %}
+{{ fail(what ~ ': RSA 鍵の名前 ' ~ kn ~ ' は書けません（NEC QX の鍵の名前は、64 文字までの英数字と「-」です）') }}
+{% endif %}
+{% if p.rsakeypair_bits != '' and (p.rsakeypair_bits < 512 or p.rsakeypair_bits > 2048) %}
+{{ fail(what ~ ': RSA 鍵の長さ ' ~ p.rsakeypair_bits ~ ' ビットは書けません（NEC QX は 512〜2048 ビットです）') }}
+{% endif %}
+ public-key rsa general name {{ kn }}{{ (' length ' ~ p.rsakeypair_bits) if p.rsakeypair_bits != '' else '' }}
+{% elif p.rsakeypair_bits != '' %}
+{{ fail(what ~ ': 「RSA 鍵の長さ」は、「RSA 鍵の名前」と一緒に書きます') }}
+{% endif %}
+{% if rc == ['none'] %}
+ undo crl check enable
+{% endif %}
+#
+{% endfor %}

@@ -1,0 +1,17 @@
+table: eigrp_redistribute
+title: {ja: EIGRP 再配布, en: EIGRP redistribution}
+since: M31
+key: [device, family, vrf, source]
+columns:
+  - {name: device, title: {ja: 機器, en: Device}, type: ref, ref: devices.hostname, required: true, note: {ja: "ホスト名。* は全機器、@グループ名 はそのグループの機器", en: "Host name. * = every device, @group = the devices of the group"}}
+  - {name: family, title: {ja: 種類, en: Family}, type: enum, values: [ipv4, ipv6], required: true, note: {ja: "ipv4 = EIGRP、ipv6 = EIGRP for IPv6", en: "ipv4 = EIGRP, ipv6 = EIGRP for IPv6"}}
+  - {name: vrf, title: {ja: VRF, en: VRF}, type: ref, ref: vrfs.name, note: {ja: "再配布を受ける EIGRP の VRF。空 = 全体の経路表", en: "The VRF of the EIGRP that takes the routes. Empty = the global table"}}
+  - {name: source, title: {ja: 再配布する経路, en: Source}, type: enum, values: [connected, static, ospf, bgp, rip, eigrp], required: true, note: {ja: "ipv6 の行の ospf は OSPFv3", en: "ospf on an ipv6 row is OSPFv3"}}
+  - {name: process_id, title: {ja: 元のプロセス番号, en: Source process ID}, type: int, note: {ja: "ospf = OSPF のプロセス番号（空なら、機器に 1 つだけあるプロセス）。eigrp = 元の EIGRP の AS 番号（要る）。bgp の AS 番号は BGP の表から取る", en: "ospf = the OSPF process (empty = the one process of the device). eigrp = the AS number of the other EIGRP (needed). The AS number of BGP comes from the table of BGP"}}
+  - {name: metric_bandwidth, title: {ja: メトリック（帯域 kbps）, en: Metric bandwidth (kbps)}, type: int, min: 1, max: 4294967295, note: {ja: "帯域・遅延・信頼性・負荷・MTU の 5 つを組で書く。空 = EIGRP の行の「再配布のメトリックの既定」", en: "The five values go together. Empty = the default metric of the EIGRP row"}}
+  - {name: metric_delay, title: {ja: メトリック（遅延 10 マイクロ秒）, en: Metric delay (10 µs)}, type: int, min: 1, max: 4294967295}
+  - {name: metric_reliability, title: {ja: メトリック（信頼性）, en: Metric reliability}, type: int, min: 0, max: 255}
+  - {name: metric_load, title: {ja: メトリック（負荷）, en: Metric load}, type: int, min: 1, max: 255}
+  - {name: metric_mtu, title: {ja: メトリック（MTU）, en: Metric MTU}, type: int, min: 1, max: 65535}
+  - {name: filter, title: {ja: 経路制御の条件, en: Route policy}, type: string, note: {ja: "経路制御の方針の名前", en: "The name of a route policy"}}
+  - {name: filter_out_acl, title: {ja: "送るときの絞り込み（ACL）", en: "Filter out (access list)"}, type: string, note: {ja: "この元から再配布した経路のうち、EIGRP で送るものを選ぶ標準 ACL。ipv4 の connected・static・rip の行だけ", en: "The standard ACL of the redistributed routes of this source that are sent. ipv4 rows of connected, static and rip only"}}

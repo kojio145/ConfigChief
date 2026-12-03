@@ -1,0 +1,101 @@
+#
+ sysname sw-q21
+#
+ stp global enable
+ dhcp snooping enable
+ port-isolate group 1
+#
+vlan 10
+ arp detection enable
+#
+vlan 20
+ arp detection enable
+#
+ dhcp enable
+ dhcp server ping packets 2
+ dhcp server ping timeout 300
+#
+dhcp server ip-pool pool-a
+ network 192.0.2.0 mask 255.255.255.128
+ gateway-list 192.0.2.1
+ nbns-list 192.0.2.10 192.0.2.11
+ netbios-type h-node
+ next-server 192.0.2.20
+ bootfile-name sample-boot.cfg
+ option 43 hex 0104c0000214
+ option 66 ascii boot.example.com
+ option 150 ip-address 192.0.2.20 192.0.2.21
+#
+dhcp server ip-pool pool-pc1
+ static-bind ip-address 192.0.2.77 mask 255.255.255.128 hardware-address 0000-5e00-5303
+#
+dhcp server ip-pool pool-pc2
+ static-bind ip-address 192.0.2.78 mask 255.255.255.128 client-identifier 0100-005e-0053-04
+#
+interface Bridge-Aggregation1
+ port link-type trunk
+ port trunk permit vlan 1 10 20
+ dhcp snooping trust
+ arp detection trust
+ link-aggregation mode dynamic
+#
+interface GigabitEthernet1/0/1
+ port link-type access
+ port access vlan 10
+ stp point-to-point force-true
+ port-isolate enable group 1
+ arp rate-limit 50
+ ip verify source ip-address mac-address
+ dot1x
+ dot1x port-method macbased
+ dot1x re-authenticate
+ dot1x timer reauth-period 1800
+ mac-authentication
+ lldp admin-status rx
+#
+interface GigabitEthernet1/0/2
+ port link-type access
+ port access vlan 10
+ port-isolate enable group 1
+ undo arp rate-limit
+ ip verify source ip-address
+ dot1x
+ dot1x port-control authorized-force
+ dot1x port-method portbased
+#
+interface GigabitEthernet1/0/3
+ port link-type access
+ port access vlan 20
+ stp point-to-point force-false
+ dot1x
+ dot1x port-method macbased
+ dot1x max-user 1
+#
+interface GigabitEthernet1/0/23
+ port link-type trunk
+ port trunk permit vlan 1 10 20
+ port link-aggregation group 1
+ link-aggregation port-priority 100
+#
+interface GigabitEthernet1/0/24
+ port link-type trunk
+ port trunk permit vlan 1 10 20
+ port link-aggregation group 1
+#
+ mac-address timer aging 600
+ stp pathcost-standard dot1t
+ link-aggregation global load-sharing mode destination-ip source-ip
+ arp detection validate src-mac dst-mac ip
+ dot1x
+ lldp global enable
+ lldp timer tx-interval 60
+ lldp hold-multiplier 4
+ lldp timer reinit-delay 3
+ mac-address notification mac-move
+ dot1x timer tx-period 10
+ dot1x retry 4
+ mac-authentication
+ mac-address static 0000-5e00-5301 interface GigabitEthernet1/0/2 vlan 10
+ mac-address blackhole 0000-5e00-5302 vlan 20
+#
+return

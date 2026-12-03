@@ -1,0 +1,26 @@
+# A PPPoE server: a group of PPPoE that takes callers on its ports and
+# gives each one an interface made from a Virtual-Template (appendix A 3.37;
+# M32). The ports under a LAC stay on the sheet "L2TP".
+table: pppoe_servers
+title: {ja: PPPoE の受け口, en: PPPoE servers}
+since: M32
+key: [device, name]
+columns:
+  - {name: device, title: {ja: 機器, en: Device}, type: ref, ref: devices.hostname, required: true, note: {ja: "ホスト名。* は全機器、@グループ名 はそのグループの機器", en: "Host name. * = every device, @group = the devices of the group"}}
+  - {name: name, title: {ja: "名前", en: "Name"}, type: string, required: true, note: {ja: "PPPoE のグループの名前", en: "The name of the group of PPPoE"}}
+  - {name: virtual_template, title: {ja: "受け口の IF", en: "Virtual template"}, type: ifname, required: true, note: {ja: "つないできた相手ごとの IF の元になる IF（Cisco は Virtual-Template）。インタフェースのシートに行を持つ", en: "The interface each caller gets a copy of (a Virtual-Template on Cisco). It has a row on the Interfaces sheet"}}
+  - {name: access_ifs, title: {ja: "PPPoE を受ける IF", en: "Access interfaces"}, type: "list<ifname>"}
+  - {name: ac_name, title: {ja: "名乗る名前", en: "Access concentrator name"}, type: string, note: {ja: "空 = 機器のホスト名", en: "Empty = the host name"}}
+  - {name: sessions_max, title: {ja: "セッション数の上限", en: "Sessions, maximum"}, type: int, min: 0}
+  - {name: sessions_max_threshold, title: {ja: "通知を出すセッション数", en: "Sessions, threshold of the trap"}, type: int, min: 0}
+  - {name: sessions_per_mac, title: {ja: "MAC アドレスごとの上限", en: "Sessions per MAC"}, type: int, min: 0}
+  - {name: sessions_per_vlan, title: {ja: "VLAN ごとの上限", en: "Sessions per VLAN"}, type: int, min: 1, max: 65535}
+  - {name: sessions_per_vlan_inner, title: {ja: "内側の VLAN ごとの上限", en: "Sessions per inner VLAN"}, type: int, min: 1, max: 65535}
+  - {name: auth, title: {ja: "利用者の認証", en: "User authentication"}, type: enum, values: [chap, pap, chap_pap, mschap_v2]}
+  - {name: pool_start, title: {ja: "払い出すアドレスの先頭", en: "Pool start"}, type: ip4}
+  - {name: pool_end, title: {ja: "払い出すアドレスの末尾", en: "Pool end"}, type: ip4}
+  - {name: dns_servers, title: {ja: "配る DNS サーバ", en: "DNS servers"}, type: "list<ip4>", note: {ja: "2 つまで", en: "Two at most"}}
+checks:
+  - id: V-389
+    when: "(row.pool_start and not row.pool_end) or (row.pool_end and not row.pool_start) or (row.sessions_max_threshold | string != '' and row.sessions_max | string == '') or ((row.sessions_per_vlan_inner | string != '') != (row.sessions_per_vlan | string != ''))"
+    message: {ja: "組で書く値が欠けています（払い出すアドレスは先頭と末尾の両方、「通知を出すセッション数」は「セッション数の上限」、「VLAN ごとの上限」と「内側の VLAN ごとの上限」は両方を書きます）", en: "A value of a pair is missing (both ends of the pool; the threshold with the maximum; both limits per VLAN)"}

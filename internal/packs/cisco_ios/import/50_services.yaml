@@ -23,9 +23,9 @@ rules:
             set: {up_delay: "{{ up }}", down_delay: "{{ down }}"}
 
   - id: track.interface
-    match: '^track (?P<id>\d+) interface (?P<ifn>\S+) line-protocol$'
+    match: '^track (?P<id>\d+) interface (?P<ifn>\S+) (?P<how>line-protocol|ip routing)$'
     row: {table: tracks, key: {id: "{{ id }}"}}
-    set: {type: interface, target: "{{ ifn | ifname }}"}
+    set: {type: interface, target: "{{ ifn | ifname }}", up_when: "{{ 'ip_routing' if how == 'ip routing' else '' }}"}
     children:
       - id: track.interface.delay
         match: '^delay(?: up (?P<up>\d+))?(?: down (?P<down>\d+))?$'
@@ -59,9 +59,12 @@ rules:
     row: {table: tracks, key: {id: "{{ id }}"}}
     set: {type: list, list_rule: "{{ 'all_up' if op == 'and' else 'any_up' }}"}
     children:
+      # "object <n> not" (IP Application Services Command Reference,
+      # "object object-number [not] [weight weight-number]"): the member
+      # counts turned round.
       - id: track.list.object
-        match: '^object (?P<n>\d+)$'
-        append: {members: "{{ n }}"}
+        match: '^object (?P<n>\d+)(?P<neg> not)?$'
+        append: {members: "{{ n }}", members_not: "{{ n if neg else '' }}"}
       - id: track.list.delay
         match: '^delay(?: up (?P<up>\d+))?(?: down (?P<down>\d+))?$'
         when: "up or down"
@@ -87,6 +90,9 @@ rules:
           - id: sla.echo.threshold
             match: '^threshold (?P<ms>\d+)$'
             set: {threshold: "{{ ms }}"}
+          - id: sla.echo.more
+            match: '^(?P<what>vrf|request-data-size|tos) (?P<v>\S+)$'
+            set: {"{{ what | replace('request-', '') | replace('-', '_') }}": "{{ v }}"}
       # An IPv6 target (IP SLAs Command Reference, "icmp-echo": the
       # destination is an IPv4 or an IPv6 address; appendix A 3.23, 2026-11-21).
       # Whether "source-ip" takes an IPv6 address is not said: that form
@@ -104,6 +110,33 @@ rules:
       - id: sla.threshold
         match: '^threshold (?P<ms>\d+)$'
         set: {threshold: "{{ ms }}"}
+      # The VRF, the size of the data and the ToS of the probe (IP SLAs
+      # Command Reference, "vrf (IP SLA)", "request-data-size", "tos").
+      - id: sla.more
+        match: '^(?P<what>vrf|request-data-size|tos) (?P<v>\S+)$'
+        set: {"{{ what | replace('request-', '') | replace('-', '_') }}": "{{ v }}"}
+      # ---- The other kinds of operation (appendix A 3.36; IP SLAs
+      # Command Reference: "tcp-connect", "udp-echo", "udp-jitter", "http
+      # {get | raw} url [name-server ip-address] ...", "dns
+      # {destination-ip-address | destination-hostname} name-server
+      # ip-address"). An IPv4 target; "source-port", a codec, "http raw" and
+      # the other options stay unknown. ----
+      - id: sla.tcp
+        match: '^(?P<op>tcp-connect|udp-echo) (?P<dst>\d+\.\d+\.\d+\.\d+) (?P<port>\d+)(?: source-ip (?P<sip>\d+\.\d+\.\d+\.\d+))?(?: control (?P<ctl>enable|disable))?$'
+        set: {kind: "{{ 'tcp' if op == 'tcp-connect' else 'udp_echo' }}", target: "{{ dst }}", port: "{{ port }}", source_ip: "{{ sip }}", control: "{{ ('true' if ctl == 'enable' else 'false') if ctl else '' }}"}
+        children_from: sla.echo
+      - id: sla.jitter
+        match: '^udp-jitter (?P<dst>\d+\.\d+\.\d+\.\d+) (?P<port>\d+)(?: source-ip (?P<sip>\d+\.\d+\.\d+\.\d+))?(?: control (?P<ctl>enable|disable))?(?: num-packets (?P<np>\d+))?(?: interval (?P<iv>\d+))?$'
+        set: {kind: udp_jitter, target: "{{ dst }}", port: "{{ port }}", source_ip: "{{ sip }}", control: "{{ ('true' if ctl == 'enable' else 'false') if ctl else '' }}", jitter_packets: "{{ np }}", jitter_interval: "{{ iv }}"}
+        children_from: sla.echo
+      - id: sla.http
+        match: '^http get (?P<url>https?://\S+)(?: name-server (?P<ns>\d+\.\d+\.\d+\.\d+))?(?: source-ip (?P<sip>\d+\.\d+\.\d+\.\d+))?$'
+        set: {kind: http, target: "{{ url }}", name_server: "{{ ns }}", source_ip: "{{ sip }}"}
+        children_from: sla.echo
+      - id: sla.dns
+        match: '^dns (?P<host>\S+) name-server (?P<ns>\d+\.\d+\.\d+\.\d+)(?: source-ip (?P<sip>\d+\.\d+\.\d+\.\d+))?$'
+        set: {kind: dns, target: "{{ host }}", name_server: "{{ ns }}", source_ip: "{{ sip }}"}
+        children_from: sla.echo
 
   # Only the form that runs the operation for ever from now on: an
   # operation that starts later or ends is not a watch of a line.
@@ -619,6 +652,62 @@ rules:
       - id: dhcp.pool.lease.infinite
         match: '^lease infinite$'
         set: {lease: infinite}
+      # ---- M31 (appendix A 3.32; IP Addressing Services Command Reference) ----
+      - id: dhcp.pool.netbios
+        match: '^netbios-name-server (?P<list>\d+\.\d+\.\d+\.\d+(?: \d+\.\d+\.\d+\.\d+){0,7})$'
+        append: {netbios_servers: "{{ list }}"}
+      - id: dhcp.pool.netbios.type
+        match: '^netbios-node-type (?P<t>b-node|p-node|m-node|h-node)$'
+        set: {netbios_node_type: "{{ t }}"}
+      - id: dhcp.pool.next_server
+        match: '^next-server (?P<list>\d+\.\d+\.\d+\.\d+(?: \d+\.\d+\.\d+\.\d+){0,7})$'
+        append: {next_servers: "{{ list }}"}
+      - id: dhcp.pool.bootfile
+        match: '^bootfile (?P<f>\S+)$'
+        set: {bootfile: "{{ f }}"}
+      - id: dhcp.pool.host
+        match: '^host (?P<a>\d+\.\d+\.\d+\.\d+)(?: (?P<m>\d+\.\d+\.\d+\.\d+)| /(?P<len>\d+))$'
+        set: {host: "{{ (a ~ '/' ~ len) if len else (a | with_mask(m)) }}"}
+      - id: dhcp.pool.hardware
+        match: '^hardware-address (?P<mac>[0-9a-fA-F]{4}\.[0-9a-fA-F]{4}\.[0-9a-fA-F]{4})$'
+        set: {hardware_address: "{{ mac | lower }}"}
+      - id: dhcp.pool.client_id
+        match: '^client-identifier (?P<id>[0-9a-fA-F]{2,4}(?:\.[0-9a-fA-F]{1,4})+)$'
+        set: {client_id: "{{ id | lower }}"}
+      # Options: hex is kept without the dots the device writes.
+      - id: dhcp.pool.option.ip
+        match: '^option (?P<c>\d+) ip (?P<list>\d+\.\d+\.\d+\.\d+(?: \d+\.\d+\.\d+\.\d+)*)$'
+        emit:
+          - table: dhcp_options
+            key: {pool: "{{ parent.name }}", code: "{{ c }}"}
+            set: {kind: ip, value: "{{ list | replace(' ', ',') }}"}
+      - id: dhcp.pool.option.hex
+        match: '^option (?P<c>\d+) hex (?P<h>[0-9a-fA-F]+(?:\.[0-9a-fA-F]+)*)$'
+        emit:
+          - table: dhcp_options
+            key: {pool: "{{ parent.name }}", code: "{{ c }}"}
+            set: {kind: hex, value: "{{ h | replace('.', '') | lower }}"}
+      - id: dhcp.pool.option.ascii
+        match: '^option (?P<c>\d+) ascii (?P<s>[^\s"]+)$'
+        emit:
+          - table: dhcp_options
+            key: {pool: "{{ parent.name }}", code: "{{ c }}"}
+            set: {kind: ascii, value: "{{ s }}"}
+      # ---- M32: the classes of the pool, in their order (appendix A 3.37;
+      # IP Addressing Command Reference, "class (DHCP)", "address range") ----
+      - id: sw3.dhcpclass.pool
+        match: '^class (?P<cls>\S+)$'
+        emit:
+          - table: dhcp_pool_classes
+            key: {pool: "{{ parent.name }}", seq: "{{ (rows('dhcp_pool_classes', pool=parent.name) | length + 1) * 10 }}"}
+            set: {class: "{{ cls }}"}
+        children:
+          - id: sw3.dhcpclass.pool.range
+            match: '^address range (?P<a>\d+\.\d+\.\d+\.\d+) (?P<b>\d+\.\d+\.\d+\.\d+)$'
+            emit:
+              - table: dhcp_pool_classes
+                key: {pool: "{{ name }}", seq: "{{ (rows('dhcp_pool_classes', pool=name) | length) * 10 }}"}
+                set: {range_start: "{{ a }}", range_end: "{{ b }}"}
 
   - id: dhcp.excluded
     match: '^ip dhcp excluded-address (?P<start>\d+\.\d+\.\d+\.\d+)(?: (?P<end>\d+\.\d+\.\d+\.\d+))?$'
@@ -647,6 +736,20 @@ rules:
       - id: bba.group.vt
         match: '^virtual-template (?P<n>\d+)$'
         set: {vt: "{{ n }}"}
+      # What a PPPoE server of its own says (M32; appendix A 3.37; joined in
+      # import/79_ppp_rest.yaml). Under a LAC these stay unknown.
+      - id: ppp2.bba.ac
+        match: '^ac name (?P<v>\S+)$'
+        set: {ac_name: "{{ v }}"}
+      - id: ppp2.bba.max
+        match: '^sessions max limit (?P<n>\d+)(?: threshold (?P<t>\d+))?$'
+        set: {sessions_max: "{{ n }}", sessions_max_threshold: "{{ t }}"}
+      - id: ppp2.bba.per_mac
+        match: '^sessions per-mac limit (?P<n>\d+)$'
+        set: {sessions_per_mac: "{{ n }}"}
+      - id: ppp2.bba.per_vlan
+        match: '^sessions per-vlan limit (?P<n>\d+) inner (?P<i>\d+)$'
+        set: {sessions_per_vlan: "{{ n }}", sessions_per_vlan_inner: "{{ i }}"}
 
 derive:
   - id: track.icmp
@@ -659,7 +762,12 @@ derive:
     # A threshold of the same value as the timeout is how the template
     # writes a short timeout (tracking.j2): it says nothing of its own.
     set:
-      type: icmp
+      type: "{{ s.kind if s.kind else 'icmp' }}"
+      port: "{{ s.port }}"
+      name_server: "{{ s.name_server }}"
+      jitter_packets: "{{ s.jitter_packets }}"
+      jitter_interval: "{{ s.jitter_interval }}"
+      probe_control: "{{ s.control }}"
       target: "{{ s.target }}"
       source_if: "{{ s.source_if }}"
       source_ip: "{{ s.source_ip }}"
@@ -668,6 +776,9 @@ derive:
       threshold: "{{ s.threshold if s.threshold != s.timeout else '' }}"
       up_when: "{{ 'within_threshold' if t.how == 'state' else '' }}"
       up_delay: "{{ t.up_delay }}"
+      vrf: "{{ s.vrf }}"
+      data_size: "{{ s.data_size }}"
+      tos: "{{ s.tos }}"
       down_delay: "{{ t.down_delay }}"
 
   # The Dialer interface and the physical interface share the pool number.
@@ -697,6 +808,7 @@ derive:
       restart_delay: "{{ c.restart_delay }}"
       mac_override: "{{ c.mac_override }}"
       dial_trigger: "{{ dl.what }}"
+      idle_timeout: "{{ d.idle_timeout }}"
 
   # A tunnel interface with "tunnel protection": the profile names the
   # transform set, the key is found by the address of the peer (or is the

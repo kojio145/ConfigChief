@@ -12,7 +12,7 @@ defaults:
   - {table: ospf_ranges, column: advertise, value: true}       # 7.6
   - {table: fhrp, column: priority, value: 100, when: "row.protocol == 'vrrp'"}      # 4.8
   - {table: fhrp, column: preempt, value: true, when: "row.protocol == 'vrrp'"}      # 4.8
-  - {table: fhrp, column: advert_interval, value: 1, when: "row.protocol == 'vrrp'"} # 4.8
+  - {table: fhrp, column: advert_interval, value: 1, when: "row.protocol == 'vrrp' and row.advert_interval_ms == ''"} # 4.8 (not with an interval in milliseconds)
   - {table: tracks, column: interval, value: 60, when: "row.type == 'icmp'"}         # 7.9 (frequency)
   - {table: dhcp_pools, column: lease, value: 1d}              # 4.15
   # IKE version 1 (7.2). With version 2 an empty proposal is left to the
@@ -53,3 +53,7 @@ defaults:
   - {table: ipv6_fhrp, column: priority, value: 100}
   - {table: ipv6_fhrp, column: preempt, value: true}
   - {table: ipv6_fhrp, column: advert_interval, value: 1000}
+  # RADIUS: "auth-port" 1645 and "acct-port" 1646 when the line names none
+  # (cmdref "管理・システムの残り（M31）"; another vendor may take other ports).
+  - {table: aaa_servers, column: auth_port, value: 1645, when: "row.protocol == 'radius'"}
+  - {table: aaa_servers, column: acct_port, value: 1646, when: "row.protocol == 'radius'"}

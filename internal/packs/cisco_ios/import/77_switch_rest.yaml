@@ -1,0 +1,219 @@
+# Switches, the rest (M32; appendix A 3.37, spec 14.34.5). Syntax: cmdref,
+# "スイッチの残り（M32）". The lines under an interface stand in
+# import/20_interfaces.yaml ("M32 sw3").
+rules:
+  # ---- the switch as a whole ----
+  - id: sw3.sdm
+    match: '^sdm prefer (?P<t>[a-z][a-z0-9-]*)$'
+    row: {table: l2_settings, key: {}}
+    set: {sdm_template: "{{ t }}"}
+  - id: sw3.uplinkfast.rate
+    match: '^spanning-tree uplinkfast max-update-rate (?P<n>\d+)$'
+    row: {table: l2_settings, key: {}}
+    set: {stp_uplinkfast_rate: "{{ n }}"}
+  - id: sw3.mst.hops
+    match: '^spanning-tree mst max-hops (?P<n>\d+)$'
+    row: {table: l2_settings, key: {}}
+    set: {mst_max_hops: "{{ n }}"}
+  - id: sw3.stp.hold
+    match: '^spanning-tree transmit hold-count (?P<n>\d+)$'
+    row: {table: l2_settings, key: {}}
+    set: {stp_tx_hold_count: "{{ n }}"}
+  - id: sw3.stp.assurance
+    match: '^(?P<no>no )?spanning-tree bridge assurance$'
+    row: {table: l2_settings, key: {}}
+    set: {stp_bridge_assurance: "{{ 'false' if no else 'true' }}"}
+  - id: sw3.lag.extended
+    match: '^port-channel load-balance extended(?P<what>(?: (?:dst-ip|dst-mac|dst-port|ipv6-label|l3-proto|src-ip|src-mac|src-port))+)$'
+    row: {table: l2_settings, key: {}}
+    append: {lag_load_balance_extended: "{{ what }}"}
+  - id: sw3.link_state.track
+    match: '^link state track (?P<n>\d+)$'
+    row: {table: l2_settings, key: {}}
+    append: {link_state_tracks: "{{ n }}"}
+
+  # ---- IGMP snooping (C9300 IP Multicast Routing Configuration Guide,
+  # "Configuring IGMP Snooping"; C9300 Command Reference) ----
+  - id: sw3.igmp
+    match: '^(?P<no>no )?ip igmp snooping$'
+    row: {table: l2_settings, key: {}}
+    set: {igmp_snooping: "{{ 'false' if no else 'true' }}"}
+  - id: sw3.igmp.querier
+    match: '^(?P<no>no )?ip igmp snooping querier$'
+    row: {table: l2_settings, key: {}}
+    set: {igmp_querier: "{{ 'false' if no else 'true' }}"}
+  - id: sw3.igmp.querier.address
+    match: '^ip igmp snooping querier address (?P<a>\d+\.\d+\.\d+\.\d+)$'
+    row: {table: l2_settings, key: {}}
+    set: {igmp_querier_address: "{{ a }}"}
+  - id: sw3.igmp.querier.version
+    match: '^ip igmp snooping querier version (?P<n>\d)$'
+    row: {table: l2_settings, key: {}}
+    set: {igmp_querier_version: "{{ n }}"}
+  - id: sw3.igmp.tcn.count
+    match: '^ip igmp snooping tcn flood query count (?P<n>\d+)$'
+    row: {table: l2_settings, key: {}}
+    set: {igmp_tcn_flood_query_count: "{{ n }}"}
+  - id: sw3.igmp.tcn.solicit
+    match: '^ip igmp snooping tcn query solicit$'
+    row: {table: l2_settings, key: {}}
+    set: {igmp_tcn_query_solicit: true}
+  - id: sw3.igmp.suppression
+    match: '^(?P<no>no )?ip igmp snooping report-suppression$'
+    row: {table: l2_settings, key: {}}
+    set: {igmp_report_suppression: "{{ 'false' if no else 'true' }}"}
+  - id: sw3.igmp.lmqi
+    match: '^ip igmp snooping last-member-query-interval (?P<n>\d+)$'
+    row: {table: l2_settings, key: {}}
+    set: {igmp_last_member_interval: "{{ n }}"}
+  - id: sw3.igmp.robustness
+    match: '^ip igmp snooping robustness-variable (?P<n>\d+)$'
+    row: {table: l2_settings, key: {}}
+    set: {igmp_robustness: "{{ n }}"}
+  - id: sw3.igmp.vlan
+    match: '^(?P<no>no )?ip igmp snooping vlan (?P<v>\d+)$'
+    row: {table: igmp_snooping_vlans, key: {vlan: "{{ v }}"}}
+    set: {enabled: "{{ 'false' if no else 'true' }}"}
+  - id: sw3.igmp.vlan.querier
+    match: '^ip igmp snooping vlan (?P<v>\d+) querier$'
+    row: {table: igmp_snooping_vlans, key: {vlan: "{{ v }}"}}
+    set: {querier: true}
+  - id: sw3.igmp.vlan.querier.address
+    match: '^ip igmp snooping vlan (?P<v>\d+) querier address (?P<a>\d+\.\d+\.\d+\.\d+)$'
+    row: {table: igmp_snooping_vlans, key: {vlan: "{{ v }}"}}
+    set: {querier_address: "{{ a }}"}
+  - id: sw3.igmp.vlan.leave
+    match: '^ip igmp snooping vlan (?P<v>\d+) immediate-leave$'
+    row: {table: igmp_snooping_vlans, key: {vlan: "{{ v }}"}}
+    set: {immediate_leave: true}
+  - id: sw3.igmp.vlan.mrouter
+    match: '^ip igmp snooping vlan (?P<v>\d+) mrouter interface (?P<port>[A-Za-z][A-Za-z-]*\d[\d/.]*)$'
+    row: {table: igmp_snooping_vlans, key: {vlan: "{{ v }}"}}
+    append: {mrouter_ifs: "{{ port | ifname }}"}
+  - id: sw3.igmp.vlan.static
+    match: '^ip igmp snooping vlan (?P<v>\d+) static (?P<g>\d+\.\d+\.\d+\.\d+) interface (?P<port>[A-Za-z][A-Za-z-]*\d[\d/.]*)$'
+    row: {table: igmp_snooping_static, key: {vlan: "{{ v }}", group: "{{ g }}", if_name: "{{ port | ifname }}"}}
+
+  # ---- DHCP snooping, the rest (C9300 Command Reference; IP Addressing
+  # Services Command Reference) ----
+  - id: sw3.snooping.verify
+    match: '^(?P<no>no )?ip dhcp snooping verify mac-address$'
+    row: {table: l2_settings, key: {}}
+    set: {dhcp_snooping_verify_mac: "{{ 'false' if no else 'true' }}"}
+  - id: sw3.snooping.remote_id.host
+    match: '^ip dhcp snooping information option format remote-id hostname$'
+    row: {table: l2_settings, key: {}}
+    set: {dhcp_snooping_remote_id_hostname: true}
+  - id: sw3.snooping.remote_id
+    match: '^ip dhcp snooping information option format remote-id string (?P<s>\S+)$'
+    row: {table: l2_settings, key: {}}
+    set: {dhcp_snooping_remote_id: "{{ s }}"}
+  - id: sw3.snooping.db.delay
+    match: '^ip dhcp snooping database write-delay (?P<n>\d+)$'
+    row: {table: l2_settings, key: {}}
+    set: {dhcp_snooping_db_write_delay: "{{ n }}"}
+  - id: sw3.snooping.db.timeout
+    match: '^ip dhcp snooping database timeout (?P<n>\d+)$'
+    row: {table: l2_settings, key: {}}
+    set: {dhcp_snooping_db_timeout: "{{ n }}"}
+  - id: sw3.snooping.glean
+    match: '^ip dhcp snooping glean$'
+    row: {table: l2_settings, key: {}}
+    set: {dhcp_snooping_glean: true}
+
+  # ---- ARP inspection: ARP access lists and their use (IP Addressing
+  # Services Command Reference, "arp access-list", "ip arp inspection
+  # filter vlan", "ip arp inspection log-buffer"). The lines of a list get
+  # the numbers 10, 20, 30 ... in their order. The forms of a reply with the
+  # target address stay unknown. ----
+  - id: sw3.arp.acl
+    match: '^arp access-list (?P<name>[A-Za-z][\w.-]*)$'
+    children:
+      - id: sw3.arp.acl.entry
+        match: '^(?P<act>permit|deny)(?P<req> request)? ip (?:(?P<ipany>any)|host (?P<iph>\d+\.\d+\.\d+\.\d+)|(?P<ipn>\d+\.\d+\.\d+\.\d+ \d+\.\d+\.\d+\.\d+)) mac (?:(?P<macany>any)|host (?P<mach>[0-9a-fA-F]{4}\.[0-9a-fA-F]{4}\.[0-9a-fA-F]{4})|(?P<macn>[0-9a-fA-F]{4}\.[0-9a-fA-F]{4}\.[0-9a-fA-F]{4} [0-9a-fA-F]{4}\.[0-9a-fA-F]{4}\.[0-9a-fA-F]{4}))(?P<log> log)?$'
+        emit:
+          - table: arp_acl_entries
+            key: {acl: "{{ parent.name }}", seq: "{{ (rows('arp_acl_entries', acl=parent.name) | length + 1) * 10 }}"}
+            set:
+              action: "{{ act }}"
+              packets: "{{ 'request' if req else '' }}"
+              sender_ip: "{{ 'any' if ipany else (iph if iph else ipn) }}"
+              sender_mac: "{{ 'any' if macany else ((mach if mach else macn) | lower) }}"
+              log: "{{ 'true' if log else '' }}"
+  - id: sw3.arp.filter
+    match: '^ip arp inspection filter (?P<acl>[A-Za-z][\w.-]*) vlan (?P<v>\d[\d,-]*)(?P<st> static)?$'
+    row: {table: arp_inspection_filters, key: {vlans: "{{ v }}"}}
+    set: {acl: "{{ acl }}", static: "{{ 'true' if st else '' }}"}
+  - id: sw3.arp.log.entries
+    match: '^ip arp inspection log-buffer entries (?P<n>\d+)$'
+    row: {table: l2_settings, key: {}}
+    set: {arp_inspection_log_entries: "{{ n }}"}
+  - id: sw3.arp.log.rate
+    match: '^ip arp inspection log-buffer logs (?P<n>\d+) interval (?P<s>\d+)$'
+    row: {table: l2_settings, key: {}}
+    set: {arp_inspection_log_logs: "{{ n }}", arp_inspection_log_interval: "{{ s }}"}
+
+  # ---- VLAN access maps and MAC access lists (LAN Switching Command
+  # Reference, "vlan access-map", "match (VLAN access-map)", "vlan filter";
+  # C9300 Security Configuration Guide, "Configuring VLAN Maps", "Creating
+  # Named MAC Extended ACLs") ----
+  - id: sw3.vmap
+    match: '^vlan access-map (?P<name>[A-Za-z][\w.-]*) (?P<seq>\d+)$'
+    row: {table: vlan_map_entries, key: {map: "{{ name }}", seq: "{{ seq }}"}}
+    children:
+      - id: sw3.vmap.ip
+        match: '^match ip address (?P<list>\S+(?: \S+)*)$'
+        append: {match_ip_acls: "{{ list }}"}
+      - id: sw3.vmap.mac
+        match: '^match mac address (?P<list>\S+(?: \S+)*)$'
+        append: {match_mac_acls: "{{ list }}"}
+      - id: sw3.vmap.action
+        match: '^action (?P<how>forward|drop)$'
+        set: {action: "{{ how }}"}
+  - id: sw3.vfilter
+    match: '^vlan filter (?P<name>[A-Za-z][\w.-]*) vlan-list (?P<v>\d[\d,-]*)$'
+    row: {table: vlan_filters, key: {map: "{{ name }}"}}
+    append: {vlans: "{{ v }}"}
+  - id: sw3.vlan.tag_native
+    match: '^vlan dot1q tag native$'
+    row: {table: l2_settings, key: {}}
+    set: {vlan_dot1q_tag_native: true}
+  - id: sw3.macacl
+    match: '^mac access-list extended (?P<name>[A-Za-z][\w.-]*)$'
+    children:
+      - id: sw3.macacl.entry
+        match: '^(?P<act>permit|deny) (?:(?P<sany>any)|host (?P<sh>[0-9a-fA-F]{4}\.[0-9a-fA-F]{4}\.[0-9a-fA-F]{4})|(?P<sn>[0-9a-fA-F]{4}\.[0-9a-fA-F]{4}\.[0-9a-fA-F]{4} [0-9a-fA-F]{4}\.[0-9a-fA-F]{4}\.[0-9a-fA-F]{4})) (?:(?P<dany>any)|host (?P<dh>[0-9a-fA-F]{4}\.[0-9a-fA-F]{4}\.[0-9a-fA-F]{4})|(?P<dn>[0-9a-fA-F]{4}\.[0-9a-fA-F]{4}\.[0-9a-fA-F]{4} [0-9a-fA-F]{4}\.[0-9a-fA-F]{4}\.[0-9a-fA-F]{4}))(?: (?P<proto>aarp|amber|dec-spanning|decnet-iv|diagnostic|dsm|etype-6000|etype-8042|lat|lavc-sca|mop-console|mop-dump|msdos|mumps|netbios|vines-echo|vines-ip|xns-idp|\d+))?(?: cos (?P<cos>\d))?$'
+        emit:
+          - table: mac_acl_entries
+            key: {acl: "{{ parent.name }}", seq: "{{ (rows('mac_acl_entries', acl=parent.name) | length + 1) * 10 }}"}
+            set:
+              action: "{{ act }}"
+              src: "{{ 'any' if sany else ((sh if sh else sn) | lower) }}"
+              dst: "{{ 'any' if dany else ((dh if dh else dn) | lower) }}"
+              protocol: "{{ proto }}"
+              cos: "{{ cos }}"
+
+  # ---- port mirroring, the rest (C9300 Command Reference, "monitor
+  # session source", "destination", "filter"). A list of VLANs is written
+  # with a space before and after "," and "-". ----
+  - id: sw3.mirror.vlan
+    match: '^monitor session (?P<s>\d+) source vlan (?P<v>\d+(?: [,-] \d+)*)(?: (?P<dir>both|rx|tx))?$'
+    row: {table: mirror_sessions, key: {session: "{{ s }}"}}
+    append: {"source_vlans{{ ('_' ~ dir) if dir in ['rx', 'tx'] else '' }}": "{{ v | replace(' ', '') }}"}
+  - id: sw3.mirror.source.remote
+    match: '^monitor session (?P<s>\d+) source remote vlan (?P<v>\d+)$'
+    row: {table: mirror_sessions, key: {session: "{{ s }}"}}
+    set: {source_remote_vlan: "{{ v }}"}
+  - id: sw3.mirror.destination.remote
+    match: '^monitor session (?P<s>\d+) destination remote vlan (?P<v>\d+)$'
+    row: {table: mirror_sessions, key: {session: "{{ s }}"}}
+    set: {destination_remote_vlan: "{{ v }}"}
+  - id: sw3.mirror.filter
+    match: '^monitor session (?P<s>\d+) filter vlan (?P<v>\d+(?: [,-] \d+)*)$'
+    row: {table: mirror_sessions, key: {session: "{{ s }}"}}
+    append: {filter_vlans: "{{ v | replace(' ', '') }}"}
+  - id: sw3.mirror.destination
+    match: '^monitor session (?P<s>\d+) destination interface (?P<port>[A-Za-z][A-Za-z-]*\d[\d/.]*)(?: encapsulation (?P<enc>replicate|dot1q))?(?: ingress(?: (?P<ing>dot1q|untagged))? vlan (?P<iv>\d+))?$'
+    when: "enc or iv"
+    row: {table: mirror_sessions, key: {session: "{{ s }}"}}
+    set: {destination_if: "{{ port | ifname }}", destination_encap: "{{ enc }}", destination_ingress: "{{ ing }}", destination_ingress_vlan: "{{ iv }}"}

@@ -1,0 +1,24 @@
+hostname ix-z41
+!
+ip access-list acl-z-out permit tcp src 198.51.100.0/24 dest any
+ip access-list acl-z-out permit udp src 198.51.100.0/24 dest any dport eq 53
+ip access-list acl-z-deny deny ip src any dest any
+ip access-list dynamic dyn-z-out access acl-z-out
+ip access-list dynamic dyn-z-ftp ftp src 198.51.100.0/24 dest any
+ip access-list dynamic timer tcp-idle-time 1800
+ip access-list dynamic timer udp-idle-time 60
+ip access-list dynamic timer dns-timeout 5
+ip access-list dynamic timer icmp-timeout 10
+ip access-list dynamic timer tcp-syn-timeout 20
+ip access-list dynamic timer tcp-fin-timeout 5
+ip access-list dynamic timer global-timeout 90
+!
+interface GigaEthernet0.0
+  ip address 203.0.113.10/30
+  ip filter dyn-z-out 1 out
+  ip filter acl-z-deny 1 in
+  no shutdown
+!
+interface GigaEthernet1.0
+  ip address 198.51.100.1/24
+  no shutdown

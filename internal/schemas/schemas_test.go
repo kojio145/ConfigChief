@@ -27,9 +27,16 @@ func TestLoad(t *testing.T) {
 		"ipv6_interfaces ipv6_ra_prefixes ipv6_routes ipv6_acl_entries ipv6_prefix_lists " +
 		"ospfv3_processes ospfv3_interfaces ospfv3_areas bgp_ipv6_neighbors " +
 		"snmp_users stp_instances mirror_sessions " +
-		"time_ranges log_subsystems bridge_groups " +
-		"bgp_aggregates ospf_virtual_links ospfv3_redistribute bgp_ipv6_redistribute " +
-		"rip_processes rip_interfaces rip_redistribute ipv6_fhrp"
+		"time_ranges object_groups object_group_entries dhcp_options log_subsystems aaa_methods aaa_servers aaa_server_groups ospf_summaries bfd_templates " +
+		"key_chains bfd_interfaces bridge_groups bgp_aggregates ospf_virtual_links ospfv3_redistribute bgp_ipv6_redistribute rip_processes rip_interfaces rip_redistribute " +
+		"ipv6_fhrp eigrp_processes eigrp_interfaces eigrp_redistribute ip_services flow_records flow_exporters flow_monitors mac_static fw_zones " +
+		"fw_zone_pairs fw_classes fw_class_matches fw_policies fw_parameters fw_inspect_rules fw_inspect_bindings fw_regex ppp_options dialer_watch_groups " +
+		"pppoe_servers auth_classes auth_class_conditions auth_policy_rules service_templates fhs_policies vlan_fhs auth_settings stp_port_vlans igmp_snooping_vlans " +
+		"igmp_snooping_static arp_acl_entries arp_inspection_filters vlan_map_entries vlan_filters mac_acl_entries lag_interfaces cellular_modems cellular_profiles netflow_settings " +
+		"netflow_destinations dhcp_classes dhcp_pool_classes snmp_groups snmp_views mgmt_settings system_settings cpu_thresholds terminal_lines host_names " +
+		"command_aliases command_privileges menus kron_policies kron_occurrences event_applets event_variables ssh_public_keys pki_trustpoints platform_lines " +
+		"routing_settings bgp_vpn_neighbors extcommunity_lists eigrp_offsets eigrp_summary_metrics bfd_maps pim_rps multicast_routes msdp_peers " +
+		"switch_qos_maps switch_qos_queues switch_qos_ports"
 	if got := strings.Join(names, " "); got != want {
 		t.Errorf("tables:\n got %s\nwant %s", got, want)
 	}

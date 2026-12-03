@@ -158,6 +158,14 @@ func Values(in Input, tally *Tally) []Finding {
 		tally.Look(id, "", 0)
 	}
 	x.basics()
+	for _, id := range mgmtIDs {
+		tally.Look(id, "", 0)
+	}
+	x.mgmt()
+	for _, id := range mgmt2IDs {
+		tally.Look(id, "", 0)
+	}
+	x.mgmt2()
 
 	x.models()
 	tally.Skip("V-112", "", "列と語の対応表の結び付きが、パックの定義にまだありません。書けない語は、生成のときに G-603 で確かめます")

@@ -1,0 +1,4 @@
+hostname ix-p06
+!
+ip dhcp enable
+!

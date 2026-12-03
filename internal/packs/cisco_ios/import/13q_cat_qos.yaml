@@ -1,0 +1,101 @@
+# The QoS of the older Catalyst switches (MLS QoS of the IOS of the 2960,
+# 3560 and 3750 families; M32, appendix A 3.37, spec 14.34.5 "古い Catalyst
+# の QoS"). The lines under an interface stand in import/20_interfaces.yaml
+# ("M32 catqos").
+#
+# Syntax: the chapter "Configuring QoS" of the Catalyst 3750 Switch Software
+# Configuration Guide 12.2(55)SE, of the Catalyst 2960 one of the same
+# release, and of the Consolidated Platform Configuration Guides of the
+# 2960-X (15.2(7)E) and the 3750-X / 3560-X (15.2(4)E) (secretary/m0/
+# cmdref.md, "古い Catalyst の QoS"). The command references of these
+# switches could not be fetched; the steps of the guides give the syntax.
+#
+# What the device does with the values is held in neutral columns: the
+# switch as a whole in l2_settings, the maps in switch_qos_maps (one row a
+# value: the device writes up to eight values on a line and starts a new
+# line for more), the queues in switch_qos_queues, a port in
+# switch_qos_ports. The aggregate policer, "auto qos srnd4" and "auto qos
+# global compact" stay in the lines of the platform (14_platform.yaml).
+rules:
+  - id: cq.enable
+    match: '^(?P<no>no )?mls qos$'
+    row: {table: l2_settings, key: {}}
+    set: {qos_enabled: "{{ 'false' if no else 'true' }}"}
+  - id: cq.rewrite
+    match: '^(?P<no>no )?mls qos rewrite ip dscp$'
+    row: {table: l2_settings, key: {}}
+    set: {qos_dscp_rewrite: "{{ 'false' if no else 'true' }}"}
+
+  # ---- the maps. A line goes to the work table x_cq_map; the derive below
+  # makes a row of every value. ----
+  # The two maps of eight values: CoS (or precedence) 0 to 7, in order.
+  - id: cq.map.fixed
+    match: '^mls qos map (?P<k>cos-dscp|ip-prec-dscp) (?P<v>\d+(?: \d+){7})$'
+    emit:
+      - table: x_cq_map
+        key: {n: "{{ rows('x_cq_map') | length + 1 }}"}
+        set: {kind: "{{ 'cos_dscp' if k == 'cos-dscp' else 'prec_dscp' }}", vals: "{{ v }}", fixed: "true"}
+  - id: cq.map.to
+    match: '^mls qos map (?P<k>dscp-cos|policed-dscp) (?P<v>\d+(?: \d+){0,7}) to (?P<to>\d+)$'
+    emit:
+      - table: x_cq_map
+        key: {n: "{{ rows('x_cq_map') | length + 1 }}"}
+        set: {kind: "{{ k | replace('-', '_') }}", vals: "{{ v }}", to: "{{ to }}"}
+  - id: cq.map.mutation
+    match: '^mls qos map dscp-mutation (?P<name>\S+) (?P<v>\d+(?: \d+){0,7}) to (?P<to>\d+)$'
+    emit:
+      - table: x_cq_map
+        key: {n: "{{ rows('x_cq_map') | length + 1 }}"}
+        set: {kind: dscp_mutation, name: "{{ name }}", vals: "{{ v }}", to: "{{ to }}"}
+  # The marks to a queue, and to a threshold of it ("threshold" may be left
+  # out: queue-id {dscp1...dscp8 | threshold threshold-id dscp1...dscp8}).
+  - id: cq.map.queue
+    match: '^mls qos srr-queue (?P<dir>input|output) (?P<k>cos|dscp)-map queue (?P<q>[1-4])(?: threshold (?P<t>[1-3]))? (?P<v>\d+(?: \d+){0,7})$'
+    emit:
+      - table: x_cq_map
+        key: {n: "{{ rows('x_cq_map') | length + 1 }}"}
+        set: {kind: "{{ 'in' if dir == 'input' else 'out' }}_{{ k }}_queue", vals: "{{ v }}", to: "{{ q }}", thr: "{{ t }}"}
+
+  # ---- the ingress queues (two) ----
+  - id: cq.in.bandwidth
+    match: '^mls qos srr-queue input bandwidth (?P<a>\d+) (?P<b>\d+)$'
+    emit:
+      - {table: switch_qos_queues, key: {direction: input, queue_set: "", queue: "1"}, set: {weight: "{{ a }}"}}
+      - {table: switch_qos_queues, key: {direction: input, queue_set: "", queue: "2"}, set: {weight: "{{ b }}"}}
+  - id: cq.in.buffers
+    match: '^mls qos srr-queue input buffers (?P<a>\d+) (?P<b>\d+)$'
+    emit:
+      - {table: switch_qos_queues, key: {direction: input, queue_set: "", queue: "1"}, set: {buffer_percent: "{{ a }}"}}
+      - {table: switch_qos_queues, key: {direction: input, queue_set: "", queue: "2"}, set: {buffer_percent: "{{ b }}"}}
+  - id: cq.in.threshold
+    match: '^mls qos srr-queue input threshold (?P<q>[12]) (?P<a>\d+) (?P<b>\d+)$'
+    row: {table: switch_qos_queues, key: {direction: input, queue_set: "", queue: "{{ q }}"}}
+    set: {drop1_percent: "{{ a }}", drop2_percent: "{{ b }}"}
+  - id: cq.in.priority
+    match: '^mls qos srr-queue input priority-queue (?P<q>[12]) bandwidth (?P<w>\d+)$'
+    row: {table: switch_qos_queues, key: {direction: input, queue_set: "", queue: "{{ q }}"}}
+    set: {priority_percent: "{{ w }}"}
+
+  # ---- the egress queue sets (two sets of four queues) ----
+  - id: cq.qset.buffers
+    match: '^mls qos queue-set output (?P<s>[12]) buffers (?P<a>\d+) (?P<b>\d+) (?P<c>\d+) (?P<d>\d+)$'
+    emit:
+      - {table: switch_qos_queues, key: {direction: output, queue_set: "{{ s }}", queue: "1"}, set: {buffer_percent: "{{ a }}"}}
+      - {table: switch_qos_queues, key: {direction: output, queue_set: "{{ s }}", queue: "2"}, set: {buffer_percent: "{{ b }}"}}
+      - {table: switch_qos_queues, key: {direction: output, queue_set: "{{ s }}", queue: "3"}, set: {buffer_percent: "{{ c }}"}}
+      - {table: switch_qos_queues, key: {direction: output, queue_set: "{{ s }}", queue: "4"}, set: {buffer_percent: "{{ d }}"}}
+  - id: cq.qset.threshold
+    match: '^mls qos queue-set output (?P<s>[12]) threshold (?P<q>[1-4]) (?P<a>\d+) (?P<b>\d+) (?P<r>\d+) (?P<m>\d+)$'
+    row: {table: switch_qos_queues, key: {direction: output, queue_set: "{{ s }}", queue: "{{ q }}"}}
+    set: {drop1_percent: "{{ a }}", drop2_percent: "{{ b }}", reserved_percent: "{{ r }}", max_percent: "{{ m }}"}
+
+derive:
+  # A row of every value of a map line. The maps of eight values take the
+  # value of CoS (precedence) from the place on the line. A later line for
+  # the same value is what the device keeps.
+  - id: cq.map.rows
+    for: x_cq_map
+    as: m
+    each: {v: "m.vals | split(' ')"}
+    row: {table: switch_qos_maps, key: {kind: "{{ m.kind }}", map_name: "{{ m.name }}", from_value: "{{ v_n - 1 if m.fixed else v }}"}}
+    set: {to_value: "{{ v if m.fixed else m.to }}", threshold: "{{ m.thr }}"}

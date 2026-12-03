@@ -1,0 +1,71 @@
+# Data read from a switch of another vendor, written for NEC QX (made-up
+# values; spec 14.34.6, appendix B 12.4.6): what adapt.yaml puts the way
+# this device takes it. AAA of a device that names all its RADIUS servers,
+# a named method list, the lists that say who may ask NTP (renumbered with
+# the lists), summer time, the timers of OSPF, BFD on every interface of
+# OSPF, the authentication of an area, ARP inspection on a range of VLANs,
+# the order of 802.1X and MAC authentication, LLDP.
+tables:
+  devices:
+    - hostname: sw-q24
+      vendor: nec_qx
+      aaa: true
+      aaa_session_id: common
+      aaa_authz_console: true
+      console_auth_list: LIST-CON
+      console_logging_sync: false
+      summer_time_zone: JDT
+      summer_time_rule: recurring first Sun Mar 2:00 last Sun Oct 3:00 60
+      ntp_acl_peer: "10"
+      log_console: critical
+  vlans:
+    - {vlan_id: 10}
+  interfaces:
+    - {name: GigabitEthernet1/0/1, enabled: true, lldp_transmit: false}
+    - {name: Vlan-interface10, enabled: true, vlan_id: 10, ipv4: 192.0.2.1/25}
+  switchports:
+    - if_name: GigabitEthernet1/0/1
+      mode: access
+      access_vlan: 10
+      arp_inspection_rate: 15
+      arp_inspection_burst: 2
+      auth_port_control: auto
+      auth_host_mode: multi_auth
+      auth_order: [dot1x, mab]
+      auth_priority: [dot1x, mab]
+      auth_periodic: true
+      auth_reauth_period: server
+      dot1x_pae: authenticator
+      mab: "on"
+  l2_settings:
+    - {stp_enabled: true, dhcp_snooping: true, dhcp_snooping_vlans: ["10-11"], arp_inspection_vlans: ["10-11"], lldp: false, dot1x: true}
+  acls:
+    - {name: "10", type: standard}
+  acl_entries:
+    - {acl: "10", seq: 10, action: permit, src: 192.0.2.123}
+  remote_access:
+    - {protocols: [ssh], auth: aaa, auth_list: LIST-VTY, lines: ["0-15"], logging_sync: true, ssh_timeout: 60}
+  aaa_servers:
+    - {protocol: radius, name: RAD-1, address: 192.0.2.21, key: dummy-sample-radius-1, auth_port: 1645, acct_port: 1646, timeout: 5, retransmit: 2}
+    - {protocol: radius, name: RAD-2, address: 192.0.2.22, key: dummy-sample-radius-1, auth_port: 1645, acct_port: 1646, timeout: 5}
+  aaa_methods:
+    - {kind: authentication, service: login, list: default, methods: [radius, local]}
+    - {kind: authentication, service: login, list: LIST-VTY, methods: [radius, local]}
+    - {kind: authentication, service: login, list: LIST-CON, methods: [local]}
+    - {kind: authentication, service: enable, list: default, methods: [enable]}
+    - {kind: authorization, service: exec, list: default, methods: [radius, local, if_authenticated]}
+  ospf_processes:
+    - {process_id: 1, router_id: 192.0.2.1, bfd_all: true, graceful_restart: cisco, spf_start: 5, spf_hold: 200, spf_max: 5500, lsa_start: 0, lsa_hold: 5000, lsa_max: 5000}
+  ospf_interfaces:
+    - {process_id: 1, if_name: Vlan-interface10, area: "0", mtu_ignore: true, auth_key_id: 1, auth_key: Example-Ospf-1}
+  ospf_areas:
+    - {process_id: 1, area: "0", auth: md5}
+  bfd_interfaces:
+    - {if_name: Vlan-interface10, interval: 300, min_rx: 300, multiplier: 3, echo: false}
+  fhrp:
+    - {if_name: Vlan-interface10, group: 1, protocol: vrrp, version: 3, virtual_ip: 192.0.2.126, priority: 100, preempt: true, advert_interval_ms: 3000, enabled: true}
+  bgp_processes:
+    - {asn: 64496, dampening: true, dampening_half_life: 15, dampening_reuse: 750, dampening_suppress: 2000, dampening_max_suppress: 60}
+  bgp_neighbors:
+    - {neighbor: 192.0.2.2, remote_as: 64497}
+findings: [G-614]

@@ -14,12 +14,16 @@
 {% if a.name | length > 15 %}
 {{ fail('ACL ' ~ a.name ~ ' の名前が 15 字を超えています（NEC IX の ACL の名前は 15 字までです）') }}
 {% endif %}
-{% if a.type and a.type != 'extended' %}
+{% if a.type == 'stateful' %}
+{# A dynamic list (CRM 24-6): written after all the lists below. #}
+{% elif a.type and a.type != 'extended' %}
 {{ fail('ACL ' ~ a.name ~ ' の種類「' ~ a.type ~ '」は書けません（NEC IX の ACL は 1 種類です。種類を extended にし、各行にプロトコル ip と宛先 any を書いてください）') }}
 {% endif %}
 {% set n = namespace(i=0, mode=false) %}
 {% for x in t.acl_entries %}
-{% if x.acl == a.name %}
+{% if x.acl == a.name and a.type == 'stateful' %}
+{{ fail('ACL ' ~ a.name ~ ': 種類 stateful（動的フィルタ）の ACL に行は書けません（NEC IX の動的フィルタは「状態を見る通信の ACL」を指す形だけを書きます。行は別の ACL に書き、その名前を「状態を見る通信の ACL」に書いてください）') }}
+{% elif x.acl == a.name %}
 {% set n.i = n.i + 1 %}
 {% set what = 'ACL ' ~ a.name ~ ' の ' ~ x.seq ~ ' 番' %}
 {% if a.seq_step != '' and not n.mode %}
@@ -134,6 +138,15 @@ ip access-list {{ a.name }}{{ ' ' ~ x.seq if a.seq_step != '' else '' }} {{ x.ac
 {% endif %}
 {% endif %}
 {% endfor %}
+{% endfor %}
+{# The dynamic lists (the type stateful; CRM 24-6, FD 2.30.2, "access lists"): the
+   packets of the list pass, and their replies come back. Written after the
+   lists they name. #}
+{% for a in t.acls %}
+{% if a.type == 'stateful' %}
+{% set wrote.v = true %}
+ip access-list dynamic {{ a.name }} access {{ a.stateful_acl | required('ACL ' ~ a.name ~ '（種類 stateful）の「状態を見る通信の ACL」') }}
+{% endif %}
 {% endfor %}
 {% for p in t.prefix_lists %}
 {% if p.name != p.name | lower %}

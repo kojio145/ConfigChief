@@ -358,6 +358,127 @@ rules:
         key: {}
         set: {source_if: "{{ ifn | ifname }}"}
 
+  # ==== M32: the rest of the management (spec 14.34.6; appendix B 12.4.6).
+  # Syntax: the command manual, the chapters named on each group. ====
+  # ---- summer time (Device management commands, "clock summer-time"). The
+  # dataset keeps the rule the way another vendor writes it: "recurring
+  # <week> <day> <month> <h:mm> <week> <day> <month> <h:mm> [<minutes>]"
+  # (the minutes are left out when they are 60). The form with dates
+  # (MM/DD) and times with seconds stay unknown. ----
+  - id: m32.clock.summer
+    match: '^clock summer-time (?P<zone>\S+) (?P<h1>\d+)(?::(?P<n1>\d+)(?::0+)?)? (?P<m1>January|February|March|April|May|June|July|August|September|October|November|December) (?P<w1>first|second|third|fourth|fifth|last) (?P<d1>Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday) (?P<h2>\d+)(?::(?P<n2>\d+)(?::0+)?)? (?P<m2>January|February|March|April|May|June|July|August|September|October|November|December) (?P<w2>first|second|third|fourth|fifth|last) (?P<d2>Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday) (?P<ah>\d+)(?::(?P<an>\d+)(?::0+)?)?$'
+    row: {table: devices, key: {}}
+    set:
+      summer_time_zone: "{{ zone }}"
+      summer_time_rule: "recurring {{ {'first': '1', 'second': '2', 'third': '3', 'fourth': '4', 'fifth': '5', 'last': 'last'}[w1] }} {{ d1[:3] }} {{ m1[:3] }} {{ h1 | int }}:{{ n1 if n1 else '00' }} {{ {'first': '1', 'second': '2', 'third': '3', 'fourth': '4', 'fifth': '5', 'last': 'last'}[w2] }} {{ d2[:3] }} {{ m2[:3] }} {{ h2 | int }}:{{ n2 if n2 else '00' }}{{ (' ' ~ ((ah | int) * 60 + (an | int if an else 0))) if ((ah | int) * 60 + (an | int if an else 0)) != 60 else '' }}"
+  # ---- what the console and the terminals show of the log (Information
+  # center commands). A module of its own and the log file stay unknown. ----
+  - id: m32.log.terminal
+    match: '^info-center source default (?P<where>console|monitor) (?:(?P<deny>deny)|level (?P<level>\S+))$'
+    row: {table: devices, key: {}}
+    set: {"{{ 'log_console' if where == 'console' else 'log_monitor' }}": "{{ 'off' if deny else (level | unlex('severity')) }}"}
+  - id: m32.log.sync
+    match: '^info-center synchronous$'
+    row: {table: devices, key: {}}
+    set: {console_logging_sync: true}
+  # ---- SSH, SCP, the sources of FTP and TFTP (SSH commands, FTP commands,
+  # TFTP commands). The forms with an address ("ip") stay unknown. ----
+  - id: m32.ssh.timeout
+    match: '^ssh server authentication-timeout (?P<n>\d+)$'
+    row: {table: remote_access, key: {}}
+    set: {ssh_timeout: "{{ n }}"}
+  - id: m32.ssh.retries
+    match: '^ssh server authentication-retries (?P<n>\d+)$'
+    row: {table: remote_access, key: {}}
+    set: {ssh_retries: "{{ n }}"}
+  - id: m32.scp
+    match: '^scp server enable$'
+    row: {table: devices, key: {}}
+    set: {scp_server: true}
+  - id: m32.ftp.source
+    match: '^(?P<what>ftp|tftp) client source interface (?P<ifn>[A-Za-z][\w-]*\d[\d/.]*)$'
+    row: {table: devices, key: {}}
+    set: {"{{ what }}_source_if": "{{ ifn | ifname }}"}
+  # ---- NTP: the local clock as a reference, and who may ask (NTP
+  # commands). The form with the address of the clock stays unknown. ----
+  - id: m32.ntp.master
+    match: '^ntp-service refclock-master(?: (?P<n>\d+))?$'
+    row: {table: devices, key: {}}
+    set: {ntp_master: "{{ n if n else 8 }}"}
+  - id: m32.ntp.acl
+    match: '^ntp-service (?P<right>peer|query|server|synchronization) acl (?P<acl>\d+)$'
+    row: {table: devices, key: {}}
+    set: {"{{ {'peer': 'ntp_acl_peer', 'server': 'ntp_acl_serve', 'synchronization': 'ntp_acl_serve_only', 'query': 'ntp_acl_query_only'}[right] }}": "{{ acl }}"}
+  # ---- AAA with RADIUS (AAA commands, RADIUS commands). A scheme is a
+  # group of servers: its lines are kept aside and joined below. The
+  # servers have no name here: the address is the name. A key of the
+  # accounting side counts only when it is the plain key of the
+  # authentication side (the derive m32.radius.accounting). ----
+  - id: m32.radius.nas_ip
+    match: '^radius nas-ip (?P<addr>\d+\.\d+\.\d+\.\d+)$'
+    emit:
+      - table: x_radius_global
+        key: {}
+        set: {nas_ip: "{{ addr }}"}
+  - id: m32.radius.scheme
+    match: '^radius scheme (?P<scheme>\S+)$'
+    row: {table: aaa_server_groups, key: {protocol: radius, name: "{{ scheme }}"}}
+    children:
+      - id: m32.radius.auth
+        match: '^(?P<role>primary|secondary) authentication (?P<addr>\d+\.\d+\.\d+\.\d+)(?: (?P<port>\d+)| key (?P<form>cipher|simple) (?P<key>\S+)| vpn-instance (?P<vrf>\S+))*$'
+        emit:
+          - table: x_radius_auth
+            key: {scheme: "{{ scheme }}", address: "{{ addr }}"}
+            set: {role: "{{ role }}", port: "{{ port }}", key: "{{ (('cipher ' if form == 'cipher' else '') ~ key) if key else '' }}", vrf: "{{ vrf }}"}
+      - id: m32.radius.acct
+        match: '^(?P<role>primary|secondary) accounting (?P<addr>\d+\.\d+\.\d+\.\d+)(?: (?P<port>\d+)| key (?P<form>cipher|simple) (?P<key>\S+)| vpn-instance (?P<vrf>\S+))*$'
+        emit:
+          - table: x_radius_acct
+            key: {scheme: "{{ scheme }}", address: "{{ addr }}"}
+            set: {role: "{{ role }}", port: "{{ port }}", key: "{{ (('cipher ' if form == 'cipher' else '') ~ key) if key else '' }}", vrf: "{{ vrf }}"}
+      - id: m32.radius.key
+        match: '^key (?P<what>authentication|accounting) (?P<form>cipher|simple) (?P<key>\S+)$'
+        emit:
+          - table: x_radius_scheme
+            key: {scheme: "{{ scheme }}"}
+            set: {"{{ 'auth_key' if what == 'authentication' else 'acct_key' }}": "{{ 'cipher ' if form == 'cipher' else '' }}{{ key }}"}
+      - id: m32.radius.timeout
+        match: '^timer response-timeout (?P<n>\d+)$'
+        emit:
+          - table: x_radius_scheme
+            key: {scheme: "{{ scheme }}"}
+            set: {timeout: "{{ n }}"}
+      - id: m32.radius.scheme.nas_ip
+        match: '^nas-ip (?P<addr>\d+\.\d+\.\d+\.\d+)$'
+        emit:
+          - table: x_radius_scheme
+            key: {scheme: "{{ scheme }}"}
+            set: {nas_ip: "{{ addr }}"}
+      # The form of the user name sent to the server (RADIUS commands,
+      # user-name-format; 2026-12-03).
+      - id: m32.radius.name_format
+        match: '^user-name-format (?P<how>keep-original|without-domain|with-domain)$'
+        emit:
+          - table: x_radius_scheme
+            key: {scheme: "{{ scheme }}"}
+            set: {name_format: "{{ {'keep-original': 'as_entered', 'without-domain': 'without_domain', 'with-domain': 'with_domain'}[how] }}"}
+  # The methods of the default ISP domain. "default" (all the kinds of
+  # users at once) and the other domains have no word in the dataset.
+  - id: m32.domain
+    match: '^domain system$'
+    children:
+      - id: m32.domain.method
+        match: '^(?P<kind>authentication|authorization|accounting) (?P<svc>login|lan-access) (?P<how>local(?: none)?|none|radius-scheme (?P<scheme>\S+?)(?P<loc> local)?(?P<non> none)?)$'
+        row:
+          table: aaa_methods
+          key:
+            kind: "{{ kind }}"
+            service: "{{ ('login' if kind == 'authentication' else 'exec') if svc == 'login' else ('network' if kind == 'authorization' else 'dot1x') }}"
+            level: ""
+            list: default
+        append: {methods: "{{ ('group:' ~ scheme ~ (' local' if loc else '') ~ (' none' if non else '')) if scheme else how }}"}
+        set: {record: "{{ 'start_stop' if kind == 'accounting' else '' }}"}
+
 derive:
   # What the device answers on: the servers that are switched on, less what
   # the VTY lines refuse.
@@ -458,3 +579,103 @@ derive:
     when: "g.source_if"
     row: {table: snmp_hosts, key: {host: "{{ h.host }}"}}
     set: {source_if: "{{ g.source_if }}"}
+
+  # ==== M32 (spec 14.34.6): RADIUS and AAA ====
+  # The source of RADIUS packets is an address on the device and an
+  # interface in the dataset: the interface that has the address.
+  - id: m32.radius.nas_ip.join
+    for: x_radius_global
+    as: x
+    let:
+      i: "covering('interfaces', 'ipv4', x.nas_ip)"
+    row: {table: devices, key: {}}
+    set: {radius_source_if: "{{ i.name if (i.name and (i.ipv4 | ip) == x.nas_ip) else fail('radius nas-ip ' ~ x.nas_ip ~ ' のアドレスを持つ IF が、この設定にありません（表は、送信元を IF で持ちます）') }}"}
+  - id: m32.radius.scheme.nas_ip.join
+    for: x_radius_scheme
+    as: x
+    let:
+      i: "covering('interfaces', 'ipv4', x.nas_ip)"
+    when: "x.nas_ip"
+    row: {table: aaa_server_groups, key: {protocol: radius, name: "{{ x.scheme }}"}}
+    set: {source_if: "{{ i.name if (i.name and (i.ipv4 | ip) == x.nas_ip) else fail('nas-ip ' ~ x.nas_ip ~ ' のアドレスを持つ IF が、この設定にありません（表は、送信元を IF で持ちます）') }}"}
+  # A server of a scheme: its ports (1812 and 1813 unless they are
+  # written; 0 for the side that is not there), its key (its own, or the
+  # one of the scheme) and the timeout of the scheme. A server that stands
+  # in two schemes with other values cannot be one row.
+  - id: m32.radius.server
+    for: x_radius_auth
+    as: x
+    let:
+      sc: "lookup('x_radius_scheme', scheme=x.scheme)"
+      ac: "lookup('x_radius_acct', scheme=x.scheme, address=x.address)"
+      skey: "sc.auth_key"
+      sakey: "sc.acct_key"
+      key: "x.key if x.key else skey"
+      akey: "ac.key if ac.key else sakey"
+      was: "lookup('aaa_servers', protocol='radius', name=x.address)"
+      port: "x.port if x.port else '1812'"
+    row: {table: aaa_servers, key: {protocol: radius, name: "{{ x.address }}"}}
+    set:
+      address: "{{ x.address if (not was.address or (was.auth_port | string == port and was.key == key)) else fail('RADIUS サーバ ' ~ x.address ~ ' が 2 つのスキームにあり、ポートか鍵が違います（表は、同じアドレスのサーバを 1 行で持ちます。追加コンフィグに書いてください）') }}"
+      auth_port: "{{ port }}"
+      acct_port: "{{ (ac.port if ac.port else '1813') if (ac.address and (not akey or (akey == key and not akey is startingwith('cipher ')))) else '0' }}"
+      key: "{{ key }}"
+      timeout: "{{ sc.timeout }}"
+      group_only: true
+  - id: m32.radius.member
+    for: x_radius_auth
+    as: x
+    let:
+      g: "lookup('aaa_server_groups', protocol='radius', name=x.scheme)"
+    row: {table: aaa_server_groups, key: {protocol: radius, name: "{{ x.scheme }}"}}
+    append: {servers: "{{ x.address if x.role else '' }}"}
+    set: {vrf: "{{ x.vrf if (not g.servers or g.vrf == x.vrf) else fail('スキーム ' ~ x.scheme ~ ' のサーバで、VPN インスタンスが違います（表は、グループに 1 つの VRF を持ちます。追加コンフィグに書いてください）') }}"}
+  # The accounting side of a server. Its key has no column of its own: it
+  # counts when it is the plain key of the authentication side; a key in
+  # the saved form cannot be compared, so such a line stays unknown.
+  - id: m32.radius.accounting
+    for: x_radius_acct
+    as: x
+    let:
+      sc: "lookup('x_radius_scheme', scheme=x.scheme)"
+      au: "lookup('x_radius_auth', scheme=x.scheme, address=x.address)"
+      skey: "sc.auth_key"
+      sakey: "sc.acct_key"
+      key: "au.key if au.key else skey"
+      akey: "x.key if x.key else sakey"
+      ok: "(not akey or (akey == key and not akey is startingwith('cipher '))) and (not au.address or x.vrf == au.vrf)"
+    row: {table: aaa_servers, key: {protocol: radius, name: "{{ x.address }}"}}
+    set:
+      address: "{{ ('' if au.address else x.address) if (ok and x.role) else fail('記録（accounting）のサーバの鍵は、認証の鍵と同じ平文のときだけ読めます（表に、記録だけの鍵の列がありません。機器が保存した形〈cipher〉の鍵は、同じかどうかを比べられません。VPN インスタンスも、認証の行と同じときだけです）。追加コンフィグの radius scheme の下に書いてください') }}"
+      auth_port: "{{ '' if au.address else '0' }}"
+      acct_port: "{{ '' if au.address else (x.port if x.port else '1813') }}"
+      timeout: "{{ '' if au.address else sc.timeout }}"
+      group_only: "{{ '' if au.address else 'true' }}"
+  - id: m32.radius.accounting.member
+    for: x_radius_acct
+    as: x
+    let:
+      au: "lookup('x_radius_auth', scheme=x.scheme, address=x.address)"
+      s: "lookup('aaa_servers', protocol='radius', name=x.address)"
+    when: "not au.address and s.address"
+    row: {table: aaa_server_groups, key: {protocol: radius, name: "{{ x.scheme }}"}}
+    append: {servers: "{{ x.address }}"}
+    set: {vrf: "{{ x.vrf }}"}
+  # A device that says how its users are checked uses AAA (the switch of
+  # another vendor; it is always on here).
+  - id: m32.aaa.on
+    for: devices
+    as: d
+    when: "rows('aaa_methods') | length > 0"
+    row: {table: devices, key: {}}
+    set: {aaa: true}
+  # The form of the user name of a scheme: "@<domain>" goes behind it unless
+  # the scheme says otherwise (the default of user-name-format; 2026-12-03).
+  - id: m32.radius.name_format.join
+    for: aaa_server_groups
+    as: g
+    let:
+      sc: "lookup('x_radius_scheme', scheme=g.name)"
+    when: "g.protocol == 'radius'"
+    row: {table: aaa_server_groups, key: {protocol: radius, name: "{{ g.name }}"}}
+    set: {user_name_format: "{{ sc.name_format if sc.name_format else 'with_domain' }}"}

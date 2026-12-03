@@ -1,0 +1,34 @@
+# Scheduled commands, EEM applets and trustpoints of a Cisco router on NEC
+# IX (made-up values; appendix B 12.4.2): the commands put into those of the
+# device, the applets that run at a time or by hand turned into command
+# lists and the scheduler, the trustpoints left to be put in by hand. All
+# is told (G-614), nothing stops.
+tables:
+  devices:
+    - hostname: ix-k01
+      vendor: nec_ix
+  kron_policies:
+    - {name: PL-SAMPLE, seq: 1, command: "write memory", vendor: cisco_ios, conditional: true}
+    - {name: PL-SAMPLE, seq: 2, command: "show ip interface brief", vendor: cisco_ios, conditional: true}
+    - {name: PL-SAMPLE2, seq: 1, command: "show version", vendor: cisco_ios}
+  kron_occurrences:
+    - {name: OCC-SAMPLE, schedule: "at 3:0", repeat: recurring, policies: [PL-SAMPLE, PL-SAMPLE2]}
+    - {name: OCC-SAMPLE2, schedule: "in 1:30", repeat: recurring, user: admin, policies: [PL-SAMPLE2]}
+    - {name: OCC-SAMPLE3, schedule: "at 6:30 May 20", repeat: recurring, policies: [PL-SAMPLE]}
+  event_applets:
+    - {name: APPLET-SAMPLE2, seq: 1, statement: "event timer cron cron-entry \"30 8 * * 1-5\" name sample-timer", options: "authorization bypass", vendor: cisco_ios}
+    - {name: APPLET-SAMPLE2, seq: 2, statement: "action 1.0 cli command \"enable\"", vendor: cisco_ios}
+    - {name: APPLET-SAMPLE2, seq: 3, statement: "action 2.0 cli command \"show clock\"", vendor: cisco_ios}
+    - {name: APPLET-SAMPLE2, seq: 4, statement: "action 3.0 syslog msg \"sample applet ran\"", vendor: cisco_ios}
+    - {name: APPLET-SAMPLE3, seq: 1, statement: "description sample watchdog", vendor: cisco_ios}
+    - {name: APPLET-SAMPLE3, seq: 2, statement: "event timer watchdog time 3600", vendor: cisco_ios}
+    - {name: APPLET-SAMPLE3, seq: 3, statement: "action 1.0 cli command \"show $_sample_what\"", vendor: cisco_ios}
+    - {name: APPLET-SAMPLE4, seq: 1, statement: "event none", vendor: cisco_ios}
+    - {name: APPLET-SAMPLE4, seq: 2, statement: "action 1.0 cli command \"write memory\"", vendor: cisco_ios}
+    - {name: APPLET-SAMPLE4, seq: 3, statement: "action 2.0 reload", vendor: cisco_ios}
+  event_variables:
+    - {name: _sample_what, value: running-config}
+  pki_trustpoints:
+    - {name: TP-SAMPLE-SELF, enrollment: selfsigned, rsakeypair: KP-SAMPLE-SELF, rsakeypair_bits: 2048}
+    - {name: TP-SAMPLE-PASTE, enrollment: terminal, enrollment_pem: true, revocation_check: ["none"], subject_name: "cn=ix-k01.example.com,o=Example"}
+findings: [G-614]

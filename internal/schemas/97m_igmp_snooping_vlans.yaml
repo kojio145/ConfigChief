@@ -1,0 +1,13 @@
+# IGMP snooping per VLAN (appendix A 3.37; M32).
+table: igmp_snooping_vlans
+title: {ja: VLAN ごとの IGMP スヌーピング, en: IGMP snooping per VLAN}
+since: M32
+key: [device, vlan]
+columns:
+  - {name: device, title: {ja: 機器, en: Device}, type: ref, ref: devices.hostname, required: true, note: {ja: "ホスト名。* は全機器、@グループ名 はそのグループの機器", en: "Host name. * = every device, @group = the devices of the group"}}
+  - {name: vlan, title: {ja: VLAN, en: VLAN}, type: int, min: 1, max: 4094, required: true}
+  - {name: enabled, title: {ja: IGMP スヌーピング, en: IGMP snooping}, type: bool, note: {ja: "空 = 全体の設定のとおり。無効 = この VLAN では使わない", en: "Empty = as the device. false = off in this VLAN"}}
+  - {name: querier, title: {ja: 問い合わせ役, en: Querier}, type: bool}
+  - {name: querier_address, title: {ja: 問い合わせの送信元アドレス, en: Querier address}, type: ip4}
+  - {name: immediate_leave, title: {ja: 抜けたらすぐ止める, en: Immediate leave}, type: bool, note: {ja: "端末が抜けたら、問い合わせをせずにそのポートへの送信を止める", en: "Stops sending to a port at once when its host leaves"}}
+  - {name: mrouter_ifs, title: {ja: マルチキャストのルータがつながるポート, en: Multicast router ports}, type: "list<ifname>"}

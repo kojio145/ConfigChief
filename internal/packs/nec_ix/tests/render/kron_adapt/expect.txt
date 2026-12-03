@@ -1,0 +1,30 @@
+hostname ix-k01
+!
+command-action list APPLET-SAMPLE2
+  command 1 show clock
+!
+command-action list APPLET-SAMPLE3
+  command 1 show running-config
+!
+command-action list APPLET-SAMPLE4
+  command 1 write memory
+  command 2 reload
+!
+command-action list PL-SAMPLE
+  command 1 write memory
+  command 2 show ip interface
+!
+command-action list PL-SAMPLE2
+  command 1 show version
+!
+scheduler timetable APPLET-SAMPLE2 datetime 8 30 mon
+scheduler timetable APPLET-SAMPLE2 datetime 8 30 tue
+scheduler timetable APPLET-SAMPLE2 datetime 8 30 wed
+scheduler timetable APPLET-SAMPLE2 datetime 8 30 thu
+scheduler timetable APPLET-SAMPLE2 datetime 8 30 fri
+scheduler timetable APPLET-SAMPLE3 interval hour 1
+scheduler timetable PL-SAMPLE datetime 3 0
+scheduler timetable PL-SAMPLE2 datetime 3 0
+scheduler timetable PL-SAMPLE2 interval hour 1 minute 30
+scheduler timetable PL-SAMPLE datetime 6 30 20 may
+!

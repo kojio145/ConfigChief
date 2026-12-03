@@ -1,0 +1,31 @@
+# Rows of 802.1X and the guards of the hosts the pack cannot write (M32;
+# made-up values): each tells why.
+tables:
+  devices:
+    - {hostname: sw-d03, vendor: cisco_ios}
+  auth_settings:
+    - {ip_device_tracking: false}
+  fhs_policies:
+    # A role of RA guard on a policy of device tracking; RA values on DHCPv6 guard.
+    - {kind: device_tracking, name: SAMPLE-DT-BAD, device_role: router, protocols_off: [dhcp]}
+    - {kind: dhcpv6_guard, name: SAMPLE-DG-BAD, hop_limit_max: 10}
+  auth_policy_rules:
+    # Two values of the event for one event; a restart without its time;
+    # retries without their time.
+    - {policy: SAMPLE-BAD, event: session-started, event_match: all, class_seq: 10, class: always, action_seq: 10, action: authenticate, method: dot1x, retries: 2}
+    - {policy: SAMPLE-BAD, event: session-started, event_match: first, class_seq: 10, class: always, action_seq: 20, action: restart}
+    - {policy: SAMPLE-BAD, event: violation, class_seq: 10, class: always, action_seq: 10, action: restrict, method: mab}
+  auth_class_conditions:
+    # A condition of a class that is not on the sheet.
+    - {class: SAMPLE-NONE, seq: 10, kind: method, method: mab}
+  vlans:
+    - {vlan_id: 10}
+  interfaces:
+    - {name: GigabitEthernet1/0/1, enabled: true}
+    - {name: GigabitEthernet1/0/2, enabled: true}
+  switchports:
+    # Values of the old form on a port with a control policy.
+    - {if_name: GigabitEthernet1/0/1, mode: access, access_vlan: 10, auth_policy: SAMPLE-BAD, auth_fail_vlan: 40, auth_order: [dot1x, mab]}
+    # A retry count alone; next method and a VLAN together.
+    - {if_name: GigabitEthernet1/0/2, mode: access, access_vlan: 10, auth_fail_retry: 2}
+findings: [G-601, G-606]

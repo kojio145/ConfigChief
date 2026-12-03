@@ -1,0 +1,90 @@
+# The management of the device as a whole, the rest (appendix A 3.29, spec
+# 14.33.2): AAA with RADIUS, the local NTP server, the host name in syslog,
+# the web console. Syntax: CRM chapter 21 (AAA p.21-3 to 21-14, RADIUS
+# p.21-19), 2 (terminal authentication p.2-9), 26 (ntp master), 27
+# (http-server ip enable), 32 (syslog id hostname, telnet-server / ssh-server
+# authentication).
+rules:
+  - id: aaa.enable
+    match: '^aaa enable$'
+    row: {table: devices, key: {}}
+    set: {aaa: true}
+
+  # The device has no names for its servers: the address is the name
+  # (appendix A 3.29). The key is shown as "key 0 <key>" or, encrypted,
+  # "key 1 <value>" (kept as "1 <value>", the form of the device). The
+  # source is one for the device (devices.radius_source_if).
+  - id: radius.host
+    match: '^radius host ip (?P<a>\d+\.\d+\.\d+\.\d+)(?: acct-port (?P<cp>\d+))?(?: auth-port (?P<ap>\d+))?(?: retransmit (?P<rt>\d+))?(?: source (?P<src>\S+))?(?: timeout (?P<to>\d+))? key (?:0 (?P<plain>\S+)|1 (?P<enc>\S+))$'
+    row: {table: aaa_servers, key: {protocol: radius, name: "{{ a }}"}}
+    set:
+      address: "{{ a }}"
+      key: "{{ plain if plain else '1 ' ~ enc }}"
+      timeout: "{{ to }}"
+      auth_port: "{{ ap }}"
+      acct_port: "{{ cp }}"
+      retransmit: "{{ rt }}"
+    emit:
+      - table: x_radius_source
+        key: {address: "{{ a }}"}
+        set: {source_if: "{{ src | ifname }}"}
+  - id: aaa.group
+    match: '^aaa group server radius (?P<g>\S+) ip (?P<a>\d+\.\d+\.\d+\.\d+)$'
+    row: {table: aaa_server_groups, key: {protocol: radius, name: "{{ g }}"}}
+    append: {servers: "{{ a }}"}
+
+  # The methods, up to four, in the neutral words (appendix A 3.29).
+  - id: aaa.authentication
+    match: '^aaa authentication (?P<svc>login|ppp|dot1x) (?P<list>\S+) (?P<m1>group \S+|local|local-case|none)(?: (?P<m2>group \S+|local|local-case|none))?(?: (?P<m3>group \S+|local|local-case|none))?(?: (?P<m4>group \S+|local|local-case|none))?$'
+    row: {table: aaa_methods, key: {kind: authentication, service: "{{ svc }}", level: "", list: "{{ list }}"}}
+    append:
+      methods: "{% for x in [m1, m2, m3, m4] %}{% if x == 'group radius' %}radius {% elif x is startingwith('group ') %}{{ x | replace('group ', 'group:') }} {% elif x %}{{ x | replace('-', '_') }} {% endif %}{% endfor %}"
+  - id: aaa.authorization
+    match: '^aaa authorization (?P<svc>exec|network) (?P<list>\S+) (?P<m1>group \S+|local|local-case|none)(?: (?P<m2>group \S+|local|local-case|none))?(?: (?P<m3>group \S+|local|local-case|none))?(?: (?P<m4>group \S+|local|local-case|none))?$'
+    row: {table: aaa_methods, key: {kind: authorization, service: "{{ svc }}", level: "", list: "{{ list }}"}}
+    append:
+      methods: "{% for x in [m1, m2, m3, m4] %}{% if x == 'group radius' %}radius {% elif x is startingwith('group ') %}{{ x | replace('group ', 'group:') }} {% elif x %}{{ x | replace('-', '_') }} {% endif %}{% endfor %}"
+  - id: aaa.accounting
+    match: '^aaa accounting (?P<svc>exec|network|system) (?P<list>\S+) (?P<rec>start-stop|stop-only) (?P<m1>group \S+|local)(?: (?P<m2>group \S+|local))?(?: (?P<m3>group \S+|local))?(?: (?P<m4>group \S+|local))?$'
+    row: {table: aaa_methods, key: {kind: accounting, service: "{{ svc }}", level: "", list: "{{ list }}"}}
+    set: {record: "{{ rec | replace('-', '_') }}"}
+    append:
+      methods: "{% for x in [m1, m2, m3, m4] %}{% if x == 'group radius' %}radius {% elif x is startingwith('group ') %}{{ x | replace('group ', 'group:') }} {% elif x %}{{ x | replace('-', '_') }} {% endif %}{% endfor %}"
+
+  # The list each way of logging in uses. "default" is what the device does
+  # without the line: the column stays empty.
+  - id: aaa.terminal
+    match: '^terminal authentication (?P<list>\S+)$'
+    row: {table: devices, key: {}}
+    set: {console_auth_list: "{{ '' if list == 'default' else list }}"}
+  - id: aaa.remote
+    match: '^(?:ssh|telnet)-server authentication (?P<list>\S+)$'
+    row: {table: remote_access, key: {}}
+    set: {auth_list: "{{ '' if list == 'default' else list }}"}
+
+  - id: ntp.master
+    match: '^ntp master(?: (?P<n>\d+))?$'
+    row: {table: devices, key: {}}
+    set: {ntp_master: "{{ n if n else '8' }}"}
+  - id: syslog.id
+    match: '^syslog id hostname$'
+    row: {table: devices, key: {}}
+    set: {log_origin: hostname}
+  - id: http.enable
+    match: '^http-server ip enable$'
+    row: {table: devices, key: {}}
+    set: {http_server: true}
+
+derive:
+  # The source of the RADIUS hosts is one value of the device.
+  - id: radius.source
+    for: x_radius_source
+    as: s
+    when: "s.source_if"
+    row: {table: devices, key: {}}
+    set: {radius_source_if: "{{ s.source_if }}"}
+  - id: radius.source.none
+    for: x_radius_source
+    as: s
+    when: "not s.source_if"
+    row: {table: devices, key: {}}

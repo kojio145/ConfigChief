@@ -1,0 +1,3 @@
+hostname ix-k02
+!
+command-action list PL-SAMPLE

@@ -1,0 +1,20 @@
+# The rest of PPP another vendor has and this pack has no line for (M32;
+# made-up values): each value is told as unused (G-602), none is dropped
+# without a word.
+tables:
+  devices:
+    - hostname: ix-p03
+      vendor: nec_ix
+  interfaces:
+    - {name: GigaEthernet0.0, enabled: true}
+    - {name: GigaEthernet0.1, enabled: true, ipv4: negotiated}
+    - {name: GigaEthernet1.0, enabled: true}
+  pppoe:
+    - {name: ppp-sample-a, physical_if: GigaEthernet0.0, logical_if: GigaEthernet0.1, username: example-user-a@example.com, password: dummy-ppp-sample-a, auth: chap}
+  ppp_options:
+    - {if_name: GigaEthernet0.1, ipcp_dns: request_accept, mtu_adaptive: "on", persistent: true, persistent_delay: 10, auth_methods: [pap, chap], auth_callin: true, watch_group: 1}
+  dialer_watch_groups:
+    - {group: 1, routes: [203.0.113.0/24], delay_connect: 10}
+  pppoe_servers:
+    - {name: bba-sample-b, virtual_template: GigaEthernet1.0, sessions_max: 200}
+findings: [G-602]

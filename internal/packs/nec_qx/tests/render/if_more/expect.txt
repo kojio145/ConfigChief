@@ -1,0 +1,21 @@
+#
+ sysname qx-i01
+#
+ undo stp global enable
+#
+interface GigabitEthernet1/0/1
+ flow-interval 30
+ flow-control
+ undo enable snmp trap updown
+ port link-type access
+#
+interface GigabitEthernet1/0/2
+ flow-interval 300
+ enable snmp trap updown
+ port link-type access
+#
+interface Vlan-interface10
+ ip forward-broadcast
+ ip address 198.51.100.1 255.255.255.0
+#
+return

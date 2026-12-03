@@ -1,0 +1,32 @@
+# Data of a Cisco router on NEC IX (made-up values; appendix A 3.29): what
+# the device writes another way, and what it has no line for, told.
+tables:
+  devices:
+    - hostname: ix-m02
+      vendor: nec_ix
+      aaa: true
+      aaa_session_id: common
+      aaa_authz_console: true
+      dns_lookup: false
+      http_server: false
+      https_server: true
+      log_console: warnings
+      log_origin: hostname
+      log_sequence: true
+      tcp_keepalives_in: true
+      archive_path: flash:sample-archive
+      boot_system: [flash:sample-image-a.bin]
+      snmp_traps: [config]
+      console_logging_sync: true
+  interfaces:
+    - {name: Loopback0.0, enabled: true, ipv4: 192.0.2.1/32}
+  remote_access:
+    - {protocols: [ssh], auth: aaa, ssh_timeout: 60, logging_sync: true}
+  aaa_servers:
+    - {protocol: radius, name: RAD-SAMPLE-1, address: 192.0.2.21, key: dummy-sample-radius-key, auth_port: 1645, acct_port: 1646}
+    - {protocol: radius, name: 192.0.2.23, address: 192.0.2.23, group_only: true, key: dummy-sample-radius-key-3, auth_port: 1645, acct_port: 1646}
+  aaa_server_groups:
+    - {protocol: radius, name: RAD-SAMPLE, servers: [RAD-SAMPLE-1, 192.0.2.23], source_if: Loopback0.0}
+  aaa_methods:
+    - {kind: authentication, service: login, list: default, methods: ["group:RAD-SAMPLE", local]}
+findings: [G-614]

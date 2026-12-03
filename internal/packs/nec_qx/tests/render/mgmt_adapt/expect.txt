@@ -1,0 +1,14 @@
+#
+ sysname sw-m01
+#
+ info-center source default console level warning
+ info-center synchronous
+ ssh server authentication-timeout 60
+ ntp-service refclock-master 8
+#
+ ssh server enable
+#
+line vty 0 63
+ protocol inbound ssh
+#
+return

@@ -1,0 +1,26 @@
+# 802.1X, RADIUS and device tracking of the device as a whole (appendix A
+# 3.37; M32). One row a device.
+table: auth_settings
+title: {ja: 認証と機器追跡の全体設定, en: Authentication settings}
+since: M32
+key: [device]
+columns:
+  - {name: device, title: {ja: 機器, en: Device}, type: ref, ref: devices.hostname, required: true, note: {ja: "ホスト名。* は全機器、@グループ名 はそのグループの機器", en: "Host name. * = every device, @group = the devices of the group"}}
+  - {name: mac_move, title: {ja: 認証済みの端末の移動, en: MAC move}, type: enum, values: [permit, deny], note: {ja: "permit = 別のポートへ移ってもよい。deny = 許さない", en: "permit = a host may move to another port. deny = not"}}
+  - {name: accounting_filter_list, title: {ja: 課金の記録に載せる属性のリスト, en: Accounting attribute filter list}, type: string}
+  - {name: dot1x_critical_eapol, title: {ja: サーバが止まったとき端末に成功を伝える, en: 802.1X critical EAPOL}, type: bool}
+  - {name: dot1x_critical_recovery_delay, title: {ja: サーバが戻ったあと認証し直すまでの待ち（802.1X・ミリ秒）, en: 802.1X critical recovery delay (ms)}, type: int, min: 1}
+  - {name: auth_critical_recovery_delay, title: {ja: サーバが戻ったあと認証し直すまでの待ち（ミリ秒）, en: Critical recovery delay (ms)}, type: int, min: 1}
+  - {name: dot1x_test_timeout, title: {ja: 802.1X の準備の確かめの待ち（秒）, en: 802.1X readiness check timeout (s)}, type: int, min: 1}
+  - {name: ip_device_tracking, title: {ja: 端末のアドレスを追跡する（古い形）, en: IP device tracking}, type: bool}
+  - {name: device_tracking_polling, title: {ja: 追跡する端末を定期的に確かめる, en: Device tracking polling}, type: bool}
+  - {name: device_tracking_auto_source, title: {ja: 確かめの送信元を自動で決める, en: Device tracking auto source}, type: bool, note: {ja: "VLAN の IF のアドレスか、0.0.0.0 にしない", en: "The address of the VLAN interface, not 0.0.0.0"}}
+  - {name: radius_service_type, title: {ja: RADIUS の Service-Type（属性 6）の送り方, en: RADIUS attribute 6}, type: enum, values: [mandatory, on_for_login_auth, support_multiple]}
+  - {name: radius_framed_ip, title: {ja: RADIUS の要求に端末のアドレス（属性 8）を入れる, en: RADIUS attribute 8 in access requests}, type: bool}
+  - {name: radius_class, title: {ja: RADIUS の要求に Class（属性 25）を入れる, en: RADIUS attribute 25 in access requests}, type: bool}
+  - {name: radius_mac_format, title: {ja: RADIUS で送る MAC アドレスの形（属性 31）, en: RADIUS attribute 31 MAC format}, type: enum, values: [default, ietf, ietf_lower, ietf_upper, unformatted], note: {ja: "default = 0000.5e00.5301、ietf = 00-00-5E-00-53-01、unformatted = 00005e005301", en: "default = 0000.5e00.5301, ietf = 00-00-5E-00-53-01, unformatted = 00005e005301"}}
+  - {name: radius_nas_port_detail, title: {ja: RADIUS の Calling-Station-ID にポートの詳しい情報を送る, en: RADIUS attribute 31 NAS port detail}, type: enum, values: ["on", mac_only]}
+  - {name: radius_dead_time, title: {ja: 止まった RADIUS サーバを飛ばす時間（分）, en: RADIUS dead time (min)}, type: int, min: 0, max: 1440}
+  - {name: radius_dead_seconds, title: {ja: RADIUS サーバを止まったとみなす時間（秒）, en: RADIUS dead criteria time (s)}, type: int, min: 1, max: 120}
+  - {name: radius_dead_tries, title: {ja: RADIUS サーバを止まったとみなす回数, en: RADIUS dead criteria tries}, type: int, min: 1, max: 100}
+  - {name: radius_vsa_send, title: {ja: RADIUS でメーカーの属性を使う, en: RADIUS VSA send}, type: "list<enum>", values: [all, accounting, authentication], note: {ja: "all = すべて。accounting・authentication = 課金・認証だけ", en: "all = every one. accounting, authentication = only those"}}

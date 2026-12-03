@@ -1,0 +1,65 @@
+# The rest of the switches (M32; appendix A 3.37; made-up values).
+tables:
+  l2_settings:
+    - {sdm_template: advanced, stp_uplinkfast: "true", stp_uplinkfast_rate: "200", mst_max_hops: "20", stp_tx_hold_count: "6", stp_bridge_assurance: "true", lag_load_balance: src-dst-ip, lag_load_balance_extended: [src-ip, dst-ip, src-port], link_state_tracks: ["1"], igmp_querier: "true", igmp_querier_address: 192.0.2.1, igmp_querier_version: "2", igmp_tcn_flood_query_count: "3", igmp_tcn_query_solicit: "true", igmp_report_suppression: "false", igmp_last_member_interval: "2000", igmp_robustness: "3", dhcp_snooping_verify_mac: "false", dhcp_snooping_remote_id_hostname: "true", dhcp_snooping_db_write_delay: "60", dhcp_snooping_db_timeout: "300", dhcp_snooping_glean: "true", arp_inspection_log_entries: "64", arp_inspection_log_logs: "10", arp_inspection_log_interval: "60", vlan_dot1q_tag_native: "true", system_mtu: "9198"}
+  igmp_snooping_vlans:
+    - {vlan: "10", querier: "true", querier_address: 192.0.2.1, immediate_leave: "true", mrouter_ifs: [GigabitEthernet1/0/48]}
+    - {vlan: "20", enabled: "false"}
+  igmp_snooping_static:
+    - {vlan: "10", group: 233.252.0.10, if_name: GigabitEthernet1/0/3}
+  arp_acl_entries:
+    - {acl: SAMPLE-ARP, seq: "10", action: permit, sender_ip: 192.0.2.10, sender_mac: 0000.5e00.5310}
+    - {acl: SAMPLE-ARP, seq: "20", action: permit, sender_ip: 192.0.2.0 0.0.0.255, sender_mac: any}
+    - {acl: SAMPLE-ARP, seq: "30", action: deny, sender_ip: any, sender_mac: any, log: "true"}
+  arp_inspection_filters:
+    - {vlans: 10-20, acl: SAMPLE-ARP}
+    - {vlans: "30", acl: SAMPLE-ARP, static: "true"}
+  vlan_map_entries:
+    - {map: SAMPLE-VMAP, seq: "10", match_ip_acls: [ACL-SAMPLE-V1], action: drop}
+    - {map: SAMPLE-VMAP, seq: "20", match_mac_acls: [ACL-SAMPLE-MAC], action: forward}
+    - {map: SAMPLE-VMAP, seq: "30", action: forward}
+  vlan_filters:
+    - {map: SAMPLE-VMAP, vlans: [10-20]}
+  mac_acl_entries:
+    - {acl: ACL-SAMPLE-MAC, seq: "10", action: permit, src: 0000.5e00.5320, dst: any}
+    - {acl: ACL-SAMPLE-MAC, seq: "20", action: deny, src: any, dst: any}
+  mirror_sessions:
+    - {session: "1", sources_both: [GigabitEthernet1/0/1], filter_vlans: ["10", "20"], destination_if: GigabitEthernet1/0/24, destination_encap: replicate}
+    - {session: "2", source_vlans_rx: [10-12], destination_remote_vlan: "200"}
+    - {session: "3", source_remote_vlan: "200", destination_if: GigabitEthernet1/0/23, destination_encap: dot1q, destination_ingress: dot1q, destination_ingress_vlan: "10"}
+    - {session: "4", destination_if: GigabitEthernet1/0/22, destination_ingress: untagged, destination_ingress_vlan: "10"}
+  lag_interfaces:
+    - {if_name: Port-channel1, min_links: "2", max_bundle: "4", fast_switchover: "true"}
+  stp_port_vlans:
+    - {if_name: GigabitEthernet1/0/1, kind: vlan, ids: "10", cost: "4", port_priority: "64"}
+    - {if_name: GigabitEthernet1/0/2, kind: mst, ids: "1", cost: "2000", port_priority: "32"}
+  vlans:
+    - {vlan_id: "100", private_vlan: primary, private_vlan_secondaries: [101-102], svi_pvlan_secondaries: ["101", "102"]}
+  switchports:
+    - {if_name: GigabitEthernet1/0/1, nonegotiate: "true", port_security_max: "3", port_security_max_access: "2", port_security_max_voice: "1", igmp_tcn_flood: "true", link_state_group: "1", link_state_role: upstream, poe_ha: "true", poe_four_pair: "true", poe_consumption: "7000", udld: aggressive}
+    - {if_name: GigabitEthernet1/0/2, mode: pvlan_host, auto_qos: [voip_cisco_phone], ip_source_guard: ip, ip_source_guard_tracking: "true"}
+    - {if_name: GigabitEthernet1/0/3, mode: pvlan_trunk_promiscuous, pvlan_trunk_allowed: ["10", "100"], pvlan_trunk_native: "10", pvlan_trunk_pairs: ["100:101", "100:102"]}
+    - {if_name: GigabitEthernet1/0/4, mode: pvlan_promiscuous, pvlan_primary: "100", pvlan_secondaries: ["101", "102", "103"]}
+    - {if_name: GigabitEthernet1/0/5, mode: pvlan_trunk_secondary, pvlan_trunk_pairs: ["100:101"], auto_qos: [trust_dscp]}
+    - {if_name: GigabitEthernet1/0/6, mode: dot1q_tunnel, access_vlan: "50"}
+    - {if_name: GigabitEthernet1/0/7, voice_vlan_mode: dot1p, priority_extend_trust: "true"}
+    - {if_name: GigabitEthernet1/0/8, priority_extend_cos: "3", autostate_exclude: "true", backup_if: GigabitEthernet1/0/9}
+    - {if_name: GigabitEthernet1/0/48, native_vlan: "99", link_state_group: "1", link_state_role: downstream}
+unknown:
+  # Not in the references at hand.
+  - "spanning-tree logging"
+  - "switchport trunk native vlan tag"
+  # EnergyWise and macros (README).
+  - "energywise level 5"
+  - "macro description sample-desktop"
+  - "macro global description sample-global"
+  # A range of source ports with "-".
+  - "monitor session 4 source interface GigabitEthernet1/0/5 - 6 tx"
+  # The older form of IP source guard with port security.
+  - "ip verify source port-security"
+  # The circuit ID per VLAN of a port: not in the reference at hand.
+  - "ip dhcp snooping vlan 10 information option format-type circuit-id string sample-cid"
+  # A macro: the device writes the lines it stands for.
+  - "switchport host"
+  # What the device folds into the list (appendix A 3.22).
+  - "switchport trunk allowed vlan remove 35"

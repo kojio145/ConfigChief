@@ -368,6 +368,47 @@ adapt:
     row: {table: qos_class_matches, key: {class: "{{ x.class }}", seq: "{{ x.seq }}"}}
     set: {acl: "{{ new }}"}
     note: "{{ '' }}"
+  # The lists that say who may ask NTP (M32).
+  - id: adapt.acl.number.devices.ntp_acl_peer
+    for: devices
+    as: x
+    let:
+      a: "lookup('acls', name=x.ntp_acl_peer)"
+      new: "((2000 + (x.ntp_acl_peer | int)) if (a.type == 'standard' and (x.ntp_acl_peer | int) >= 1 and (x.ntp_acl_peer | int) <= 99) else (((x.ntp_acl_peer | int) + 800) if (a.type == 'standard' and (x.ntp_acl_peer | int) >= 1300 and (x.ntp_acl_peer | int) <= 1999) else (((x.ntp_acl_peer | int) + 2900) if (a.type == 'extended' and (x.ntp_acl_peer | int) >= 100 and (x.ntp_acl_peer | int) <= 199) else (((x.ntp_acl_peer | int) + 1100) if (a.type == 'extended' and (x.ntp_acl_peer | int) >= 2000 and (x.ntp_acl_peer | int) <= 2699) else '')))) if (x.ntp_acl_peer is digits and a.type) else ''"
+    when: "new | string != ''"
+    row: {table: devices, key: {}}
+    set: {ntp_acl_peer: "{{ new }}"}
+    note: "{{ '' }}"
+  - id: adapt.acl.number.devices.ntp_acl_serve
+    for: devices
+    as: x
+    let:
+      a: "lookup('acls', name=x.ntp_acl_serve)"
+      new: "((2000 + (x.ntp_acl_serve | int)) if (a.type == 'standard' and (x.ntp_acl_serve | int) >= 1 and (x.ntp_acl_serve | int) <= 99) else (((x.ntp_acl_serve | int) + 800) if (a.type == 'standard' and (x.ntp_acl_serve | int) >= 1300 and (x.ntp_acl_serve | int) <= 1999) else (((x.ntp_acl_serve | int) + 2900) if (a.type == 'extended' and (x.ntp_acl_serve | int) >= 100 and (x.ntp_acl_serve | int) <= 199) else (((x.ntp_acl_serve | int) + 1100) if (a.type == 'extended' and (x.ntp_acl_serve | int) >= 2000 and (x.ntp_acl_serve | int) <= 2699) else '')))) if (x.ntp_acl_serve is digits and a.type) else ''"
+    when: "new | string != ''"
+    row: {table: devices, key: {}}
+    set: {ntp_acl_serve: "{{ new }}"}
+    note: "{{ '' }}"
+  - id: adapt.acl.number.devices.ntp_acl_serve_only
+    for: devices
+    as: x
+    let:
+      a: "lookup('acls', name=x.ntp_acl_serve_only)"
+      new: "((2000 + (x.ntp_acl_serve_only | int)) if (a.type == 'standard' and (x.ntp_acl_serve_only | int) >= 1 and (x.ntp_acl_serve_only | int) <= 99) else (((x.ntp_acl_serve_only | int) + 800) if (a.type == 'standard' and (x.ntp_acl_serve_only | int) >= 1300 and (x.ntp_acl_serve_only | int) <= 1999) else (((x.ntp_acl_serve_only | int) + 2900) if (a.type == 'extended' and (x.ntp_acl_serve_only | int) >= 100 and (x.ntp_acl_serve_only | int) <= 199) else (((x.ntp_acl_serve_only | int) + 1100) if (a.type == 'extended' and (x.ntp_acl_serve_only | int) >= 2000 and (x.ntp_acl_serve_only | int) <= 2699) else '')))) if (x.ntp_acl_serve_only is digits and a.type) else ''"
+    when: "new | string != ''"
+    row: {table: devices, key: {}}
+    set: {ntp_acl_serve_only: "{{ new }}"}
+    note: "{{ '' }}"
+  - id: adapt.acl.number.devices.ntp_acl_query_only
+    for: devices
+    as: x
+    let:
+      a: "lookup('acls', name=x.ntp_acl_query_only)"
+      new: "((2000 + (x.ntp_acl_query_only | int)) if (a.type == 'standard' and (x.ntp_acl_query_only | int) >= 1 and (x.ntp_acl_query_only | int) <= 99) else (((x.ntp_acl_query_only | int) + 800) if (a.type == 'standard' and (x.ntp_acl_query_only | int) >= 1300 and (x.ntp_acl_query_only | int) <= 1999) else (((x.ntp_acl_query_only | int) + 2900) if (a.type == 'extended' and (x.ntp_acl_query_only | int) >= 100 and (x.ntp_acl_query_only | int) <= 199) else (((x.ntp_acl_query_only | int) + 1100) if (a.type == 'extended' and (x.ntp_acl_query_only | int) >= 2000 and (x.ntp_acl_query_only | int) <= 2699) else '')))) if (x.ntp_acl_query_only is digits and a.type) else ''"
+    when: "new | string != ''"
+    row: {table: devices, key: {}}
+    set: {ntp_acl_query_only: "{{ new }}"}
+    note: "{{ '' }}"
   # A routing policy keeps its lists in one cell: the pack does not rewrite
   # that cell.
   - id: adapt.acl.number.entries.old
@@ -575,3 +616,1089 @@ adapt:
     when: "p.stp_guard == 'none'"
     clear: [stp_guard]
     note: "{{ '' }}"
+
+  # ==== the rest of the settings of an interface (appendix A 3.30, spec
+  # 14.33.3; README "インタフェースの細かい設定"). As in NEC IX: a value that
+  # says what this device does anyway goes without a word; a value that
+  # changes only counters or the inner ways of the device goes with a word
+  # (G-614); the others are told as values not used (G-602). ICMP redirects
+  # and unreachables are switches of the whole device here, off by default
+  # (command manual, "ip redirects enable", "ip unreachables enable"). ====
+  - id: if.more.redirects.off
+    for: interfaces
+    as: r
+    when: "r.icmp_redirects in [false, 'false']"
+    clear: [icmp_redirects]
+    note: "{{ '' }}"
+  - id: if.more.unreachables.off
+    for: interfaces
+    as: r
+    when: "r.icmp_unreachables in [false, 'false']"
+    clear: [icmp_unreachables]
+    note: "{{ '' }}"
+  - id: if.more.directed_broadcast.off
+    for: interfaces
+    as: r
+    when: "r.directed_broadcast in [false, 'false']"
+    clear: [directed_broadcast]
+    note: "{{ '' }}"
+  - id: if.more.negotiation.on
+    for: interfaces
+    as: r
+    when: "r.negotiation in [true, 'true']"
+    clear: [negotiation]
+    note: "{{ '' }}"
+  - id: if.more.mdix_auto.on
+    for: interfaces
+    as: r
+    when: "r.mdix_auto in [true, 'true']"
+    clear: [mdix_auto]
+    note: "{{ '' }}"
+  - id: if.more.nbar.off
+    for: interfaces
+    as: r
+    when: "r.nbar_discovery in [false, 'false']"
+    clear: [nbar_discovery]
+    note: "{{ '' }}"
+  - id: if.more.flow_control.off
+    for: interfaces
+    as: r
+    when: "r.flow_control_receive in ['off', false, 'false'] and r.flow_control_send in ['off', false, 'false', '']"
+    clear: [flow_control_receive, flow_control_send]
+    note: "{{ '' }}"
+  # The statistics polling interval is 5 to 300 seconds in steps of 5, on
+  # an Ethernet port only (command manual, "flow-interval").
+  - id: if.more.load_interval
+    for: interfaces
+    as: r
+    let:
+      port: "r.name is startingwith('GigabitEthernet') or r.name is startingwith('Ten-GigabitEthernet') or r.name is startingwith('FortyGigE') or r.name is startingwith('Ethernet')"
+      n: "[[(((r.load_interval | int) + 4) // 5) * 5, 5] | max, 300] | min if r.load_interval != '' else 0"
+    when: "r.load_interval != '' and port and (r.load_interval | int) != n"
+    row: {table: interfaces, key: {name: "{{ r.name }}"}}
+    set: {load_interval: "{{ n }}"}
+    note: "{{ r.name }}: 負荷の集計間隔 {{ r.load_interval }} 秒は QX に書けない値なので、{{ n }} 秒として書きます（QX は 5〜300 秒の 5 の倍数です。統計の平均の取り方が変わるだけです）"
+  - id: if.more.load_interval.not_port
+    for: interfaces
+    as: r
+    when: "r.load_interval != '' and not (r.name is startingwith('GigabitEthernet') or r.name is startingwith('Ten-GigabitEthernet') or r.name is startingwith('FortyGigE') or r.name is startingwith('Ethernet'))"
+    clear: [load_interval]
+    note: "{{ r.name }}: 負荷の集計間隔は、QX ではイーサネットのポートだけに書けるので書きません（統計のための値で、転送には影響しません）"
+  - id: if.more.counters
+    for: interfaces
+    as: r
+    when: "r.delay != '' or r.nbar_discovery != '' or r.ip_accounting"
+    clear: [delay, nbar_discovery, ip_accounting]
+    note: "{{ r.name }}: {{ ((['「遅延（経路計算用）」'] if r.delay != '' else []) + (['「アプリケーションの統計」'] if r.nbar_discovery != '' else []) + (['「IP アカウンティング」'] if r.ip_accounting else [])) | join('') }}は、QX に当たる行がないので書きません（経路計算・統計のための値で、転送には影響しません）"
+  - id: if.more.switching
+    for: interfaces
+    as: r
+    when: "r.route_cache != '' or r.route_cache_cef != '' or r.route_cache_same_if != '' or r.route_cache_policy != '' or r.mroute_cache != '' or r.virtual_reassembly or r.hold_queue_in != '' or r.hold_queue_out != ''"
+    clear: [route_cache, route_cache_cef, route_cache_same_if, route_cache_policy, mroute_cache, virtual_reassembly, hold_queue_in, hold_queue_out]
+    note: "{{ r.name }}: {{ ((['「高速転送」'] if r.route_cache != '' else []) + (['「高速転送（CEF）」'] if r.route_cache_cef != '' else []) + (['「同じ IF へ戻す通信も高速転送」'] if r.route_cache_same_if != '' else []) + (['「ポリシールーティングも高速転送」'] if r.route_cache_policy != '' else []) + (['「マルチキャストの高速転送」'] if r.mroute_cache != '' else []) + (['「断片の組み立て」'] if r.virtual_reassembly else []) + (['「受信の待ち行列の長さ」'] if r.hold_queue_in != '' else []) + (['「送信の待ち行列の長さ」'] if r.hold_queue_out != '' else [])) | join('') }}は、QX に当たる行がないので書きません（機器の中の転送のしかたで、QX は自分で決めます）"
+  - id: if.more.link
+    for: interfaces
+    as: r
+    when: "r.carrier_delay_ms != '' or r.keepalive != '' or r.log_link_status != ''"
+    clear: [carrier_delay_ms, keepalive, log_link_status]
+    note: "{{ r.name }}: {{ ((['「リンク断を知らせるまでの待ち」'] if r.carrier_delay_ms != '' else []) + (['「キープアライブの間隔」'] if r.keepalive != '' else []) + (['「リンクの上下をログに残す」'] if r.log_link_status != '' else [])) | join('') }}は、QX に同じ行を確かめていないので書きません（QX の link-delay は版によって書き方が違います。リンクが落ちたときの切り替わりの速さが変わることがあります）"
+  # ---- M31 (appendix A 3.32; README, "スイッチ・セキュリティ・サービスの残り（M31）") ----
+  # Object groups in an ACL: how the device writes them is not confirmed;
+  # leaving the group out would widen the entry, so the entry stops.
+  - id: m31.acl.object_group
+    for: acl_entries
+    as: x
+    when: "x.src_group or x.dst_group or x.service_group"
+    note: "{{ fail('ACL ' ~ x.acl ~ ' の ' ~ x.seq ~ ' 番は、オブジェクトグループを使っています。NEC QX での書き方を、このパックは確かめていません（グループの中身を、アドレス・プロトコル・ポートごとの行に分けて書いてください）') }}"
+  # ---- the rest of routing (appendix A 3.31, spec 14.33.4) ----
+  # "Up while the interface can route IPv4" (Cisco "track … interface … ip
+  # routing") is written as the watch of the interface: on an interface
+  # with an address the two go up and down together.
+  - id: adapt.track.ip_routing
+    for: tracks
+    as: k
+    when: "k.type == 'interface' and k.up_when == 'ip_routing'"
+    clear: [up_when]
+    note: "回線監視 {{ k.id }}: 「正常とみなす条件」ip_routing（IF が IPv4 の経路を持てるとき）は、この機種の IF の監視（IF が上がっているか）として書きます。アドレスのある IF では同じ動きです"
+  # ---- the management of the device, the rest (appendix A 3.29) ----
+  # What the command manuals of this device have a line for is written
+  # since M32 (templates/mgmt_m32.j2; the steps at the end of this file).
+  # The other settings are taken away and told (README "管理の設定の
+  # 残り"). TACACS+ (not in the manuals) and the access list of the web
+  # management (it would let more in when dropped) stop with the reason.
+  - id: mgmt.adapt.ignore
+    for: devices
+    as: d
+    when: "d.dns_lookup | string not in ['', '[]'] or d.dns_lookup_source_if | string not in ['', '[]'] or d.http_server | string not in ['', '[]'] or d.https_server | string not in ['', '[]'] or d.http_auth | string not in ['', '[]'] or d.log_origin | string not in ['', '[]'] or d.log_origin_text | string not in ['', '[]'] or d.log_rate_limit | string not in ['', '[]'] or d.log_rate_limit_except | string not in ['', '[]'] or d.log_sequence | string not in ['', '[]'] or d.tcp_keepalives_in | string not in ['', '[]'] or d.tcp_keepalives_out | string not in ['', '[]'] or d.ntp_update_calendar | string not in ['', '[]'] or d.calendar_valid | string not in ['', '[]'] or d.archive_path | string not in ['', '[]'] or d.archive_max | string not in ['', '[]'] or d.archive_period | string not in ['', '[]'] or d.boot_system | string not in ['', '[]'] or d.snmp_traps | string not in ['', '[]']"
+    clear: [dns_lookup, dns_lookup_source_if, http_server, https_server, http_auth, log_origin, log_origin_text, log_rate_limit, log_rate_limit_except, log_sequence, tcp_keepalives_in, tcp_keepalives_out, ntp_update_calendar, calendar_valid, archive_path, archive_max, archive_period, boot_system, snmp_traps]
+    note: "{% set ns = namespace(s=[]) %}{% for c in [['dns_lookup', '名前を DNS で引く'], ['dns_lookup_source_if', 'DNS の問い合わせの送信元 IF'], ['http_server', 'Web の管理（HTTP）'], ['https_server', 'Web の管理（HTTPS）'], ['http_auth', 'Web の管理の認証'], ['log_origin', 'ログに付ける送り元の名前'], ['log_origin_text', '送り元の名前（文字）'], ['log_rate_limit', 'ログの 1 秒あたりの上限'], ['log_rate_limit_except', '上限を当てない重要度'], ['log_sequence', 'ログに通し番号を付ける'], ['tcp_keepalives_in', '入ってきた TCP のつなぎを確かめ続ける'], ['tcp_keepalives_out', '出ていく TCP のつなぎを確かめ続ける'], ['ntp_update_calendar', 'NTP の時刻をハードの時計に書く'], ['calendar_valid', 'ハードの時計を正しい時刻とみなす'], ['archive_path', '設定の控えの置き場所'], ['archive_max', '設定の控えの数'], ['archive_period', '設定の控えを取る間隔'], ['boot_system', '起動するソフトウェア'], ['snmp_traps', '送る SNMP 通知の種類']] %}{% if d[c[0]] | string not in ['', '[]'] %}{% set ns.s = ns.s + [c[1]] %}{% endif %}{% endfor %}次の設定は書きません（NEC QX のコマンドマニュアルに当たる行が見つからないか、同じ動きになる書き方を確かめていません）: {{ ns.s | join('・') }}。要るものは、NEC QX の設定を追加コンフィグに書いてください"
+  - id: mgmt.adapt.aaa
+    for: devices
+    as: d
+    when: "rows('aaa_servers', protocol='tacacs') or rows('aaa_server_groups', protocol='tacacs') or rows('aaa_methods', methods='tacacs') or d.tacacs_key or d.tacacs_source_if"
+    note: "{{ fail('TACACS+（サーバ・サーバグループ・方式の tacacs・全体の共有鍵・送信元 IF）は、NEC QX では書けません（コマンドマニュアルの AAA の章にあるサーバは RADIUS だけで、TACACS+ の行がありません）。RADIUS かローカルの確かめ方に設計し直して、TACACS+ の行と列を空にしてください') }}"
+  - id: mgmt.adapt.aaa.off
+    for: devices
+    as: d
+    when: "d.aaa | string == 'false'"
+    clear: [aaa]
+    note: "{{ '' }}"
+  - id: mgmt.adapt.acl
+    for: devices
+    as: d
+    when: "d.http_acl"
+    note: "{{ fail('Web の管理の接続元の制限は、NEC QX での書き方を確かめていません（コマンドマニュアルに Web の管理の行がありません。外すと、どこからでもつながります）。NEC QX の行を追加コンフィグに書き、セルを空にしてください') }}"
+  - id: mgmt.adapt.remote
+    for: remote_access
+    as: r
+    when: "r.ssh_source_if"
+    clear: [ssh_source_if]
+    note: "「SSH の送信元 IF」（この機器から外へ SSH するときの送信元）は書きません（NEC QX での書き方を確かめていません）"
+  # ==== M32: what the command manuals of this device say for the columns of
+  # M31 (spec 14.34.6; appendix B 12.4.6; README "M32 で書くようにした行").
+  # The templates write what has a line here; these steps put the values the
+  # way the device takes them. ====
+  # ---- layer 2 ----
+  # ARP attack detection is switched on inside each VLAN: the list is
+  # written one VLAN at a time, and a VLAN that has no row gets one.
+  - id: m32.arp.vlan.expand
+    for: l2_settings
+    as: g
+    when: "g.arp_inspection_vlans and (g.arp_inspection_vlans | join(',')) != (g.arp_inspection_vlans | ranges('「ARP 検査の VLAN」') | join(','))"
+    row: {table: l2_settings, key: {}}
+    replace: {arp_inspection_vlans: "{{ g.arp_inspection_vlans | ranges('「ARP 検査の VLAN」') | join(' ') }}"}
+    note: "{{ '' }}"
+  - id: m32.arp.vlan.row
+    for: l2_settings
+    as: g
+    each: {v: "g.arp_inspection_vlans | ranges('「ARP 検査の VLAN」')"}
+    when: "not rows('vlans', vlan_id=v)"
+    row: {table: vlans, key: {vlan_id: "{{ v }}"}}
+    note: "ARP 検査の VLAN {{ v }} が VLAN の表にないので、VLAN {{ v }} の行を足して書きます（QX は、VLAN の中に arp detection enable と書きます）"
+  - id: m32.arp.burst
+    for: switchports
+    as: p
+    when: "p.arp_inspection_burst | string != ''"
+    clear: [arp_inspection_burst]
+    note: "{{ p.if_name }}: 「ARP の上限を見る長さ（秒）」は書きません（QX の arp rate-limit は、毎秒の数だけで決めます。超えた分は捨てられ、ポートは止まりません）"
+  # DHCP snooping works on every VLAN of this device: the command manual
+  # has no line that picks the VLANs.
+  - id: m32.snooping.vlans
+    for: l2_settings
+    as: g
+    when: "g.dhcp_snooping_vlans"
+    clear: [dhcp_snooping_vlans]
+    note: "「DHCP スヌーピングの VLAN」（{{ g.dhcp_snooping_vlans | join(',') }}）は書きません（QX の DHCP スヌーピングは、機器の全部の VLAN で働きます。DHCP サーバにつながるポートが「DHCP スヌーピングで信頼する」になっているか、確かめてください）"
+  # LLDP is off for the device unless "lldp global enable" is written.
+  - id: m32.lldp.off
+    for: l2_settings
+    as: g
+    when: "g.lldp in [false, 'false']"
+    clear: [lldp]
+    note: "{{ '' }}"
+  # Moves of MAC addresses are not told unless the line is written.
+  - id: m32.mac_move.off
+    for: l2_settings
+    as: g
+    when: "g.mac_move_notification in [false, 'false']"
+    clear: [mac_move_notification]
+    note: "{{ '' }}"
+  # One line says both ways ("lldp admin-status"): a way that is not
+  # written is on, as on the device.
+  - id: m32.lldp.port
+    for: interfaces
+    as: r
+    when: "(r.lldp_transmit | string != '') != (r.lldp_receive | string != '')"
+    row: {table: interfaces, key: {name: "{{ r.name }}"}}
+    set: {lldp_transmit: "{{ r.lldp_transmit if r.lldp_transmit | string != '' else 'true' }}", lldp_receive: "{{ r.lldp_receive if r.lldp_receive | string != '' else 'true' }}"}
+    note: "{{ '' }}"
+  # 802.1X: the device is always the authenticator; reauthentication is off
+  # unless it is written; the order of the methods is not set on a port.
+  # Told once, for data of a device that relays EAP to the server (it
+  # names the role of its ports): this device ends EAP itself and asks the
+  # server by CHAP unless "dot1x authentication-method eap" is written,
+  # and that line has no column.
+  - id: m32.dot1x.eap
+    for: l2_settings
+    as: g
+    when: "g.dot1x in [true, 'true'] and rows('switchports', dot1x_pae='authenticator')"
+    note: "802.1X: QX は、何も書かなければ EAP を自分で終わらせ、サーバには CHAP で問い合わせます（dot1x authentication-method の既定）。元の機器と同じく EAP をそのままサーバへ渡す（PEAP・EAP-TLS などを使う）なら、追加コンフィグに dot1x authentication-method eap を書いてください"
+  - id: m32.dot1x.supplicant
+    for: switchports
+    as: p
+    when: "p.dot1x_pae == 'supplicant'"
+    note: "{{ fail(p.if_name ~ ': 802.1X の役 supplicant（認証を受ける側）は、NEC QX では書けません（コマンドマニュアルの 802.1X の章は、認証する側の設定だけです）') }}"
+  - id: m32.dot1x.pae
+    for: switchports
+    as: p
+    when: "p.dot1x_pae == 'authenticator'"
+    clear: [dot1x_pae]
+    note: "{{ '' }}"
+  - id: m32.dot1x.periodic.off
+    for: switchports
+    as: p
+    when: "p.auth_periodic in [false, 'false']"
+    clear: [auth_periodic]
+    note: "{{ '' }}"
+  - id: m32.dot1x.webauth
+    for: switchports
+    as: p
+    when: "'webauth' in p.auth_order or 'webauth' in p.auth_priority"
+    note: "{{ fail(p.if_name ~ ': 認証の順に webauth（Web 認証）があります。NEC QX での書き方への置き換えは、このパックにありません（外すと、Web 認証で通していた端末が通れません）。NEC QX の行を追加コンフィグに書き、セルから webauth を外してください') }}"
+  - id: m32.dot1x.order
+    for: switchports
+    as: p
+    when: "(p.auth_order or p.auth_priority) and not ('webauth' in p.auth_order or 'webauth' in p.auth_priority)"
+    clear: [auth_order, auth_priority]
+    note: "{{ p.if_name }}: 「認証を試す順」「認証の優先順」は書きません（QX のポートは、802.1X と MAC アドレスの認証の両方が有効なら、順を決めずに両方を受け付けます）"
+  - id: m32.dot1x.reauth.server
+    for: switchports
+    as: p
+    when: "p.auth_reauth_period == 'server'"
+    clear: [auth_reauth_period]
+    note: "{{ p.if_name }}: 「認証し直す間隔」の server（サーバが決める）は書きません（QX の dot1x timer reauth-period は、秒の数で書きます。書かなければ機器全体の値〈既定 3600 秒〉です。サーバが返す間隔を使うかは、コマンドマニュアルで確かめていません）"
+  # ---- routing ----
+  # The timers of the SPF calculation and of LSA generation: the device
+  # takes the maximum in whole seconds (1 to 60) and the other two from 10
+  # milliseconds up to the maximum ("spf-schedule-interval",
+  # "lsa-generation-interval").
+  - id: m32.ospf.spf
+    for: ospf_processes
+    as: p
+    let:
+      mx: "[[((p.spf_max | int) + 999) // 1000, 1] | max, 60] | min if p.spf_max | string != '' else 0"
+      mn: "[[p.spf_start | int, 10] | max, mx * 1000] | min if p.spf_start | string != '' else 0"
+      inc: "[[p.spf_hold | int, 10] | max, mx * 1000] | min if p.spf_hold | string != '' else 0"
+    when: "p.spf_start | string != '' and p.spf_hold | string != '' and p.spf_max | string != '' and (mx * 1000 != p.spf_max | int or mn != p.spf_start | int or inc != p.spf_hold | int)"
+    row: {table: ospf_processes, key: {process_id: "{{ p.process_id }}"}}
+    set: {spf_start: "{{ mn }}", spf_hold: "{{ inc }}", spf_max: "{{ mx * 1000 }}"}
+    note: "OSPF {{ p.process_id }}: SPF の計算の待ち・間隔・上限（{{ p.spf_start }}・{{ p.spf_hold }}・{{ p.spf_max }} ミリ秒）は QX に書けない値なので、{{ mn }}・{{ inc }}・{{ mx * 1000 }} ミリ秒として書きます（QX は、上限が 1〜60 秒の整数の秒、待ちと間隔が 10 ミリ秒から上限までです。経路の計算を始める速さが少し変わります）"
+  - id: m32.ospf.lsa
+    for: ospf_processes
+    as: p
+    let:
+      mx: "[[((p.lsa_max | int) + 999) // 1000, 1] | max, 60] | min if p.lsa_max | string != '' else 0"
+      mn: "[[p.lsa_start | int, 10] | max, mx * 1000] | min if p.lsa_start | string != '' else 0"
+      inc: "[[p.lsa_hold | int, 10] | max, mx * 1000] | min if p.lsa_hold | string != '' else 0"
+    when: "p.lsa_start | string != '' and p.lsa_hold | string != '' and p.lsa_max | string != '' and (mx * 1000 != p.lsa_max | int or mn != p.lsa_start | int or inc != p.lsa_hold | int)"
+    row: {table: ospf_processes, key: {process_id: "{{ p.process_id }}"}}
+    set: {lsa_start: "{{ mn }}", lsa_hold: "{{ inc }}", lsa_max: "{{ mx * 1000 }}"}
+    note: "OSPF {{ p.process_id }}: LSA を作る待ち・間隔・上限（{{ p.lsa_start }}・{{ p.lsa_hold }}・{{ p.lsa_max }} ミリ秒）は QX に書けない値なので、{{ mn }}・{{ inc }}・{{ mx * 1000 }} ミリ秒として書きます（QX は、上限が 1〜60 秒の整数の秒、待ちと間隔が 10 ミリ秒から上限までです）"
+  # BFD for OSPF is switched on at each interface ("ospf bfd enable").
+  - id: m32.ospf.bfd_all.each
+    for: ospf_interfaces
+    as: o
+    let:
+      p: "lookup('ospf_processes', process_id=o.process_id)"
+    when: "p.bfd_all in [true, 'true'] and o.bfd | string == ''"
+    row: {table: ospf_interfaces, key: {process_id: "{{ o.process_id }}", if_name: "{{ o.if_name }}"}}
+    set: {bfd: true}
+    note: "{{ '' }}"
+  - id: m32.ospf.bfd_all
+    for: ospf_processes
+    as: p
+    when: "p.bfd_all | string != ''"
+    clear: [bfd_all]
+    note: "{{ ('OSPF ' ~ p.process_id ~ ': 「全部の IF で BFD」は、OSPF の IF ごとの BFD（ospf bfd enable）として書きます（QX は、IF ごとに有効にします。BFD を使わない IF は、OSPF の IF の行の「BFD」を見てください）') if p.bfd_all in [true, 'true'] else '' }}"
+  # The device does not look at the MTU of a neighbour unless "ospf
+  # mtu-enable" is written: "ignore the MTU" is what it does anyway.
+  - id: m32.ospf.mtu_ignore
+    for: ospf_interfaces
+    as: o
+    when: "o.mtu_ignore in [true, 'true']"
+    clear: [mtu_ignore]
+    note: "{{ '' }}"
+  - id: m32.ospf.gr.cisco
+    for: ospf_processes
+    as: p
+    when: "p.graceful_restart == 'cisco'"
+    clear: [graceful_restart]
+    note: "OSPF {{ p.process_id }}: グレースフルリスタートの cisco（標準でない形）は書きません（QX の標準でない形〈graceful-restart nonstandard〉は、ほかに 2 つの行が要り、同じ動きかを確かめていません。再起動のときに隣が経路を保つ手助けを受けられません。要るなら ietf にするか、追加コンフィグに書いてください）"
+  # The authentication of an area is written at each interface of the area
+  # (the key stands there already).
+  - id: m32.ospf.area_auth.each
+    for: ospf_interfaces
+    as: o
+    let:
+      a: "lookup('ospf_areas', process_id=o.process_id, area=o.area)"
+    when: "a.auth and not o.auth_type"
+    row: {table: ospf_interfaces, key: {process_id: "{{ o.process_id }}", if_name: "{{ o.if_name }}"}}
+    set: {auth_type: "{{ a.auth if o.auth_key else fail(o.if_name ~ ' の OSPF: エリア ' ~ o.area ~ ' に認証（' ~ a.auth ~ '）がありますが、この IF に鍵がありません。QX は、認証を IF ごとに鍵と一緒に書きます（この IF の行に鍵を書いてください）') }}"}
+    note: "{{ '' }}"
+  - id: m32.ospf.area_auth
+    for: ospf_areas
+    as: a
+    when: "a.auth"
+    clear: [auth]
+    note: "OSPF {{ a.process_id }} のエリア {{ a.area }}: 「エリアの認証」（{{ a.auth }}）は、このエリアの IF ごとの認証として書きます（ospf authentication-mode。QX は、認証の方式を鍵と一緒に IF に書きます）"
+  # BFD: echo mode is off on this device unless it is written.
+  - id: m32.bfd.echo.off
+    for: bfd_interfaces
+    as: b
+    when: "b.echo in [false, 'false']"
+    clear: [echo]
+    note: "{{ '' }}"
+  # VRRP: a group that is switched off has no line here; an interval in
+  # milliseconds that is whole seconds is written in seconds.
+  - id: m32.vrrp.shutdown
+    for: fhrp
+    as: f
+    when: "f.enabled in [false, 'false']"
+    note: "{{ fail(f.if_name ~ ' のグループ ' ~ f.group ~ ': 「有効」の「無効」（グループを止める）は、NEC QX では書けません（コマンドマニュアルの VRRP の章に、グループを止める行がありません。外すと、止めてあったグループが動きます）。使わないグループなら、行を消してください') }}"
+  - id: m32.vrrp.enabled
+    for: fhrp
+    as: f
+    when: "f.enabled in [true, 'true']"
+    clear: [enabled]
+    note: "{{ '' }}"
+  - id: m32.vrrp.ms
+    for: fhrp
+    as: f
+    when: "f.advert_interval_ms | string != '' and f.advert_interval | string == '' and (f.advert_interval_ms | int) % 1000 == 0"
+    row: {table: fhrp, key: {if_name: "{{ f.if_name }}", group: "{{ f.group }}"}}
+    set: {advert_interval: "{{ (f.advert_interval_ms | int) // 1000 }}"}
+    clear: [advert_interval_ms]
+    note: "{{ '' }}"
+  # BGP: route dampening takes another set of numbers here (two half-lives
+  # and a ceiling in place of the longest time).
+  - id: m32.bgp.dampening
+    for: bgp_processes
+    as: p
+    when: "p.dampening_half_life | string != '' or p.dampening_reuse | string != '' or p.dampening_suppress | string != '' or p.dampening_max_suppress | string != ''"
+    clear: [dampening_half_life, dampening_reuse, dampening_suppress, dampening_max_suppress]
+    note: "BGP: 経路の抑制の数（半減期・解く値・始める値・最長）は書きません（QX の dampening は、数の組が違います〈半減期が 2 つと、罰の上限〉。機器の既定の数で抑制します。数を変えるなら、追加コンフィグに書いてください）"
+  # ---- the management of the device ----
+  # Synchronous output of the log is one switch of the device
+  # ("info-center synchronous"): the setting of the terminal lines joins the
+  # one of the console.
+  - id: m32.log.sync.lines
+    for: remote_access
+    as: r
+    let:
+      d: "lookup('devices')"
+    when: "r.logging_sync in [true, 'true'] and not d.console_logging_sync in [true, 'true']"
+    row: {table: devices, key: {}}
+    set: {console_logging_sync: true}
+    note: "遠隔ログインの「ログと入力を分ける」は、機器全体の設定として書きます（info-center synchronous。QX は、コンソールと遠隔ログインを分けて決められません）"
+  - id: m32.log.sync.lines.clear
+    for: remote_access
+    as: r
+    when: "r.logging_sync | string != ''"
+    clear: [logging_sync]
+    note: "{{ '' }}"
+  - id: m32.log.sync.off
+    for: devices
+    as: d
+    when: "d.console_logging_sync in [false, 'false']"
+    clear: [console_logging_sync]
+    note: "{{ '' }}"
+  # ---- AAA: RADIUS schemes and the ISP domain "system" (templates/
+  # mgmt_m32.j2; README "AAA"). TACACS+ has stopped above (mgmt.adapt.aaa). ----
+  - id: m32.aaa.console
+    for: devices
+    as: d
+    when: "d.console_auth_list or d.aaa_session_id or d.aaa_authz_config | string != '' or d.aaa_authz_console | string != ''"
+    clear: [console_auth_list, aaa_session_id, aaa_authz_config, aaa_authz_console]
+    note: "コンソールの AAA のリスト・AAA の記録の番号の付け方・設定とコンソールの許可は書きません（QX に当たる行がありません）。QX のコンソールは、何も書かなければ確かめずに入れます。コンソールでも確かめるなら、追加コンフィグに line aux 0 と authentication-mode scheme を書いてください"
+  # Switching to the full role is checked by the local password here
+  # ("super password"): there is no method list for it.
+  - id: m32.aaa.enable
+    for: aaa_methods
+    as: m
+    when: "m.service == 'enable'"
+    remove: true
+    note: "{{ '' if (m.methods | join(' ')) == 'enable' else 'AAA の方式（' ~ m.kind ~ '・enable・' ~ m.list ~ '）は書きません（QX は、特権への切り替えを機器の特権パスワード〈super password〉で確かめます。サーバでは確かめません）' }}"
+  # "Let an authenticated user in when no server answers" has no word here.
+  - id: m32.aaa.if_authenticated
+    for: aaa_methods
+    as: m
+    when: "'if_authenticated' in m.methods"
+    row: {table: aaa_methods, key: {kind: "{{ m.kind }}", service: "{{ m.service }}", level: "{{ m.level }}", list: "{{ m.list }}"}}
+    replace: {methods: "{{ m.methods | reject('equalto', 'if_authenticated') | join(' ') }}"}
+    note: "AAA の方式（{{ m.kind }}・{{ m.service }}・{{ m.list }}）: 方式 if_authenticated（認証が済んでいれば通す）は書きません（QX に当たる語がありません。サーバもローカルも確かめられないときは、通しません）"
+  # "All the RADIUS servers" is a scheme here: the pack makes one.
+  - id: m32.aaa.radius_all.group
+    for: devices
+    as: d
+    let:
+      names: "rows('aaa_servers', protocol='radius') | rejectattr('group_only', 'equalto', true) | map(attribute='name') | list"
+    when: "rows('aaa_methods', methods='radius')"
+    row: {table: aaa_server_groups, key: {protocol: radius, name: RADIUS-ALL}}
+    append: {servers: "{{ (names | join(' ')) if names else fail('AAA の方式に radius（全部の RADIUS サーバ）がありますが、AAA のサーバの表に、グループの外の RADIUS サーバがありません') }}"}
+    note: "AAA の方式の radius（全部の RADIUS サーバ）を、サーバグループ RADIUS-ALL（{{ names | join('・') }}）にして書きます（QX は、サーバを radius scheme にまとめて指します）"
+  - id: m32.aaa.radius_all
+    for: aaa_methods
+    as: m
+    when: "'radius' in m.methods"
+    row: {table: aaa_methods, key: {kind: "{{ m.kind }}", service: "{{ m.service }}", level: "{{ m.level }}", list: "{{ m.list }}"}}
+    replace: {methods: "{% for x in m.methods %}{{ 'group:RADIUS-ALL' if x == 'radius' else x }} {% endfor %}"}
+    note: "{{ '' }}"
+  # A user name goes to the server with "@<domain>" behind it unless the
+  # scheme says otherwise (user-name-format). The other vendors send it as
+  # it was typed: a group without the value gets that (2026-12-03, spec
+  # 14.34.6). A scheme read from this device has its value already.
+  - id: m32.aaa.username
+    for: aaa_server_groups
+    as: g
+    when: "g.protocol == 'radius' and not g.user_name_format"
+    row: {table: aaa_server_groups, key: {protocol: radius, name: "{{ g.name }}"}}
+    set: {user_name_format: as_entered}
+    note: "RADIUS のサーバグループ {{ g.name }}: 「サーバへ送るユーザ名」が空なので、入力したとおりに送るように書きます（user-name-format keep-original。QX は、何も書かなければユーザ名の後ろに「@ドメイン名」〈既定のドメインは system〉を付けて送ります）"
+  # A line cannot pick a method list here. A named list that says the same
+  # as the default one, or that no terminal line names, is left out; one
+  # that the terminal lines name and that differs stops.
+  - id: m32.aaa.named.stop
+    for: aaa_methods
+    as: m
+    let:
+      d: "lookup('aaa_methods', kind=m.kind, service=m.service, list='default')"
+      used: "rows('remote_access', auth_list=m.list)"
+    when: "m.list != 'default' and used and (d.methods | join(' ')) != (m.methods | join(' '))"
+    note: "{{ fail('AAA の方式（' ~ m.kind ~ '・' ~ m.service ~ '）のリスト ' ~ m.list ~ ' を遠隔ログインが使っていますが、default のリストと方式が違います。NEC QX は、線ごとにリストを選べません（ドメインに 1 つです）。default のリストに合わせるか、追加コンフィグに書いてください') }}"
+  - id: m32.aaa.named
+    for: aaa_methods
+    as: m
+    let:
+      d: "lookup('aaa_methods', kind=m.kind, service=m.service, list='default')"
+      used: "rows('remote_access', auth_list=m.list)"
+    when: "m.list != 'default' and not (used and (d.methods | join(' ')) != (m.methods | join(' ')))"
+    remove: true
+    note: "{{ '' if (d.methods | join(' ')) == (m.methods | join(' ')) else 'AAA の方式（' ~ m.kind ~ '・' ~ m.service ~ '）のリスト ' ~ m.list ~ ' は書きません（NEC QX は、線ごとにリストを選べません。遠隔ログインはこのリストを使っていません）' }}"
+  - id: m32.aaa.auth_list
+    for: remote_access
+    as: r
+    when: "r.auth_list"
+    clear: [auth_list]
+    note: "{{ '' }}"
+  # "Ask AAA" is "authentication-mode scheme" on a terminal line, which the
+  # dataset of this pack calls local (README, "遠隔ログイン").
+  - id: m32.aaa.lines
+    for: remote_access
+    as: r
+    when: "r.auth == 'aaa'"
+    row: {table: remote_access, key: {}}
+    set: {auth: local}
+    note: "{{ '' }}"
+  - id: m32.aaa.retransmit
+    for: aaa_servers
+    as: x
+    when: "x.retransmit | string != ''"
+    clear: [retransmit]
+    note: "AAA のサーバ {{ x.name }}: 「送り直す回数」は書きません（QX の retry は「送る回数の上限」で、数え方が同じかを確かめていません。QX の既定は 3 回です）"
+  - id: m32.aaa.key.form
+    for: aaa_servers
+    as: x
+    when: "' ' in x.key and not x.key is startingwith('cipher ')"
+    note: "{{ fail('AAA のサーバ ' ~ x.name ~ ' の共有鍵は、別メーカーの機器が暗号化した形です（引き継げません。平文を入れ直してください）') }}"
+  - id: m32.adapt.aaa.on
+    for: devices
+    as: d
+    when: "d.aaa | string == '' and rows('aaa_methods') | length > 0"
+    row: {table: devices, key: {}}
+    set: {aaa: true}
+    note: "{{ '' }}"
+  # Summer time: the rule is kept the way this pack reads it back (the
+  # first week as 1, the 60 minutes left out).
+  - id: m32.adapt.clock.summer
+    for: devices
+    as: d
+    let:
+      w: "d.summer_time_rule | split(' ')"
+      norm: "(w[:1] + ['1' if w[1] == 'first' else w[1]] + w[2:5] + ['1' if w[5] == 'first' else w[5]] + w[6:9] + ([] if (w | length == 9 or w[9] == '60') else [w[9]])) | join(' ') if (w | length in [9, 10] and w[0] == 'recurring') else d.summer_time_rule"
+    when: "d.summer_time_rule and norm != d.summer_time_rule"
+    row: {table: devices, key: {}}
+    set: {summer_time_rule: "{{ norm }}"}
+    note: "{{ '' }}"
+  # An area that has nothing left to say (its authentication went to the
+  # interfaces above) has no line here.
+  - id: m32.adapt.ospf.area.empty
+    for: ospf_areas
+    as: a
+    when: "not a.type and not a.auth and a.default_cost | string == '' and not a.filter_in and not a.filter_out and a.nssa_no_redistribution | string == '' and a.nssa_default_originate | string == '' and a.nssa_default_metric | string == '' and not a.nssa_default_metric_type"
+    remove: true
+    note: "{{ '' }}"
+  # A RADIUS server has no name on this device: its address is its name,
+  # and every server stands inside a scheme.
+  - id: m32.adapt.aaa.server.address
+    for: aaa_servers
+    as: x
+    let:
+      was: "lookup('aaa_servers', protocol='radius', name=x.address)"
+    when: "x.protocol == 'radius' and x.address and x.name != x.address"
+    row: {table: aaa_servers, key: {protocol: radius, name: "{{ x.address if not was.address else fail('AAA のサーバ ' ~ x.name ~ ': 同じアドレス ' ~ x.address ~ ' の RADIUS サーバが、もう 1 行あります（QX のサーバには名前がなく、アドレスで見分けます。1 行にまとめてください）') }}"}}
+    set: {address: "{{ x.address }}", key: "{{ x.key }}", timeout: "{{ x.timeout }}", auth_port: "{{ x.auth_port }}", acct_port: "{{ x.acct_port }}", group_only: true}
+    note: "AAA のサーバ {{ x.name }}: 名前をアドレス（{{ x.address }}）にして書きます（QX の RADIUS サーバには名前がありません）"
+  - id: m32.adapt.aaa.server.group
+    for: aaa_server_groups
+    as: g
+    let:
+      names: "rows('aaa_servers', protocol='radius') | map(attribute='name') | list"
+    when: "g.protocol == 'radius' and g.servers"
+    row: {table: aaa_server_groups, key: {protocol: radius, name: "{{ g.name }}"}}
+    replace: {servers: "{% for n in g.servers %}{{ (rows('aaa_servers', protocol='radius', name=n) | map(attribute='address') | first) if n in names else n }} {% endfor %}"}
+    note: "{{ '' }}"
+  - id: m32.adapt.aaa.server.old
+    for: aaa_servers
+    as: x
+    when: "x.protocol == 'radius' and x.address and x.name != x.address"
+    remove: true
+    note: "{{ '' }}"
+  - id: m32.adapt.aaa.server.group_only
+    for: aaa_servers
+    as: x
+    when: "x.protocol == 'radius' and not x.group_only in [true, 'true']"
+    row: {table: aaa_servers, key: {protocol: radius, name: "{{ x.name }}"}}
+    set: {group_only: true}
+    note: "{{ '' }}"
+  # ---- the lines of a platform (appendix A 3.35, spec 14.34.3) ----
+  # The lines only the old platform has (the license, the redundancy, the
+  # built-in policy of the control plane, the stack ...) are in the syntax
+  # of their vendor: they are left out and told, once a device.
+  - id: plt.adapt.tell
+    for: devices
+    as: d
+    let:
+      pls: "rows('platform_lines')"
+      tops: "rows('platform_lines') | natural(attribute='seq') | selectattr('section', 'equalto', '') | map(attribute='line') | unique | list"
+    when: "pls"
+    note: "旧機種だけの設定（「機種固有の設定」の {{ pls | length }} 行）は、NEC QX に同じ行がないので書きません: {{ tops[:10] | join('、') }}{{ ' ほか' if tops | length > 10 }}。同じ働きが要るものは、NEC QX の設定を追加コンフィグに書いてください"
+  - id: plt.adapt.drop
+    for: platform_lines
+    as: p
+    when: "p.line"
+    remove: true
+    note: "{{ '' }}"
+  # MOP (the maintenance protocol of DECnet on a Cisco interface): the
+  # device has none. Off is what the device does anyway; on is told.
+  - id: plt.adapt.mop
+    for: interfaces
+    as: i
+    when: "i.mop_enabled | string == 'true' or i.mop_sysid | string == 'true'"
+    clear: [mop_enabled, mop_sysid]
+    note: "{{ i.name }}: MOP（DECnet の保守用のプロトコル）は NEC QX にないので書きません"
+  - id: plt.adapt.mop.off
+    for: interfaces
+    as: i
+    when: "i.mop_enabled | string == 'false' or i.mop_sysid | string == 'false'"
+    clear: [mop_enabled, mop_sysid]
+    note: "{{ '' }}"
+  # The policy a Catalyst switch has from the start on its control plane
+  # (system-cpp-policy; appendix A 3.35): nothing a person designed. It is
+  # left out and told (another policy of the control plane stays an unused
+  # value, G-602).
+  - id: plt.adapt.copp
+    for: ip_services
+    as: v
+    when: "v.copp_input == 'system-cpp-policy'"
+    clear: [copp_input]
+    note: "「機器あての通信の QoS ポリシー」の system-cpp-policy は、Catalyst が初めから持つポリシーで、NEC QX にはないので書きません"
+  # ---- the rest of routing, second round (appendix A 3.36, spec 14.34.4) ----
+  # What would change which routes are sent, or what a watch means, when it
+  # is left out stops with the reason; a text that changes nothing is taken
+  # away and told. Every other new column this pack has no line for is told
+  # as a value that was not used (G-602).
+  - id: rt3.adapt.track.kind
+    for: tracks
+    as: k
+    when: "k.type in ['tcp', 'udp_echo', 'udp_jitter', 'http', 'dns']"
+    note: "{{ fail('回線監視 ' ~ k.id ~ ' の監視の方法 ' ~ k.type ~ ' は、NEC QX には書けません（このパックが書ける監視は、icmp・interface です。ping での監視などに設計し直してください）') }}"
+  - id: rt3.adapt.track.threshold
+    for: tracks
+    as: k
+    when: "k.type == 'list' and k.list_rule in ['percentage', 'weight']"
+    note: "{{ fail('回線監視 ' ~ k.id ~ ' のまとめ方 ' ~ k.list_rule ~ '（正常な監視の割合・重みの合計で決める）は、NEC QX には書けません（「すべて正常」「1 つでも正常」に設計し直してください）') }}"
+  - id: rt3.adapt.bgp.inactive
+    for: bgp_neighbors
+    as: n
+    when: "n.ipv4_unicast | string | lower == 'false'"
+    note: "{{ fail('BGP ネイバー ' ~ n.neighbor ~ ': 「IPv4 の経路を交換する」が無効のネイバーは、NEC QX には書けません（書くと IPv4 の経路を交換します。VPN の経路だけを交換する相手なら、行を消して設計し直してください）') }}"
+  - id: rt3.adapt.bgp.default_ipv4
+    for: bgp_processes
+    as: b
+    when: "b.default_ipv4_unicast | string != ''"
+    clear: [default_ipv4_unicast]
+    note: "{{ '' }}"
+  - id: rt3.adapt.bgp.backdoor
+    for: bgp_networks
+    as: w
+    when: "w.backdoor | string | lower == 'true'"
+    note: "{{ fail('BGP 広告経路 ' ~ w.prefix ~ ': 「BGP より内側の経路を優先する（backdoor）」は、NEC QX での書き方を確かめていません（そのまま書くと、この経路を BGP で広告します。行を消すか、追加コンフィグに書いてセルを空にしてください）') }}"
+  - id: rt3.adapt.prefix_list.description
+    for: prefix_lists
+    as: p
+    when: "p.description"
+    clear: [description]
+    note: "プレフィックスリスト {{ p.name }} の説明は、NEC QX での書き方を確かめていないので書きません（動きは変わりません）"
+  # ---- PoE (2026-12-03; README, "PoE"). What the PoE chapters of the
+  # series have no line for is left out and told; "off" is how a port is
+  # without the line, left out without a word. ----
+  # The PoE chapters of QX-S5100G and QX-S4200G were read through again on
+  # 2026-12-03 (the requester uses policing): no line watches the power in
+  # use, budgets it (Cisco "power inline consumption"), powers before the
+  # software is up (Fast PoE) or forces four pairs. Keeping the power
+  # through "reboot" (Perpetual PoE) is what QX-S5100G does without a line
+  # (Operation Manual 1.7, "4.10 無停止給電"): told once a device.
+  - id: m32.poe.none
+    for: switchports
+    as: p
+    when: "p.poe_police | string != '' or p.poe_police_log | string != '' or p.poe_ha | string != '' or p.poe_four_pair | string != '' or p.poe_consumption | string != ''"
+    clear: [poe_police, poe_police_log, poe_ha, poe_four_pair, poe_consumption]
+    note: "{% set ns = namespace(s=[]) %}{% for c in [['poe_police', 'PoE の使いすぎを記録する' if p.poe_police_log in [true, 'true'] else 'PoE の使いすぎを止める'], ['poe_ha', '電源が戻ったらすぐ給電する（Fast PoE）'], ['poe_four_pair', '4 対で給電する']] %}{% if p[c[0]] in [true, 'true'] %}{% set ns.s = ns.s + [c[1]] %}{% endif %}{% endfor %}{% if p.poe_consumption | string != '' %}{% set ns.s = ns.s + ['PoE の見込みの電力（' ~ p.poe_consumption ~ ' mW）'] %}{% endif %}{{ (p.if_name ~ ': 次の PoE の設定は書きません（NEC QX の PoE の章に当たる行がありません。QX は、上限より多くの電力を求める機器には給電しません）: ' ~ (ns.s | join('・'))) if ns.s else '' }}"
+  - id: m32.poe.perpetual
+    for: devices
+    as: d
+    let:
+      ps: "rows('switchports') | selectattr('poe_perpetual', 'in', [true, 'true']) | map(attribute='if_name') | list"
+    when: "ps"
+    note: "「再起動の間も給電を続ける（Perpetual PoE）」（{{ ps[:5] | join('・') }}{{ ' ほか' if ps | length > 5 else '' }}）は書きません。NEC QX は行が無くても、reboot で再起動する間は給電を続けます（無停止給電。電源の抜き差し・瞬断、BootMenu でのソフトウェアの更新、PoE のファームウェアの更新のときは止まります）"
+  - id: m32.poe.perpetual.clear
+    for: switchports
+    as: p
+    when: "p.poe_perpetual | string != ''"
+    clear: [poe_perpetual]
+    note: "{{ '' }}"
+  - id: m32.poe.default
+    for: l2_settings
+    as: g
+    when: "g.poe_consumption_default | string != ''"
+    clear: [poe_consumption_default]
+    note: "「PoE の見込みの電力（既定）」（{{ g.poe_consumption_default }} mW）は書きません（NEC QX の PoE の章に当たる行がありません）"
+  # static keeps power aside: QX does that with the priority critical
+  # (templates/switchport.j2; data read from this device has static so),
+  # and the priority of the port has no place of its own.
+  - id: m32.poe.static
+    for: switchports
+    as: p
+    when: "p.poe == 'static' and p.poe_priority"
+    clear: [poe_priority]
+    note: "{{ p.if_name }}: PoE の static（先に電力を取っておく）は、優先度 critical（電力を保証して取っておき、止めない）として書きます。「PoE の優先度」（{{ p.poe_priority }}）は、critical に含まれるので書きません"
+
+  # ---- the QoS of an older Catalyst (M32; appendix A 3.37, spec 14.34.5 "古い
+  # Catalyst の QoS"; README "古い Catalyst の QoS"). QX writes the trust, the
+  # port priority, the weights of WRR with queue 0 in the SP group, the
+  # 802.1p-local and the DSCP-802.1p maps; what it has no line for is left
+  # out and told once a device. ----
+  # QX always maps the priority of what comes in (Operation Manual, ACL and
+  # QoS, 4.1): "QoS on" is what it does anyway.
+  - id: cq.adapt.enabled
+    for: l2_settings
+    as: g
+    when: "g.qos_enabled | string | lower == 'true'"
+    clear: [qos_enabled]
+    note: "{{ '' }}"
+  - id: cq.adapt.disabled
+    for: l2_settings
+    as: g
+    when: "g.qos_enabled | string | lower == 'false'"
+    clear: [qos_enabled]
+    note: "「スイッチの QoS を使う」の「無効」は、NEC QX では書けません（QX は受けた印でいつも待ち行列を分けます。印を見ないポートは「信頼する印」を空にしてください）"
+  - id: cq.adapt.rewrite
+    for: l2_settings
+    as: g
+    when: "g.qos_dscp_rewrite | string != ''"
+    clear: [qos_dscp_rewrite]
+    note: "「受けた DSCP を書き換える」は、NEC QX に同じ設定がないので書きません"
+  # Every frame at the default CoS: on QX that is a port that trusts nothing
+  # with its port priority.
+  - id: cq.adapt.override
+    for: switch_qos_ports
+    as: p
+    when: "p.cos_override | string | lower == 'true'"
+    clear: [cos_override, trust, trust_phone]
+    note: "{{ p.if_name }}: 「すべてのフレームを既定の CoS にする」は、QX では、印を信頼しないポートの「ポートの優先度」（qos priority）と同じなので、「信頼する印」を外して書きます"
+  - id: cq.adapt.override.off
+    for: switch_qos_ports
+    as: p
+    when: "p.cos_override | string | lower == 'false'"
+    clear: [cos_override]
+    note: "{{ '' }}"
+  - id: cq.adapt.precedence
+    for: switch_qos_ports
+    as: p
+    when: "p.trust == 'precedence'"
+    row: {table: switch_qos_ports, key: {if_name: "{{ p.if_name }}"}}
+    set: {trust: dscp}
+    note: "{{ p.if_name }}: 「信頼する印」の precedence は QX にないので、DSCP を信頼するように書きます（precedence は DSCP の上の 3 ビットです。DSCP から CoS への対応が既定なら、同じ待ち行列に入ります）"
+  # ---- the limits of a port as rates (M32 catqos2, 2026-12-03; spec
+  # 14.34.5 "古い Catalyst の QoS の 2 回目"; README "ポートの上限"). The
+  # older Catalyst limits a port by a share of its speed (limit: %; shape:
+  # 1/value of a queue); QX by a rate in kbps (qos lr outbound, qos gts).
+  # The speed: the speed of the port if it is fixed, else the most it
+  # advertises, else the speed the old port ran at most (speed_basis, put by
+  # the import of the old vendor), else the most the kind of this port runs
+  # at; a LAG or a kind this pack does not know has none. A rate is cut down
+  # to a step of 8 kbps (the series that take steps of 8 and those that
+  # start at 1000 both take it), never up: the limit is not raised. The
+  # lets are the same in the five steps. ----
+  - id: cq2.adapt.unknown
+    for: switch_qos_ports
+    as: p
+    let:
+      i: "first('interfaces', name=p.if_name)"
+      nt: "10000 if p.if_name is startingwith('Ten-GigabitEthernet') else (1000 if p.if_name is startingwith('GigabitEthernet') else (100 if p.if_name is startingwith('Ethernet') else 0))"
+      sp: "(i.speed | string) if i else ''"
+      adv: "(i.speed_advertise | map('int') | list) if i and i.speed_advertise else []"
+      how: "'fixed' if sp is digits else ('' if not nt else ('adv' if adv else ('basis' if p.speed_basis | string != '' else 'type')))"
+      pq: "p.priority_queue | string | lower == 'true'"
+      any: "p.limit_percent | string != '' or [p.shape2, p.shape3, p.shape4] | map('string') | reject('in', ['', '0']) | list or (p.shape1 | string not in ['', '0'] and not pq)"
+    when: "any and not how"
+    note: "{{ p.if_name }}: 出力の上限（%）・帯域の上限（1/値）は、ポートの速さが分からないので書きません（QX は kbps で書きます。「速度」を決めるか、bps を「QoS の適用」の出力の「IF 全体を絞る速さ（bps）」と、この表の「帯域の上限（待ち行列 1〜4。bps）」に書いてください）"
+  - id: cq2.adapt.small
+    for: switch_qos_ports
+    as: p
+    let:
+      i: "first('interfaces', name=p.if_name)"
+      nt: "10000 if p.if_name is startingwith('Ten-GigabitEthernet') else (1000 if p.if_name is startingwith('GigabitEthernet') else (100 if p.if_name is startingwith('Ethernet') else 0))"
+      sp: "(i.speed | string) if i else ''"
+      adv: "(i.speed_advertise | map('int') | list) if i and i.speed_advertise else []"
+      how: "'fixed' if sp is digits else ('' if not nt else ('adv' if adv else ('basis' if p.speed_basis | string != '' else 'type')))"
+      base: "(sp | int) if how == 'fixed' else ((adv | max) if how == 'adv' else ((p.speed_basis | int) if how == 'basis' else nt))"
+      pq: "p.priority_queue | string | lower == 'true'"
+      kl: "(base * 10 * (p.limit_percent | int)) // 8 * 8 if how and p.limit_percent | string != '' else 0"
+      k1: "(base * 1000 // (p.shape1 | int)) // 8 * 8 if how and p.shape1 | string not in ['', '0'] and not pq else 0"
+      k2: "(base * 1000 // (p.shape2 | int)) // 8 * 8 if how and p.shape2 | string not in ['', '0'] else 0"
+      k3: "(base * 1000 // (p.shape3 | int)) // 8 * 8 if how and p.shape3 | string not in ['', '0'] else 0"
+      k4: "(base * 1000 // (p.shape4 | int)) // 8 * 8 if how and p.shape4 | string not in ['', '0'] else 0"
+      low: "[kl, k1, k2, k3, k4] | select('gt', 0) | select('lt', 1000) | list"
+    when: "low"
+    note: "{{ fail(p.if_name ~ ': 上限をポートの速さ ' ~ base ~ ' Mbps で kbps にすると ' ~ (low | join('・')) ~ ' kbps になり、QX（QX-S5600G・QX-S5300G）の下限 1000 kbps より小さいので書けません（1000 にすると元の機器より多く通ります。8 kbps から書ける機種なら、bps を「QoS の適用」の出力の「IF 全体を絞る速さ（bps）」かこの表の「帯域の上限（待ち行列 1〜4。bps）」に書き、元の % ・1/値のセルを空にしてください）') }}"
+  - id: cq2.adapt.note
+    for: switch_qos_ports
+    as: p
+    let:
+      i: "first('interfaces', name=p.if_name)"
+      nt: "10000 if p.if_name is startingwith('Ten-GigabitEthernet') else (1000 if p.if_name is startingwith('GigabitEthernet') else (100 if p.if_name is startingwith('Ethernet') else 0))"
+      sp: "(i.speed | string) if i else ''"
+      adv: "(i.speed_advertise | map('int') | list) if i and i.speed_advertise else []"
+      how: "'fixed' if sp is digits else ('' if not nt else ('adv' if adv else ('basis' if p.speed_basis | string != '' else 'type')))"
+      base: "(sp | int) if how == 'fixed' else ((adv | max) if how == 'adv' else ((p.speed_basis | int) if how == 'basis' else nt))"
+      mx: "(base if how == 'fixed' else nt) * 1000"
+      pq: "p.priority_queue | string | lower == 'true'"
+      kl: "(base * 10 * (p.limit_percent | int)) // 8 * 8 if how and p.limit_percent | string != '' else 0"
+      ob: "first('qos_bindings', if_name=p.if_name, direction='output')"
+      hv: "(ob.shape_bps | int) if ob and ob.shape_bps | string != '' else 0"
+      ws: "[p.shape1, p.shape2, p.shape3, p.shape4] | map('string') | list"
+      p1: "pq and ws[0] not in ['', '0']"
+      any: "kl or ws[1:] | reject('in', ['', '0']) | list or (ws[0] not in ['', '0'] and not pq) or p1"
+      k1: "(base * 1000 // (p.shape1 | int)) // 8 * 8 if how and p.shape1 | string not in ['', '0'] and not pq else 0"
+      k2: "(base * 1000 // (p.shape2 | int)) // 8 * 8 if how and p.shape2 | string not in ['', '0'] else 0"
+      k3: "(base * 1000 // (p.shape3 | int)) // 8 * 8 if how and p.shape3 | string not in ['', '0'] else 0"
+      k4: "(base * 1000 // (p.shape4 | int)) // 8 * 8 if how and p.shape4 | string not in ['', '0'] else 0"
+      low: "[kl, k1, k2, k3, k4] | select('gt', 0) | select('lt', 1000) | list"
+    when: "how and any and not low"
+    note: >-
+      {% set ns = namespace(w=[], x=[], sp=false, cut=false) %}{% if kl %}{% set ns.sp = true %}{% set ns.cut = kl != base * 10 * (p.limit_percent | int) %}{% if kl >= mx %}{% set ns.x = ns.x + ['出力の上限 ' ~ p.limit_percent ~ '%（' ~ kl ~ ' kbps）は、ポートの速さ以上なので書きません'] %}{% elif hv and hv <= kl * 1000 %}{% set ns.x = ns.x + ['出力の上限 ' ~ p.limit_percent ~ '%（' ~ kl ~ ' kbps）より「IF 全体を絞る速さ」（' ~ hv // 1000 ~ ' kbps）が小さいので、そちらを書きます'] %}{% else %}{% set ns.w = ns.w + ['出力の上限 ' ~ p.limit_percent ~ '% を ' ~ kl ~ ' kbps（qos lr outbound）'] %}{% endif %}{% endif %}{% for w in ws %}{% if w not in ['', '0'] %}{% if loop.first and pq %}{% set ns.x = ns.x + ['待ち行列 1 の上限 1/' ~ w ~ ' は、優先して送る待ち行列なので元の機器でも使われず、書きません'] %}{% else %}{% set ns.sp = true %}{% set k = (base * 1000 // (w | int)) // 8 * 8 %}{% if k * (w | int) != base * 1000 %}{% set ns.cut = true %}{% endif %}{% if k >= mx %}{% set ns.x = ns.x + ['待ち行列 ' ~ loop.index ~ ' の上限 1/' ~ w ~ '（' ~ k ~ ' kbps）は、ポートの速さ以上なので書きません'] %}{% else %}{% set ns.w = ns.w + ['待ち行列 ' ~ loop.index ~ ' の上限 1/' ~ w ~ ' を ' ~ k ~ ' kbps（qos gts queue ' ~ loop.index0 ~ '）'] %}{% endif %}{% endif %}{% endif %}{% endfor %}{{ p.if_name }}: {{ ((ns.w | join('、') ~ 'にして書きます') if ns.w else '') ~ ('。' if ns.w and ns.x else '') ~ (ns.x | join('。')) }}{% if ns.sp %}。換算したポートの速さは {{ base }} Mbps です（{{ {'fixed': '「速度」の値', 'adv': '「自動交渉で名乗る速度」の最大。速度は相手と決めるので、遅い速さでつながると、元の機器より多く通ります', 'basis': '元のポートの種類の最大の速さ。速度は相手と決めるので、遅い速さでつながると、元の機器より多く通ります', 'type': 'このポートの種類の最大の速さ。速度は相手と決めるので、遅い速さでつながると、元の機器より多く通ります'}[how] }}）{{ '。kbps は 8 きざみに切り下げました' if ns.cut else '' }}{% endif %}
+  - id: cq2.adapt.lr
+    for: switch_qos_ports
+    as: p
+    let:
+      i: "first('interfaces', name=p.if_name)"
+      nt: "10000 if p.if_name is startingwith('Ten-GigabitEthernet') else (1000 if p.if_name is startingwith('GigabitEthernet') else (100 if p.if_name is startingwith('Ethernet') else 0))"
+      sp: "(i.speed | string) if i else ''"
+      adv: "(i.speed_advertise | map('int') | list) if i and i.speed_advertise else []"
+      how: "'fixed' if sp is digits else ('' if not nt else ('adv' if adv else ('basis' if p.speed_basis | string != '' else 'type')))"
+      base: "(sp | int) if how == 'fixed' else ((adv | max) if how == 'adv' else ((p.speed_basis | int) if how == 'basis' else nt))"
+      mx: "(base if how == 'fixed' else nt) * 1000"
+      kl: "(base * 10 * (p.limit_percent | int)) // 8 * 8 if how and p.limit_percent | string != '' else 0"
+      ob: "first('qos_bindings', if_name=p.if_name, direction='output')"
+      hv: "(ob.shape_bps | int) if ob and ob.shape_bps | string != '' else 0"
+    when: "kl >= 1000 and kl < mx and (not hv or kl * 1000 < hv)"
+    row: {table: qos_bindings, key: {if_name: "{{ p.if_name }}", direction: output}}
+    set: {shape_bps: "{{ kl * 1000 }}"}
+    note: "{{ '' }}"
+  - id: cq2.adapt.gts
+    for: switch_qos_ports
+    as: p
+    let:
+      i: "first('interfaces', name=p.if_name)"
+      nt: "10000 if p.if_name is startingwith('Ten-GigabitEthernet') else (1000 if p.if_name is startingwith('GigabitEthernet') else (100 if p.if_name is startingwith('Ethernet') else 0))"
+      sp: "(i.speed | string) if i else ''"
+      adv: "(i.speed_advertise | map('int') | list) if i and i.speed_advertise else []"
+      how: "'fixed' if sp is digits else ('' if not nt else ('adv' if adv else ('basis' if p.speed_basis | string != '' else 'type')))"
+      base: "(sp | int) if how == 'fixed' else ((adv | max) if how == 'adv' else ((p.speed_basis | int) if how == 'basis' else nt))"
+      mx: "(base if how == 'fixed' else nt) * 1000"
+      pq: "p.priority_queue | string | lower == 'true'"
+      k1: "(base * 1000 // (p.shape1 | int)) // 8 * 8 if how and p.shape1 | string not in ['', '0'] and not pq else 0"
+      k2: "(base * 1000 // (p.shape2 | int)) // 8 * 8 if how and p.shape2 | string not in ['', '0'] else 0"
+      k3: "(base * 1000 // (p.shape3 | int)) // 8 * 8 if how and p.shape3 | string not in ['', '0'] else 0"
+      k4: "(base * 1000 // (p.shape4 | int)) // 8 * 8 if how and p.shape4 | string not in ['', '0'] else 0"
+      v1: "([k1 * 1000, p.shape_bps1 | int] | min if p.shape_bps1 | string != '' else k1 * 1000) if k1 >= 1000 and k1 < mx else ''"
+      v2: "([k2 * 1000, p.shape_bps2 | int] | min if p.shape_bps2 | string != '' else k2 * 1000) if k2 >= 1000 and k2 < mx else ''"
+      v3: "([k3 * 1000, p.shape_bps3 | int] | min if p.shape_bps3 | string != '' else k3 * 1000) if k3 >= 1000 and k3 < mx else ''"
+      v4: "([k4 * 1000, p.shape_bps4 | int] | min if p.shape_bps4 | string != '' else k4 * 1000) if k4 >= 1000 and k4 < mx else ''"
+    when: "[v1, v2, v3, v4] | reject('equalto', '') | list"
+    row: {table: switch_qos_ports, key: {if_name: "{{ p.if_name }}"}}
+    set: {shape_bps1: "{{ v1 }}", shape_bps2: "{{ v2 }}", shape_bps3: "{{ v3 }}", shape_bps4: "{{ v4 }}"}
+    note: "{{ '' }}"
+  - id: cq.adapt.ports
+    for: devices
+    as: d
+    let:
+      ps: "rows('switch_qos_ports')"
+      ph: "ps | selectattr('trust_phone', 'in', [true, 'true']) | map(attribute='if_name') | list"
+      vb: "ps | selectattr('vlan_based', 'in', [true, 'true']) | map(attribute='if_name') | list"
+      mu: "ps | selectattr('dscp_mutation', 'ne', '') | map(attribute='if_name') | list"
+      qs: "ps | selectattr('queue_set', 'ne', '') | map(attribute='if_name') | list"
+      p1: "ps | selectattr('priority_queue', 'in', [true, 'true']) | selectattr('share1', 'ne', '') | map(attribute='if_name') | list"
+      parts: "(['電話がつながっているときだけ信頼する（' ~ ph[:5] | join('・') ~ (' ほか' if ph | length > 5 else '') ~ '。QX は電話の有無にかかわらず信頼します）'] if ph else []) + (['VLAN の IF の QoS を使う（' ~ vb[:5] | join('・') ~ (' ほか' if vb | length > 5 else '') ~ '）'] if vb else []) + (['DSCP の付け替えの表（' ~ mu[:5] | join('・') ~ (' ほか' if mu | length > 5 else '') ~ '）'] if mu else []) + (['出力の待ち行列の組（' ~ qs[:5] | join('・') ~ (' ほか' if qs | length > 5 else '') ~ '）'] if qs else []) + (['待ち行列 1 を優先して送るポートの、待ち行列 1 の帯域の比（' ~ p1[:5] | join('・') ~ (' ほか' if p1 | length > 5 else '') ~ '。元の機器でも使われない値です）'] if p1 else [])"
+    when: "parts"
+    note: "スイッチの QoS（ポート）のうち、NEC QX に当たる設定のないものは書きません: {{ parts | join('、') }}"
+  - id: cq.adapt.ports.clear
+    for: switch_qos_ports
+    as: p
+    when: "p.trust_phone | string != '' or p.vlan_based | string != '' or p.dscp_mutation or p.queue_set | string != '' or p.shape1 | string != '' or p.shape2 | string != '' or p.shape3 | string != '' or p.shape4 | string != '' or p.limit_percent | string != ''"
+    clear: [trust_phone, vlan_based, dscp_mutation, queue_set, shape1, shape2, shape3, shape4, limit_percent]
+    note: "{{ '' }}"
+  - id: cq.adapt.ports.share1
+    for: switch_qos_ports
+    as: p
+    when: "p.priority_queue | string | lower == 'true' and p.share1 | string != ''"
+    clear: [share1]
+    note: "{{ '' }}"
+  - id: cq.adapt.ports.priority.off
+    for: switch_qos_ports
+    as: p
+    when: "p.priority_queue | string | lower == 'false'"
+    clear: [priority_queue]
+    note: "{{ '' }}"
+  # A port with nothing left that QX writes (its limits not written, the
+  # rest left out above) is no row: nothing is read back from it (M32
+  # catqos2).
+  - id: cq2.adapt.empty
+    for: switch_qos_ports
+    as: p
+    when: "not ([p.trust, p.trust_phone, p.default_cos, p.cos_override, p.vlan_based, p.dscp_mutation, p.queue_set, p.share1, p.share2, p.share3, p.share4, p.shape1, p.shape2, p.shape3, p.shape4, p.priority_queue, p.limit_percent, p.shape_bps1, p.shape_bps2, p.shape_bps3, p.shape_bps4] | map('string') | reject('equalto', '') | list)"
+    remove: true
+    note: "{{ '' }}"
+  # The weights of WRR are 1 to 15 on QX: larger ratios are scaled down to
+  # the nearest ones with the largest at 15.
+  - id: cq.adapt.share
+    for: switch_qos_ports
+    as: p
+    let:
+      sh: "[p.share1, p.share2, p.share3, p.share4] | reject('equalto', '') | map('int') | list"
+      mx: "sh | max if sh else 0"
+      n1: "([1, (p.share1 | int * 15 / mx) | round | int] | max) if p.share1 != '' and mx else ''"
+      n2: "([1, (p.share2 | int * 15 / mx) | round | int] | max) if p.share2 != '' and mx else ''"
+      n3: "([1, (p.share3 | int * 15 / mx) | round | int] | max) if p.share3 != '' and mx else ''"
+      n4: "([1, (p.share4 | int * 15 / mx) | round | int] | max) if p.share4 != '' and mx else ''"
+    when: "mx > 15"
+    row: {table: switch_qos_ports, key: {if_name: "{{ p.if_name }}"}}
+    set: {share1: "{{ n1 }}", share2: "{{ n2 }}", share3: "{{ n3 }}", share4: "{{ n4 }}"}
+    note: "{{ p.if_name }}: 帯域の比（{{ sh | join(':') }}）は、QX では 1〜15 なので、{{ [n1, n2, n3, n4] | reject('equalto', '') | join(':') }} に縮めて書きます（比は近い値になります）"
+  # The maps: QX picks the queue by the 802.1p-local priority map, and maps
+  # DSCP to 802.1p on a port that trusts DSCP. The rest has no map on QX.
+  - id: cq.adapt.maps
+    for: devices
+    as: d
+    let:
+      ks: "rows('switch_qos_maps') | map(attribute='kind') | reject('in', ['out_cos_queue', 'dscp_cos']) | unique | list"
+    when: "ks"
+    note: "スイッチの QoS の対応表のうち {{ ks | join('・') }} は、NEC QX に当たる表がないので書きません（QX が待ち行列を選ぶのは、CoS の待ち行列〈out_cos_queue。802.1p-ローカル優先度の表〉と、DSCP を信頼するポートでの DSCP から CoS への対応〈dscp_cos。DSCP-802.1p の表〉だけです。DSCP で待ち行列を分けていたなら、dscp_cos と out_cos_queue で同じ待ち行列になるようにしてください）"
+  - id: cq.adapt.maps.drop
+    for: switch_qos_maps
+    as: m
+    when: "m.kind not in ['out_cos_queue', 'dscp_cos']"
+    remove: true
+    note: "{{ '' }}"
+  - id: cq.adapt.threshold
+    for: devices
+    as: d
+    let:
+      n: "rows('switch_qos_maps') | selectattr('threshold', 'ne', '') | list | length"
+    when: "n > 0"
+    note: "出力の待ち行列の「捨て始める段」は、NEC QX に当たる設定がないので書きません（待ち行列はそのまま書きます）"
+  - id: cq.adapt.threshold.clear
+    for: switch_qos_maps
+    as: m
+    when: "m.threshold | string != ''"
+    clear: [threshold]
+    note: "{{ '' }}"
+  - id: cq.adapt.cos_partial
+    for: devices
+    as: d
+    let:
+      have: "rows('switch_qos_maps', kind='out_cos_queue') | map(attribute='from_value') | map('int') | list"
+      miss: "[0, 1, 2, 3, 4, 5, 6, 7] | reject('in', have) | list"
+    when: "have and miss"
+    note: "CoS {{ miss | join('・') }} の出力の待ち行列が表にないので、NEC QX の既定（802.1p-ローカル優先度の表の既定）のままになります（元の機器の既定とは違うことがあります。8 つそろえて書くと確かです）"
+  - id: cq.adapt.queues
+    for: devices
+    as: d
+    let:
+      n: "rows('switch_qos_queues') | length"
+    when: "n > 0"
+    note: "スイッチの QoS の待ち行列（受信の待ち行列と、出力の待ち行列の組のバッファ・捨て始める段。{{ n }} 行）は、NEC QX に当たる設定がないので書きません"
+  - id: cq.adapt.queues.drop
+    for: switch_qos_queues
+    as: q
+    when: "q.direction"
+    remove: true
+    note: "{{ '' }}"
+  # ---- kron, EEM and the PKI trustpoints of another vendor (appendix B
+  # 12.4.2, "kron・EEM・PKI を NEC IX・NEC QX へ". 2026-12-03) ----
+  # The EEM applets that run at a time or by hand become scheduled commands
+  # (templates/eem_plan.j2, still in the words of Cisco); then the commands
+  # of Cisco are put into the commands of this device and the schedules the
+  # way the import reads them (templates/kron_plan.j2). The plans are worked
+  # out anew by every step.
+  - id: mg3.eem.fail
+    for: devices
+    as: d
+    each: {it: "{% include 'eem_check.j2' %}"}
+    when: "it is startingwith('fail|')"
+    note: "{{ fail(it[5:]) }}"
+  - id: mg3.eem.note
+    for: devices
+    as: d
+    each: {it: "{% include 'eem_check.j2' %}"}
+    when: "it is startingwith('note|')"
+    note: "{{ it[5:] }}"
+  - id: mg3.eem.kp
+    for: devices
+    as: d
+    each: {it: "{% include 'eem_rows.j2' %}"}
+    when: "it is startingwith('kp|')"
+    row: {table: kron_policies, key: {name: "{{ (it | split('|'))[1] }}", seq: "{{ (it | split('|'))[2] }}"}}
+    set: {command: "{{ (it | split('|'))[3:] | join('|') }}", vendor: cisco_ios}
+    note: "{{ '' }}"
+  - id: mg3.eem.ko
+    for: devices
+    as: d
+    each: {it: "{% include 'eem_rows.j2' %}"}
+    when: "it is startingwith('ko|')"
+    row: {table: kron_occurrences, key: {name: "{{ (it | split('|'))[1] }}"}}
+    set: {schedule: "{{ (it | split('|'))[2] }}", repeat: "{{ (it | split('|'))[3] }}"}
+    replace: {policies: "{{ (it | split('|'))[4] }}"}
+    note: "{{ '' }}"
+  - id: mg3.eem.drop.var
+    for: devices
+    as: d
+    each: {it: "{% include 'eem_rows.j2' %}"}
+    when: "it is startingwith('dropv|')"
+    drop: {table: event_variables, key: {name: "{{ it[6:] }}"}}
+    note: "{{ '' }}"
+  - id: mg3.eem.drop.applet
+    for: devices
+    as: d
+    each: {it: "{% include 'eem_rows.j2' %}"}
+    when: "it is startingwith('dropa|')"
+    drop: {table: event_applets, key: {name: "{{ (it | split('|'))[1] }}", seq: "{{ (it | split('|'))[2] }}"}}
+    note: "{{ '' }}"
+  # The user that runs a schedule and "stop at the first error" have no
+  # line here (a schedule holds roles, "user-role", not a user).
+  - id: mg3.kron.user
+    for: kron_occurrences
+    as: o
+    when: "o.user"
+    clear: [user]
+    note: "コマンドを打つ予定 {{ o.name }}: 動かすユーザ {{ o.user }} は書きません（NEC QX のスケジュールが持つのはユーザの役割〈user-role〉で、ユーザではありません。書かなければ、スケジュールを作った人の役割で動きます）"
+  - id: mg3.kron.conditional
+    for: kron_policies
+    as: k
+    let:
+      first: "rows('kron_policies', name=k.name) | selectattr('conditional', 'eq', true) | map(attribute='seq') | min"
+    when: "k.conditional | string != ''"
+    clear: [conditional]
+    note: "{{ ('決まった時刻に打つコマンド ' ~ k.name ~ ': 「誤りが出たら止める」は書きません（NEC QX のジョブに当たる指定がありません。誤りのときに後ろのコマンドを打つかどうかは確かめていません）') if (k.conditional == true and k.seq == first) else '' }}"
+  # An interval of the device counts from the time it is written, and runs
+  # then the first time (time repeating interval without "at": the current
+  # time is the time of execution); Cisco waits one interval first.
+  - id: mg3.kron.interval
+    for: kron_occurrences
+    as: o
+    when: "o.repeat == 'recurring' and (o.schedule | string) is startingwith('in ') and (o.policies | select('in', rows('kron_policies', vendor='cisco_ios') | map(attribute='name') | list) | list | length) > 0"
+    note: "コマンドを打つ予定 {{ o.name }}: 間隔の予定（{{ o.schedule }}）は、NEC QX では書いた時に 1 回目を動かし、そこから同じ間隔で動かします（Cisco は 1 回目を、間隔だけ待ってから動かします）"
+  - id: mg3.kron.fail
+    for: devices
+    as: d
+    each: {it: "{% include 'kron_check.j2' %}"}
+    when: "it is startingwith('fail|')"
+    note: "{{ fail(it[5:]) }}"
+  - id: mg3.kron.note
+    for: devices
+    as: d
+    each: {it: "{% include 'kron_check.j2' %}"}
+    when: "it is startingwith('note|')"
+    note: "{{ it[5:] }}"
+  - id: mg3.kron.command
+    for: devices
+    as: d
+    each: {it: "{% include 'kron_rows.j2' %}"}
+    when: "it is startingwith('kc|')"
+    row: {table: kron_policies, key: {name: "{{ (it | split('|'))[1] }}", seq: "{{ (it | split('|'))[2] }}"}}
+    set: {command: "{{ (it | split('|'))[3:] | join('|') }}", vendor: nec_qx}
+    note: "{{ '' }}"
+  - id: mg3.kron.when
+    for: devices
+    as: d
+    each: {it: "{% include 'kron_rows.j2' %}"}
+    when: "it is startingwith('ko|')"
+    row: {table: kron_occurrences, key: {name: "{{ (it | split('|'))[1] }}"}}
+    set: {schedule: "{{ (it | split('|'))[2] }}", repeat: "{{ (it | split('|'))[3] }}"}
+    note: "{{ '' }}"
+  # A trustpoint is a PKI domain and its owner a PKI entity (templates/pki.j2).
+  # What has no line here is taken away and told; OCSP stops (no line checks
+  # it, and a revoked certificate would be taken).
+  - id: mg3.pki.selfsigned
+    for: pki_trustpoints
+    as: p
+    when: "p.enrollment == 'selfsigned'"
+    remove: true
+    note: "証明書の置き場所 {{ p.name }}（自分で署名する）は書きません（NEC QX の PKI ドメインに、自分で署名する設定はありません）"
+  - id: mg3.pki.ocsp
+    for: pki_trustpoints
+    as: p
+    when: "'ocsp' in p.revocation_check"
+    note: "{{ fail('証明書の置き場所 ' ~ p.name ~ ': 失効の確かめ方 ' ~ (p.revocation_check | join(' ')) ~ ' は書けません。NEC QX に OCSP で確かめる設定が見当たりません（失効した証明書も受け入れることになります）。CRL で確かめるなら crl に、確かめないなら none にしてください') }}"
+  - id: mg3.pki.crl_none
+    for: pki_trustpoints
+    as: p
+    when: "(p.revocation_check | list) == ['crl', 'none']"
+    row: {table: pki_trustpoints, key: {name: "{{ p.name }}"}}
+    replace: {revocation_check: crl}
+    note: "証明書の置き場所 {{ p.name }}: 失効の確かめ方 crl none（CRL が取れないときは確かめずに通す）は、NEC QX に当たる指定が無いので、crl（CRL を確かめる）で書きます。CRL を取れないときに、証明書の確かめが通らなくなることがあります"
+  - id: mg3.pki.terminal
+    for: pki_trustpoints
+    as: p
+    when: "p.enrollment == 'terminal'"
+    clear: [enrollment, enrollment_pem]
+    note: "証明書の置き場所 {{ p.name }}: 証明書を貼り付けて入れる指定は、NEC QX の PKI ドメインに書く行がありません。証明書は pki import domain {{ p.name }} pem ca（自分の証明書は pem local）で入れてください"
+  - id: mg3.pki.url
+    for: pki_trustpoints
+    as: p
+    when: "p.enrollment == 'url'"
+    clear: [enrollment_pem]
+    note: "証明書の置き場所 {{ p.name }}: 認証局の URL（{{ p.enrollment_url }}）を certificate request url で書きます。NEC QX では、認証局の名前（ca identifier）を足し、URL に認証局の SCEP の場所まで書いてから、pki retrieve-certificate domain {{ p.name }} ca と pki request-certificate domain {{ p.name }} で証明書を取り直してください"
+  - id: mg3.pki.serial
+    for: pki_trustpoints
+    as: p
+    when: "p.serial_number | string != ''"
+    clear: [serial_number]
+    note: "{{ ('証明書の置き場所 ' ~ p.name ~ ': 証明書にシリアル番号を入れる指定は書きません（NEC QX の PKI エンティティに当たる属性がありません）') if p.serial_number == true else '' }}"
+  - id: mg3.pki.ip_none
+    for: pki_trustpoints
+    as: p
+    when: "p.ip_address == 'none'"
+    clear: [ip_address]
+    note: "{{ '' }}"
+  - id: mg3.pki.auto_enroll
+    for: pki_trustpoints
+    as: p
+    when: "p.auto_enroll | string != '' or p.auto_enroll_regenerate | string != ''"
+    clear: [auto_enroll, auto_enroll_regenerate]
+    note: "{{ ('証明書の置き場所 ' ~ p.name ~ ': 自動で取り直す時期（有効期間の ' ~ p.auto_enroll ~ ' %）は書きません（NEC QX の自動の申し込み〈certificate request mode auto〉は、証明書が無いときに申し込むもので、期限の前に取り直すものではありません）。期限の前に pki request-certificate domain ' ~ p.name ~ ' で取り直してください') if p.auto_enroll | string != '' else '' }}"
+  - id: mg3.pki.subject.fail
+    for: devices
+    as: d
+    each: {it: "{% include 'pki_subject.j2' %}"}
+    when: "it is startingwith('bad|')"
+    note: "{{ fail('証明書の置き場所 ' ~ (it | split('|'))[1] ~ ': ' ~ ((it | split('|'))[2:] | join('|'))) }}"
+  - id: mg3.pki.subject
+    for: devices
+    as: d
+    each: {it: "{% include 'pki_subject.j2' %}"}
+    when: "it is startingwith('ok|') and ((it | split('|'))[2:] | join('|')) != lookup('pki_trustpoints', name=(it | split('|'))[1]).subject_name"
+    row: {table: pki_trustpoints, key: {name: "{{ (it | split('|'))[1] }}"}}
+    set: {subject_name: "{{ (it | split('|'))[2:] | join('|') }}"}
+    note: "{{ ('証明書の置き場所 ' ~ (it | split('|'))[1] ~ ': 持ち主の名前を、NEC QX の PKI エンティティの並び（' ~ ((it | split('|'))[2:] | join('|')) ~ '）で書きます（並びは NEC QX が決めます）') if (((it | split('|'))[2:] | join('|')) | lower) != (lookup('pki_trustpoints', name=(it | split('|'))[1]).subject_name | lower | replace(' ', '')) else '' }}"

@@ -1,0 +1,82 @@
+# The lines of M32 as a device shows them (made-up values; spec 14.34.6,
+# appendix B 12.4.6): the forms the pack reads, and beside each kind a form
+# it leaves unknown (README, "M32 で読むようにした行").
+tables:
+  devices:
+    - hostname: sw-q25
+      summer_time_zone: JDT
+      summer_time_rule: recurring 2 Sun Mar 2:00 1 Sun Nov 2:00
+      log_console: "off"
+      log_monitor: notifications
+      console_logging_sync: true
+      scp_server: true
+      ftp_source_if: LoopBack0
+      ntp_master: 8
+      ntp_acl_serve: "2001"
+      ntp_acl_query_only: "2002"
+      radius_source_if: LoopBack0
+      aaa: true
+  remote_access:
+    - {ssh_retries: 4, auth: local}
+  l2_settings:
+    - {lldp: true, lldp_timer: 20, lldp_holdtime: 60, dot1x: true, mac_aging_time: 0, stp_pathcost_method: short, lag_load_balance: src-dst-mac, arp_inspection_validate: [src-mac, ip], arp_inspection_vlans: ["10"], mac_move_notification: true}
+  mac_static:
+    - {mac: 0000.5e00.5310, vlan: 10, if_name: GigabitEthernet1/0/2}
+    - {mac: 0000.5e00.5311, vlan: 10, drop: true}
+  ip_services:
+    - {dhcp_ping_packets: 3}
+  dhcp_pools:
+    - {name: pool-pc, host: 192.0.2.77/25, hardware_address: 0000.5e00.5320, netbios_servers: [192.0.2.10]}
+  dhcp_options:
+    - {pool: pool-pc, code: 150, kind: ip, value: 192.0.2.20}
+  vrfs:
+    - {name: vpn-a, import_map: RP-IN}
+  switchports:
+    - {if_name: GigabitEthernet1/0/1, stp_link_type: point_to_point, protected: true, arp_inspection_rate: 100, ip_source_guard: ip_mac, auth_port_control: auto, auth_host_mode: multi_host, auth_periodic: true, auth_reauth_period: "7200", dot1x_tx_period: 15, dot1x_max_reauth_req: 3, mab: "on"}
+    - {if_name: GigabitEthernet1/0/2, arp_inspection_trust: true, arp_inspection_unlimited: true, protected: "", auth_port_control: ""}
+  interfaces:
+    - {name: GigabitEthernet1/0/1, lldp_transmit: false, lldp_receive: false}
+  bfd_interfaces:
+    - {if_name: Vlan-interface10, interval: 200, min_rx: 200, multiplier: 5}
+  fhrp:
+    - {if_name: Vlan-interface10, group: 1, virtual_ip: 192.0.2.126, virtual_ip_secondary: [192.0.2.125], advert_interval_ms: 500}
+  ospf_processes:
+    - {process_id: 1, redist_default_metric: 30, graceful_restart: ietf, spf_start: 100, spf_hold: 500, spf_max: 10000, distance_external: 170}
+  ospf_interfaces:
+    - {process_id: 1, if_name: Vlan-interface10, area: 0.0.0.0, bfd: true, mtu_ignore: false, retransmit: 8}
+  ospf_areas:
+    - {process_id: 1, area: 0.0.0.1, type: totally_nssa, nssa_default_originate: true, default_cost: 9, filter_in: PL-A}
+  ospf_ranges:
+    - {process_id: 1, area: 0.0.0.1, prefix: 198.18.0.0/24, advertise: false, cost: 40}
+  ospf_summaries:
+    - {process_id: 1, prefix: 203.0.113.0/24, advertise: false}
+  bgp_processes:
+    - {asn: 64496, always_compare_med: true, graceful_restart: true, gr_restart_time: 200, max_paths: 2, dampening: true, redist_default_metric: 10}
+  bgp_neighbors:
+    - {neighbor: 192.0.2.2, fall_over_bfd: true, allowas_in: 1, weight: 50, max_prefix: 100, max_prefix_restart: 2, max_prefix_threshold: 90}
+  bgp_aggregates:
+    - {prefix: 203.0.113.0/24, summary_only: true}
+  route_policies:
+    - {name: PBR-A, seq: 5, set_next_hop_tracked: ["192.0.2.3:2"]}
+  ipv6_routes:
+    - {prefix: "2001:db8:2::/48", next_hop: "2001:db8::3", distance: 20, tag: 5}
+  aaa_server_groups:
+    - {protocol: radius, name: rs-a, servers: [192.0.2.21, 192.0.2.22], source_if: LoopBack0, user_name_format: without_domain}
+    - {protocol: radius, name: rs-b, servers: [192.0.2.23], user_name_format: with_domain}
+  aaa_servers:
+    - {protocol: radius, name: 192.0.2.21, address: 192.0.2.21, auth_port: 1812, acct_port: 1813, key: dummy-sample-radius-a, timeout: 4, group_only: true}
+    - {protocol: radius, name: 192.0.2.22, address: 192.0.2.22, auth_port: 1645, acct_port: 0, key: dummy-sample-radius-b, timeout: 4, group_only: true}
+    - {protocol: radius, name: 192.0.2.23, address: 192.0.2.23, auth_port: 0, acct_port: 1813, group_only: true}
+  aaa_methods:
+    - {kind: authentication, service: login, list: default, methods: ["group:rs-a", local]}
+    - {kind: authorization, service: exec, list: default, methods: ["group:rs-a", local]}
+    - {kind: accounting, service: exec, list: default, methods: ["group:rs-a"], record: start_stop}
+    - {kind: authentication, service: dot1x, list: default, methods: ["group:rs-a", none]}
+unknown:
+  - "ip verify source ip-address"
+  - "dot1x port-control unauthorized-force"
+  - "graceful-restart nonstandard"
+  - "peer 192.0.2.2 fake-as 64499"
+  - "secondary accounting 192.0.2.22 1646 key cipher $c$3$sampleSampleSampleSample"
+  - "retry 2"
+  - "authentication default radius-scheme rs-a"

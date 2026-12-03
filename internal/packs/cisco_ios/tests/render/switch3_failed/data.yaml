@@ -1,0 +1,20 @@
+# What the pack refuses to write of the rest of the switches (M32; made-up
+# values).
+tables:
+  devices:
+    - {hostname: sw-r02, vendor: cisco_ios}
+  l2_settings:
+    - {lag_load_balance: src-dst-ip, lag_load_balance_extended: [src-ip], arp_inspection_log_logs: 10, link_state_tracks: ["11"]}   # one of the two; logs without the interval; 1 to 10
+  mirror_sessions:
+    - {session: 1, destination_if: GigabitEthernet1/0/24, destination_remote_vlan: 200}   # one destination
+  vlan_filters:
+    - {map: SAMPLE-NOMAP, vlans: ["10"]}                    # no map of the name
+  interfaces:
+    - {name: GigabitEthernet1/0/1, enabled: true}
+    - {name: GigabitEthernet1/0/2, enabled: true}
+  switchports:
+    - {if_name: GigabitEthernet1/0/1, mode: access, pvlan_trunk_native: 10, link_state_group: 2}   # not a private VLAN trunk; no role
+    - {if_name: GigabitEthernet1/0/2, mode: pvlan_trunk_secondary, pvlan_trunk_pairs: ["100:101", "100:102"], priority_extend_trust: true, priority_extend_cos: 3}
+  lag_interfaces:
+    - {if_name: GigabitEthernet1/0/2, min_links: 2}         # not a LAG
+findings: [G-601]

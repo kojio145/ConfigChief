@@ -1,0 +1,28 @@
+# What this vendor cannot write of EIGRP (made-up values): the EIGRP of a VRF
+# in the classic mode without the process of the global table; classic EIGRP
+# for IPv6 in a VRF; a class summary on IPv6; an interface that is not
+# there; a mode of authentication without a key; a filter of one interface on
+# IPv6. The process of the VRF is not written, so its values are not looked
+# at (eigrp_failed_values).
+tables:
+  devices:
+    - hostname: rt-e05
+      vendor: cisco_ios
+      ipv6_routing: true
+  vrfs:
+    - {name: VRF-SAMPLE, rd: "64496:5"}
+  interfaces:
+    - {name: GigabitEthernet0/0, enabled: true, ipv4: dhcp, ipv6: ["2001:db8:0:f::1/64"]}
+    - {name: GigabitEthernet0/1, enabled: true, vrf: VRF-SAMPLE, ipv4: 198.51.100.193/27}
+  eigrp_processes:
+    - {family: ipv4, vrf: VRF-SAMPLE, as_number: 64510, stub: [receive_only, connected], default_metric_bandwidth: 10000, distance_internal: 80}
+    - {family: ipv6, as_number: 64497, auto_summary: true}
+    - {family: ipv6, vrf: VRF-SAMPLE, as_number: 64511}
+  eigrp_interfaces:
+    - {family: ipv4, if_name: GigabitEthernet0/1, auth_mode: md5}
+    - {family: ipv4, if_name: GigabitEthernet0/9}
+    - {family: ipv6, if_name: GigabitEthernet0/0, filter_in_prefix_list: PL6-SAMPLE-IN}
+  eigrp_redistribute:
+    - {family: ipv4, vrf: VRF-SAMPLE, source: static, metric_bandwidth: 10000}
+    - {family: ipv4, vrf: VRF-SAMPLE, source: eigrp}
+findings: [G-601, G-601, G-601, G-601, G-601, G-601]

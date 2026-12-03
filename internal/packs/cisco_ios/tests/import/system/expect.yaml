@@ -19,6 +19,7 @@ tables:
       banner_exec: sample exec banner
       console_timeout: 5
       console_timeout_sec: 30
+      console_logging_sync: true
   users:
     - {name: admin, privilege: admin, secret_form: hashed, reversible: ""}
     - {name: example-user, secret: dummy7sample0A1B2C3D, secret_form: encrypted, reversible: true}
@@ -28,9 +29,7 @@ tables:
   ospf_interfaces:
     - {process_id: 1, if_name: GigabitEthernet0/0, auth_type: md5, auth_key_id: 1, auth_key: "7 dummy7sample0E1F2A3B"}
     - {process_id: 1, if_name: GigabitEthernet0/1, auth_type: simple, auth_key: "7 dummy7sample4C5D"}
-# A server outside the VRF of the others, and a line of the console that has
-# no column.
+# A server outside the VRF of the others.
 unknown:
   - "ip name-server 192.0.2.55"
-  - "logging synchronous"
 ignored_min: 2

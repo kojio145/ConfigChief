@@ -750,3 +750,17 @@ table.rz-on td.wide { min-width: 0; }
 
 /* The rest of a long list of evidence (spec 14.31.1). */
 .evidence-more summary { cursor: pointer; color: var(--accent); font-size: 12px; }
+
+/* The tabs of the result and what they show, in one frame; the tabs in two
+   groups, and under them what the tab is for (spec 14.32). */
+.tab-box { border: 1px solid var(--line); border-radius: 6px; background: var(--panel); padding: 8px 12px 12px; margin-top: 10px; }
+.tab-groups { gap: 18px; }
+.tab-group { display: inline-flex; align-items: center; gap: 6px; }
+.tab-group-name { font-size: 12px; color: var(--dim); }
+.tab-guide { margin: 8px 0 10px; padding: 6px 10px; border-left: 4px solid var(--ignored); background: var(--bg); border-radius: 4px; }
+.tab-guide.act { border-left-color: var(--accent); }
+.tab-guide p { margin: 2px 0; }
+.tab-guide .tab-fix { margin-top: 2px; gap: 4px; }
+.tag.tab-look { background: #d5d9df; color: #4d535c; }
+.tag.tab-act { background: var(--accent); color: #fff; }
+#rewrite-kinds button.on { background: #35507a; border-color: #35507a; color: #fff; }

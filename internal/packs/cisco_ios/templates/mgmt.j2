@@ -1,0 +1,348 @@
+{# The management of the device as a whole, the rest (appendix A 3.29).
+   Syntax: cmdref "管理・システムの残り（M31）". The servers stand before the
+   groups that name them, and the groups before the methods. A secret in
+   the encrypted form of the device ("7 <value>") is written with its kind;
+   another vendor's form cannot be written. #}
+{% macro key_of(v, what) %}{% if ' ' in v and not (v is startingwith('7 ') or v is startingwith('6 ')) %}{{ fail(what ~ 'は、別メーカーの暗号化した形です（引き継げません。平文を入れ直してください）') }}{% elif ' ' in v %}{{ v }}{% else %}0 {{ v }}{% endif %}{% endmacro %}
+{# ---- the services ---- #}
+{% if device.tcp_keepalives_in == true %}
+service tcp-keepalives-in
+{% endif %}
+{% if device.tcp_keepalives_out == true %}
+service tcp-keepalives-out
+{% endif %}
+{% if device.log_sequence == true %}
+service sequence-numbers
+{% endif %}
+{% for f in device.boot_system %}
+{% if ' ' in f %}
+{{ fail('起動するソフトウェアの「' ~ f ~ '」は書けません（flash:<ファイル> のように、空白のない 1 語で書きます）') }}
+{% endif %}
+boot system {{ f }}
+{% endfor %}
+{% if device.tcp_keepalives_in == true or device.tcp_keepalives_out == true or device.log_sequence == true or device.boot_system %}
+!
+{% endif %}
+{# ---- AAA ---- #}
+{% set m = t.aaa_methods %}
+{% set servers = t.aaa_servers %}
+{% set groups = t.aaa_server_groups %}
+{% if device.aaa == false and (m or groups or device.aaa_session_id or device.aaa_authz_config == true or device.aaa_authz_console == true) %}
+{{ fail('「AAA を使う」が無効ですが、AAA の方式・サーバグループ・AAA の設定があります（AAA を使うなら有効にしてください）') }}
+{% endif %}
+{% if device.aaa == true %}
+aaa new-model
+{% elif device.aaa == false %}
+no aaa new-model
+{% elif m or groups %}
+{{ fail('AAA の方式・サーバグループがありますが、「AAA を使う」が空です（有効にしてください）') }}
+{% endif %}
+{% for s in servers %}
+{% if s.protocol == 'tacacs' and (s.auth_port != '' or s.acct_port != '' or s.retransmit != '') %}
+{{ fail('AAA のサーバ ' ~ s.name ~ ': 認証・記録のポートと送り直す回数は RADIUS のサーバだけに書けます') }}
+{% elif s.protocol == 'radius' and (s.port != '' or s.single_connection == true) %}
+{{ fail('AAA のサーバ ' ~ s.name ~ ': 「ポート（TACACS+）」「1 本の接続を使い続ける」は TACACS+ のサーバだけに書けます') }}
+{% endif %}
+{% endfor %}
+{# The named servers. #}
+{% for s in servers %}
+{% if s.name != s.address and s.group_only != true %}
+{% if s.protocol == 'tacacs' %}
+tacacs server {{ s.name }}
+ address ipv4 {{ s.address }}
+{% if s.key %}
+ key {{ key_of(s.key, 'AAA のサーバ ' ~ s.name ~ ' の共有鍵') }}
+{% endif %}
+{% if s.timeout != '' %}
+ timeout {{ s.timeout }}
+{% endif %}
+{% if s.port != '' %}
+ port {{ s.port }}
+{% endif %}
+{% if s.single_connection == true %}
+ single-connection
+{% endif %}
+{% else %}
+radius server {{ s.name }}
+ address ipv4 {{ s.address }}{{ ' auth-port ' ~ s.auth_port if s.auth_port != '' else '' }}{{ ' acct-port ' ~ s.acct_port if s.acct_port != '' else '' }}
+{% if s.key %}
+ key {{ key_of(s.key, 'AAA のサーバ ' ~ s.name ~ ' の共有鍵') }}
+{% endif %}
+{% if s.timeout != '' %}
+ timeout {{ s.timeout }}
+{% endif %}
+{% if s.retransmit != '' %}
+ retransmit {{ s.retransmit }}
+{% endif %}
+{% endif %}
+!
+{% endif %}
+{% endfor %}
+{# The servers written without a name: one line each. #}
+{% for s in servers %}
+{% if s.name == s.address and s.group_only != true %}
+{% if ':' in s.address %}
+{{ fail('AAA のサーバ ' ~ s.name ~ ': 名前のない IPv6 のサーバは、このパックでは書けません（名前を付けてください）') }}
+{% endif %}
+{% if s.protocol == 'tacacs' %}
+tacacs-server host {{ s.address }}{{ ' single-connection' if s.single_connection == true else '' }}{{ ' port ' ~ s.port if s.port != '' else '' }}{{ ' timeout ' ~ s.timeout if s.timeout != '' else '' }}{{ (' key ' ~ key_of(s.key, 'AAA のサーバ ' ~ s.name ~ ' の共有鍵')) if s.key else '' }}
+{% else %}
+radius-server host {{ s.address }}{{ ' auth-port ' ~ s.auth_port if s.auth_port != '' else '' }}{{ ' acct-port ' ~ s.acct_port if s.acct_port != '' else '' }}{{ ' timeout ' ~ s.timeout if s.timeout != '' else '' }}{{ ' retransmit ' ~ s.retransmit if s.retransmit != '' else '' }}{{ (' key ' ~ key_of(s.key, 'AAA のサーバ ' ~ s.name ~ ' の共有鍵')) if s.key else '' }}
+{% endif %}
+{% endif %}
+{% endfor %}
+{% if device.tacacs_key %}
+tacacs-server key {{ key_of(device.tacacs_key, 'TACACS+ の共有鍵（全体）') }}
+{% endif %}
+{% if device.tacacs_source_if %}
+ip tacacs source-interface {{ device.tacacs_source_if }}
+{% endif %}
+{% if device.radius_source_if %}
+ip radius source-interface {{ device.radius_source_if }}
+{% endif %}
+{% if servers or device.tacacs_key or device.tacacs_source_if or device.radius_source_if %}
+!
+{% endif %}
+{# The groups: each server by the way it was written. #}
+{% for g in groups %}
+aaa group server {{ 'tacacs+' if g.protocol == 'tacacs' else 'radius' }} {{ g.name }}
+{% for n in g.servers %}
+{% set hit = namespace(s=none) %}
+{% for x in servers %}
+{% if x.protocol == g.protocol and x.name == n %}
+{% set hit.s = x %}
+{% endif %}
+{% endfor %}
+{% if not hit.s %}
+{{ fail('AAA のサーバグループ ' ~ g.name ~ ': サーバ ' ~ n ~ ' が、AAA のサーバ（方式 ' ~ g.protocol ~ '）にありません') }}
+{% else %}
+{% set s = hit.s %}
+{% if s.group_only == true %}
+ server-private {{ s.address }}{{ ' single-connection' if s.single_connection == true else '' }}{{ ' port ' ~ s.port if s.port != '' else '' }}{{ ' timeout ' ~ s.timeout if s.timeout != '' else '' }}{{ ' auth-port ' ~ s.auth_port if s.auth_port != '' else '' }}{{ ' acct-port ' ~ s.acct_port if s.acct_port != '' else '' }}{{ (' key ' ~ key_of(s.key, 'AAA のサーバ ' ~ s.name ~ ' の共有鍵')) if s.key else '' }}
+{% elif s.name != s.address %}
+ server name {{ s.name }}
+{% else %}
+ server {{ s.address }}
+{% endif %}
+{% endif %}
+{% endfor %}
+{% if g.vrf %}
+ ip vrf forwarding {{ g.vrf }}
+{% endif %}
+{% if g.source_if %}
+ ip {{ 'tacacs' if g.protocol == 'tacacs' else 'radius' }} source-interface {{ g.source_if }}
+{% endif %}
+!
+{% endfor %}
+{% for s in servers %}
+{% set inside = namespace(n=0) %}
+{% for g in groups %}
+{% if g.protocol == s.protocol and s.name in g.servers %}
+{% set inside.n = inside.n + 1 %}
+{% endif %}
+{% endfor %}
+{% if s.group_only == true and inside.n == 0 %}
+{{ fail('AAA のサーバ ' ~ s.name ~ ' は「グループの中だけのサーバ」ですが、どのサーバグループにも並んでいません') }}
+{% endif %}
+{% endfor %}
+{# The methods. Neutral words back to the words of the device. #}
+{% for r in m %}
+{% set ns = namespace(s='') %}
+{% for x in r.methods %}
+{% if x == 'tacacs' %}
+{% set ns.s = ns.s ~ ' group tacacs+' %}
+{% elif x == 'radius' %}
+{% set ns.s = ns.s ~ ' group radius' %}
+{% elif x is startingwith('group:') %}
+{% set ns.s = ns.s ~ ' group ' ~ (x | replace('group:', '')) %}
+{% elif x in ['local', 'local_case', 'enable', 'line', 'none', 'if_authenticated'] %}
+{% set ns.s = ns.s ~ ' ' ~ (x | replace('_', '-')) %}
+{% else %}
+{{ fail('AAA の方式（' ~ r.kind ~ ' ' ~ r.service ~ ' ' ~ r.list ~ '）の「' ~ x ~ '」は書けません（local・local_case・enable・line・none・if_authenticated・tacacs・radius・group:<名前> のどれかで書きます）') }}
+{% endif %}
+{% endfor %}
+{% set what = (('commands ' ~ r.level) if r.service == 'commands' else r.service) %}
+{% if r.service == 'commands' and r.level == '' %}
+{{ fail('AAA の方式（' ~ r.kind ~ ' commands ' ~ r.list ~ '）: 対象 commands には「権限の段」が要ります') }}
+{% elif r.service != 'commands' and r.level != '' %}
+{{ fail('AAA の方式（' ~ r.kind ~ ' ' ~ r.service ~ ' ' ~ r.list ~ '）: 「権限の段」は対象 commands の行だけに書けます') }}
+{% endif %}
+{% if r.kind == 'accounting' %}
+{% if not r.record %}
+{{ fail('AAA の方式（accounting ' ~ r.service ~ ' ' ~ r.list ~ '）: 「記録の時」が要ります') }}
+{% endif %}
+aaa accounting {{ what }} {{ r.list }} {{ r.record | replace('_', '-') }}{{ ' broadcast' if r.broadcast == true else '' }}{{ ns.s }}
+{% else %}
+{% if r.record or r.broadcast == true %}
+{{ fail('AAA の方式（' ~ r.kind ~ ' ' ~ r.service ~ ' ' ~ r.list ~ '）: 「記録の時」「全部のグループへ送る」は種類 accounting の行だけに書けます') }}
+{% endif %}
+{% if not r.methods %}
+{{ fail('AAA の方式（' ~ r.kind ~ ' ' ~ r.service ~ ' ' ~ r.list ~ '）: 「方式」が要ります') }}
+{% endif %}
+aaa {{ r.kind }} {{ what }} {{ r.list }}{{ ns.s }}
+{% endif %}
+{% endfor %}
+{% if device.aaa_authz_console == true %}
+aaa authorization console
+{% endif %}
+{% if device.aaa_authz_config == true %}
+aaa authorization config-commands
+{% endif %}
+{% if device.aaa_session_id %}
+aaa session-id {{ device.aaa_session_id }}
+{% endif %}
+{% if m or device.aaa != '' or device.aaa_session_id or device.aaa_authz_console == true or device.aaa_authz_config == true %}
+!
+{% endif %}
+{# ---- DNS, HTTP, file transfer ---- #}
+{% if device.dns_lookup == false %}
+no ip domain lookup
+{% elif device.dns_lookup == true %}
+ip domain lookup
+{% endif %}
+{% if device.dns_lookup_source_if %}
+ip domain lookup source-interface {{ device.dns_lookup_source_if }}
+{% endif %}
+{% if device.http_server == true %}
+ip http server
+{% elif device.http_server == false %}
+no ip http server
+{% endif %}
+{% if device.http_auth %}
+ip http authentication {{ device.http_auth }}
+{% endif %}
+{% if device.https_server == true %}
+ip http secure-server
+{% elif device.https_server == false %}
+no ip http secure-server
+{% endif %}
+{% if device.http_acl %}
+ip http access-class ipv4 {{ device.http_acl }}
+{% endif %}
+{% if device.scp_server == true %}
+ip scp server enable
+{% endif %}
+{% if device.ftp_source_if %}
+ip ftp source-interface {{ device.ftp_source_if }}
+{% endif %}
+{% if device.tftp_source_if %}
+ip tftp source-interface {{ device.tftp_source_if }}
+{% endif %}
+{% if device.dns_lookup != '' or device.dns_lookup_source_if or device.http_server != '' or device.http_auth or device.https_server != '' or device.http_acl or device.scp_server == true or device.ftp_source_if or device.tftp_source_if %}
+!
+{% endif %}
+{# ---- the log ---- #}
+{% for what in ['console', 'monitor'] %}
+{% set lv = device.log_console if what == 'console' else device.log_monitor %}
+{% if lv == 'off' %}
+no logging {{ what }}
+{% elif lv %}
+logging {{ what }} {{ lv }}
+{% endif %}
+{% endfor %}
+{% if device.log_origin == 'string' %}
+{% if not device.log_origin_text or ' ' in device.log_origin_text %}
+{{ fail('ログに付ける送り元の名前が string のときは、「送り元の名前（文字）」に空白のない語を書きます') }}
+{% endif %}
+logging origin-id string {{ device.log_origin_text }}
+{% elif device.log_origin %}
+{% if device.log_origin_text %}
+{{ fail('「送り元の名前（文字）」は、「ログに付ける送り元の名前」が string のときだけ書けます') }}
+{% endif %}
+logging origin-id {{ device.log_origin }}
+{% elif device.log_origin_text %}
+{{ fail('「送り元の名前（文字）」は、「ログに付ける送り元の名前」が string のときだけ書けます') }}
+{% endif %}
+{% if device.log_rate_limit != '' %}
+logging rate-limit {{ device.log_rate_limit }}{{ ' except ' ~ device.log_rate_limit_except if device.log_rate_limit_except else '' }}
+{% elif device.log_rate_limit_except %}
+{{ fail('「上限を当てない重要度」は、「ログの 1 秒あたりの上限」があるときだけ書けます') }}
+{% endif %}
+{% if device.log_console or device.log_monitor or device.log_origin or device.log_rate_limit != '' %}
+!
+{% endif %}
+{# ---- SNMP notifications: the words of each item joined by ":" ---- #}
+{% for x in device.snmp_traps %}
+{% if x == 'all' %}
+snmp-server enable traps
+{% else %}
+snmp-server enable traps {{ x | replace(':', ' ') }}
+{% endif %}
+{% endfor %}
+{% if device.snmp_traps %}
+!
+{% endif %}
+{# ---- NTP ---- #}
+{% if device.ntp_master != '' %}
+ntp master {{ device.ntp_master }}
+{% endif %}
+{% if device.ntp_update_calendar == true %}
+ntp update-calendar
+{% endif %}
+{% for how in ['peer', 'serve', 'serve_only', 'query_only'] %}
+{% set acl = device['ntp_acl_' ~ how] %}
+{% if acl %}
+ntp access-group {{ how | replace('_', '-') }} {{ acl }}
+{% endif %}
+{% endfor %}
+{% if device.ntp_master != '' or device.ntp_update_calendar == true or device.ntp_acl_peer or device.ntp_acl_serve or device.ntp_acl_serve_only or device.ntp_acl_query_only %}
+!
+{% endif %}
+{# ---- the clock ---- #}
+{% if device.summer_time_zone %}
+{% if not (device.summer_time_rule is startingwith('recurring') or device.summer_time_rule is startingwith('date ')) %}
+{{ fail('夏時間の決まりは recurring か date で始めます（例 recurring last Sun Mar 2:00 last Sun Oct 3:00 60）') }}
+{% endif %}
+clock summer-time {{ device.summer_time_zone }} {{ device.summer_time_rule }}
+{% elif device.summer_time_rule %}
+{{ fail('夏時間の決まりがありますが、夏時間の名前が空です') }}
+{% endif %}
+{% if device.calendar_valid == true %}
+clock calendar-valid
+{% endif %}
+{% if device.summer_time_zone or device.calendar_valid == true %}
+!
+{% endif %}
+{# ---- the archive of the configuration ---- #}
+{# appendix A 3.34: the log of the configuration changes and the copy at
+   every "write memory" stand under the same "archive". #}
+{% set ar = namespace(log=false, wm=false) %}
+{% for m in t.mgmt_settings %}
+{% if m.archive_log == true %}
+{% set ar.log = true %}
+{% endif %}
+{% if m.archive_write_memory == true %}
+{% set ar.wm = true %}
+{% endif %}
+{% endfor %}
+{% if device.archive_path or device.archive_max != '' or device.archive_period != '' or ar.log or ar.wm %}
+archive
+{% for m in t.mgmt_settings %}
+{% if m.archive_log == true %}
+ log config
+  logging enable
+{% if m.archive_log_size != '' %}
+  logging size {{ m.archive_log_size }}
+{% endif %}
+{% if m.archive_log_notify == true %}
+  notify syslog{{ ' contenttype ' ~ m.archive_log_notify_format if m.archive_log_notify_format else '' }}
+{% endif %}
+{% if m.archive_log_hidekeys == true %}
+  hidekeys
+{% endif %}
+{% endif %}
+{% endfor %}
+{% if device.archive_path %}
+ path {{ device.archive_path }}
+{% endif %}
+{% if device.archive_max != '' %}
+ maximum {{ device.archive_max }}
+{% endif %}
+{% if device.archive_period != '' %}
+ time-period {{ device.archive_period }}
+{% endif %}
+{% if ar.wm %}
+ write-memory
+{% endif %}
+!
+{% endif %}

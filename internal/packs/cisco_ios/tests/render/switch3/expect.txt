@@ -1,0 +1,151 @@
+hostname sw-r01
+!
+spanning-tree mode rapid-pvst
+spanning-tree uplinkfast
+ip dhcp snooping
+ip dhcp snooping vlan 10-20
+ip arp inspection vlan 10-20
+monitor session 1 source interface GigabitEthernet1/0/1
+monitor session 1 destination interface GigabitEthernet1/0/24 encapsulation replicate
+monitor session 3 destination interface GigabitEthernet1/0/23 encapsulation dot1q ingress dot1q vlan 10
+!
+vlan 10
+!
+vlan 100
+ private-vlan primary
+ private-vlan association 101-102
+!
+vlan 101
+ private-vlan isolated
+!
+vlan 102
+ private-vlan community
+!
+sdm prefer advanced
+spanning-tree uplinkfast max-update-rate 200
+spanning-tree mst max-hops 20
+spanning-tree transmit hold-count 6
+ip igmp snooping querier address 192.0.2.1
+ip igmp snooping querier version 2
+ip igmp snooping tcn flood query count 3
+ip igmp snooping last-member-query-interval 2000
+ip igmp snooping robustness-variable 3
+ip dhcp snooping database write-delay 60
+ip dhcp snooping database timeout 300
+ip arp inspection log-buffer entries 64
+no spanning-tree bridge assurance
+ip igmp snooping
+ip igmp snooping querier
+no ip igmp snooping report-suppression
+no ip dhcp snooping verify mac-address
+ip igmp snooping tcn query solicit
+ip dhcp snooping glean
+vlan dot1q tag native
+ip dhcp snooping information option format remote-id string sample-sw
+ip arp inspection log-buffer logs 10 interval 60
+port-channel load-balance extended src-ip dst-ip src-port
+link state track 1
+ip igmp snooping vlan 10 querier
+ip igmp snooping vlan 10 querier address 192.0.2.1
+ip igmp snooping vlan 10 immediate-leave
+ip igmp snooping vlan 10 mrouter interface GigabitEthernet1/0/48
+no ip igmp snooping vlan 20
+ip igmp snooping vlan 10 static 233.252.0.10 interface GigabitEthernet1/0/3
+arp access-list SAMPLE-ARP
+ permit ip host 192.0.2.10 mac host 0000.5e00.5310
+ permit request ip 192.0.2.0 0.0.0.255 mac any
+ deny ip any mac any log
+ip arp inspection filter SAMPLE-ARP vlan 10-20
+ip arp inspection filter SAMPLE-ARP vlan 30 static
+mac access-list extended ACL-SAMPLE-MAC
+ permit host 0000.5e00.5320 any aarp
+ deny 0000.5e00.5300 0000.0000.0000 any cos 3
+vlan access-map SAMPLE-VMAP 10
+ match ip address ACL-SAMPLE-V1
+ action drop
+vlan access-map SAMPLE-VMAP 20
+ match mac address ACL-SAMPLE-MAC
+ action forward
+vlan access-map SAMPLE-VMAP 30
+ action forward
+vlan filter SAMPLE-VMAP vlan-list 10-20
+monitor session 1 filter vlan 10 , 20
+monitor session 2 source vlan 10 - 12 rx
+monitor session 2 destination remote vlan 200
+monitor session 3 source remote vlan 200
+!
+interface GigabitEthernet1/0/1
+ switchport access vlan 10
+ switchport mode access
+ switchport voice vlan 20
+ switchport port-security
+ switchport port-security maximum 2 vlan access
+ switchport port-security maximum 1 vlan voice
+ power inline port poe-ha
+ power inline port perpetual-poe-ha
+ power inline four-pair forced
+ no ip igmp snooping tcn flood
+ link state group 1 upstream
+ spanning-tree vlan 10 cost 4
+ spanning-tree vlan 10 port-priority 64
+ no shutdown
+!
+interface GigabitEthernet1/0/2
+ switchport access vlan 10
+ switchport mode access
+ ip verify source mac-check tracking
+ auto qos voip cisco-phone
+ auto qos trust dscp
+ spanning-tree mst 1 cost 2000
+ no shutdown
+!
+interface GigabitEthernet1/0/3
+ switchport mode private-vlan trunk promiscuous
+ switchport private-vlan trunk allowed vlan 10
+ switchport private-vlan trunk native vlan 10
+ switchport private-vlan mapping trunk 100 101,102
+ no shutdown
+!
+interface GigabitEthernet1/0/5
+ switchport mode private-vlan trunk secondary
+ switchport private-vlan association trunk 100 101
+ no shutdown
+!
+interface GigabitEthernet1/0/6
+ switchport access vlan 50
+ switchport mode dot1q-tunnel
+ no shutdown
+!
+interface GigabitEthernet1/0/7
+ switchport access vlan 10
+ switchport mode access
+ switchport priority extend trust
+ auto qos video ip-camera
+ no shutdown
+!
+interface GigabitEthernet1/0/8
+ switchport access vlan 10
+ switchport mode access
+ switchport priority extend cos 3
+ switchport autostate exclude
+ switchport backup interface GigabitEthernet1/0/48
+ no shutdown
+!
+interface GigabitEthernet1/0/48
+ switchport mode trunk
+ link state group 1 downstream
+ no shutdown
+!
+interface Port-channel1
+ switchport mode trunk
+ port-channel min-links 2
+ lacp max-bundle 4
+ lacp fast-switchover dampening 60
+ no shutdown
+!
+interface Vlan100
+ private-vlan mapping 101-102
+ ip address 203.0.113.1 255.255.255.0
+ no shutdown
+!
+end

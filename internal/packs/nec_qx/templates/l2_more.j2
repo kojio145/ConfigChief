@@ -1,0 +1,113 @@
+{# The rest of layer 2 for the device as a whole (README, "M32 で書くように
+   した行"; appendix B 12.4.6): the MAC address table, the checks of ARP,
+   802.1X and MAC authentication, port isolation, LLDP, how an aggregate
+   shares its load. They stand behind the interfaces: a static MAC address
+   names a port and a VLAN. #}
+{% set any = namespace(line=false) %}
+{% for g in t.l2_settings %}
+{% if g.mac_aging_time != '' %}
+{% if g.mac_aging_time == 0 %}
+ mac-address timer no-aging
+{% elif g.mac_aging_time < 10 %}
+{{ fail('「MAC アドレスを忘れるまでの時間（秒）」の ' ~ g.mac_aging_time ~ ' は、QX では書けません（10〜1000000 秒か、忘れない 0 です）') }}
+{% else %}
+ mac-address timer aging {{ g.mac_aging_time }}
+{% endif %}
+{% set any.line = true %}
+{% endif %}
+{% if g.stp_pathcost_method %}
+ stp pathcost-standard {{ 'dot1t' if g.stp_pathcost_method == 'long' else 'dot1d-1998' }}
+{% set any.line = true %}
+{% endif %}
+{% if g.lag_load_balance %}
+{% set lb = {'dst-ip': 'destination-ip', 'dst-mac': 'destination-mac', 'dst-port': 'destination-port', 'dst-mixed-ip-port': 'destination-ip destination-port', 'src-ip': 'source-ip', 'src-mac': 'source-mac', 'src-port': 'source-port', 'src-mixed-ip-port': 'source-ip source-port', 'src-dst-ip': 'destination-ip source-ip', 'src-dst-mac': 'destination-mac source-mac', 'src-dst-port': 'destination-port source-port', 'src-dst-mixed-ip-port': 'destination-ip destination-port source-ip source-port'} %}
+ link-aggregation global load-sharing mode {{ lb[g.lag_load_balance] }}
+{% set any.line = true %}
+{% endif %}
+{% if g.arp_inspection_validate %}
+ arp detection validate {{ g.arp_inspection_validate | join(' ') }}
+{% set any.line = true %}
+{% endif %}
+{% if g.dot1x == true %}
+ dot1x
+{% set any.line = true %}
+{% elif g.dot1x == false %}
+{{ fail('「802.1X を使う」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）') }}
+{% endif %}
+{% if g.lldp == true %}
+ lldp global enable
+{% set any.line = true %}
+{% endif %}
+{% if g.lldp_timer != '' %}
+ lldp timer tx-interval {{ g.lldp_timer }}
+{% set any.line = true %}
+{% endif %}
+{% if g.lldp_holdtime != '' %}
+{# The device keeps a multiplier: the hold time is the multiplier times
+   the interval (30 seconds unless it is set). #}
+{% set tx = g.lldp_timer if g.lldp_timer != '' else 30 %}
+{% if g.lldp_holdtime % tx != 0 or g.lldp_holdtime // tx < 2 or g.lldp_holdtime // tx > 10 %}
+{{ fail('LLDP の保持時間 ' ~ g.lldp_holdtime ~ ' 秒は、QX では書けません（QX は「送信間隔の何倍か」で決めます。送信間隔 ' ~ tx ~ ' 秒の 2〜10 倍にしてください）') }}
+{% endif %}
+ lldp hold-multiplier {{ g.lldp_holdtime // tx }}
+{% set any.line = true %}
+{% endif %}
+{% if g.lldp_reinit != '' %}
+ lldp timer reinit-delay {{ g.lldp_reinit }}
+{% set any.line = true %}
+{% endif %}
+{# Moves of MAC addresses go to the log (M32). Off is how the device stands. #}
+{% if g.mac_move_notification == true %}
+ mac-address notification mac-move
+{% set any.line = true %}
+{% endif %}
+{% endfor %}
+{# 802.1X timers and MAC authentication are switches of the whole device:
+   the rows of the ports have to agree. #}
+{% set dx = namespace(tx='', seen=false, mab=false, iso=false, retry='', rseen=false) %}
+{% for s in t.switchports %}
+{% if s.dot1x_tx_period != '' %}
+{% if dx.seen and dx.tx != s.dot1x_tx_period %}
+{{ fail(s.if_name ~ ': 「802.1X の要求を送り直す間隔（秒）」は、QX では機器に 1 つです（dot1x timer tx-period）。全部のポートで同じ値にしてください') }}
+{% endif %}
+{% set dx.tx = s.dot1x_tx_period %}
+{% set dx.seen = true %}
+{% endif %}
+{% if s.dot1x_max_reauth_req != '' %}
+{% if dx.rseen and dx.retry != s.dot1x_max_reauth_req %}
+{{ fail(s.if_name ~ ': 「802.1X の要求を送り直す回数」は、QX では機器に 1 つです（dot1x retry）。全部のポートで同じ値にしてください') }}
+{% endif %}
+{% set dx.retry = s.dot1x_max_reauth_req %}
+{% set dx.rseen = true %}
+{% endif %}
+{% if s.mab == 'on' %}
+{% set dx.mab = true %}
+{% endif %}
+{% if s.protected == true %}
+{% set dx.iso = true %}
+{% endif %}
+{% endfor %}
+{% if dx.seen %}
+ dot1x timer tx-period {{ dx.tx }}
+{% set any.line = true %}
+{% endif %}
+{% if dx.rseen %}
+ dot1x retry {{ dx.retry }}
+{% set any.line = true %}
+{% endif %}
+{% if dx.mab %}
+ mac-authentication
+{% set any.line = true %}
+{% endif %}
+{% for m in t.mac_static %}
+{% set mac = m.mac | lower | replace('.', '-') %}
+{% if m.drop == true %}
+ mac-address blackhole {{ mac }} vlan {{ m.vlan }}
+{% else %}
+ mac-address static {{ mac }} interface {{ m.if_name | required('固定の MAC アドレス ' ~ m.mac ~ ' の「出すポート」') }} vlan {{ m.vlan }}
+{% endif %}
+{% set any.line = true %}
+{% endfor %}
+{% if any.line %}
+#
+{% endif %}

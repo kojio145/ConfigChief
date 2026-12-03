@@ -1,0 +1,17 @@
+# The rest of PPP, appendix A 3.37 (M32; made-up values): how often and how
+# long PPP tries goes into the profile of the PPPoE interface. What this
+# device does by itself (it asks for the DNS servers; it keeps the line
+# connected) is left out without a word; the default route of PPP becomes a
+# static route out of the interface, and adapt.yaml tells it (G-614).
+tables:
+  devices:
+    - hostname: ix-p02
+      vendor: nec_ix
+  interfaces:
+    - {name: GigaEthernet0.0, enabled: true}
+    - {name: GigaEthernet0.1, enabled: true, ipv4: negotiated}
+  pppoe:
+    - {name: ppp-sample-a, physical_if: GigaEthernet0.0, logical_if: GigaEthernet0.1, username: example-user-a@example.com, password: dummy-ppp-sample-a, auth: chap}
+  ppp_options:
+    - {if_name: GigaEthernet0.1, max_configure: 20, max_failure: 10, max_terminate: 3, timeout_retry: 3, ipcp_dns: request, persistent: true, ipcp_default_route: true}
+findings: [G-614]

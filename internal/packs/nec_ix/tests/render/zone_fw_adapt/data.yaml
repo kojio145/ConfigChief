@@ -1,0 +1,55 @@
+# The zone-based firewall of Cisco on NEC IX (made-up values; spec 14.34.1,
+# appendix B 12.4.1): adapt.yaml turns the zones into the filters of the
+# interfaces of one zone (INSIDE: no access list of its own, fixed
+# addresses, the source of an inspection) and tells what changes (G-614).
+# INSIDE in: the traffic to the device, then the inspection to OUTSIDE (a
+# dynamic list). INSIDE out: OUTSIDE to INSIDE (a denied class, then an
+# inspected server). OUTSIDE in: the traffic to the device of OUTSIDE->self
+# (ssh and ping to the addresses of the device), then all the rest.
+tables:
+  devices:
+    - hostname: ix-z31
+      vendor: nec_ix
+  interfaces:
+    - {name: GigaEthernet0.0, enabled: true, ipv4: 203.0.113.2/30}
+    - {name: GigaEthernet1.0, enabled: true, ipv4: 198.51.100.1/24}
+    - {name: Loopback0.0, enabled: true, ipv4: 192.0.2.1/32}
+  acls:
+    - {name: acl-web-srv, type: extended}
+    - {name: acl-mgmt, type: extended}
+    - {name: acl-block, type: extended}
+  acl_entries:
+    - {acl: acl-web-srv, seq: 10, action: permit, protocol: tcp, src: any, dst: 198.51.100.10, dst_port: "443"}
+    - {acl: acl-mgmt, seq: 10, action: permit, protocol: icmp, src: any, dst: any}
+    - {acl: acl-block, seq: 10, action: permit, protocol: ip, src: 203.0.113.128/25, dst: any}
+  fw_zones:
+    - {name: INSIDE, description: sample lan, interfaces: [GigaEthernet1.0]}
+    - {name: OUTSIDE, interfaces: [GigaEthernet0.0]}
+  fw_zone_pairs:
+    - {name: ZP-IN-OUT, source: INSIDE, destination: OUTSIDE, policy: PM-IN-OUT}
+    - {name: ZP-OUT-IN, source: OUTSIDE, destination: INSIDE, policy: PM-OUT-IN}
+    - {name: ZP-OUT-SELF, source: OUTSIDE, destination: self, policy: PM-OUT-SELF}
+  fw_classes:
+    - {name: CM-BASIC, match: any}
+    - {name: CM-BLOCK, match: any}
+    - {name: CM-MGMT, match: any}
+    - {name: CM-WEB-SRV, match: all}
+  fw_class_matches:
+    - {class: CM-BASIC, seq: 10, protocol: tcp}
+    - {class: CM-BASIC, seq: 20, protocol: udp}
+    - {class: CM-BASIC, seq: 30, protocol: icmp}
+    - {class: CM-BLOCK, seq: 10, acl: acl-block}
+    - {class: CM-MGMT, seq: 10, protocol: ssh}
+    - {class: CM-MGMT, seq: 20, acl: acl-mgmt}
+    - {class: CM-WEB-SRV, seq: 10, acl: acl-web-srv}
+  fw_policies:
+    - {policy: PM-IN-OUT, class: CM-BASIC, seq: 10, action: inspect, parameter: PMAP-SAMPLE}
+    - {policy: PM-IN-OUT, class: default, seq: 20, action: drop}
+    - {policy: PM-OUT-IN, class: CM-BLOCK, seq: 10, action: drop}
+    - {policy: PM-OUT-IN, class: CM-WEB-SRV, seq: 20, action: inspect}
+    - {policy: PM-OUT-IN, class: default, seq: 30, action: drop, log: true}
+    - {policy: PM-OUT-SELF, class: CM-MGMT, seq: 10, action: pass}
+    - {policy: PM-OUT-SELF, class: default, seq: 20, action: drop}
+  fw_parameters:
+    - {kind: map, name: PMAP-SAMPLE, tcp_idle: 1800, audit_trail: true}
+findings: [G-614, G-614, G-614, G-614, G-614, G-614, G-614]

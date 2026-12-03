@@ -1,0 +1,18 @@
+# The QoS of an older Catalyst, the second round (made-up values; M32,
+# 2026-12-03; spec 14.34.5): a port with limits gets the speed its kind of
+# interface runs at most, for another vendor to make rates of them; the
+# power budgeted for a PoE port and for every port; policing that only
+# logs, and the form with the action the device takes without it.
+tables:
+  l2_settings:
+    - {qos_enabled: "true", poe_consumption_default: "7000"}
+  switch_qos_ports:
+    - {if_name: FastEthernet0/1, share1: "10", share2: "10", share3: "60", share4: "20", shape1: "0", shape2: "0", shape3: "3", shape4: "0", limit_percent: "50", speed_basis: "100"}
+    - {if_name: GigabitEthernet0/1, shape1: "25", shape2: "8", shape3: "0", shape4: "0", priority_queue: "true", speed_basis: "1000"}
+    - {if_name: GigabitEthernet0/2, limit_percent: "80", speed_basis: "1000"}
+  switchports:
+    - {if_name: FastEthernet0/1, poe_consumption: "6300", poe_police: "true", poe_police_log: "true"}
+    - {if_name: FastEthernet0/2, poe_police: "true", poe_police_log: "", poe_perpetual: "true", poe_ha: "true"}
+  interfaces:
+    - {name: GigabitEthernet0/1, speed: "100"}
+ignored_min: 5

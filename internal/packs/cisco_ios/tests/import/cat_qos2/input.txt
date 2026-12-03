@@ -1,0 +1,57 @@
+Building configuration...
+
+Current configuration : 1480 bytes
+!
+version 15.0
+no service pad
+service timestamps debug datetime msec
+service timestamps log datetime msec
+!
+hostname sw-q02
+!
+boot-start-marker
+boot-end-marker
+!
+no aaa new-model
+!
+mls qos
+!
+power inline consumption default 7000
+!
+spanning-tree mode rapid-pvst
+spanning-tree extend system-id
+!
+vlan internal allocation policy ascending
+!
+interface FastEthernet0/1
+ switchport access vlan 10
+ switchport mode access
+ srr-queue bandwidth share 10 10 60 20
+ srr-queue bandwidth shape 0 0 3 0
+ srr-queue bandwidth limit 50
+ power inline consumption 6300
+ power inline police action log
+!
+interface FastEthernet0/2
+ switchport access vlan 10
+ switchport mode access
+ power inline police action errdisable
+ power inline port perpetual-poe-ha
+ power inline port poe-ha
+!
+interface GigabitEthernet0/1
+ switchport mode trunk
+ speed 100
+ srr-queue bandwidth shape 25 8 0 0
+ priority-queue out
+!
+interface GigabitEthernet0/2
+ switchport mode trunk
+ srr-queue bandwidth limit 80
+!
+interface Vlan1
+ ip address 198.51.100.3 255.255.255.0
+!
+ip classless
+!
+end

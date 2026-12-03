@@ -1,0 +1,17 @@
+# Dialer Watch: the routes a backup line watches (appendix A 3.37; M32).
+table: dialer_watch_groups
+title: {ja: 回線の見張り, en: Dialer watch}
+since: M32
+key: [device, group]
+columns:
+  - {name: device, title: {ja: 機器, en: Device}, type: ref, ref: devices.hostname, required: true, note: {ja: "ホスト名。* は全機器、@グループ名 はそのグループの機器", en: "Host name. * = every device, @group = the devices of the group"}}
+  - {name: group, title: {ja: "番号", en: "Group"}, type: int, min: 1, max: 255, required: true, note: {ja: "「PPP の細かい設定」の「回線の見張りの番号」が指す", en: "What Watch group of the PPP options names"}}
+  - {name: routes, title: {ja: "見張る経路", en: "Watched routes"}, type: "list<net4>", note: {ja: "この経路がすべて経路表から消えたら、予備の回線をつなぐ", en: "The backup line dials when all of these are gone from the routing table"}}
+  - {name: vrf, title: {ja: "VRF", en: "VRF"}, type: string, note: {ja: "見張る経路の VRF（空 = グローバル）。1 つの番号に 1 つ", en: "The VRF of the routes (empty = global). One for a group"}}
+  - {name: delay_connect, title: {ja: "つなぐまでの待ち（秒）", en: "Connect delay (s)"}, type: int, min: 1, max: 2147483}
+  - {name: delay_disconnect, title: {ja: "切るまでの待ち（秒）", en: "Disconnect delay (s)"}, type: int, min: 1, max: 2147483}
+  - {name: initial_check_delay, title: {ja: "起動のあと、経路を確かめるまでの待ち（秒）", en: "Initial route check delay (s)"}, type: int, min: 1, max: 2147483}
+checks:
+  - id: V-388
+    when: "not row.routes"
+    message: {ja: "「見張る経路」がありません", en: "No watched route"}

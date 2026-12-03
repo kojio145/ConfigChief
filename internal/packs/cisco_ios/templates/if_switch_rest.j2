@@ -1,0 +1,125 @@
+{# The rest of the lines under an interface of a switch (M32; appendix A
+   3.37; README, "スイッチの残り（M32）"). Included from interfaces.j2 with the
+   row "i" of the interface. #}
+{% for s in t.switchports %}
+{% if s.if_name == i.name %}
+{% set what = i.name ~ ' のスイッチポート' %}
+{% if s.mode in ['pvlan_trunk_promiscuous', 'pvlan_trunk_secondary'] %}
+{% if s.pvlan_trunk_allowed %}
+{% set _ = s.pvlan_trunk_allowed | ranges(what ~ ' の「プライベート VLAN のトランクで通す VLAN」') %}
+ switchport private-vlan trunk allowed vlan {{ s.pvlan_trunk_allowed | join(',') }}
+{% endif %}
+{% if s.pvlan_trunk_native != '' %}
+ switchport private-vlan trunk native vlan {{ s.pvlan_trunk_native }}
+{% endif %}
+{% set pv = namespace(order=[]) %}
+{% for x in s.pvlan_trunk_pairs %}
+{% set at = x | split(':') %}
+{% if at | length != 2 or not at[0] is digits %}
+{{ fail(what ~ ' の「プライベート VLAN のトランクの組」「' ~ x ~ '」は書けません（プライマリ:セカンダリ の形です）') }}
+{% endif %}
+{% endfor %}
+{% for x in s.pvlan_trunk_pairs %}
+{% set at = x | split(':') %}
+{% if not at[0] in pv.order %}
+{% set pv.order = pv.order + [at[0]] %}
+{% endif %}
+{% endfor %}
+{% for p in pv.order %}
+{% set secs = namespace(list=[]) %}
+{% for x in s.pvlan_trunk_pairs %}
+{% set at = x | split(':') %}
+{% if at[0] == p %}
+{% set secs.list = secs.list + [at[1]] %}
+{% endif %}
+{% endfor %}
+{% if s.mode == 'pvlan_trunk_secondary' %}
+{% if secs.list | length > 1 or not secs.list[0] is digits %}
+{{ fail(what ~ ': pvlan_trunk_secondary のポートは、プライマリ 1 つにセカンダリを 1 つだけ書けます') }}
+{% endif %}
+ switchport private-vlan association trunk {{ p }} {{ secs.list[0] }}
+{% else %}
+ switchport private-vlan mapping trunk {{ p }} {{ secs.list | join(',') }}
+{% endif %}
+{% endfor %}
+{% elif s.pvlan_trunk_allowed or s.pvlan_trunk_native != '' or s.pvlan_trunk_pairs %}
+{{ fail(what ~ ': プライベート VLAN のトランクの値は、モードが pvlan_trunk_promiscuous か pvlan_trunk_secondary のときだけ書けます') }}
+{% endif %}
+{% for which in ['access', 'voice'] %}
+{% if s['port_security_max_' ~ which] != '' %}
+ switchport port-security maximum {{ s['port_security_max_' ~ which] }} vlan {{ which }}
+{% endif %}
+{% endfor %}
+{% if s.priority_extend_trust == true %}
+{% if s.priority_extend_cos != '' %}
+{{ fail(what ~ ': 電話の先の PC の優先度は、「そのまま使う」と「CoS」のどちらか 1 つだけ書きます') }}
+{% endif %}
+ switchport priority extend trust
+{% elif s.priority_extend_cos != '' %}
+ switchport priority extend cos {{ s.priority_extend_cos }}
+{% endif %}
+{% for flag in [['autostate_exclude', 'switchport autostate exclude', 'VLAN の IF の上げ下げに数えない'], ['poe_ha', 'power inline port poe-ha', '電源が戻ったらすぐ給電する'], ['poe_perpetual', 'power inline port perpetual-poe-ha', '再起動の間も給電を続ける'], ['poe_four_pair', 'power inline four-pair forced', '4 対で給電する'], ['priority_extend_trust', '', '電話の先の PC の優先度をそのまま使う']] %}
+{% if s[flag[0]] == true and flag[1] %}
+ {{ flag[1] }}
+{% elif s[flag[0]] == false %}
+{{ fail(what ~ ' の「' ~ flag[2] ~ '」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）') }}
+{% endif %}
+{% endfor %}
+{% if s.backup_if %}
+ switchport backup interface {{ s.backup_if }}
+{% endif %}
+{% if s.igmp_tcn_flood == false %}
+ no ip igmp snooping tcn flood
+{% elif s.igmp_tcn_flood == true %}
+ ip igmp snooping tcn flood
+{% endif %}
+{% if s.link_state_role %}
+ link state group {{ s.link_state_group | required(what ~ ' の「リンク状態の連動の番号」') }} {{ s.link_state_role }}
+{% elif s.link_state_group != '' %}
+{{ fail(what ~ ': 「リンク状態の連動の番号」は、「リンク状態の連動の役」（upstream か downstream）と一緒に書きます') }}
+{% endif %}
+{% for q in s.auto_qos %}
+ auto qos {{ q | replace('voip_cisco_', 'voip cisco-') | replace('voip_trust', 'voip trust') | replace('trust_', 'trust ') | replace('video_ip_camera', 'video ip-camera') | replace('video_media_player', 'video media-player') | replace('video_cts', 'video cts') }}
+{% endfor %}
+{% endif %}
+{% endfor %}
+{% for x in t.stp_port_vlans %}
+{% if x.if_name == i.name %}
+{% if x.cost != '' %}
+ spanning-tree {{ x.kind }} {{ x.ids }} cost {{ x.cost }}
+{% endif %}
+{% if x.port_priority != '' %}
+{% if x.port_priority | int % 16 != 0 %}
+{{ fail(i.name ~ ' のスパニングツリー（' ~ x.kind ~ ' ' ~ x.ids ~ '）のポートの優先度 ' ~ x.port_priority ~ ' は書けません（0〜240 の 16 刻みです）') }}
+{% endif %}
+ spanning-tree {{ x.kind }} {{ x.ids }} port-priority {{ x.port_priority }}
+{% endif %}
+{% endif %}
+{% endfor %}
+{% for l in t.lag_interfaces %}
+{% if l.if_name == i.name %}
+{% if not i.name is startingwith('Port-channel') %}
+{{ fail('LAG の IF の設定 ' ~ l.if_name ~ ': LAG の IF（Port-channel<番号>）にだけ書けます') }}
+{% endif %}
+{% if l.min_links != '' %}
+ port-channel min-links {{ l.min_links }}
+{% endif %}
+{% if l.max_bundle != '' %}
+ lacp max-bundle {{ l.max_bundle }}
+{% endif %}
+{% if l.fast_switchover == true %}
+ lacp fast-switchover{{ ' dampening ' ~ l.fast_switchover_dampening if l.fast_switchover_dampening != '' else '' }}
+{% elif l.fast_switchover_dampening != '' %}
+{{ fail('LAG の IF の設定 ' ~ l.if_name ~ ': 「すぐ切り替えたあとの待ち」は、「予備へすぐ切り替える」と一緒に書きます') }}
+{% elif l.fast_switchover == false %}
+{{ fail('LAG の IF の設定 ' ~ l.if_name ~ ' の「予備へすぐ切り替える」の「無効」は書けません（セルを空にしてください）') }}
+{% endif %}
+{% endif %}
+{% endfor %}
+{% if i.name is startingwith('Vlan') %}
+{% for v in t.vlans %}
+{% if 'Vlan' ~ v.vlan_id == i.name and v.svi_pvlan_secondaries %}
+ private-vlan mapping {{ v.svi_pvlan_secondaries | join(',') }}
+{% endif %}
+{% endfor %}
+{% endif %}

@@ -1,0 +1,13 @@
+{# The rest of an OSPF area (M32). "x" is the row of the area. #}
+{% if x.default_cost != '' %}
+  default-cost {{ x.default_cost }}
+{% endif %}
+{% if x.filter_in %}
+  filter prefix-list {{ x.filter_in }} import
+{% endif %}
+{% if x.filter_out %}
+  filter prefix-list {{ x.filter_out }} export
+{% endif %}
+{% if x.auth %}
+{{ fail('OSPF ' ~ x.process_id ~ ' のエリア ' ~ x.area ~ ': 「エリアの認証」は、QX では IF ごとの認証として書きます。このエリアの IF の行に、認証（' ~ x.auth ~ '）と鍵を書き、このセルを空にしてください') }}
+{% endif %}

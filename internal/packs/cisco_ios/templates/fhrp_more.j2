@@ -1,0 +1,94 @@
+{# The rest of the redundancy groups of an interface (appendix A 3.31;
+   First Hop Redundancy Protocols Command Reference: "standby ip [secondary]",
+   "standby timers [msec]", "standby preempt delay", "standby
+   authentication md5", "standby name", "standby mac-address", "vrrp ip
+   secondary", "vrrp description", "vrrp name", "vrrp timers advertise
+   [msec]", "vrrp timers learn", "vrrp authentication", "vrrp shutdown").
+   Included by interfaces.j2 after the lines of the groups, for the
+   interface i. #}
+{% for f in t.fhrp %}
+{% if f.if_name == i.name %}
+{% set what = i.name ~ ' の冗長化のグループ ' ~ f.group %}
+{% if device.vrrp_version == '3' and f.protocol == 'vrrp' %}
+{% if f.virtual_ip_secondary | length > 0 or f.description or f.name or f.advert_interval_ms != '' or f.timers_learn == true or f.auth_key_chain or f.enabled == false %}
+{{ fail(what ~ ': VRRP の版 3 の形（機器の「VRRP の版（IPv4）」が 3）では、仮想 IP（2 つ目以降）・説明・グループ名・広告間隔（ミリ秒）・広告間隔をマスタに合わせる・認証のキーチェーン・有効を書けません（書き方を確かめていません）') }}
+{% endif %}
+{% else %}
+{% set g = ('standby ' if f.protocol == 'hsrp' else 'vrrp ') ~ f.group %}
+{% for a in f.virtual_ip_secondary %}
+ {{ g }} ip {{ a }} secondary
+{% endfor %}
+{% if f.description %}
+{% if f.protocol != 'vrrp' %}
+{{ fail(what ~ ' の説明は、VRRP にだけ書けます') }}
+{% endif %}
+ {{ g }} description {{ f.description }}
+{% endif %}
+{% if f.name %}
+ {{ g }} name {{ f.name }}
+{% endif %}
+{% if f.protocol == 'hsrp' %}
+{% if f.advert_interval_ms != '' or f.hold_ms != '' %}
+{% if f.advert_interval_ms != '' and f.advert_interval != '' %}
+{{ fail(what ~ ': Hello 間隔は、秒とミリ秒のどちらか 1 つだけ書けます') }}
+{% elif f.hold_ms != '' and f.hold != '' %}
+{{ fail(what ~ ': Hold は、秒とミリ秒のどちらか 1 つだけ書けます') }}
+{% endif %}
+ {{ g }} timers {{ 'msec ' ~ f.advert_interval_ms if f.advert_interval_ms != '' else (f.advert_interval | required(what ~ ' の Hello 間隔（Hold と組で書きます）')) }} {{ 'msec ' ~ f.hold_ms if f.hold_ms != '' else (f.hold | required(what ~ ' の Hold（Hello 間隔と組で書きます）')) }}
+{% endif %}
+{% if f.timers_learn == true %}
+{{ fail(what ~ ': 「広告間隔をマスタに合わせる」は、VRRP にだけ書けます') }}
+{% endif %}
+{% if f.virtual_mac %}
+ {{ g }} mac-address {{ f.virtual_mac }}
+{% endif %}
+{# The rest of HSRP (appendix A 3.36; "standby group follow group-name",
+   "standby track object-number [shutdown]"). #}
+{% if f.follow %}
+ {{ g }} follow {{ f.follow }}
+{% endif %}
+{% if f.track_shutdown == true and (not f.track or f.track_decrement != '') %}
+{{ fail(what ~ ': 「監視断のときグループを止める」は、「回線監視」があり「監視断のときの減点」が空の行にだけ書けます') }}
+{% endif %}
+{% else %}
+{% if f.advert_interval_ms != '' %}
+{% if f.advert_interval != '' %}
+{{ fail(what ~ ': 広告間隔は、秒とミリ秒のどちらか 1 つだけ書けます') }}
+{% endif %}
+ {{ g }} timers advertise msec {{ f.advert_interval_ms }}
+{% endif %}
+{% if f.timers_learn == true %}
+ {{ g }} timers learn
+{% endif %}
+{% if f.hold_ms != '' or f.preempt_reload != '' or f.preempt_sync != '' or f.virtual_mac %}
+{{ fail(what ~ ': Hold（ミリ秒）・起動後の切り戻し待ち・同期を待つ上限・仮想 MAC アドレスは、HSRP にだけ書けます') }}
+{% endif %}
+{% if f.follow or f.track_shutdown == true %}
+{{ fail(what ~ ': 「ついていくグループ名」「監視断のときグループを止める」は、HSRP にだけ書けます') }}
+{% endif %}
+{% if f.auth_type == 'simple' %}
+ {{ g }} authentication text {{ f.auth_key | required(what ~ ' の認証の鍵') }}
+{% endif %}
+{% if f.enabled == false %}
+ {{ g }} shutdown
+{% endif %}
+{% endif %}
+{% if f.protocol == 'hsrp' and f.enabled == false %}
+{{ fail(what ~ ': HSRP のグループを止める行は書けません（書き方を確かめていません。グループの行を消してください）') }}
+{% endif %}
+{% if f.auth_type == 'md5' %}
+{% if f.auth_key_chain and f.auth_key %}
+{{ fail(what ~ ': 認証の鍵とキーチェーンは、どちらか 1 つだけ書けます') }}
+{% elif f.auth_key_chain %}
+ {{ g }} authentication md5 key-chain {{ f.auth_key_chain }}
+{% else %}
+ {{ g }} authentication md5 key-string {{ f.auth_key | required(what ~ ' の認証の鍵（またはキーチェーン）') }}
+{% endif %}
+{% elif f.auth_key_chain %}
+{{ fail(what ~ ' の認証のキーチェーンは、認証が md5 のときだけ書けます') }}
+{% elif f.auth_key and f.auth_type != 'simple' %}
+{{ fail(what ~ ' に鍵がありますが、認証が simple でも md5 でもありません') }}
+{% endif %}
+{% endif %}
+{% endif %}
+{% endfor %}

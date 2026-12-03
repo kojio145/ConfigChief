@@ -1,0 +1,5 @@
+#
+ sysname sw-k02
+#
+scheduler job PL-SAMPLE
+return

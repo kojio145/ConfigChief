@@ -1,0 +1,31 @@
+#
+ sysname sw-q26
+#
+qos map-table dot1p-lp
+ import 0 1 export 0
+ import 2 export 1
+ import 3 4 export 2
+ import 5 export 7
+ import 6 7 export 3
+#
+qos map-table dscp-dot1p
+ import 46 export 5
+ import 26 28 export 3
+#
+interface GigabitEthernet1/0/1
+ port link-type access
+ qos trust dot1p
+ qos wrr weight
+ qos wrr be group sp
+ qos wrr af1 group 1 weight 4
+ qos wrr 2 group 1 weight 6
+ qos wrr af3 group 1 weight 2
+#
+interface GigabitEthernet1/0/2
+ port link-type access
+ qos trust dscp
+ qos priority 3
+ qos wrr 5 group 1 weight 9
+ qos wrr 3 group sp
+#
+return

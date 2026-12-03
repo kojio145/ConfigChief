@@ -1,0 +1,23 @@
+# Rows of cellular modems the pack cannot write (M32; made-up values): each
+# tells why.
+tables:
+  devices:
+    - hostname: rt-l03
+      vendor: cisco_ios
+  interfaces:
+    - {name: Dialer1, enabled: true, ipv4: negotiated}
+    - {name: GigabitEthernet0/0/0, enabled: true}
+  pppoe:
+    - {name: Dialer1, physical_if: GigabitEthernet0/0/0, logical_if: Dialer1, username: example-user-a@example.com, password: dummy-ppp-sample-a}
+  cellular_modems:
+    # The default written as "on"; a data profile without its attach profile.
+    - {controller: 0/1/0, link_recovery: true, data_profile: 1}
+  cellular_profiles:
+    # The user and the password: how Cisco writes them is not confirmed.
+    - {controller: 0/1/0, profile_id: 1, apn: apn-a.example.com, auth: chap, username: sample-user, password: sample-secret-a}
+    # No modem of this place.
+    - {controller: 0/3/0, profile_id: 1, apn: apn-b.example.com}
+  ppp_options:
+    # A PPPoE interface: these stand on the sheet of PPPoE.
+    - {if_name: Dialer1, idle_timeout: 300, dial_trigger: ip}
+findings: [G-601, G-606]

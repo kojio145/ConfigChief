@@ -1,0 +1,14 @@
+# The lines of an ARP access list for ARP inspection (appendix A 3.37; M32).
+table: arp_acl_entries
+title: {ja: ARP の ACL, en: ARP access lists}
+since: M32
+key: [device, acl, seq]
+columns:
+  - {name: device, title: {ja: 機器, en: Device}, type: ref, ref: devices.hostname, required: true, note: {ja: "ホスト名。* は全機器、@グループ名 はそのグループの機器", en: "Host name. * = every device, @group = the devices of the group"}}
+  - {name: acl, title: {ja: ACL 名, en: ACL}, type: string, required: true}
+  - {name: seq, title: {ja: 順番, en: Sequence}, type: int, min: 1, required: true, note: {ja: "上から 10,20,30… の順。機器には番号を書かず、この順に並べる", en: "10, 20, 30 ... from the top. The device gets no numbers, the lines in this order"}}
+  - {name: action, title: {ja: 動作, en: Action}, type: enum, values: [permit, deny], required: true}
+  - {name: packets, title: {ja: ARP の種類, en: ARP packets}, type: enum, values: [request], note: {ja: "request = 要求だけ。空 = 要求と応答", en: "request = requests only. Empty = requests and replies"}}
+  - {name: sender_ip, title: {ja: 送り主の IP アドレス, en: Sender IP}, type: string, required: true, note: {ja: "any、1 つのアドレス（192.0.2.10）、アドレスとマスク（192.0.2.0 0.0.0.255 の形。機器の書き方のまま）", en: "any, an address, or an address and its mask as the device writes them"}}
+  - {name: sender_mac, title: {ja: 送り主の MAC アドレス, en: Sender MAC}, type: string, required: true, note: {ja: "any、1 つのアドレス（0000.5e00.5310）、アドレスとマスク（空白で区切る）", en: "any, an address, or an address and its mask"}}
+  - {name: log, title: {ja: 記録する, en: Log}, type: bool}

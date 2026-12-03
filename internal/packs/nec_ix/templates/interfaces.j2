@@ -566,6 +566,81 @@ interface {{ i.name }}
 {% if i.tcp_mss %}
   ip tcp adjust-mss {{ i.tcp_mss }}
 {% endif %}
+{# The rest of the settings of an interface (appendix A 3.30): ICMP
+   redirects (CRM 8-13; sent by default), directed broadcasts (CRM 8-10; off
+   by default), local proxy ARP (CRM 8-10; off by default). What is off by
+   default and says "off" is taken away by adapt.yaml. #}
+{% if i.icmp_redirects == true %}
+  ip redirects
+{% elif i.icmp_redirects == false %}
+  no ip redirects
+{% endif %}
+{% if i.directed_broadcast == true %}
+  ip directed-broadcast
+{% endif %}
+{% if i.local_proxy_arp == true %}
+  ip local-proxy-arp
+{% endif %}
+{# PIM sparse mode and IGMP (appendix A 3.36; CRM 11, "ip pim sparse-mode",
+   "ip igmp version VERSION" with 1 or 2, "ip igmp static-group
+   GROUP-ADDRESS", the interface mode). This device has PIM-SM only. #}
+{% if i.pim_mode == 'sparse' %}
+  ip pim sparse-mode
+{% elif i.pim_mode %}
+{{ fail(i.name ~ ': PIM のモード ' ~ i.pim_mode ~ ' は、NEC IX には書けません（NEC IX の PIM はスパースモードだけです。集合点を決めて sparse に設計し直してください）') }}
+{% endif %}
+{# Version 3 became version 2 with "notify" in adapt.yaml (FD 2.23.3 (b): the
+   hosts of version 3 fall back to version 2 on the queries of this device;
+   "notify" makes them do it at once). #}
+{% if i.igmp_version in ['1', '2'] %}
+  ip igmp version {{ i.igmp_version }}{{ ' notify' if i.igmp_notify == true else '' }}
+{% elif i.igmp_version != '' %}
+{{ fail(i.name ~ ': IGMP の版 ' ~ i.igmp_version ~ ' は、NEC IX には書けません（NEC IX の IGMP は版 1・2 です）') }}
+{% elif i.igmp_notify == true %}
+{{ fail(i.name ~ ': 「新しい版の IGMP の端末にすぐ版を知らせる」は、「IGMP の版」がある行にだけ書けます') }}
+{% endif %}
+{% for g in i.igmp_static_groups %}
+{% if g == '*' %}
+{{ fail(i.name ~ ': 「端末がいなくても流すグループ」の *（全部のグループ）は、NEC IX には書けません。グループのアドレスを並べてください') }}
+{% else %}
+  ip igmp static-group {{ g }}
+{% endif %}
+{% endfor %}
+{% if i.igmp_access_group %}
+{{ fail(i.name ~ ': 「加われるグループ（ACL）」は、NEC IX に当たる行がありません（外すと、どのグループにも加われるようになります。行を消すか、追加コンフィグに書いてセルを空にしてください）') }}
+{% endif %}
+{# The rest of IGMP and PIM, second round (appendix A 3.36; CRM 11, "ip
+   igmp query-interval TIME" 2 to 65535, "ip igmp query-max-response-time
+   TIME" 1 to 25). The priority of the DR and the interval of the hellos
+   are left out in adapt.yaml (FD 2.23.5 の基本設定: this device sends a hello every
+   30 seconds and takes the highest address as the DR). What lets more
+   through when left out stops: this device has no filter of PIM neighbors,
+   no border of BSR, no passive PIM, no multicast boundary and no limit of
+   IGMP (FD 2.23.5 の制限事項, CRM 11). #}
+{% if i.igmp_query_interval != '' %}
+{% if i.igmp_query_interval | int < 2 %}
+{{ fail(i.name ~ ': IGMP の問い合わせの間隔 ' ~ i.igmp_query_interval ~ ' 秒は、NEC IX には書けません（2〜65535 秒）') }}
+{% endif %}
+  ip igmp query-interval {{ i.igmp_query_interval }}
+{% endif %}
+{% if i.igmp_query_max_response_time != '' %}
+  ip igmp query-max-response-time {{ i.igmp_query_max_response_time }}
+{% endif %}
+{% if i.pim_neighbor_filter %}
+{{ fail(i.name ~ ': 「PIM の隣になれるルータ（ACL）」は、NEC IX にありません（外すと、どのルータとも PIM の隣になります）。行を消すか、相手のルータの側で絞るよう設計し直してください') }}
+{% endif %}
+{% if i.pim_bsr_border == true %}
+{{ fail(i.name ~ ': 「BSR の知らせを通さない」は、NEC IX にありません（外すと、ほかのドメインと BSR の知らせを交わし、集合点の選び方が混ざります）。境目の向こうで PIM を止めるか、固定の集合点に設計し直してください') }}
+{% endif %}
+{% if i.pim_passive == true %}
+{{ fail(i.name ~ ': 「PIM を受け身にする」は、NEC IX にありません（外すと、この IF で PIM の隣を作ります）。端末だけの IF なら、ほかの IF の PIM で足りるか設計し直してください') }}
+{% endif %}
+{% if i.multicast_boundary or i.multicast_boundary_option %}
+{{ fail(i.name ~ ': 「マルチキャストの境目（ACL）」は、NEC IX にありません（外すと、止めていたグループの通信がこの IF を通ります）。この IF のフィルタで止めるなど、設計し直してください') }}
+{% endif %}
+{% if i.igmp_limit != '' or i.igmp_limit_except_acl %}
+{{ fail(i.name ~ ': 「IGMP で受け付けるグループの数の上限」は、NEC IX にありません（外すと、上限なく受け付けます）。行を消すか、設計し直してください') }}
+{% endif %}
 {% for o in t.ospf_interfaces %}
 {% if o.if_name == i.name %}
 {% set what = i.name ~ ' の OSPF' %}
@@ -592,6 +667,17 @@ interface {{ i.name }}
   ip ospf authentication-key {{ o.auth_key | required(what ~ ' の認証の鍵') }}
 {% elif o.auth_type == 'none' %}
   ip ospf authentication null
+{% elif o.auth_type == 'key_chain' %}
+{{ fail(what ~ ': 認証 key_chain（キーチェーン）は書けません（NEC IX の OSPF の認証は、IF に鍵を書く形だけです。認証を md5 にし、鍵番号と鍵をこの行に書いてください）') }}
+{% endif %}
+{% if o.mtu_ignore == true %}
+  ip ospf mtu-ignore
+{% endif %}
+{% if o.retransmit != '' %}
+  ip ospf retransmit-interval {{ o.retransmit }}
+{% endif %}
+{% if o.transmit_delay != '' %}
+  ip ospf transmit-delay {{ o.transmit_delay }}
 {% endif %}
 {% if o.auth_type in ['', 'none'] and (o.auth_key or o.auth_key_id != '') %}
 {{ fail(what ~ ' に鍵がありますが、認証が simple でも md5 でもありません') }}
@@ -784,6 +870,17 @@ interface {{ i.name }}
 {% if u.keepalive_interval != '' or u.keepalive_retry != '' %}
   tunnel keepalive period {{ u.keepalive_interval | required(what ~ ' の監視間隔（再送回数と組で書きます）') }} retries {{ u.keepalive_retry | required(what ~ ' の監視の再送回数（監視間隔と組で書きます）') }}
 {% endif %}
+{# The checksum and the sequence numbers of GRE (CRM 12 章「チェックサム設定」
+   「シーケンス番号設定」; appendix A 3.30). #}
+{% if (u.checksum == true or u.sequence == true) and u.type != 'gre' %}
+{{ fail(what ~ ' の「GRE のチェックサム」「GRE の順番の番号」は、種類が gre のときだけ書けます') }}
+{% endif %}
+{% if u.checksum == true %}
+  tunnel checksum
+{% endif %}
+{% if u.sequence == true %}
+  tunnel sequence-number
+{% endif %}
 {% endif %}
 {% endfor %}
 {# IPsec without a tunnel interface (the style "policy"; the map is in
@@ -924,6 +1021,23 @@ interface {{ i.name }}
 {% endif %}
 {% endif %}
 {% endfor %}
+{% endfor %}
+{# How long the translations are kept (M31, appendix A 3.32): the device as
+   a whole in the dataset, each outside interface here (CRM 8-31, 8-39). #}
+{% for v in t.ip_services %}
+{% if nat.on and v.nat_timeout %}
+  ip nat translation timeout {{ v.nat_timeout }}
+{% endif %}
+{% if nat.napt %}
+{% for k in [['nat_tcp_timeout', 'tcp-timeout'], ['nat_udp_timeout', 'udp-timeout'], ['nat_dns_timeout', 'dns-timeout'], ['nat_icmp_timeout', 'icmp-timeout'], ['nat_syn_timeout', 'syn-timeout'], ['nat_finrst_timeout', 'finrst-timeout']] %}
+{% if v[k[0]] %}
+{% if k[0] == 'nat_syn_timeout' and v[k[0]] == 'never' %}
+{{ fail('NAT の変換を消すまで（TCP の SYN だけ）の never は、NEC IX では書けません（秒で書いてください）') }}
+{% endif %}
+  ip napt translation {{ k[1] }} {{ v[k[0]] }}
+{% endif %}
+{% endfor %}
+{% endif %}
 {% endfor %}
 {# QoS (cmdref 7.15). "service-policy enable" is needed where the interface
    shapes or queues what it sends; marking alone does not need it. #}

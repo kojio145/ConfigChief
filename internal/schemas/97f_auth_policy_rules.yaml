@@ -1,0 +1,28 @@
+# The authentication control policies: what to do on which event and
+# condition (Cisco IBNS 2.0: policy-map type control subscriber; appendix A
+# 3.37; M32). One row is one action.
+table: auth_policy_rules
+title: {ja: 認証の進め方, en: Authentication control policies}
+since: M32
+key: [device, policy, event, class_seq, action_seq]
+columns:
+  - {name: device, title: {ja: 機器, en: Device}, type: ref, ref: devices.hostname, required: true, note: {ja: "ホスト名。* は全機器、@グループ名 はそのグループの機器", en: "Host name. * = every device, @group = the devices of the group"}}
+  - {name: policy, title: {ja: ポリシー名, en: Policy}, type: string, required: true, note: {ja: "スイッチポートの「認証の進め方のポリシー」が指す", en: "What Authentication control policy of the switch ports names"}}
+  - {name: event, title: {ja: きっかけ, en: Event}, type: string, required: true, note: {ja: "session-started（端末を見つけた）、authentication-success、authentication-failure、agent-found、aaa-available、violation、inactivity-timeout など（Cisco の語）", en: "session-started, authentication-success, authentication-failure, agent-found, aaa-available, violation, inactivity-timeout ... (words of Cisco)"}}
+  - {name: event_match, title: {ja: 条件の見方, en: Event match}, type: enum, values: [all, first], note: {ja: "all = 合う条件すべての動作をする。first = 最初に合った条件だけ。同じきっかけの行は同じ値", en: "all = every class that matches, first = only the first. The same for the rows of an event"}}
+  - {name: class_seq, title: {ja: 条件の順番, en: Class sequence}, type: int, min: 1, max: 254, required: true}
+  - {name: class, title: {ja: 条件, en: Class}, type: string, required: true, note: {ja: "「認証の条件」の名前か always（いつも）", en: "A name of the authentication classes, or always"}}
+  - {name: class_run, title: {ja: 動作の進め方, en: Class execution}, type: enum, values: [all, until_failure, until_success], note: {ja: "all = すべて。until_failure = 失敗するまで（Cisco の既定）。until_success = 成功するまで。空 = 書かない", en: "all = every action, until_failure = until one fails (the default of Cisco), until_success = until one succeeds. Empty = not written"}}
+  - {name: action_seq, title: {ja: 動作の順番, en: Action sequence}, type: int, min: 1, max: 254, required: true}
+  - {name: action, title: {ja: 動作, en: Action}, type: enum, values: [authenticate, terminate, activate_template, deactivate_template, authorize, unauthorize, pause_reauth, resume_reauth, restart, clear_session, clear_auth_hosts, restrict, protect, replace, err_disable], required: true, note: {ja: "authenticate = 認証する、terminate = その方式をやめる、activate_template・deactivate_template = サービスのテンプレートを使う・やめる、authorize・unauthorize = 許可する・取り消す、pause_reauth・resume_reauth = 認証し直すのを止める・戻す、restart = 待って最初からやり直す、clear_session = セッションを消す、clear_auth_hosts = ポートの認証済みの端末を消す、restrict・protect・replace・err_disable = 違反のときの扱い", en: "See the Japanese note"}}
+  - {name: method, title: {ja: 方式, en: Method}, type: enum, values: [dot1x, mab, webauth], note: {ja: "authenticate・terminate のとき必須", en: "Required for authenticate and terminate"}}
+  - {name: template, title: {ja: サービスのテンプレート, en: Service template}, type: string, note: {ja: "activate_template・deactivate_template のとき必須", en: "Required for activate_template and deactivate_template"}}
+  - {name: webauth_params, title: {ja: Web 認証の設定の名前, en: Web authentication parameter map}, type: string}
+  - {name: priority, title: {ja: 方式の優先度, en: Priority}, type: int, min: 1, max: 254, note: {ja: "小さいほど優先。空 = dot1x・mab・webauth の順", en: "Lower first. Empty = dot1x, mab, webauth"}}
+  - {name: retries, title: {ja: やり直す回数, en: Retries}, type: int, min: 0}
+  - {name: retry_time, title: {ja: やり直すまでの待ち（秒）, en: Retry time (s)}, type: int, min: 0, note: {ja: "「やり直す回数」と組で書く", en: "With Retries"}}
+  - {name: seconds, title: {ja: やり直すまでの時間（秒）, en: Restart delay (s)}, type: int, min: 1, max: 65535, note: {ja: "restart のとき必須", en: "Required for restart"}}
+checks:
+  - id: V-380
+    when: "(row.action in ['authenticate', 'terminate'] and not row.method) or (row.action in ['activate_template', 'deactivate_template'] and not row.template) or (row.action == 'restart' and row.seconds | string == '') or ((row.retries | string == '') != (row.retry_time | string == ''))"
+    message: {ja: "認証の進め方の動作に、要る値（方式・テンプレート・時間）がないか、「やり直す回数」と「やり直すまでの待ち」の片方だけがあります", en: "The action lacks a value it needs (method, template, seconds), or only one of retries and retry time"}

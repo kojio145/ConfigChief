@@ -64,6 +64,12 @@ type Pack struct {
 	Names *IfNames
 	// Traits is what the devices of the vendor do (models.yaml, traits).
 	Traits Traits
+	// Since are the functions the pack writes that came with a version of
+	// the software of the vendor (models.yaml, since; checks G-615, G-616).
+	Since []Since
+	// Series are the series of the models of the vendor, apart from the
+	// shape of the ports (models.yaml, series; checks G-607, G-617).
+	Series []*Series
 
 	// Change is how a change is put in (appendix B 2.5); nil: the pack
 	// makes no change commands.

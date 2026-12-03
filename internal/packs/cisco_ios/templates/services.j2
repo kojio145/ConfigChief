@@ -37,15 +37,72 @@ logging source-interface {{ logs[0].source_if }}
 {% if s.vrf %}
 {{ fail('ログ転送先 ' ~ s.server ~ ': IPv6 の転送先には VRF を付けられません（Cisco の logging host ipv6 に VRF の指定がありません）') }}
 {% endif %}
+{% if s.transport or s.port != '' %}
+{{ fail('ログ転送先 ' ~ s.server ~ ': IPv6 の転送先の「送り方」「ポート」は、このパックでは書けません（追加コンフィグに書いてください）') }}
+{% endif %}
 logging host ipv6 {{ s.server }}
 {% else %}
-logging host {{ s.server }}{{ ' vrf ' ~ s.vrf if s.vrf else '' }}
+{% if s.port != '' and not s.transport %}
+{{ fail('ログ転送先 ' ~ s.server ~ ': 「ポート」は、「送り方」と一緒に書きます（Cisco は transport udp|tcp port の形です）') }}
+{% endif %}
+logging host {{ s.server }}{{ ' vrf ' ~ s.vrf if s.vrf else '' }}{{ ' transport ' ~ s.transport if s.transport else '' }}{{ ' port ' ~ s.port if s.port != '' else '' }}
 {% endif %}
 {% endfor %}
 !
 {% endif %}
+{# SNMP views, groups and users (appendix A 3.34). A group is written once,
+   from the SNMP groups table (adapt.yaml makes its row for a user whose
+   group is not there). #}
+{% for v in t.snmp_views %}
+snmp-server view {{ v.name }} {{ v.oid }} {{ v.mode | required('見せる／隠す') }}
+{% endfor %}
+{% for g in t.snmp_groups %}
+{% if (g.version | string) == '3' and not g.security_level %}
+{{ fail('SNMP グループ ' ~ g.name ~ ': 版 3 のグループには「セキュリティの段」が要ります') }}
+{% elif (g.version | string) != '3' and g.security_level %}
+{{ fail('SNMP グループ ' ~ g.name ~ ': 「セキュリティの段」は、版 3 のグループだけに書けます') }}
+{% endif %}
+snmp-server group {{ g.name }} {{ ('v3 ' ~ g.security_level) if (g.version | string) == '3' else ('v' ~ g.version) }}{{ ' context ' ~ g.context if g.context else '' }}{{ ' read ' ~ g.read_view if g.read_view else '' }}{{ ' write ' ~ g.write_view if g.write_view else '' }}{{ ' notify ' ~ g.notify_view if g.notify_view else '' }}{{ ' access' if g.acl or g.ipv6_acl else '' }}{{ ' ipv6 ' ~ g.ipv6_acl if g.ipv6_acl else '' }}{{ ' ' ~ g.acl if g.acl else '' }}
+{% endfor %}
+{% for u in t.snmp_users %}
+{% set uv = (u.version | string) if u.version else '3' %}
+{% set tail = namespace(v='') %}
+{% if uv == '3' %}
+{% set lvl = u.security_level | required('SNMP ユーザのセキュリティの段') %}
+{% set enc = (u.auth_key is startingwith('encrypted ')) or (u.priv_key is startingwith('encrypted ')) %}
+{% if (lvl == 'noauth' and (u.auth or u.auth_key or u.priv or u.priv_key)) or (lvl == 'auth' and (u.priv or u.priv_key)) %}
+{{ fail('SNMP ユーザ ' ~ u.name ~ ': セキュリティの段 ' ~ lvl ~ ' のユーザに、その段で使わない認証・暗号化の値があります') }}
+{% endif %}
+{% if lvl in ['auth', 'priv'] %}
+{% set ak = u.auth_key | required('SNMP ユーザの認証のパスワード') | string %}
+{% if ' ' in ak and not ak is startingwith('encrypted ') %}
+{{ fail('SNMP ユーザ ' ~ u.name ~ ': 認証のパスワードは、別メーカーの暗号化した形です（引き継げません。平文を入れ直してください）') }}
+{% endif %}
+{% set am = u.auth | required('SNMP ユーザの認証の方式') %}
+{% set tail.v = ' auth ' ~ (('sha-2 ' ~ (am | replace('sha', ''))) if am in ['sha256', 'sha384', 'sha512'] else am) ~ ' ' ~ (ak | replace('encrypted ', '')) %}
+{% endif %}
+{% if lvl == 'priv' %}
+{% set pk = u.priv_key | required('SNMP ユーザの暗号化のパスワード') | string %}
+{% if ' ' in pk and not pk is startingwith('encrypted ') %}
+{{ fail('SNMP ユーザ ' ~ u.name ~ ': 暗号化のパスワードは、別メーカーの暗号化した形です（引き継げません。平文を入れ直してください）') }}
+{% endif %}
+{% if enc and not (ak is startingwith('encrypted ') and pk is startingwith('encrypted ')) %}
+{{ fail('SNMP ユーザ ' ~ u.name ~ ': 認証と暗号化のパスワードは、両方を平文か、両方をダイジェスト（encrypted <値>）にそろえます') }}
+{% endif %}
+{% set pm = u.priv | required('SNMP ユーザの暗号化の方式') %}
+{% set tail.v = tail.v ~ ' priv ' ~ (pm | replace('aes', 'aes ')) ~ ' ' ~ (pk | replace('encrypted ', '')) %}
+{% endif %}
+{% set tail.v = (' encrypted' if enc else '') ~ tail.v %}
+{% elif u.auth or u.auth_key or u.priv or u.priv_key %}
+{{ fail('SNMP ユーザ ' ~ u.name ~ ': 版 1・2c のユーザに、認証・暗号化の値は書けません') }}
+{% endif %}
+{# The views and the list of the group stand on the group (adapt.yaml made
+   them agree): they are read here so that they count as written. #}
+{% set grp = [u.read_view, u.write_view, u.notify_view, u.group_acl, u.security_level] %}
+snmp-server user {{ u.name }} {{ u.group | required('SNMP ユーザのグループ') }} v{{ uv }}{{ tail.v }}{{ ' access' if u.acl or u.ipv6_acl else '' }}{{ ' ipv6 ' ~ u.ipv6_acl if u.ipv6_acl else '' }}{{ ' ' ~ u.acl if u.acl else '' }}
+{% endfor %}
 {% for c in t.snmp_communities %}
-snmp-server community {{ c.community }}{{ ' ' ~ (c.access | upper) if c.access else '' }}{{ ' ' ~ c.acl if c.acl else '' }}
+snmp-server community {{ c.community }}{{ ' view ' ~ c.view if c.view else '' }}{{ ' ' ~ (c.access | upper) if c.access else '' }}{{ ' ipv6 ' ~ c.ipv6_acl if c.ipv6_acl else '' }}{{ ' ' ~ c.acl if c.acl else '' }}
 {% endfor %}
 {% set traps = t.snmp_hosts %}
 {% if traps %}
@@ -65,12 +122,16 @@ snmp-server location {{ device.snmp_location }}
 snmp-server contact {{ device.snmp_contact }}
 {% endif %}
 {% for h in traps %}
-{% if h.version == '3' %}
-{{ fail('SNMP 通知先 ' ~ h.host ~ ' の版 3 は、このパックでは書けません（追加コンフィグに書いてください）') }}
+{# appendix A 3.34: a VRF, informs, version 3 with its level, the port and
+   the kinds sent. #}
+{% if (h.version | string) == '3' and not h.security_level %}
+{{ fail('SNMP 通知先 ' ~ h.host ~ ': 版 3 の通知先には「セキュリティの段（版 3）」が要ります') }}
+{% elif (h.version | string) != '3' and h.security_level %}
+{{ fail('SNMP 通知先 ' ~ h.host ~ ': 「セキュリティの段（版 3）」は、版 3 の通知先だけに書けます') }}
 {% endif %}
-snmp-server host {{ h.host }}{{ ' version ' ~ h.version if h.version else '' }} {{ h.community | required('SNMP 通知先のコミュニティ') }}
+snmp-server host {{ h.host }}{{ ' vrf ' ~ h.vrf if h.vrf else '' }}{{ ' ' ~ h.notify_type if h.notify_type else '' }}{{ ' version ' ~ h.version if h.version else '' }}{{ ' ' ~ h.security_level if h.security_level else '' }} {{ h.community | required('SNMP 通知先のコミュニティ') }}{{ ' udp-port ' ~ h.udp_port if h.udp_port != '' else '' }}{{ ' ' ~ (h.traps | join(' ')) if h.traps else '' }}
 {% endfor %}
-{% if t.snmp_communities or traps or device.snmp_location or device.snmp_contact %}
+{% if t.snmp_communities or traps or device.snmp_location or device.snmp_contact or t.snmp_views or t.snmp_groups or t.snmp_users %}
 !
 {% endif %}
 {% set ntps = t.ntp_servers %}
@@ -84,8 +145,37 @@ snmp-server host {{ h.host }}{{ ' version ' ~ h.version if h.version else '' }} 
 {% if one.source and ntps[0].source_if %}
 ntp source {{ ntps[0].source_if }}
 {% endif %}
+{# The keys that prove the servers (appendix A 3.24): a key in the
+   encrypted form of the device is kept as "7 <value>" and written with the
+   kind after it (appendix A 3.29). #}
+{% set keys = namespace(done=[]) %}
 {% for n in ntps %}
-ntp server{{ ' vrf ' ~ n.vrf if n.vrf else '' }} {{ n.server }}{{ ' prefer' if n.prefer == true else '' }}{{ ' source ' ~ n.source_if if n.source_if and not one.source else '' }}
+{% if n.auth_key and n.auth_key_id == '' %}
+{{ fail('NTP サーバ ' ~ n.server ~ ': 認証の鍵がありますが、鍵番号が空です') }}
+{% elif n.auth_key_id != '' %}
+{% if not n.auth_key %}
+{{ fail('NTP サーバ ' ~ n.server ~ ': 認証の鍵番号 ' ~ n.auth_key_id ~ ' の鍵が空です') }}
+{% elif ' ' in n.auth_key and not n.auth_key is startingwith('7 ') %}
+{{ fail('NTP サーバ ' ~ n.server ~ ': 認証の鍵は、別メーカーの暗号化した形です（引き継げません。平文を入れ直してください）') }}
+{% endif %}
+{% for o in ntps %}
+{% if o.auth_key_id == n.auth_key_id and o.auth_key != n.auth_key %}
+{{ fail('NTP の認証の鍵番号 ' ~ n.auth_key_id ~ ' の鍵が、サーバによって違います（同じ番号は同じ鍵にします）') }}
+{% endif %}
+{% endfor %}
+{% if (n.auth_key_id | string) not in keys.done %}
+{% if not keys.done %}
+ntp authenticate
+{% endif %}
+{% set kv = n.auth_key | string %}
+ntp authentication-key {{ n.auth_key_id }} md5 {{ ((kv | replace('7 ', '')) ~ ' 7') if kv is startingwith('7 ') else kv }}
+ntp trusted-key {{ n.auth_key_id }}
+{% set keys.done = keys.done + [n.auth_key_id | string] %}
+{% endif %}
+{% endif %}
+{% endfor %}
+{% for n in ntps %}
+ntp {{ 'peer' if n.peer == true else 'server' }}{{ ' vrf ' ~ n.vrf if n.vrf else '' }} {{ n.server }}{{ ' version ' ~ n.version if n.version != '' else '' }}{{ ' key ' ~ n.auth_key_id if n.auth_key_id != '' else '' }}{{ ' prefer' if n.prefer == true else '' }}{{ ' source ' ~ n.source_if if n.source_if and not one.source else '' }}{{ ' maxpoll ' ~ n.maxpoll if n.maxpoll != '' else '' }}{{ ' minpoll ' ~ n.minpoll if n.minpoll != '' else '' }}{{ ' burst' if n.burst == true else '' }}{{ ' iburst' if n.iburst == true else '' }}
 {% endfor %}
 !
 {% endif %}

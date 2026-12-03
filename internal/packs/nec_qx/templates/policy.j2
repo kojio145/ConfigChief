@@ -45,6 +45,11 @@
 #
 {% endif %}
 {% for a in t.acls %}
+{# The type stateful (the dynamic filter of NEC IX; appendix A 3.33): not
+   of this device. #}
+{% if a.type == 'stateful' %}
+{{ fail('ACL ' ~ a.name ~ ' は種類 stateful（NEC IX の動的フィルタ: 通した通信の戻りを通すリスト）です。NEC QX には、通信の状態を見て戻りを通すフィルタがありません（パケットフィルタで設計し直してください）') }}
+{% endif %}
 {% set kind = a.type | required('ACL ' ~ a.name ~ ' の種類') | lex('acl_type') %}
 {% if a.name is digits %}
 {% set n = a.name | int %}
@@ -384,6 +389,22 @@ policy-based-route {{ r.name }} {{ r.action | required(what ~ ' の動作') }} n
 {% endfor %}
 {% if r.set_next_hop %}
  apply next-hop {{ r.set_next_hop | join(' ') }}
+{% endif %}
+{# Next hops that count only while their track entries are positive (M32):
+   "<address>:<track entry>", up to two. #}
+{% if r.set_next_hop_tracked %}
+{% if r.set_next_hop or r.set_next_hop_tracked | length > 2 %}
+{{ fail(what ~ ': 監視つきのネクストホップは 2 つまでで、ふつうのネクストホップとは一緒に書けません（QX の apply next-hop は、1 行に 2 つまでです）') }}
+{% endif %}
+{% set hops = namespace(v='') %}
+{% for h in r.set_next_hop_tracked %}
+{% set pr = h | split(':') %}
+{% if pr | length != 2 or pr[1] is not digits %}
+{{ fail(what ~ ': 監視つきのネクストホップ「' ~ h ~ '」は、203.0.113.9:1（アドレス:回線監視の番号）の形で書きます') }}
+{% endif %}
+{% set hops.v = hops.v ~ ' ' ~ pr[0] ~ ' track ' ~ pr[1] %}
+{% endfor %}
+ apply next-hop{{ hops.v }}
 {% endif %}
 {% else %}
 route-policy {{ r.name }} {{ r.action | required(what ~ ' の動作') }} node {{ r.seq }}

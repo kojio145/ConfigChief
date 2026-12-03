@@ -1,0 +1,10 @@
+hostname rt-p03
+!
+interface Dialer1
+ ip address negotiated
+ encapsulation ppp
+ dialer pool 1
+ ppp authentication chap callin
+ ppp chap hostname example-user-a@example.com
+ ppp chap password dummy-ppp-sample-a
+end

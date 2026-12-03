@@ -1,0 +1,17 @@
+hostname ix-i02
+!
+interface GigaEthernet0.0
+  ip address 203.0.113.57/30
+  no shutdown
+!
+interface GigaEthernet1.0
+  ip address 198.51.100.1/24
+  no shutdown
+!
+interface Tunnel1.0
+  ip address 192.0.2.209/30
+  tunnel mode gre
+  tunnel source GigaEthernet0.0
+  tunnel destination 203.0.113.61
+  no shutdown
+!

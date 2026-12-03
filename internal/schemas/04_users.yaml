@@ -6,7 +6,25 @@ columns:
   - {name: device, title: {ja: 機器, en: Device}, type: ref, ref: devices.hostname, required: true, note: {ja: "ホスト名。* は全機器、@グループ名 はそのグループの機器", en: "Host name. * = every device, @group = the devices of the group"}}
   - {name: name, title: {ja: ユーザ名, en: User name}, type: string, required: true}
   - {name: privilege, title: {ja: 権限, en: Privilege}, type: string, note: {ja: "admin、operator か、メーカーの値（数値など）", en: "admin, operator, or the value of the vendor (a number …)"}}
-  - {name: secret, title: {ja: パスワード, en: Password}, type: secret, required: true}
+  - {name: secret, title: {ja: パスワード, en: Password}, type: secret, note: {ja: "「パスワードなしで入れる」が有効の行のほかは必須", en: "Needed unless the user logs in without a password"}}
   - {name: secret_form, title: {ja: パスワードの形, en: Secret form}, type: enum, values: [plain, hashed, encrypted], note: {ja: "取り込んだ値がハッシュのとき hashed。機器が戻せる形で暗号化した値は encrypted", en: "hashed when the imported value is a hash"}}
   - {name: services, title: {ja: 使える接続方式, en: Services}, type: "list<enum>", values: [terminal, ssh, telnet, ftp], note: {ja: "ユーザごとに使える方式を決める機器だけ。terminal = コンソール。空 = 機器の既定", en: "Only where the device says per user what the user may log in by. terminal = the console. Empty = the default of the device"}}
   - {name: reversible, title: {ja: 元に戻せる形で持つ, en: Reversible}, type: bool, note: {ja: "機器がパスワードそのものを使う認証（PPP の CHAP の相手）のユーザは有効にする", en: "On for a user whose password the device itself has to know (the peer of PPP CHAP)"}}
+  - {name: hash_algorithm, title: {ja: ハッシュの方式, en: Hash algorithm}, type: enum, values: [md5, sha256, scrypt], note: {ja: "平文で書いたパスワードを、機器がどの方式でハッシュにするか。空 = 機器の既定", en: "How the device hashes a password written in plain text. Empty = the default of the device"}}
+  - {name: nopassword, title: {ja: パスワードなしで入れる, en: No password}, type: bool}
+  - {name: autocommand, title: {ja: ログインしたら自動で打つコマンド, en: Autocommand}, type: string, note: {ja: "このコマンドを打って、つなぎを切る", en: "The command is run and the session ends"}}
+  - {name: acl, title: {ja: 外へつなぐ先の制限, en: Access class}, type: string, note: {ja: "このユーザの線に当てる ACL の番号", en: "The number of the ACL put on the line of this user"}}
+  - {name: view, title: {ja: 使えるコマンドの範囲（ビュー）, en: CLI view}, type: string}
+  - {name: one_time, title: {ja: 1 回だけ使える, en: One time}, type: bool, note: {ja: "1 度ログインしたら、このユーザを消す", en: "The user is removed after the first login"}}
+  - {name: nohangup, title: {ja: 自動のコマンドの後も切らない, en: No hangup}, type: bool}
+  - {name: noescape, title: {ja: 中断の文字を効かせない, en: No escape}, type: bool}
+checks:
+  - id: V-101
+    when: "not row.secret and not row.nopassword in [true, 'true']"
+    message: {ja: "パスワードが必要です（パスワードなしで入れるユーザは「パスワードなしで入れる」を有効にします）", en: "A password is needed (or turn on the login without a password)"}
+  - id: V-355
+    when: "row.secret and row.nopassword in [true, 'true']"
+    message: {ja: "「パスワードなしで入れる」が有効のユーザに、パスワードは書けません", en: "A user without a password has no password"}
+  - id: V-355
+    when: "row.hash_algorithm and (row.secret_form in ['hashed', 'encrypted'] or row.reversible in [true, 'true'])"
+    message: {ja: "「ハッシュの方式」は、平文のパスワードを機器がハッシュにするユーザだけに書けます（ハッシュ・暗号化した形・「元に戻せる形で持つ」の行には書けません）", en: "The hash algorithm goes with a plain password the device hashes"}

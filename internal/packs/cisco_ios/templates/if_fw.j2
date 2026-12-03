@@ -1,0 +1,12 @@
+{# The zone and the old inspection of an interface (M32; appendix A 3.33).
+   Included from interfaces.j2 with the row "i". #}
+{% for z in t.fw_zones %}
+{% if i.name in z.interfaces %}
+ zone-member security {{ z.name }}
+{% endif %}
+{% endfor %}
+{% for b in t.fw_inspect_bindings %}
+{% if b.if_name == i.name %}
+ ip inspect {{ b.name | required(i.name ~ ' の古い検査の規則の名前') }} {{ b.direction }}
+{% endif %}
+{% endfor %}

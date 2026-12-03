@@ -1,0 +1,15 @@
+# What NEC IX cannot write (made-up values; appendix A 3.29): each tells why.
+tables:
+  devices:
+    - hostname: ix-m03
+      vendor: nec_ix
+      aaa: true
+      summer_time_zone: JDT
+      summer_time_rule: recurring
+      ntp_acl_peer: ACL-SAMPLE-NTP
+  aaa_servers:
+    - {protocol: tacacs, name: TAC-SAMPLE-1, address: 192.0.2.11, key: dummy-sample-key-1}
+  aaa_methods:
+    - {kind: authentication, service: enable, list: default, methods: [enable]}
+    - {kind: authorization, service: exec, list: default, methods: [tacacs, if_authenticated]}
+findings: [G-601]

@@ -1,0 +1,88 @@
+#
+ sysname sw-q61
+#
+ clock timezone JST add 9
+#
+local-user admin class manage
+ password simple Example-Secret-1
+ service-type terminal ssh telnet
+ authorization-attribute user-role network-admin
+#
+ stp global enable
+ stp mode pvst
+ dhcp snooping enable
+ port-isolate group 1
+#
+vlan 10
+ name sample-office
+ arp detection enable
+#
+acl basic 2010
+ rule 10 permit source 192.0.2.0 0.0.0.127
+#
+interface GigabitEthernet1/0/1
+ port link-type access
+ port access vlan 10
+ stp point-to-point force-true
+ port-isolate enable group 1
+ arp rate-limit 100
+ ip verify source ip-address
+ dot1x
+ dot1x port-method macbased
+ dot1x re-authenticate
+ dot1x timer reauth-period 7200
+ mac-authentication
+#
+interface GigabitEthernet1/0/2
+ port link-type access
+ port access vlan 10
+ dhcp snooping trust
+ arp detection trust
+#
+interface Vlan-interface10
+ ip address 192.0.2.11 255.255.255.128
+#
+ mac-address timer aging 600
+ stp pathcost-standard dot1t
+ arp detection validate src-mac dst-mac ip
+ dot1x
+ lldp global enable
+ mac-address notification mac-move
+ dot1x timer tx-period 10
+ dot1x retry 3
+ mac-authentication
+ mac-address static 0000-5e00-5302 interface GigabitEthernet1/0/2 vlan 10
+#
+ ntp-service enable
+ ntp-service unicast-server 192.0.2.123
+#
+ clock summer-time JDT 2:00 March last Sunday 3:00 October last Sunday 1
+ info-center synchronous
+ ssh server authentication-timeout 60
+ ssh server authentication-retries 2
+ scp server enable
+ ntp-service refclock-master 6
+#
+ radius nas-ip 192.0.2.11
+#
+radius scheme RAD-SAMPLE
+ primary authentication 192.0.2.21 1812 key simple dummy-sample-radius-1
+ primary accounting 192.0.2.21 1813 key simple dummy-sample-radius-1
+ timer response-timeout 3
+ user-name-format keep-original
+#
+domain system
+ accounting login radius-scheme RAD-SAMPLE
+ authentication lan-access radius-scheme RAD-SAMPLE
+ authentication login radius-scheme RAD-SAMPLE local
+ authorization login radius-scheme RAD-SAMPLE local
+ authorization lan-access radius-scheme RAD-SAMPLE
+#
+ ssh server enable
+ ssh server acl 2010
+#
+line vty 0 63
+ authentication-mode scheme
+ protocol inbound ssh
+#
+return

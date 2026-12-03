@@ -34,6 +34,13 @@
 {% if v.tcp_mss != '' %}
   ipv6 tcp adjust-mss {{ v.tcp_mss }}
 {% endif %}
+{# ICMPv6 redirects (CRM 9 章「ICMPv6 リダイレクトメッセージ送信の設定」;
+   appendix A 3.30). #}
+{% if v.icmp_redirects == true %}
+  ipv6 redirects
+{% elif v.icmp_redirects == false %}
+  no ipv6 redirects
+{% endif %}
 {% if v.policy_route %}
   ipv6 policy route-map {{ v.policy_route }}
 {% endif %}

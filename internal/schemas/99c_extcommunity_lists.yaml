@@ -1,0 +1,13 @@
+table: extcommunity_lists
+title: {ja: 拡張コミュニティのリスト, en: Extended community lists}
+since: M32
+key: [device, name, seq]
+columns:
+  - {name: device, title: {ja: 機器, en: Device}, type: ref, ref: devices.hostname, required: true, note: {ja: "ホスト名。* は全機器、@グループ名 はそのグループの機器", en: "Host name. * = every device, @group = the devices of the group"}}
+  - {name: name, title: {ja: 名前, en: Name}, type: string, required: true, note: {ja: "番号も名前として持つ", en: "A number is kept as a name"}}
+  - {name: seq, title: {ja: 順番, en: Sequence}, type: int, required: true, note: {ja: "書いた順に 10 刻みで振る。行どうしは、どれかに合えばよい", en: "Counted in steps of 10 in the written order. Any row may match"}}
+  - {name: action, title: {ja: 動作, en: Action}, type: enum, values: [permit, deny], required: true}
+  - {name: type, title: {ja: 種類, en: Type}, type: enum, values: [standard, expanded], required: true, note: {ja: "standard = ルートターゲットなどを並べる。expanded = 正規表現", en: "standard = route targets and the like. expanded = a regular expression"}}
+  - {name: rt, title: {ja: ルートターゲット, en: Route targets}, type: "list<string>", note: {ja: "standard の行。64496:100 の形", en: "For standard. Like 64496:100"}}
+  - {name: soo, title: {ja: Site of Origin, en: Site of origin}, type: "list<string>", note: {ja: "standard の行。64496:100 の形", en: "For standard. Like 64496:100"}}
+  - {name: regex, title: {ja: 正規表現, en: Regular expression}, type: string, note: {ja: "expanded の行", en: "For expanded"}}

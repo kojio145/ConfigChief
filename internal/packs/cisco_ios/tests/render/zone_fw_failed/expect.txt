@@ -1,0 +1,9 @@
+hostname rt-z03
+!
+parameter-map type inspect PMAP-SAMPLE
+interface GigabitEthernet0/0
+ ip address 192.0.2.17 255.255.255.252
+ zone-member security OUTSIDE
+ no shutdown
+!
+end

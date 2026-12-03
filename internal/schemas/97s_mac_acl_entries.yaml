@@ -1,0 +1,14 @@
+# The lines of a MAC access list (appendix A 3.37; M32).
+table: mac_acl_entries
+title: {ja: MAC の ACL, en: MAC access lists}
+since: M32
+key: [device, acl, seq]
+columns:
+  - {name: device, title: {ja: 機器, en: Device}, type: ref, ref: devices.hostname, required: true, note: {ja: "ホスト名。* は全機器、@グループ名 はそのグループの機器", en: "Host name. * = every device, @group = the devices of the group"}}
+  - {name: acl, title: {ja: ACL 名, en: ACL}, type: string, required: true}
+  - {name: seq, title: {ja: 順番, en: Sequence}, type: int, min: 1, required: true, note: {ja: "上から 10,20,30… の順", en: "10, 20, 30 ... from the top"}}
+  - {name: action, title: {ja: 動作, en: Action}, type: enum, values: [permit, deny], required: true}
+  - {name: src, title: {ja: 送信元の MAC アドレス, en: Source MAC}, type: string, required: true, note: {ja: "any、1 つのアドレス（0000.5e00.5320）、アドレスとマスク（空白で区切る）", en: "any, an address, or an address and its mask"}}
+  - {name: dst, title: {ja: 宛先の MAC アドレス, en: Destination MAC}, type: string, required: true, note: {ja: "送信元と同じ書き方", en: "As the source"}}
+  - {name: protocol, title: {ja: 種類（EtherType など）, en: Protocol}, type: string, note: {ja: "機器の語（aarp・decnet-iv など）か番号（0〜65535）。空 = すべて", en: "A word of the device (aarp, decnet-iv ...) or a number. Empty = all"}}
+  - {name: cos, title: {ja: CoS, en: CoS}, type: int, min: 0, max: 7}

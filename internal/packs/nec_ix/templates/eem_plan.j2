@@ -1,0 +1,341 @@
+{# The plan of the replacement of the EEM applets of Cisco by the scheduled
+   commands of the dataset (kron_policies, kron_occurrences), which this
+   pack writes as command lists and the scheduler (appendix B 12.4.2,
+   "kron・EEM・PKI を NEC IX・NEC QX へ"). The steps "mg3.eem.*" of
+   adapt.yaml include it through eem_check.j2 (mode "check": what stops and
+   what is told) and eem_rows.j2 (mode "rows": the rows to make and to take
+   away); every line is one item:
+
+     fail|<why>                       what cannot be replaced (every reason
+                                      in one item)
+     note|<text>                      what the replacement changes (G-614)
+     kp|<applet>|<seq>|<command>      a command (still in the words of Cisco:
+                                      the steps "mg3.kron.*" put it into the
+                                      words of this device)
+     ko|<name>|<schedule>|<repeat>|<applet>   a schedule of the applet
+     dropa|<applet>|<seq>             a row of the applet, replaced
+     dropv|<variable>                 a variable put into the commands
+
+   Only what runs at a time (event timer cron, watchdog, countdown) or by
+   hand (event none) has a counterpart: the device has no command list that
+   runs once on a message of the log, an SNMP value or a change of a watch
+   (the command list of a watch group runs again and again while its event
+   lasts, CRM 17-4). The commands are the "cli command" actions and "reload";
+   "enable" is not needed (the list runs with the rights of an
+   administrator). The rest stops with the reason. The same data gives the
+   same plan. #}
+{% set target = 'NEC IX' %}
+{% set fails = namespace(v=[]) %}
+{% set months = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'] %}
+{% set wdays = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'] %}
+{% set specials = {'@yearly': '0 0 1 1 *', '@annually': '0 0 1 1 *', '@monthly': '0 0 1 * *', '@weekly': '0 0 * * 0', '@daily': '0 0 * * *', '@midnight': '0 0 * * *', '@hourly': '0 * * * *'} %}
+{% set vars = rows('event_variables') %}
+{# A field of a cron entry: the numbers it names, or "x" when it cannot be
+   read. Names of months and days count as their numbers. #}
+{% macro expand(f, lo, hi, names) %}
+{% set r = namespace(ok=true, v=[]) %}
+{% for part in f | split(',') %}
+{% set ps = part | split('/') %}
+{% set base = ps[0] | lower %}
+{% set step = 1 %}
+{% if ps | length == 2 and ps[1] is digits and ps[1] | int > 0 %}
+{% set step = ps[1] | int %}
+{% elif ps | length != 1 %}
+{% set r.ok = false %}
+{% endif %}
+{% set ab = base | split('-') %}
+{% set n = namespace(a=-1, b=-1) %}
+{% for x in ab %}
+{% set k = namespace(v=-1) %}
+{% if x is digits %}
+{% set k.v = x | int %}
+{% endif %}
+{% for nm in names %}
+{% if nm == x %}
+{% set k.v = loop.index0 + lo %}
+{% endif %}
+{% endfor %}
+{% if loop.first %}
+{% set n.a = k.v %}
+{% endif %}
+{% set n.b = k.v %}
+{% endfor %}
+{% if base == '*' %}
+{% set n.a = lo %}
+{% set n.b = hi %}
+{% elif ab | length == 1 and ps | length == 2 %}
+{% set n.b = hi %}
+{% elif ab | length > 2 %}
+{% set r.ok = false %}
+{% endif %}
+{% if n.a < lo or n.b > hi or n.a > n.b %}
+{% set r.ok = false %}
+{% else %}
+{% for i in range(n.a, n.b + 1, step) %}
+{% if i not in r.v %}
+{% set r.v = r.v + [i] %}
+{% endif %}
+{% endfor %}
+{% endif %}
+{% endfor %}
+{% if r.ok and r.v %}
+{{ r.v | sort | join(' ') }}
+{% else %}
+x
+{% endif %}
+{% endmacro %}
+{% set names = namespace(v=[]) %}
+{% for e in rows('event_applets') | natural(attribute='name') %}
+{% if e.name not in names.v %}
+{% set names.v = names.v + [e.name] %}
+{% endif %}
+{% endfor %}
+{% for a in names.v %}
+{% set what = '出来事で動く手順 ' ~ a %}
+{% set st = rows('event_applets', name=a) | natural(attribute='seq') %}
+{% set p = namespace(why='', events=0, kind='', entry='', secs='', cmds=[], left=[], used=[], opts='') %}
+{% for r in st %}
+{% if r.vendor != 'cisco_ios' and not p.why %}
+{% set p.why = what ~ ' は、書き方のメーカーが ' ~ r.vendor ~ ' の行です（' ~ target ~ ' へ置き換えられるのは、Cisco〈cisco_ios〉の手順だけです）' %}
+{% endif %}
+{% if r.options %}
+{% set p.opts = r.options %}
+{% endif %}
+{% set s = r.statement | trim %}
+{% set w = s | split %}
+{% if w[0] == 'description' %}
+{% if '説明' not in p.left %}
+{% set p.left = p.left + ['説明'] %}
+{% endif %}
+{% elif w[0] == 'event' %}
+{% set p.events = p.events + 1 %}
+{% if w | length == 2 and w[1] == 'none' %}
+{% set p.kind = 'none' %}
+{% elif w | length >= 5 and w[1] == 'timer' and w[2] in ['watchdog', 'countdown'] and w[3] == 'time' %}
+{% set p.kind = w[2] %}
+{% set p.secs = w[4] %}
+{% set rest = w[5:] %}
+{% if rest | length in [2, 4] and rest[0] in ['name', 'maxrun'] and (rest | length == 2 or rest[2] in ['name', 'maxrun']) %}
+{% if 'maxrun' in rest %}
+{% set p.left = p.left + ['maxrun'] %}
+{% endif %}
+{% elif rest %}
+{% set p.why = what ~ ': 「' ~ s ~ '」の後ろの指定は置き換えられません' %}
+{% endif %}
+{% elif w | length >= 5 and w[1] == 'timer' and w[2] == 'cron' %}
+{% set p.kind = 'cron' %}
+{# cron-entry "<five fields>", five fields bare, or one special word;
+   "name <timer>" and "maxrun <seconds>" before or after it. #}
+{% set c = namespace(state='opt', entry=[], skip=0, bad=false) %}
+{% for t in w[3:] %}
+{% if c.skip > 0 %}
+{% set c.skip = c.skip - 1 %}
+{% elif c.state == 'quoted' %}
+{% set c.entry = c.entry + [t | replace('"', '')] %}
+{% if t is endingwith('"') %}
+{% set c.state = 'opt' %}
+{% endif %}
+{% elif c.state == 'bare' %}
+{% set c.entry = c.entry + [t] %}
+{% if c.entry | length == 5 %}
+{% set c.state = 'opt' %}
+{% endif %}
+{% elif c.state == 'entry' %}
+{% set c.entry = [t | replace('"', '')] %}
+{% if t is startingwith('"') %}
+{% set c.state = 'opt' if (t | length > 1 and t is endingwith('"')) else 'quoted' %}
+{% elif t is startingwith('@') %}
+{% set c.state = 'opt' %}
+{% else %}
+{% set c.state = 'bare' %}
+{% endif %}
+{% elif t == 'cron-entry' and not c.entry %}
+{% set c.state = 'entry' %}
+{% elif t in ['name', 'maxrun'] %}
+{% set c.skip = 1 %}
+{% if t == 'maxrun' and 'maxrun' not in p.left %}
+{% set p.left = p.left + ['maxrun'] %}
+{% endif %}
+{% else %}
+{% set c.bad = true %}
+{% endif %}
+{% endfor %}
+{# A quoted entry is read until the quote closes; a bare one is five
+   words or one special word. #}
+{% set ent = c.entry | reject('eq', '') | list %}
+{% if c.bad or c.skip > 0 or c.state != 'opt' or not ent %}
+{% set p.why = what ~ ': 「' ~ s ~ '」の時刻の決まり（cron-entry）が読めません' %}
+{% elif ent | length == 1 and (ent[0] | lower) in specials %}
+{% set p.entry = specials[ent[0] | lower] %}
+{% elif ent | length == 5 %}
+{% set p.entry = ent | join(' ') %}
+{% else %}
+{% set p.why = what ~ ': 「' ~ s ~ '」の時刻の決まり（cron-entry）が読めません（分 時 日 月 曜日 の 5 つか、@daily などの語 1 つで書きます）' %}
+{% endif %}
+{% elif w | length >= 2 and w[1] == 'tag' %}
+{% set p.why = what ~ ': 出来事を 2 つ以上組み合わせる手順（event tag・trigger）は置き換えられません（' ~ target ~ ' に当たる仕組みがありません）' %}
+{% else %}
+{% set p.why = what ~ ': 「' ~ s ~ '」の出来事でコマンドを打つ仕組みは、' ~ target ~ ' に確かめていません（' ~ target ~ ' へは、時刻で動く手順〈event timer cron・watchdog・countdown〉と、手で動かす手順〈event none〉だけを置き換えます。この手順は表から消すか、' ~ target ~ ' の別の仕組みで作り直してください）' %}
+{% endif %}
+{% elif w[0] == 'action' and w | length >= 4 and w[2] == 'cli' and w[3] == 'command' %}
+{% set body = (s | split(' command ', 1))[1] | trim %}
+{% set q = namespace(cmd='', bad=false) %}
+{% if body is startingwith('"') %}
+{% set inner = body[1:] %}
+{% if inner is endingwith('"') and '"' not in inner[:-1] %}
+{% set q.cmd = inner[:-1] | trim %}
+{% else %}
+{% set q.bad = true %}
+{% endif %}
+{% elif ' pattern ' in body %}
+{% set q.bad = true %}
+{% else %}
+{% set q.cmd = body %}
+{% endif %}
+{% if q.bad %}
+{% set p.why = what ~ ': 「' ~ s ~ '」は置き換えられません（答えを待つ pattern の付いた行は、' ~ target ~ ' に当たる書き方がありません）' %}
+{% else %}
+{# The variables of the applet go into the command, the longest name
+   first (one name may begin another). #}
+{% for n in range(64, 0, -1) %}
+{% for v in vars %}
+{% if v.name | length == n and ('$' ~ v.name) in q.cmd %}
+{% set q.cmd = q.cmd | replace('$' ~ v.name, v.value | string) %}
+{% if v.name not in p.used %}
+{% set p.used = p.used + [v.name] %}
+{% endif %}
+{% endif %}
+{% endfor %}
+{% endfor %}
+{# The variables taken away by a step before (mode "rows") were put
+   in already. #}
+{% if '$' in q.cmd and mode == 'check' %}
+{% set p.why = what ~ ': 「' ~ s ~ '」の変数の値が、表「手順が使う変数」にありません（EEM が動くときに作る値は、' ~ target ~ ' に当たるものがありません）' %}
+{% elif (q.cmd | lower | split | join(' ')) == 'enable' %}
+{% if 'enable' not in p.left %}
+{% set p.left = p.left + ['enable'] %}
+{% endif %}
+{% elif q.cmd %}
+{% set p.cmds = p.cmds + [q.cmd] %}
+{% endif %}
+{% endif %}
+{% elif w[0] == 'action' and w | length == 3 and w[2] == 'reload' %}
+{% set p.cmds = p.cmds + ['reload'] %}
+{% elif w[0] == 'action' and w | length >= 4 and w[2] == 'syslog' %}
+{% if 'syslog の知らせ' not in p.left %}
+{% set p.left = p.left + ['syslog の知らせ'] %}
+{% endif %}
+{% elif w[0] == 'action' and w | length >= 3 %}
+{% set p.why = what ~ ': 動作「' ~ s ~ '」は置き換えられません（' ~ target ~ ' へは、コマンドを打つ動作〈cli command〉と reload だけを置き換えます）' %}
+{% else %}
+{% set p.why = what ~ ': 「' ~ s ~ '」は置き換えられません' %}
+{% endif %}
+{% endfor %}
+{% if not p.why and p.events == 0 %}
+{% set p.why = what ~ ': 出来事の行（event …）がありません' %}
+{% elif not p.why and p.events > 1 %}
+{% set p.why = what ~ ': 出来事の行が 2 つ以上あります（置き換えられるのは 1 つの出来事の手順だけです）' %}
+{% elif not p.why and not p.cmds %}
+{% set p.why = what ~ ': 打つコマンドが残りません（' ~ target ~ ' へ置き換えられる動作は、コマンドを打つ動作〈cli command〉と reload だけです）' %}
+{% endif %}
+{# ---- when it runs ---- #}
+{% set sc = namespace(v=[], rep='recurring') %}
+{% if not p.why and p.kind in ['watchdog', 'countdown'] %}
+{% set ss = p.secs | split('.') %}
+{% if ss[0] is digits and (ss | length == 1 or (ss | length == 2 and (ss[1] | replace('0', '')) == '')) and ss[0] | int >= 60 and ss[0] | int % 60 == 0 %}
+{% set t = ss[0] | int // 60 %}
+{% set sc.v = ['in ' ~ (t // 60) ~ ':' ~ ('0' if t % 60 < 10 else '') ~ (t % 60)] %}
+{% set sc.rep = 'recurring' if p.kind == 'watchdog' else 'oneshot' %}
+{% else %}
+{% set p.why = what ~ ': 時間 ' ~ p.secs ~ ' 秒は書けません（' ~ target ~ ' の予定は分の単位です。60 の倍数の秒にしてください）' %}
+{% endif %}
+{% elif not p.why and p.kind == 'cron' %}
+{% set f = p.entry | split %}
+{% set mins = expand(f[0], 0, 59, []) | trim %}
+{% set hours = expand(f[1], 0, 23, []) | trim %}
+{% set doms = expand(f[2], 1, 31, []) | trim %}
+{% set mons = expand(f[3], 1, 12, months) | trim %}
+{% set dows = expand(f[4], 0, 7, wdays) | trim %}
+{% if 'x' in [mins, hours, doms, mons, dows] %}
+{% set p.why = what ~ ': 時刻の決まり「' ~ p.entry ~ '」が読めません' %}
+{% elif f[0] == '*' %}
+{% set p.why = what ~ ': 時刻の決まり「' ~ p.entry ~ '」は毎分動きます（' ~ target ~ ' へは、分を決めて書きます）' %}
+{% elif f[2] != '*' and f[4] != '*' %}
+{% set p.why = what ~ ': 時刻の決まり「' ~ p.entry ~ '」は日と曜日の両方を決めています（どちらかに合えば動く決まりは、' ~ target ~ ' へ置き換えられません）' %}
+{% elif f[3] != '*' and f[2] == '*' %}
+{% set p.why = what ~ ': 時刻の決まり「' ~ p.entry ~ '」は月を決めて日を決めていません（月の毎日の決まりは置き換えられません）' %}
+{% else %}
+{% set ml = mins | split | map('int') | list %}
+{% set hl = hours | split | map('int') | list %}
+{% set days = [''] %}
+{% if f[2] != '*' %}
+{% set days = doms | split %}
+{% elif f[4] != '*' %}
+{% set dl = namespace(v=[]) %}
+{% for d in dows | split %}
+{% if wdays[d | int % 7] not in dl.v %}
+{% set dl.v = dl.v + [wdays[d | int % 7]] %}
+{% endif %}
+{% endfor %}
+{% set days = dl.v %}
+{% endif %}
+{% set ms = [''] %}
+{% if f[3] != '*' %}
+{% set ml2 = namespace(v=[]) %}
+{% for m in mons | split %}
+{% set ml2.v = ml2.v + [months[m | int - 1]] %}
+{% endfor %}
+{% set ms = ml2.v %}
+{% endif %}
+{% if (ml | length) * (hl | length) * (days | length) * (ms | length) > 24 %}
+{% set p.why = what ~ ': 時刻の決まり「' ~ p.entry ~ '」は予定が ' ~ ((ml | length) * (hl | length) * (days | length) * (ms | length)) ~ ' 件になります（' ~ target ~ ' へは、24 件までの予定に分けて書きます。間隔で動かすなら event timer watchdog にしてください）' %}
+{% else %}
+{% for m in ms %}
+{% for d in days %}
+{% for h in hl %}
+{% for mi in ml %}
+{% set sc.v = sc.v + ['at ' ~ h ~ ':' ~ ('0' if mi < 10 else '') ~ mi ~ ((' ' ~ m) if m else '') ~ ((' ' ~ d) if d else '')] %}
+{% endfor %}
+{% endfor %}
+{% endfor %}
+{% endfor %}
+{% endif %}
+{% endif %}
+{% endif %}
+{# ---- what the plan says ---- #}
+{% if mode == 'check' %}
+{% if p.why %}
+{% set fails.v = fails.v + [(p.why)] %}
+{% else %}
+{% set clash = namespace(v=rows('kron_policies', name=a) | length > 0) %}
+{% for i in range(sc.v | length) %}
+{% if rows('kron_occurrences', name=(a if i == 0 else a ~ '-' ~ (i + 1))) %}
+{% set clash.v = true %}
+{% endif %}
+{% endfor %}
+{% if clash.v %}
+{% set fails.v = fails.v + [(what) ~ ': 置き換えでできる「決まった時刻に打つコマンド」・「コマンドを打つ予定」の名前 ' ~ (a) ~ ' が、もう表にあります（どちらかの名前を変えてください）'] %}
+{% else %}
+{% set left = p.left + (['名前の後ろの指定 ' ~ p.opts] if p.opts else []) + (['変数 ' ~ (p.used | join('・'))] if p.used else []) %}
+note|{{ what }} を、決まった時刻に打つコマンド {{ a }}（{{ p.cmds | length }} 行）{{ ('と、その予定（' ~ (sc.v | length) ~ ' 件: ' ~ (sc.v | first) ~ ' ' ~ sc.rep ~ (' ほか' if sc.v | length > 1 else '') ~ '）') if sc.v else ('（予定なし。command-action execute ' ~ a ~ ' で手で動かします）') }}に置き換えて書きます{{ ('。外すもの: ' ~ (left | join('・')) ~ (' 〈変数は値をコマンドに入れます〉' if p.used else '')) if left else '' }}
+{% endif %}
+{% endif %}
+{% elif not p.why %}
+{% for c in p.cmds %}
+kp|{{ a }}|{{ loop.index }}|{{ c }}
+{% endfor %}
+{% for x in sc.v %}
+ko|{{ a if loop.first else a ~ '-' ~ loop.index }}|{{ x }}|{{ sc.rep }}|{{ a }}
+{% endfor %}
+{% for r in st %}
+dropa|{{ a }}|{{ r.seq }}
+{% endfor %}
+{% for v in p.used %}
+dropv|{{ v }}
+{% endfor %}
+{% endif %}
+{% endfor %}
+{# Every reason in one item: a step stops at its first failing item. #}
+{% if mode == 'check' and fails.v %}
+fail|{{ fails.v | join(' ／ ') }}
+{% endif %}

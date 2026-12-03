@@ -1,0 +1,293 @@
+hostname rt-r11
+!
+vrf definition VRF-C
+ rd 64496:30
+ route-target export 64496:30
+ route-target import 64496:30
+ address-family ipv4
+  import map RM-SAMPLE-IMP
+  export map RM-SAMPLE-EXP
+  maximum routes 1000 80
+ exit-address-family
+!
+vrf definition VRF-D
+ rd 64496:40
+ route-target export 64496:40
+ route-target import 64496:40
+ address-family ipv4
+  export map RM-SAMPLE-EXP
+  maximum routes 500 warning-only
+ exit-address-family
+!
+bfd-template multi-hop BFD-T2
+ interval min-tx 500 min-rx 500 multiplier 5
+!
+bfd map ipv4 203.0.113.0/24 198.51.100.1/32 BFD-T2
+bfd map ipv4 198.18.20.0/24 vrf VRF-C 198.51.100.129/32 BFD-T2
+bfd slow-timers 2000
+ip multicast-routing
+ip multicast-routing vrf VRF-C
+mpls label protocol ldp
+mpls ldp router-id Loopback0 force
+!
+ipv6 unicast-routing
+!
+interface GigabitEthernet0/0
+ ip address 203.0.113.1 255.255.255.0
+ ip ospf 1 area 0
+ ip ospf demand-circuit
+ ip ospf flood-reduction
+ ip ospf ttl-security hops 2
+ mpls ip
+ mpls label protocol ldp
+ mpls mtu 1512
+ ip pim sparse-mode
+ ip igmp version 3
+ ip igmp join-group 233.252.0.1
+ no shutdown
+!
+interface GigabitEthernet0/1
+ ip address 198.51.100.1 255.255.255.0
+ ip policy route-map RM-SAMPLE-PBR
+ ip ospf 1 area 0
+ ip ospf ttl-security disable
+ standby use-bia
+ standby delay minimum 30 reload 60
+ standby version 2
+ standby 1 ip 198.51.100.254
+ standby 1 priority 100
+ standby 1 track 1 decrement 20
+ standby 2 ip 198.51.100.253
+ standby 2 priority 100
+ standby 3 ip 198.51.100.252
+ standby 3 priority 100
+ standby 3 track 3 shutdown
+ standby 1 name HSRP-SAMPLE
+ standby 2 follow HSRP-SAMPLE
+ no shutdown
+!
+interface GigabitEthernet0/2
+ vrf forwarding VRF-C
+ ip address 198.51.100.129 255.255.255.128
+ no shutdown
+!
+interface GigabitEthernet0/3
+ ip address 198.18.3.1 255.255.255.0
+ ip hello-interval eigrp 64500 10
+ no shutdown
+!
+interface Loopback0
+ ip address 192.0.2.11 255.255.255.255
+ ip pim sparse-mode
+ no shutdown
+!
+ip sla 1
+ icmp-echo 203.0.113.9 source-interface GigabitEthernet0/0
+ frequency 10
+ip sla schedule 1 life forever start-time now
+track 1 ip sla 1 reachability
+ delay up 20 down 10
+!
+ip sla 2
+ udp-jitter 203.0.113.10 16384 source-ip 198.51.100.1 num-packets 20 interval 20
+ frequency 30
+ip sla schedule 2 life forever start-time now
+track 2 ip sla 2 state
+!
+track 3 interface GigabitEthernet0/0 line-protocol
+!
+ip sla 4
+ tcp-connect 203.0.113.11 443 source-ip 198.51.100.1 control disable
+ timeout 3000
+ frequency 60
+ip sla schedule 4 life forever start-time now
+track 4 ip sla 4 reachability
+!
+ip sla 5
+ http get http://www.example.com/index.html name-server 203.0.113.53
+ frequency 60
+ip sla schedule 5 life forever start-time now
+track 5 ip sla 5 reachability
+!
+ip sla 6
+ dns www.example.com name-server 203.0.113.53
+ frequency 60
+ip sla schedule 6 life forever start-time now
+track 6 ip sla 6 reachability
+!
+ip sla 10
+ udp-echo 203.0.113.12 5000
+ip sla schedule 10 life forever start-time now
+track 10 ip sla 10 reachability
+!
+track 7 list threshold percentage
+ object 1
+ object 3
+ threshold percentage up 51 down 49
+!
+track 8 list threshold weight
+ object 1 weight 20
+ object 3 not weight 20
+ object 4
+ threshold weight up 30 down 10
+ delay up 5
+!
+track 9 list boolean or
+ object 1
+ object 2 not
+!
+ip route 0.0.0.0 0.0.0.0 203.0.113.9 name default-route track 1
+ip route 198.18.4.0 255.255.255.0 203.0.113.9 permanent
+ip route 198.18.5.0 255.255.255.0 203.0.113.9 250 name backup permanent
+ip route 198.18.6.0 255.255.255.0 GigabitEthernet0/0 dhcp
+ip route 198.18.7.0 255.255.255.0 dhcp 200
+ip route vrf VRF-C 198.18.10.0 255.255.255.0 203.0.113.9 global
+!
+ip pim rp-address 192.0.2.11
+ip pim rp-address 192.0.2.12 10 override
+ip pim rp-address 192.0.2.14 override
+ip pim vrf VRF-C rp-address 192.0.2.13
+ip pim ssm default
+ip sla responder
+ip pim bsr-candidate Loopback0 0
+!
+router ospf 1
+ router-id 192.0.2.11
+ nsf ietf
+ nsf ietf restart-interval 180
+ nsf cisco helper disable
+ timers lsa arrival 100
+ timers pacing flood 50
+ timers pacing lsa-group 300
+ timers pacing retransmission 80
+ ttl-security all-interfaces hops 2
+ prefix-suppression
+ mpls ldp sync
+ mpls ldp autoconfig
+!
+router bgp 64496
+ bgp router-id 192.0.2.11
+ bgp log-neighbor-changes
+ no bgp default ipv4-unicast
+ bgp scan-time 30
+ bgp bestpath as-path ignore
+ neighbor 203.0.113.2 remote-as 64497
+ neighbor 203.0.113.2 transport path-mtu-discovery
+ neighbor 203.0.113.3 remote-as 64496
+ neighbor 203.0.113.3 update-source Loopback0
+ neighbor 203.0.113.4 remote-as 64498
+ neighbor 203.0.113.4 transport path-mtu-discovery disable
+ !
+ address-family ipv4
+  neighbor 203.0.113.2 activate
+  neighbor 203.0.113.2 soft-reconfiguration inbound
+  neighbor 203.0.113.2 route-map RM-SAMPLE-RD out
+  neighbor 203.0.113.2 send-label
+  neighbor 203.0.113.2 capability orf prefix-list both
+  neighbor 203.0.113.2 unsuppress-map RM-SAMPLE-UNS
+  neighbor 203.0.113.4 activate
+  network 198.18.9.0 backdoor
+  network 198.51.100.0 mask 255.255.255.0
+ exit-address-family
+ address-family ipv4 vrf VRF-C
+  maximum-paths eibgp 2
+  neighbor 198.51.100.130 remote-as 64499
+  neighbor 198.51.100.130 activate
+  neighbor 198.51.100.130 send-community
+  neighbor 198.51.100.130 soo 64496:99
+  redistribute connected
+ exit-address-family
+ !
+ address-family vpnv4
+  neighbor 203.0.113.3 activate
+  neighbor 203.0.113.3 send-community extended
+  neighbor 203.0.113.3 next-hop-self
+ exit-address-family
+ !
+ address-family vpnv6
+  neighbor 203.0.113.3 activate
+  neighbor 203.0.113.3 send-community both
+  neighbor 203.0.113.3 route-reflector-client
+  neighbor 203.0.113.3 route-map RM-SAMPLE-IMP in
+ exit-address-family
+!
+router eigrp 64500
+ network 198.18.3.1 0.0.0.0
+ no eigrp log-neighbor-changes
+ neighbor 198.18.3.2 GigabitEthernet0/3
+ neighbor 198.18.3.3 GigabitEthernet0/3
+ distribute-list gateway PL-SAMPLE-B in
+ metric weights 0 1 0 1 0 0
+ eigrp log-neighbor-warnings 30
+ nsf
+ timers active-time 5
+ redistribute static metric 10000 10 255 1 1500
+ distribute-list 23 in GigabitEthernet0/3
+ offset-list 21 in 10 GigabitEthernet0/3
+ offset-list 0 out 20
+ distribute-list 24 out static
+ metric maximum-hops 50
+ eigrp event-log-size 1000
+!
+ip access-list standard 10
+ permit 233.252.0.0 0.0.0.255
+!
+ip access-list standard 21
+ permit 198.18.0.0 0.0.255.255
+!
+ip access-list standard 22
+ permit any
+!
+ip access-list standard 23
+ permit any
+!
+ip access-list standard 24
+ permit any
+!
+ip prefix-list PL-SAMPLE-A description sample prefix list
+ip prefix-list PL-SAMPLE-A seq 5 permit 198.51.100.0/24
+ip prefix-list PL-SAMPLE-A seq 10 permit 198.18.0.0/15 le 24
+ip prefix-list PL-SAMPLE-B seq 5 permit 203.0.113.0/24 le 32
+!
+ip as-path access-list 10 permit ^64497_
+ip as-path access-list 10 deny .*
+!
+ip community-list standard CL-SAMPLE permit 64496:200 no-export
+ip community-list expanded CL-SAMPLE-X permit 64496:[0-9]+
+!
+ip extcommunity-list 1 permit rt 64496:30
+ip extcommunity-list 100 permit 64496:3.
+ip extcommunity-list standard ECL-SAMPLE permit rt 64496:30 rt 64496:31 soo 64496:99
+ip extcommunity-list standard ECL-SAMPLE deny soo 64496:98
+ip extcommunity-list expanded ECL-SAMPLE-X permit 64496:[0-9]+
+!
+route-map RM-SAMPLE-EXP permit 10
+ set extcommunity rt 64496:31 additive
+!
+route-map RM-SAMPLE-IMP permit 10
+ match extcommunity 1
+!
+route-map RM-SAMPLE-PBR permit 10
+ match ip address 21
+ set vrf VRF-C
+!
+route-map RM-SAMPLE-PBR permit 20
+!
+route-map RM-SAMPLE-PBR permit 30
+ set ip default next-hop 203.0.113.9
+ set ip precedence 5
+ set ip tos max-throughput
+!
+route-map RM-SAMPLE-RD permit 10
+ match extcommunity ECL-SAMPLE 1
+ match local-preference 200
+ match ip route-source 22
+ set ip next-hop peer-address
+ set metric 10000 10 255 1 1500
+!
+route-map RM-SAMPLE-UNS permit 10
+ match ip address prefix-list PL-SAMPLE-A
+!
+ip local policy route-map RM-SAMPLE-PBR
+!
+end

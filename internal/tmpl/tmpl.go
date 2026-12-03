@@ -489,6 +489,14 @@ func (e *Engine) Check(name, src string) error {
 	return err
 }
 
+// IsTemplate tells that a text where an expression may stand is a template
+// instead: it starts with "{{" or "{%" (an expression never does). The
+// "each" of a step may be one (appendix B 3.6): its lines are the items.
+func IsTemplate(text string) bool {
+	t := strings.TrimSpace(text)
+	return strings.HasPrefix(t, "{{") || strings.HasPrefix(t, "{%")
+}
+
 // Truth tells whether an Eval result counts as true in a condition.
 func Truth(v any) bool {
 	switch x := v.(type) {

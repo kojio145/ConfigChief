@@ -1,0 +1,9 @@
+hostname sw-d03
+!
+vlan 10
+!
+interface GigabitEthernet1/0/1
+ switchport access vlan 10
+ switchport mode access
+ authentication order dot1x mab
+end

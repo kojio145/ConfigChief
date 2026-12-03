@@ -1,0 +1,21 @@
+# The values of EIGRP this vendor cannot write as they are (made-up values):
+# a stub that advertises nothing and something; half a default metric; half
+# a distance; a redistribution with half a metric; one of another EIGRP
+# without its AS number; an interface without a fixed address; "passive" the
+# same as the default of the process.
+tables:
+  devices:
+    - hostname: rt-e06
+      vendor: cisco_ios
+  interfaces:
+    - {name: GigabitEthernet0/0, enabled: true, ipv4: dhcp}
+    - {name: GigabitEthernet0/1, enabled: true, ipv4: 192.0.2.225/27}
+  eigrp_processes:
+    - {family: ipv4, as_number: 64496, stub: [receive_only, connected], default_metric_bandwidth: 10000, distance_internal: 80, passive_default: true}
+  eigrp_interfaces:
+    - {family: ipv4, if_name: GigabitEthernet0/0}
+    - {family: ipv4, if_name: GigabitEthernet0/1, passive: true}
+  eigrp_redistribute:
+    - {family: ipv4, source: static, metric_bandwidth: 10000}
+    - {family: ipv4, source: eigrp}
+findings: [G-601, G-601, G-601, G-601, G-601, G-606, G-601]

@@ -128,5 +128,68 @@ func TestCrossVendorQX(t *testing.T) {
 				"「ルートブリッジの指定（機器全体）」primary を、MST のインスタンス 0（共通の木）の指定として書きます",
 			},
 		},
+		{
+			// A switch with what M32 writes on NEC QX (spec 14.34.6): AAA
+			// with a RADIUS server group, summer time, SSH, NTP as a
+			// reference clock and the list of who may ask it, ARP
+			// inspection, IP source guard, 802.1X with MAC authentication,
+			// a protected port, a static MAC address, LLDP. Nothing is
+			// left to mend: what the device takes another way is told.
+			old: "sw-c61.txt", oldHost: "sw-c61", newHost: "sw-q61", pack: "nec_qx",
+			ifs:   map[string]string{"GigabitEthernet1/0/1": "GigabitEthernet1/0/1", "GigabitEthernet1/0/2": "GigabitEthernet1/0/2", "Vlan10": "Vlan-interface10"},
+			first: 12,
+			notes: []string{
+				"802.1X: QX は、何も書かなければ EAP を自分で終わらせ、サーバには CHAP で問い合わせます",
+				"「スパニングツリーを使う」が空なので、有効にして書きます",
+				"ユーザ admin: 「使える接続方式」が空なので、terminal・ssh・telnet で書きます",
+				"ACL 10: 番号を QX の番号 2010 に付け替えて書きます",
+				"AAA の方式（authentication・login）のリスト LIST-SAMPLE-CON は書きません",
+				"方式 if_authenticated（認証が済んでいれば通す）は書きません",
+				"AAA のサーバ RAD-SAMPLE-1: 名前をアドレス（192.0.2.21）にして書きます",
+				"RADIUS のサーバグループ RAD-SAMPLE: 「サーバへ送るユーザ名」が空なので、入力したとおりに送るように書きます",
+				"QX のコンソールは、何も書かなければ確かめずに入れます",
+				"「DHCP スヌーピングの VLAN」（10）は書きません",
+				"GigabitEthernet1/0/1: 「ARP の上限を見る長さ（秒）」は書きません",
+				"GigabitEthernet1/0/1: 「認証を試す順」「認証の優先順」は書きません",
+			},
+		},
+		{
+			// PoE ports and a RADIUS server group (spec 14.34.6, the
+			// addition of 2026-12-03): the priorities, a limit, static as
+			// the priority critical, a port without power. What QX has no
+			// line for is told; the user name goes to the server as it was
+			// typed, the way the old device sent it.
+			old: "sw-c62.txt", oldHost: "sw-c62", newHost: "sw-q62", pack: "nec_qx",
+			ifs:   map[string]string{"GigabitEthernet1/0/1": "GigabitEthernet1/0/1", "GigabitEthernet1/0/2": "GigabitEthernet1/0/2", "GigabitEthernet1/0/3": "GigabitEthernet1/0/3", "GigabitEthernet1/0/4": "GigabitEthernet1/0/4", "Vlan20": "Vlan-interface20"},
+			first: 7,
+			notes: []string{
+				"RADIUS のサーバグループ RAD-SAMPLE-B: 「サーバへ送るユーザ名」が空なので、入力したとおりに送るように書きます",
+				"AAA のサーバ RAD-SAMPLE-2: 名前をアドレス（198.51.100.21）にして書きます",
+				"「スパニングツリーを使う」が空なので、有効にして書きます",
+				"GigabitEthernet1/0/2: 次の PoE の設定は書きません（NEC QX の PoE の章に当たる行がありません。QX は、上限より多くの電力を求める機器には給電しません）: PoE の使いすぎを止める",
+				"GigabitEthernet1/0/3: 次の PoE の設定は書きません（NEC QX の PoE の章に当たる行がありません。QX は、上限より多くの電力を求める機器には給電しません）: 電源が戻ったらすぐ給電する（Fast PoE）",
+				"GigabitEthernet1/0/3: PoE の static（先に電力を取っておく）は、優先度 critical（電力を保証して取っておき、止めない）として書きます。「PoE の優先度」（high）は、critical に含まれるので書きません",
+				"ユーザ admin: 「使える接続方式」が空なので、terminal・ssh・telnet で書きます",
+			},
+		},
+		{
+			// The limits of the ports of an older Catalyst as rates (spec
+			// 14.34.5, the second round of 2026-12-03): a FastEthernet port
+			// moved to a Gigabit Ethernet port keeps the rate of the old
+			// port (the speed of its kind goes with the row), a port with a
+			// fixed speed, a queue served first; the power budgeted and
+			// Perpetual PoE, which QX does without a line.
+			old: "sw-c63.txt", oldHost: "sw-c63", newHost: "sw-q63", pack: "nec_qx",
+			ifs:   map[string]string{"FastEthernet0/1": "GigabitEthernet1/0/1", "FastEthernet0/2": "GigabitEthernet1/0/2", "GigabitEthernet0/1": "GigabitEthernet1/0/25", "Vlan20": "Vlan-interface20"},
+			first: 6,
+			notes: []string{
+				"「スパニングツリーを使う」が空なので、有効にして書きます",
+				"GigabitEthernet1/0/1: 出力の上限 50% を 50000 kbps（qos lr outbound）、待ち行列 3 の上限 1/3 を 33328 kbps（qos gts queue 2）にして書きます。換算したポートの速さは 100 Mbps です（元のポートの種類の最大の速さ。速度は相手と決めるので、遅い速さでつながると、元の機器より多く通ります）。kbps は 8 きざみに切り下げました",
+				"GigabitEthernet1/0/25: 待ち行列 2 の上限 1/8 を 12496 kbps（qos gts queue 1）にして書きます。待ち行列 1 の上限 1/25 は、優先して送る待ち行列なので元の機器でも使われず、書きません。換算したポートの速さは 100 Mbps です（「速度」の値）。kbps は 8 きざみに切り下げました",
+				"GigabitEthernet1/0/1: 次の PoE の設定は書きません（NEC QX の PoE の章に当たる行がありません。QX は、上限より多くの電力を求める機器には給電しません）: PoE の使いすぎを記録する・PoE の見込みの電力（6300 mW）",
+				"「再起動の間も給電を続ける（Perpetual PoE）」（GigabitEthernet1/0/2）は書きません。NEC QX は行が無くても、reboot で再起動する間は給電を続けます（無停止給電。電源の抜き差し・瞬断、BootMenu でのソフトウェアの更新、PoE のファームウェアの更新のときは止まります）",
+				"「PoE の見込みの電力（既定）」（7000 mW）は書きません（NEC QX の PoE の章に当たる行がありません）",
+			},
+		},
 	})
 }

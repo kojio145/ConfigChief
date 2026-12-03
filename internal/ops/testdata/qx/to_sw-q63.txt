@@ -1,0 +1,31 @@
+#
+ sysname sw-q63
+#
+ stp global enable
+ stp mode pvst
+#
+vlan 20
+ name sample-desks
+#
+interface GigabitEthernet1/0/1
+ port link-type access
+ port access vlan 20
+ qos lr outbound cir 50000
+ qos gts queue 2 cir 33328
+#
+interface GigabitEthernet1/0/2
+ port link-type access
+ port access vlan 20
+#
+interface GigabitEthernet1/0/25
+ speed 100
+ port link-type access
+ port access vlan 20
+ qos wrr weight
+ qos wrr 0 group sp
+ qos gts queue 1 cir 12496
+#
+interface Vlan-interface20
+ ip address 198.51.100.12 255.255.255.0
+#
+return

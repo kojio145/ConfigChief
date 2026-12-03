@@ -375,6 +375,54 @@ rules:
       - id: if.mss
         match: '^ip tcp adjust-mss (?P<n>\d+|auto)$'
         set: {tcp_mss: "{{ n }}"}
+      # The rest of the settings of an interface (appendix A 3.30). ICMP
+      # redirects (CRM 8-13), directed broadcasts and local proxy ARP (CRM
+      # 8-10; with a list the line stays unknown).
+      - id: if.redirects
+        match: '^(?P<no>no )?ip redirects$'
+        set: {icmp_redirects: "{{ 'false' if no else 'true' }}"}
+      - id: if.directed_broadcast
+        match: '^ip directed-broadcast$'
+        set: {directed_broadcast: true}
+      - id: if.local_proxy_arp
+        match: '^ip local-proxy-arp$'
+        set: {local_proxy_arp: true}
+      # PIM sparse mode and IGMP (appendix A 3.36; CRM 11: "ip pim
+      # sparse-mode", "ip igmp version VERSION [notify]" with 1 or 2, "ip
+      # igmp static-group GROUP-ADDRESS"). "notify" stays unknown.
+      - id: if.pim.sparse
+        match: '^ip pim sparse-mode$'
+        set: {pim_mode: sparse}
+      - id: mc.if.igmp.version
+        match: '^ip igmp version (?P<v>[12])$'
+        set: {igmp_version: "{{ v }}"}
+      - id: mc.if.igmp.static
+        match: '^ip igmp static-group (?P<g>\d+\.\d+\.\d+\.\d+)$'
+        append: {igmp_static_groups: "{{ g }}"}
+      # The rest of IGMP, second round (appendix A 3.36; CRM 11: "ip igmp
+      # version VERSION [notify]", "ip igmp query-interval TIME", "ip igmp
+      # query-max-response-time TIME").
+      - id: mc2.if.igmp.version.notify
+        match: '^ip igmp version (?P<v>[12]) notify$'
+        set: {igmp_version: "{{ v }}", igmp_notify: true}
+      - id: mc2.if.igmp.query_interval
+        match: '^ip igmp query-interval (?P<n>\d+)$'
+        set: {igmp_query_interval: "{{ n }}"}
+      - id: mc2.if.igmp.query_max_response_time
+        match: '^ip igmp query-max-response-time (?P<n>\d+)$'
+        set: {igmp_query_max_response_time: "{{ n }}"}
+      - id: if.ipv6.redirects
+        match: '^(?P<no>no )?ipv6 redirects$'
+        row: {table: ipv6_interfaces, key: {if_name: "{{ parent.name | ifname }}"}}
+        set: {icmp_redirects: "{{ 'false' if no else 'true' }}"}
+      - id: if.tunnel.checksum
+        match: '^tunnel checksum$'
+        row: {table: tunnels, key: {if_name: "{{ parent.name | ifname }}"}}
+        set: {checksum: true}
+      - id: if.tunnel.sequence
+        match: '^tunnel sequence-number$'
+        row: {table: tunnels, key: {if_name: "{{ parent.name | ifname }}"}}
+        set: {sequence: true}
       # The device takes several lists on an interface, each with a number:
       # they are put in the order of the numbers in 40_policy.yaml.
       # "suppress-logging" has no column: such a line stays unknown.
@@ -405,6 +453,21 @@ rules:
           - table: x_ospf_if
             key: {if_name: "{{ parent.name | ifname }}"}
             set: {"{{ what | replace('-interval', '') }}": "{{ n }}"}
+      # The rest of OSPF on the interface (appendix A 3.31; CRM p.10-30 "ip
+      # ospf mtu-ignore", p.10-31 "ip ospf retransmit-interval", p.10-32 "ip
+      # ospf transmit-delay").
+      - id: if.ospf.mtu_ignore
+        match: '^ip ospf mtu-ignore$'
+        emit:
+          - table: x_ospf_if
+            key: {if_name: "{{ parent.name | ifname }}"}
+            set: {mtu_ignore: "true"}
+      - id: if.ospf.delay
+        match: '^ip ospf (?P<what>retransmit-interval|transmit-delay) (?P<n>\d+)$'
+        emit:
+          - table: x_ospf_if
+            key: {if_name: "{{ parent.name | ifname }}"}
+            set: {"{{ 'retransmit' if what == 'retransmit-interval' else 'transmit_delay' }}": "{{ n }}"}
       # "default" is the absence of the line and is not read.
       - id: if.ospf.network
         match: '^ip ospf network (?P<type>broadcast|nonbroadcast|point-to-point)$'
@@ -727,6 +790,20 @@ rules:
       # ---- NAT ----
       # A rule of the dataset is made at the end; its name ("nat1", "nat2" and
       # so on) is fixed here, in the order of the lines.
+      # How long the translations are kept (M31, appendix A 3.32; CRM 8-31,
+      # 8-39): the dataset keeps one value for the device.
+      - id: if.nat.timeout
+        match: '^ip nat translation timeout (?P<v>\d+|never)$'
+        row: {table: ip_services, key: {}}
+        set: {nat_timeout: "{{ v }}"}
+      - id: if.napt.timeout
+        match: '^ip napt translation (?P<what>tcp|udp|dns|icmp|finrst)-timeout (?P<v>\d+|never)$'
+        row: {table: ip_services, key: {}}
+        set: {"nat_{{ what }}_timeout": "{{ v }}"}
+      - id: if.napt.timeout.syn
+        match: '^ip napt translation syn-timeout (?P<v>\d+)$'
+        row: {table: ip_services, key: {}}
+        set: {nat_syn_timeout: "{{ v }}"}
       - id: if.napt.enable
         match: '^ip napt enable$'
         emit:

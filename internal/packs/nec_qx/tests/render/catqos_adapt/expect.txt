@@ -1,0 +1,41 @@
+#
+ sysname sw-q21
+#
+ undo stp global enable
+#
+qos map-table dot1p-lp
+ import 5 export 0
+ import 3 6 7 export 1
+ import 2 4 export 2
+ import 0 1 export 3
+#
+qos map-table dscp-dot1p
+ import 10 12 14 export 1
+#
+interface GigabitEthernet1/0/1
+ port link-type access
+ qos trust dot1p
+ qos wrr weight
+ qos wrr 0 group sp
+ qos wrr 1 group 1 weight 13
+ qos wrr 2 group 1 weight 15
+ qos wrr 3 group 1 weight 2
+#
+interface GigabitEthernet1/0/2
+ port link-type access
+ qos lr outbound cir 800000
+ qos priority 3
+#
+interface GigabitEthernet1/0/3
+ port link-type access
+ qos trust dscp
+#
+interface GigabitEthernet1/0/4
+ port link-type access
+ qos trust dscp
+#
+interface GigabitEthernet1/0/5
+ port link-type access
+ qos trust dscp
+#
+return

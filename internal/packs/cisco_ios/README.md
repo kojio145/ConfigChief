@@ -21,6 +21,7 @@ IOS 15 M&T と IOS-XE のルータで共通のものです。右の列は、章�
 | Cisco IOS IP Application Services Command Reference | 2020-04-26 | 章「threshold metric through track timer」（2011-07-19。`track ip sla` の `state`・`reachability`、`track ip route`、`track list boolean`。回線監視の置き換えにも使いました）、章「ip tcp adjust-mss through ipv6 tcp adjust-mss」。同じ章の `track ip route` の `ipv6` の形（`track <番号> ipv6 route <プレフィックス> reachability`） |
 | Cisco IOS IP Routing: Protocol-Independent Command Reference | 2018-04-22 | 章「A through R」「S through T」（ルートマップ、ポリシールーティング、`ip route` の `tag`・`permanent`） |
 | Cisco IOS Terminal Services Command Reference | 控えていません | 章「absolute-timeout through rxspeed」の `line`（構文 `line [aux \| console \| tty \| vty] line-number [ending-line-number]`、「The router has five virtual terminal lines by default」、例の `line vty 0 99` と `no line vty 5`） |
+| Cisco IOS IP Routing: EIGRP Command Reference | 控えていません | 3 章とも（章「A through H」「I through R」「S through V」の PDF。2026-12-02 に読みました）。下の「EIGRP」の節 |
 | Cisco IOS IP Routing: OSPF Command Reference | 2024-04-30 | 3 章とも。章「ip ospf fast-reroute per-prefix through R」（2014-10-08。`log-adjacency-changes`） |
 | Cisco IOS IP Routing: BGP Command Reference | 2019-11-21 | 章「A through B」「C through I」「M through N」「O through show bgp」「show ip through Z」（ルートマップ・AS パスのリスト・コミュニティのリスト、`neighbor … send-community`。章「M through N」は、`neighbor activate` と `address-family ipv6` の例にも使いました） |
 | Cisco IOS First Hop Redundancy Protocols Command Reference | 2020-06-21 | 章「A through I」（`fhrp version vrrp v3`: 「When VRRPv3 is in use, VRRPv2 is unavailable」）、章「Standby arp gratuitous through track vrrp」（`track (VRRP)`: `track <番号> [decrement <数>]`。VRRP の版 3 のグループの下）、章「VRRP authentication through VRRS mac-address」（古い形の `vrrp <グループ> timers advertise`。2026-11-21 に読みました） |
@@ -121,16 +122,25 @@ IOS 15 M&T と IOS-XE のルータで共通のものです。右の列は、章�
 | 時刻の付け方 | `service timestamps log\|debug uptime`、`service timestamps log\|debug datetime [msec] [localtime] [show-timezone] [year]` | devices の「ログの時刻の付け方」「ログの時刻に足すもの」「デバッグの時刻の付け方」「デバッグの時刻に足すもの」 |
 | パスワードの暗号化 | `service password-encryption`、`no service password-encryption` | devices の「パスワードを暗号化して保存」 |
 | 機器内のログ | `logging buffered [<バイト>] [<重要度>]`、`no logging buffered` | devices の「機器内にログを溜める」「機器内ログの大きさ」「ログに残す重要度」 |
-| コンソール | `line con 0` の下の `exec-timeout <分> [<秒>]`（ほかの行は「読めなかった」のままです） | devices の「コンソールの無操作切断（分）」「（秒の端数）」 |
+| コンソール | `line con 0` の下の `exec-timeout <分> [<秒>]`、`logging synchronous`、`login authentication <リスト>`（ほかの行は「読めなかった」のままです） | devices の「コンソールの無操作切断（分）」「（秒の端数）」「コンソールでログと入力を分ける」「コンソールの AAA のリスト」 |
 | バナー | `banner motd`、`banner login`、`banner exec` | devices の「バナー（接続したとき）」「バナー」「バナー（ログインの後）」 |
 | DNS サーバの VRF | `ip name-server vrf <VRF> <アドレス> …` | devices の「DNS サーバ」「DNS サーバの VRF」 |
 | ユーザ | `username <名前> [privilege <数>] secret <種類> <値>`、`… secret <平文>` | users |
 | 元に戻せる形のユーザ | `username <名前> [privilege <数>] password [0] <値>`、`… password 7 <値>` | users（「元に戻せる形で持つ」が有効。`7` は「パスワードの形」が encrypted） |
-| リモート接続 | `line vty 0 <番号>` の下の `transport input`、`login local` / `login`、`access-class <リスト> in`、`exec-timeout <分> 0`、`password`。`ip ssh version`。0 番から始まらない範囲（`line vty 5 15` など）は、下の「読み方の決まり」のとおり。範囲は「線の範囲」に入ります（`0-4`、`5-15`） | remote_access |
+| リモート接続 | `line vty 0 <番号>` の下の `transport input`、`login local` / `login`、`login authentication <リスト>`（認証 aaa。AAA が有効でログインの行が無い線も aaa）、`logging synchronous`、`access-class <リスト> in`、`exec-timeout <分> 0`、`password`。`ip ssh version`。0 番から始まらない範囲（`line vty 5 15` など）は、下の「読み方の決まり」のとおり。範囲は「線の範囲」に入ります（`0-4`、`5-15`） | remote_access |
 | 無操作切断の秒 | `line vty` の下の `exec-timeout <分> <秒>` | remote_access の「無操作切断（秒の端数）」 |
 | 暗号化した形の秘密 | `line vty` の下の `password 7 <値>`、`ip ospf authentication-key 7 <値>`、`ip ospf message-digest-key <番号> md5 7 <値>`、`ppp chap password 7 <値>`、`ppp pap sent-username <名前> password 7 <値>` | それぞれの秘密の列に、`7 <値>` の形のまま |
-| NTP | `ntp server <アドレス> [prefer] [source <IF>]`、`ntp source <IF>` | ntp_servers |
+| NTP | `ntp server <アドレス> [key <番号>] [prefer] [source <IF>]`、`ntp source <IF>`、`ntp authenticate`・`ntp authentication-key <番号> md5 <鍵> [7]`・`ntp trusted-key <番号>`（4 つがそろったときだけ、サーバの「認証の鍵」に入れます） | ntp_servers |
 | syslog | `logging host <アドレス>` / `logging <アドレス>`、`logging facility`、`logging trap`、`logging source-interface` | syslog_servers |
+| AAA（別紙 A 3.29） | `aaa new-model`、`aaa session-id common\|unique`、`aaa authentication login\|enable\|ppp\|dot1x <リスト> <方式>…`、`aaa authorization exec\|network\|commands <段> <リスト> <方式>…`、`aaa authorization config-commands`・`console`、`aaa accounting exec\|network\|system\|connection\|commands <段> <リスト> start-stop\|stop-only\|none [broadcast] [group <名前>…]`。方式は 4 つまで（`group <名前>`・`local`・`local-case`・`enable`・`line`・`none`・`if-authenticated`） | aaa_methods（方式は中立の語: `group tacacs+` → tacacs、`group radius` → radius、`group <名前>` → `group:<名前>`）、devices の「AAA を使う」ほか |
+| AAA のサーバ | `tacacs server <名前>`（下に `address ipv4`・`key`・`timeout`・`port`・`single-connection`）、`radius server <名前>`（下に `address ipv4 <アドレス> [auth-port] [acct-port]`・`key`・`timeout`・`retransmit`）、`tacacs-server host <アドレス> …`、`radius-server host <アドレス> …`、`tacacs-server key`、`ip tacacs source-interface`、`ip radius source-interface` | aaa_servers（名前の無い書き方は、アドレスが名前）、devices |
+| AAA のサーバグループ | `aaa group server tacacs+\|radius <名前>`、下に `server name <名前>`・`server <アドレス>`・`server-private <アドレス> …`・`ip vrf forwarding`・`ip tacacs\|radius source-interface` | aaa_server_groups（`server-private` のサーバは aaa_servers の「グループの中だけのサーバ」） |
+| DNS・Web の管理・ファイル転送 | `[no] ip domain lookup`（`ip domain-lookup`）、`ip domain lookup source-interface`、`[no] ip http server`、`[no] ip http secure-server`、`ip http authentication local\|enable\|aaa`、`ip http access-class [ipv4] <リスト>`、`ip scp server enable`、`ip ftp\|tftp source-interface` | devices |
+| SSH | `ip ssh time-out <秒>`、`ip ssh authentication-retries <回>`、`ip ssh source-interface <IF>` | remote_access |
+| ログの残り | `logging console <重要度>`・`no logging console`、`logging monitor …`、`logging origin-id hostname\|ip\|ipv6\|string <文字>`、`logging rate-limit <数> [except <重要度>]`、`service sequence-numbers`、`service tcp-keepalives-in\|out` | devices |
+| SNMP の通知 | `snmp-server enable traps [<語>…]`（1 行が 1 項目。語を `:` でつなぐ） | devices の「送る SNMP 通知の種類」 |
+| NTP・時刻の残り | `ntp master [<階層>]`、`ntp update-calendar`、`ntp access-group peer\|serve\|serve-only\|query-only <リスト>`、`clock summer-time <名前> recurring\|date …`、`clock calendar-valid` | devices |
+| 設定の控え・起動 | `archive` の下の `path`・`maximum`・`time-period`、`boot system <ファイル>` | devices |
 | SNMP | `snmp-server community <名前> ro\|rw [<リスト>]`、`snmp-server host <アドレス> [version 1\|2c] <コミュニティ>`、`snmp-server trap-source <IF>` | snmp_communities、snmp_hosts |
 
 ### インタフェース・トンネル・PPPoE
@@ -141,6 +151,7 @@ IOS 15 M&T と IOS-XE のルータで共通のものです。右の列は、章�
 | トンネル（GRE など） | `tunnel source`、`tunnel destination`、`tunnel key`、`tunnel mode ipip` / `tunnel mode ipsec ipv4`（行がなければ GRE）、`keepalive <秒> <回数>` | tunnels |
 | PPPoE | 物理側の `pppoe-client dial-pool-number <番号> [service-name <名前>]`。Dialer の下の `encapsulation ppp`、`dialer pool <番号>`、`ppp authentication chap\|pap\|chap pap callin`、`ppp chap hostname` / `password`、`ppp pap sent-username … password …` | pppoe |
 | PPPoE（つなぎ方の細かい指定） | `pppoe-client dial-pool-number <番号> [dial-on-demand] [restart <秒>] [service-name <名前>\|"<空白のある名前>"] [mac-override]`、Dialer の下の `ppp authentication chap\|pap\|chap pap`（`callin` なし）、`dialer-group <番号>` と `dialer-list <番号> protocol ip permit\|list <ACL の番号>` | pppoe の「通信があるときだけつなぐ」「つなぎ直すまでの待ち」「サービス名」「MAC アドレスを論理 IF のものにする」「相手も認証する」「つなぐきっかけの通信」 |
+| インタフェースの細かい設定（M31） | `delay`、`load-interval`、`carrier-delay`、`keepalive`、ICMP の 3 つ、`ip directed-broadcast`、`ip local-proxy-arp`、uRPF、`ip virtual-reassembly`、`ip route-cache …`、`ip flow`、`ip nbar protocol-discovery`、`ip accounting`、`arp timeout`、`hold-queue`、リンクのログ・SNMP 通知、`negotiation auto`、`media-type`、`mdix auto`、`flowcontrol`、`autostate`、`ip helper-address vrf\|global`、`ip address dhcp client-id`、ICMPv6 の 2 つ、トンネルの残り、Dialer の `dialer idle-timeout`（下の「インタフェースの細かい設定」） | interfaces・ipv6_interfaces・tunnels・pppoe |
 
 ### 経路・VRF・OSPF・BGP・冗長化
 
@@ -158,6 +169,7 @@ IOS 15 M&T と IOS-XE のルータで共通のものです。右の列は、章�
 | 経路・VRF・再配布の細かい指定 | `ip route … tag <数>`・`permanent`、VRF の下（`address-family ipv4` の下も）の `route-target export\|import\|both <値>`、OSPF の `redistribute … tag <数>`、BGP の `neighbor <アドレス> send-community [standard]`、BGP の `redistribute ospf <番号>` の番号 | static_routes の tag・permanent 列、vrfs の rt_import・rt_export 列、ospf_redistribute の tag 列、bgp_neighbors の send_community 列、bgp_redistribute の process_id 列 |
 | ルートマップ・BGP・OSPF のそのほかの行 | 下の「経路制御・BGP・OSPF の残り」の節 | route_policies、bgp_neighbors、bgp_processes、bgp_networks、bgp_aggregates、ospf_processes、ospf_virtual_links、ipv6_interfaces、devices |
 | RIP・RIPng | 下の「RIP と RIPng」の節 | rip_processes、rip_interfaces、rip_redistribute |
+| EIGRP・EIGRP for IPv6 | 下の「EIGRP」の節 | eigrp_processes、eigrp_interfaces、eigrp_redistribute |
 
 ### 経路制御の方針
 
@@ -365,6 +377,23 @@ IOS 15 M&T と IOS-XE のルータで共通のものです。右の列は、章�
 | `ospf.log_adjacency` | `router ospf` の下の `log-adjacency-changes`（`detail` なし） | 機器の既定の動作（隣接が上がった・落ちたときに記録する）で、「隣接の変化の記録」の列が空と同じ意味の行。`detail` と `no …` は列に入ります |
 | `bgp.neighbor.activate` | BGP の `neighbor <IPv4 アドレス> activate` | 機器の既定の動作（IPv4 のアドレスファミリは、ネイバーごとに初めから有効）で、「列が空」と同じ意味の行 |
 | `if.vrrp3.ipv6` | インタフェースの下の `vrrp <番号> address-family ipv6` | 子の行を持つ入れ物の行（VRRP の版 3 の IPv6 のグループ） |
+| `eigrp.named`・`eigrp.named.if.default`・`eigrp.named.if`・`eigrp.named.topology` | `router eigrp <名前>`、`af-interface default`、`af-interface <IF>`、`topology base` | 子の行を持つ入れ物の行（EIGRP の名前付きの書き方） |
+| `dx2.policy`・`dx2.policy.event`・`dx2.policy.class` | `policy-map type control subscriber <名前>`、その下の `event …`・`<番号> class …` | 子の行を持つ入れ物の行（M32） |
+| `dx2.vlancfg` | `vlan configuration <VLAN>` | 子の行を持つ入れ物の行（M32） |
+| `sw3.arp.acl`・`sw3.macacl` | `arp access-list <名前>`・`mac access-list extended <名前>` | 子の行を持つ入れ物の行（M32） |
+| `sw3.dhcpclass.relay` | `ip dhcp class` の下の `relay agent information` | 子の行を持つ入れ物の行（M32） |
+
+| `svc.copp` | `control-plane` | 子の行を持つ入れ物の行（下の `service-policy` が値を入れます。M31） |
+| `zfw.policy` | `policy-map type inspect <名前>` | 子の行を持つ入れ物の行（下の `class type inspect <クラス>`・`class class-default` が行を作ります。M32） |
+| `zfw.policy.app` | `policy-map type inspect <アプリケーション> <名前>` | 子の行を持つ入れ物の行（下の `class type inspect <アプリケーション> <クラス>`・`class class-default` が行を作ります。M32） |
+| `zfw.regex` | `parameter-map type regex <名前>` | 子の行を持つ入れ物の行（下の `pattern <正規表現>` が行を作ります。M32） |
+
+| `global.cef`・`global.cef6`・`global.classless` | `ip cef`・`ipv6 cef`・`ip classless` | 機器の既定の動作（有効）で、列が無くても同じ意味の行（`no` の形は「読めなかった」） |
+| `rt3.subnet_zero` | `ip subnet-zero` | 機器の既定の動作（IOS 12.0 から有効。IP Addressing Services Command Reference の Command Default）で、列が無くても同じ意味の行（`no` の形は「読めなかった」）。M32 |
+| `bgp.vpn` | `address-family vpnv4`・`vpnv6`（`router bgp` の下） | 下の行を持つ入れ物の行。値は下の `neighbor … activate` などが BGP VPN ネイバーの表に入れる。M32 |
+| `keychain` | `key chain <名前>` | 子の行（`key <番号>`）を持つ入れ物の行 |
+| `bgp.pg.activate` | BGP の `neighbor <ピアグループ> activate` | `bgp.neighbor.activate` と同じ（IPv4 は初めから有効） |
+| `mg2.archive.log`・`mg2.kron.policy`・`mg2.eem.applet`・`mg2.ssh.pubkey`・`mg2.ssh.pubkey.user`・`mg2.line` | `archive` の下の `log config`、`kron policy-list <名前>`、`event manager applet <名前>`、`ip ssh pubkey-chain` とその下の `username <名前>`、`line aux 0` | 子の行を持つ入れ物の行（下の行が値を入れます。M32） |
 
 IPv6 の規則（`acl6`・`dhcp6.pool`・`bgp.af6`・`ospf3.new.af`）は、下の「IPv6」の節の「読み方の決まり」にあります。
 
@@ -389,13 +418,14 @@ IPv6 の行で捨てる語は、下の「IPv6」の節の「読み方の決ま�
 
 ## 「無視」にする行
 
-- `ignore.yaml`: `Building configuration...`、`Current configuration : … bytes`（表示上の行）、`version <数>`（機器が自動で付ける行）、`end`（終わりの印）
+- `ignore.yaml`: `Building configuration...`、`Current configuration : … bytes`（表示上の行）、`version <数>`、`boot-start-marker`・`boot-end-marker`（機器が自動で付ける行。Configuration Fundamentals の `boot system` の項）、`end`（終わりの印）
 - `exit-address-family`（終わりの印。VRF と BGP のブロックの中）
 - `exit-vrrp`（終わりの印。VRRP の版 3 のグループの中。生成では必ず付けます）
 - `vrf definition` の下の `address-family ipv4`（VRF で IPv4 を使う印。入れる列がありません。生成では必ず付けます。その下の `route-target` は読みます。`address-family ipv6` は読みません）
 - 物理インタフェースの下の `pppoe enable`・`pppoe enable group global`（PPPoE を使う印。入れる列がありません。生成では必ず付けます）
 - `!` で始まる行は区切りとして数えます
 - IPv6 の行（`router ospfv3` の下の `exit-address-family`）は、下の「IPv6」の節の「読み方の決まり」にあります
+- 機器が自分で作る証明書の置き場所（`crypto pki trustpoint TP-self-signed-<数>`）・証明書の中身（`crypto pki certificate chain`）・`ntp clock-period` は、下の「管理の残り」の節にあります（M32）
 
 ## 読まない行（「読めなかった」として画面に出ます）
 
@@ -405,15 +435,16 @@ IPv6 の行で捨てる語は、下の「IPv6」の節の「読み方の決ま�
 
 - `enable password`（読むのは `enable secret` だけです）
 - `banner incoming` など、motd・login・exec 以外のバナー
-- `line con 0` の下の、`exec-timeout` 以外の行（`logging synchronous` など。コンソールの設定で列があるのは、無操作切断だけです）
+- `line con 0` の下の、下の「管理の残り」の節にも無い行（M32 から `privilege level`・`stopbits` などを読みます）
+- 管理の設定のうち、`logging rate-limit all …`・`console …`、`boot system flash <ファイル>` の 2 語の形、`ip tacacs source-interface … vrf …`、AAA の方式の `krb5` など表に無い語（`login block-for`・SNMPv3 のグループとビューなどは M32 から読みます。下の「管理の残り」の節）
 - 0 番から始まらない `line vty` の範囲のうち、下の行が 0 番からの範囲と違うもの（その範囲の行ぜんぶ。上の「読み方の決まり」）
 - 先に読んだ行と VRF が違う `ip name-server`（DNS サーバは、全部が同じ VRF か、全部が VRF なしです）
-- 名前で書いた `ntp server`・`logging host`（アドレスの形だけを読みます）
+- 名前で書いた `logging host`（アドレスの形だけを読みます。名前で書いた `ntp server` は M32 から読みます）
 
 ### インタフェース・トンネル・PPPoE
 
 - `pppoe-client dial-pool-number` の後ろの語を、コマンドリファレンスの順（`dial-on-demand` → `restart <秒>` → `service-name <名前>` → `mac-override`）と違う順に並べた形
-- `dialer-list <番号> protocol ip deny`・`access-group` の形と `ip` 以外のプロトコル、`dialer idle-timeout`
+- `dialer-list <番号> protocol ip deny`・`access-group` の形と `ip` 以外のプロトコル、`dialer idle-timeout <秒> either|inbound`
 - `bba-group pppoe global`（PPPoE を使うポートの `pppoe enable group global` と見分けられません）と、`bba-group` の下の `virtual-template` 以外の行
 - GRE など IPsec でないトンネルの `tunnel vrf`（下の「IPsec」）
 
@@ -438,12 +469,12 @@ IPv6 の行で捨てる語は、下の「IPv6」の節の「読み方の決ま�
 | ポートの名前のうち、番号を確かめられなかったもの（UDP の `non500-isakmp`・`tacacs-ds`、TCP の `drip`・`tacacs-ds` など） | IOS のコマンドリファレンスは名前だけを並べていて、番号がありません。ほかの製品の資料で見た番号は、確かめたことにしていません |
 | `eq`・`neq` にポートを 2 つ以上並べた形（`eq ftp ftp-data`） | 設計データのポートの列は、値が 1 つか範囲です |
 | TCP のフラグの `match-all`・`match-any` の形（`match-all +ack -syn`）、フラグを 2 つ以上並べた形 | 複数のフラグを組み合わせた条件は、列で表せません（NEC IX も 1 行に 1 つです） |
-| アクセスリストの `option`・`ttl`・`reflect`・`evaluate`・`dynamic`・オブジェクトグループ | 入れる列がありません |
+| アクセスリストの `option`・`ttl`・`reflect`・`evaluate`・`dynamic`、オブジェクトグループの行の ICMP の種類・`fragments`・DSCP など（M31 で読むのは、アドレス・ポート・`established`・`log`・`log-input`・`time-range`） | 入れる列がありません |
 | `time-range` の下の `absolute` の 2 行目以降 | 機器が 1 つしか持てません |
 | `track <番号> ip sla <番号>`（`state` も `reachability` もない形） | 省いたときにどちらになるかを、コマンドリファレンスで確かめられていません。IP Application Services Command Reference の章「threshold metric through track timer」の `track ip sla` の項は、構文の行で 2 つの語を省けることを示し、既定を「IP SLAs の追跡は無効」と書いているだけで、省いたときにどちらを見るかは書いていません |
 | `ip sla schedule` の、`life forever start-time now` 以外の形（開始を遅らせる・寿命がある・`recurring`） | ずっと動かす監視ではないので、回線監視の行にしません |
 | `track … ip route … metric threshold`、`track … list threshold …`、`object <番号> not`、`track … interface … ip routing` | 入れる列がありません |
-| NAT の `no-alias`・`no-payload`・`route-map`・`vrf`・`redundancy`・`add-route`、`ip nat pool` の `type`、`ip nat outside source …`、`ip nat inside destination …` | 入れる列がありません |
+| NAT の `no-payload`・`vrf`・`redundancy`・`add-route`・`reversible`、`ip nat pool` の `type`、`ip nat outside source list\|route-map …`（動的）、`ip nat inside destination …`、`ip nat translation max-entries …`（資料の形は `all-host`・`list` などの語が要り、語のない形を確かめられませんでした） | 入れる列がありません（`no-alias`・`route-map`・`ip nat outside source static` は M31 から読みます） |
 | IPv6 のアクセスリストの ICMPv6 のコード（`<種類> <コード>` の形）、`time-range`・`routing`・`mobility` など | ICMPv6 のコードは、IPv6 の行での書き方を資料で確かめていません（値があれば G-602 です）。ポートの名前（IPv4 と同じ語）・TCP のフラグ（1 行に 1 つ）・`log-input` は読みます |
 
 ### IPsec
@@ -497,7 +528,9 @@ IPv6 の行で捨てる語は、下の「IPv6」の節の「読み方の決ま�
 | ユーザの権限 | `admin` は `privilege 15`、数はそのまま。`operator` に当たる数は決めていないので、新しいメーカーに同じ語がないエラー（G-603）になります。数で書いてください |
 | 時刻帯 | 「名前 +時[:分]」の形（`JST +9` → `clock timezone JST 9 0`）。名前のない形はエラーにします |
 | バナー | 「バナー（接続したとき）」は `banner motd`、「バナー」は `banner login`、「バナー（ログインの後）」は `banner exec` で書きます。区切りの文字は `#` `@` `%` `~` `\|` のうち文面にない最初のものを使います |
-| リモート接続 | 「線の範囲」の範囲ごとに、同じ設定を書きます（`0-4, 5-15` なら `line vty 0 4` と `line vty 5 15`）。空なら `line vty 0 4`（どの機器にもある 5 本）です。0 番から始まって 4 番を超える 1 つの範囲（`0-15`。人が書いた値や、全部の線を 1 つの範囲で出す別メーカーの値）は、`0-4` と `5-15` に分けて書きます（機器の出し方に合わせます。知らせは出しません）。**5 番以降の線は、書いた番号まで機器に作られます**。機種が持てる本数を超えた行は機器が弾くので（検証機のログのチェックで分かります）、新しい機器の線を減らすときは「線の範囲」を直してください。番号の範囲として読めない値は、理由を付けて止めます（G-601）。認証 `aaa` は書けません（エラー）。認証 `password` にはログインのパスワードが要ります |
+| リモート接続 | 「線の範囲」の範囲ごとに、同じ設定を書きます（`0-4, 5-15` なら `line vty 0 4` と `line vty 5 15`）。空なら `line vty 0 4`（どの機器にもある 5 本）です。0 番から始まって 4 番を超える 1 つの範囲（`0-15`。人が書いた値や、全部の線を 1 つの範囲で出す別メーカーの値）は、`0-4` と `5-15` に分けて書きます（機器の出し方に合わせます。知らせは出しません）。**5 番以降の線は、書いた番号まで機器に作られます**。機種が持てる本数を超えた行は機器が弾くので（検証機のログのチェックで分かります）、新しい機器の線を減らすときは「線の範囲」を直してください。番号の範囲として読めない値は、理由を付けて止めます（G-601）。認証 `aaa` は、「AAA のリスト」があれば `login authentication <リスト>`、空なら何も書きません（AAA の default のリストを使います）。「AAA を使う」が有効でなければエラーです。認証 `password` にはログインのパスワードが要ります |
+| AAA（別紙 A 3.29） | 節 `mgmt` に、サーバ（名前のあるもの → 名前の無いもの）、サーバグループ、方式の順に書きます（グループがサーバを名前で指すため）。名前がアドレスのサーバは 1 行の `tacacs-server host`・`radius-server host`、「グループの中だけのサーバ」はグループの `server-private` で書きます。鍵は `key 0 <平文>`・`key 7 <値>`。別メーカーの暗号化した形は止めます。表に無い方式の語・サーバの無いグループも止めます |
+| 管理の残り | 節 `mgmt` に、`service` の行・`boot system`・DNS・Web の管理・ログ・SNMP の通知・NTP・時刻・`archive` を書きます。NTP の鍵は節 `services` に（`ntp authenticate`・鍵・`trusted-key`・サーバの `key`） |
 | syslog | ファシリティ・重要度・送信元 IF は機器に 1 つなので、全部の行で同じ値でなければエラーにします |
 | SNMP | 通知の送信元 IF も機器に 1 つです（そろっていなければエラー）。通知先の版 3 は書けません（エラー）。通知先のコミュニティは必須です |
 | NTP | 送信元 IF が全部の行で同じなら `ntp source`、違えばサーバごとの `source` で書きます |
@@ -520,7 +553,7 @@ IPv6 の行で捨てる語は、下の「IPv6」の節の「読み方の決ま�
 | PPPoE の認証 | 認証方式があれば `ppp authentication <方式> callin`（chap_pap は `chap pap`）。「相手も認証する」が有効なら、`callin` を付けません。chap は `ppp chap hostname`・`ppp chap password`、pap は `ppp pap sent-username … password …`、chap_pap と空は両方を書きます。パスワードは平文で、種別の番号を付けません |
 | PPPoE のアドレス・MTU | 論理 IF のインタフェースの行に書きます（アドレス `negotiated` → `ip address negotiated`、MTU → `mtu`、IP MTU → `ip mtu`、MSS → `ip tcp adjust-mss`） |
 | PPPoE のつなぎ方 | 物理 IF の `pppoe-client dial-pool-number <番号>` の後ろに `dial-on-demand`・`restart <秒>`・`service-name`（空白があれば引用符で囲みます）・`mac-override` の順で書きます。「つなぐきっかけの通信」があれば Dialer の下に `dialer-group <n>`、IF の後ろに `dialer-list <n> protocol ip permit`（値が `ip`）か `… list <番号>`（値が ACL の番号。名前は止まります）を書きます。番号 n は、PPPoE の行の順に 1、2、3 … と振ります |
-| PPPoE で書けない列 | 「デフォルト経路を作る」「監視間隔」（値があれば G-602）。デフォルト経路は、出力 IF を Dialer にしたスタティックルートの行で書いてください。「無通信で切る時間」も書けません（`dialer idle-timeout` の書き方を確かめていません。値があれば G-602） |
+| PPPoE で書けない列 | 「デフォルト経路を作る」「監視間隔」（値があれば G-602）。デフォルト経路は、出力 IF を Dialer にしたスタティックルートの行で書いてください。「無通信で切る時間」は、Dialer の下に `dialer idle-timeout <秒>` と書きます（下の「インタフェースの細かい設定」） |
 
 - **自動で置き換えて知らせるもの**（`adapt.yaml`。G-614 の警告）: TCP MSS 調整の `auto` → 「IP MTU − 40」（なければ「MTU − 40」）。「ポートの説明」→ IF の「説明」が空ならそこへ、あれば書きません
 - **書けないもの**（理由を付けて止まります。G-601）: 種類が `etherip` のトンネル（`tunnel mode` に EtherIP がありません）。MTU のない IF の MSS の `auto`
@@ -726,17 +759,22 @@ NEC QX のパック（`nec_qx`）から来るデータ（別紙 A 3.4・3.22・3
 | `switchport trunk allowed vlan remove …`・`… except …` | 資料では、機器が元の並びから計算する入力の形です（`remove` は前の並びから引く、`except` は並びを裏返す）。計算した後の並びが running-config にどう出るかを資料で確かめられず、`remove` は元の並びがないと値になりません |
 | `vlan` の下の `mtu`・`name` 以外の古い媒体の語（`media`・`said`・`ring` ほか） | 入れる列がありません（`mtu` は、構文と範囲を資料で確かめられませんでした） |
 | IF の下の `spanning-tree vlan <並び> cost\|port-priority …`・`spanning-tree mst <並び> cost\|port-priority …`（VLAN・インスタンスごとのポートの値） | 入れる表がありません。ポート全体の `spanning-tree cost`・`port-priority` は読みます |
-| `spanning-tree mst max-hops`、`spanning-tree uplinkfast max-update-rate …`、`spanning-tree vlan … root … hello-time`、`spanning-tree transmit hold-count`、`spanning-tree etherchannel guard misconfig` | 入れる列がありません |
-| `storm-control unknown-unicast …`、`switchport port-security violation shutdown vlan`、`switchport port-security maximum <数> vlan …`、`switchport block unicast\|multicast` | 入れる列がありません |
+| `spanning-tree mst max-hops`、`spanning-tree uplinkfast max-update-rate …`、`spanning-tree vlan … root … hello-time`、`spanning-tree transmit hold-count` | 入れる列がありません |
+| `storm-control unknown-unicast …`、`switchport port-security violation shutdown vlan`、`switchport port-security maximum <数> vlan …` | 入れる列がありません |
 | `port-channel load-balance extended …`、`lacp max-bundle`、`port-channel min-links`、`pagp port-priority` | 入れる列がありません |
 | `vtp password <文字> hidden\|secret`、`vtp mode … mst\|unknown\|vlan`、`vtp file`、`vtp interface` | 入れる列がありません。資料では、VTP のパスワード・プルーニング・版は設定ファイルに保存されません（`hidden` のときだけ、鍵が 16 進数で出ます） |
 | `switch <番号> priority <数>`・`switch <番号> renumber <数>` | 設定の行ではありません（資料では EXEC のコマンドで、running-config に出るという記述がありません） |
-| `monitor session <番号> source vlan …`・`… source remote vlan`・`… destination remote vlan`・`… filter …`、出力先の後ろの `encapsulation`・`ingress`、IF を `,`・`-` で並べた行 | 入れる列がありません（1 行に IF 1 つの形だけを読みます） |
-| `switchport mode private-vlan trunk …`、`switchport private-vlan … trunk …`、VLAN の IF の下の `private-vlan mapping` | 入れる列がありません |
+| `monitor session <番号> source vlan …`・`… source remote vlan`・`… destination remote vlan`・`… filter …`、出力先の後ろの `encapsulation`・`ingress`、IF を `,`・`-` で並べた行 | 入れる列がありません（1 行に IF 1 つの形だけを読みます）。**M32 で多くを読むようにしました（下の「M32」の節）** |
+| `switchport mode private-vlan trunk …`、`switchport private-vlan … trunk …`、VLAN の IF の下の `private-vlan mapping` | 入れる列がありません。**M32 で多くを読むようにしました（下の「M32」の節）** |
 | `errdisable detect cause …`、`udld reset`、`lldp tlv-select`・`lldp med-tlv-select`、`cdp advertise-v2`・`cdp log mismatch duplex`・`cdp source-interface` | 入れる列がありません |
-| `ip dhcp snooping database …`・`ip dhcp snooping verify mac-address`・`ip arp inspection validate\|limit\|filter`、`ip source binding`、`ip verify source` | 入れる列がありません |
+| `ip dhcp snooping database …`・`ip dhcp snooping verify mac-address`・`ip arp inspection validate\|limit\|filter`、`ip source binding`、`ip verify source` | 入れる列がありません。**M32 で多くを読むようにしました（下の「M32」の節）** |
 | `mac address-table aging-time <秒> vlan <番号>`・`mac address-table static …`・`mac address-table notification …`、古い小型ルータの `mac-address-table secure …` | 入れる列がありません |
-| `mdix auto`、`flowcontrol`、`power inline`、`load-interval`、`keepalive`、`switchport host`、`ip igmp snooping …` | 入れる列がありません |
+| `power inline`、`switchport host`、`ip igmp snooping …` | 入れる列がありません（`mdix auto`・`flowcontrol`・`load-interval`・`keepalive` は、下の「インタフェースの細かい設定」で読みます）。**M32 で多くを読むようにしました（下の「M32」の節）** |
+
+| `errdisable detect cause …`（`no` の付かない形。機器の既定です）、`udld reset`、`lldp tlv-select`・`lldp med-tlv-select`、`cdp advertise-v2`・`cdp log mismatch duplex`・`cdp source-interface` | 入れる列がありません |
+| `ip dhcp snooping verify mac-address`・`ip arp inspection filter`・`arp access-list`・`ip arp inspection log-buffer`、`ip source binding`、`ip verify source port-security`（古い形。今の形 `ip verify source mac-check` は読みます） | 入れる列がありません。**M32 で多くを読むようにしました（下の「M32」の節）** |
+| `mac address-table aging-time <秒> vlan <番号>`・`mac address-table learning vlan …`、古い小型ルータの `mac-address-table secure …` | 入れる列がありません |
+| `mdix auto`、`flowcontrol`、`power inline consumption …`・`power inline police action …`、`load-interval`、`keepalive`、`switchport host`、`ip igmp snooping …` | 入れる列がありません。**M32 で多くを読むようにしました（下の「M32」の節）** |
 | `bridge <番号> hello-time\|forward-time\|max-age`、ブリッジグループのエージング、IF の下の `bridge-group <番号> spanning-disabled\|path-cost\|priority` | 入れる列がありません。エージングは、資料の見出しが `bridge-group <番号> aging-time`（グローバル）となっていて、`bridge <番号> aging-time` の形を確かめられませんでした |
 | `encapsulation dot1Q <番号> second-dot1q … from-bd`、基本 IF の `dot1q tunneling ethertype` | 入れる列がありません |
 
@@ -968,6 +1006,97 @@ GE のスイッチ 8 ポートに `GigabitEthernet8` の WAN を持つ形は、�
 | `neighbor <アドレス>`、`offset-list`、`ip rip triggered`、`maximum-paths`、`address-family ipv4 vrf …`（VRF の中の RIP）、RIPng の `port`・`default-information only` | 入れる列がありません |
 | 2 つ目以降の RIPng のプロセス | 表は、機器に種類ごとに 1 つのプロセスを持ちます |
 
+## インタフェースの細かい設定（別紙 A 3.30。M31）
+
+構文は `secretary/m0/cmdref.md` の「インタフェースの細かい設定（M31）」の資料で確かめました（2026-12-02）。**実機の出力では確かめていません。** 見本は `tests/import/if_more`、生成は `tests/render/if_more`・`if_more_adapt`。
+
+### 読める行と入る列
+
+| 行（`interface` の下） | 入る列 |
+|---|---|
+| `delay <数>` | 遅延（経路計算用。10 マイクロ秒） |
+| `load-interval <秒>` | 負荷の集計間隔 |
+| `carrier-delay <秒>`・`carrier-delay msec <ミリ秒>` | リンク断を知らせるまでの待ち（ミリ秒で持ちます） |
+| `keepalive <秒>`・`no keepalive`（トンネル以外。トンネルは前からの `keepalive <秒> <回数>`。Dialer もここ） | キープアライブの間隔（`off`） |
+| `[no] ip redirects`・`[no] ip unreachables`・`[no] ip mask-reply` | ICMP リダイレクト・到達不能・マスク応答を送る |
+| `[no] ip directed-broadcast`、`[no] ip local-proxy-arp` | ダイレクトブロードキャストを転送する、ローカル代理 ARP |
+| `ip verify unicast source reachable-via rx\|any [allow-default] [allow-self-ping] [<ACL 番号>]`、`ip verify unicast reverse-path [<ACL 番号>]`（strict として読み、新しい形で書きます） | 送信元の確かめ（uRPF）と、その 3 つの列 |
+| `ip virtual-reassembly [in\|out]`（向きなしは in） | 断片の組み立て（向き） |
+| `[no] ip route-cache [cef\|same-interface\|policy]`、`[no] ip mroute-cache` | 高速転送の 5 つの列 |
+| `ip flow ingress\|egress`、`ip nbar protocol-discovery`、`ip accounting [access-violations] [output-packets]` | フローの統計を取る向き、アプリケーションの統計、IP アカウンティング |
+| `arp timeout <秒>`、`hold-queue <数> in\|out` | ARP の生存時間、受信・送信の待ち行列の長さ |
+| `[no] logging event link-status`、`[no] snmp trap link-status` | リンクの上下をログに残す・SNMP で知らせる |
+| `[no] negotiation auto`、`media-type rj45\|sfp\|gbic\|auto-select`、`[no] mdix auto`、`flowcontrol receive\|send on\|off\|desired` | 自動交渉、使うコネクタ、結線の自動、フロー制御の 2 つ |
+| `[no] autostate` | VLAN の IF をポートの状態に合わせて上げ下げ |
+| `ip helper-address vrf <VRF> <アドレス>`・`ip helper-address global <アドレス>` | DHCP 中継先と「DHCP 中継先の VRF」（IF に 1 つ。VRF の違う中継先が混ざると、後ろの行は「読めなかった」） |
+| `ip address dhcp client-id <IF>` | IPv4 アドレス dhcp と「DHCP で名乗る ID（IF）」 |
+| `[no] ipv6 redirects`・`[no] ipv6 unreachables` | ipv6_interfaces の ICMPv6 の 2 つの列 |
+| `tunnel path-mtu-discovery`、`tunnel tos <数>`、`tunnel ttl <数>`、`tunnel checksum`、`tunnel sequence-datagrams` | tunnels の 5 つの列 |
+| Dialer の `dialer idle-timeout <秒>` | pppoe の「無通信で切る時間」 |
+
+### 生成
+
+- 有効・無効の両方を持つ列は、有効なら行を、無効なら `no …` の行を書きます（機器は既定と違う方だけを表示します）。「アプリケーションの統計」の無効と、トンネルの 3 つの無効は、行がないのと同じなので黙って外します（`adapt.yaml`）
+- 負荷の集計間隔が 30〜600 の 30 の倍数でないとき（別メーカーの 5 秒刻みなど）は、上の 30 の倍数に置き換えて知らせます（G-614）
+- リンク断の待ちは、1000 で割り切れて 60 秒以内なら秒の形、1000 ミリ秒以内ならミリ秒の形で書きます。ほかの値は止まります
+- 止まるもの（G-601）: トンネル IF の「キープアライブの間隔」（シート「トンネル」に書きます）、番号でない「uRPF で落ちたときに見る ACL」、uRPF なしの uRPF の 3 つの列、中継先のない「DHCP 中継先の VRF」、アドレスが dhcp でない「DHCP で名乗る ID」、種類が gre でないトンネルのチェックサム・順番の番号
+
+### 読まない行
+
+| 行 | 理由 |
+|---|---|
+| `carrier-delay up\|down …`、`ip directed-broadcast <ACL>`、`… reachable-via rx l2-src`、`ip virtual-reassembly` の数の語、`media-type … auto-failover`、`tunnel path-mtu-discovery` の後ろの語、`tunnel bandwidth …`、`snmp trap link-status permit duplicates`、`logging event subif-link-status` | 入れる列がありません |
+| `dialer persistent`、`ppp ipcp dns request`・`ppp ipcp route default`・`ppp ipcp address accept`、`ppp multilink`、`ppp mtu adaptive` | 入れる列がありません（`ppp ipcp` のデフォルト経路は、下の「確かめていないこと」のとおり語の順が資料で違います） |
+| `dampening` | 入れる列がありません（`no mop enabled`・`no mop sysid` は、M32 から「MOP を使う」「MOP の識別の通知を送る」に入ります） |
+| OSPF の IF の残り（`ip ospf mtu-ignore` など）、`ip dhcp relay information …` | 経路・スイッチの担当の節（別紙 A 3.31・3.32） |
+
+### 確かめていないこと
+
+- `ip flow`・`ip nbar protocol-discovery`・`ip mroute-cache`・`autostate`・`negotiation auto`・`media-type sfp`／`auto-select`・`ip virtual-reassembly in`／`out`・`ip address dhcp client-id` は、コマンドリファレンスの章を開けず（または構文の行に無く）、running-config に出る形として読み書きしています
+- `ip unreachables` の既定は、コマンドリファレンスの既定の欄では「有効でない」ですが、`no ip unreachables` を読み書きするので、既定に頼りません
+
+## EIGRP（別紙 A 3.28）
+
+構文は、IP Routing: EIGRP Command Reference・IP Routing: Protocol-Independent Command Reference の章の PDF で確かめました（上の「参照した資料」）。**実機の出力では確かめていません。** 見本は `tests/import/eigrp/`・`tests/import/eigrp_named/`・`tests/render/eigrp/`・`tests/render/eigrp_named/` です。
+
+### 読める行と入る表
+
+| 分野 | 読める行 | 入る表・列 |
+|---|---|---|
+| クラシック（IPv4） | `router eigrp <AS>` の下の `network <アドレス> [<ワイルドカード>]`、`passive-interface default`・`[no] passive-interface <IF>`、`eigrp router-id`、`eigrp stub [connected] [static] [summary] [redistributed]`・`eigrp stub receive-only`、`[no] shutdown`、`[no] eigrp log-neighbor-changes`、`[no] auto-summary`、`default-metric <5 つ>`、`distance eigrp <内部> <外部>`、`variance`、`maximum-paths`、`timers active-time <分>\|disabled`、`distribute-list prefix <名前> in\|out [<IF>]`・`distribute-list <ACL> in\|out [<IF>]`・`distribute-list route-map <名前> in`、`redistribute connected\|static\|rip\|ospf <番号>\|bgp <AS>\|eigrp <AS> [metric <5 つ>] [route-map <名前>]`。VRF は `address-family ipv4 [unicast] vrf <VRF> [autonomous-system <AS>]`（下に `autonomous-system <AS>` も）と `exit-address-family` | eigrp_processes・eigrp_interfaces・eigrp_redistribute（種類 ipv4） |
+| クラシック（IPv6） | `ipv6 router eigrp <AS>` の下の、上と同じ行（`network`・`auto-summary`・ACL のフィルタを除く）と `distance <内部> <外部>`・`distribute-list prefix-list <名前> in\|out`。IF の `ipv6 eigrp <AS>` | 同じ（種類 ipv6） |
+| IF の下（クラシック） | `ip\|ipv6 hello-interval eigrp <AS> <秒>`、`hold-time eigrp`、`authentication mode eigrp <AS> md5`、`authentication key-chain eigrp <AS> <名前>` と `key chain <名前>` の下の `key <番号>`・`key-string <鍵>`、`[no] … split-horizon eigrp <AS>`、`[no] … next-hop-self eigrp <AS>`、`… bandwidth-percent eigrp <AS> <%>`、`ip summary-address eigrp <AS> <アドレス> <マスク>`・`ipv6 summary-address eigrp <AS> <プレフィックス>` | eigrp_interfaces |
+| 名前付き | `router eigrp <名前>` の下の `address-family ipv4\|ipv6 [unicast] [vrf <VRF>] autonomous-system <AS>`、その下の `af-interface default`（`passive-interface`）、`af-interface <IF>`（`[no] passive-interface`、`hello-interval`、`hold-time`、`authentication mode md5`、`authentication key-chain`、`summary-address`、`[no] split-horizon`、`[no] next-hop-self`、`bandwidth-percent`、IPv6 の `shutdown`）、`topology base`（クラシックのプロセスの下と同じ行）、`network`・`eigrp router-id`・`eigrp stub` など、`exit-af-interface`・`exit-af-topology`・`exit-address-family` | 同じ。「名前付きの書き方の名前」に名前 |
+
+### 読み方の決まり
+
+- IPv4 は、`network` に含まれるアドレスを持つ、同じ VRF の IF ごとに、EIGRP インタフェースの行を作ります（OSPF と同じ。`network` の行そのものは表に持ちません）。IF の下の行は、その IF の VRF の EIGRP の AS 番号を書いた行だけを読みます
+- IPv6 は、クラシックは IF の `ipv6 eigrp <AS>`、名前付きは IPv6 のアドレスを持つ同じ VRF の IF ぜんぶ（`af-interface <IF>` の下の `shutdown` で外した IF を除く）に行を作ります
+- キーチェーンの名前は表に持ちません（生成では `EIGRP-<IF の短い名前>`、IPv6 は `EIGRP6-…` と付けます）
+- 同じ機器・種類・VRF の 2 つ目の EIGRP は読みません（表は 1 つ持ちます）
+
+### 生成
+
+- 「名前付きの書き方の名前」が空の行はクラシック、名前のある行は名前ごとに 1 つの `router eigrp <名前>` の下に書きます。クラシックの VRF の行は、全体の経路表の `router eigrp <AS>` の下に `address-family ipv4 vrf …` で書きます
+- IPv4 の `network` は、行のある IF ごとに `network <IF のアドレス> 0.0.0.0` と書きます（元の書き方には戻しません。動きは同じで、行の無い IF で EIGRP が動くことはありません）
+- 置き換え（`adapt.yaml`。知らせません）: 再配布の元 ospf の「元のプロセス番号」が空で、OSPF（IPv6 は OSPFv3）のプロセスが 1 つだけなら、その番号を書きます
+- **書けないもの（理由を付けて止めます。G-601）**: クラシックの VRF の行だけがあって全体の経路表の行が無い、クラシックの IPv6 の VRF、メトリック（5 つ）・優先度（2 つ）の組の片方、スタブの receive_only とほかの値、ipv6 の行の ipv4 だけの列、固定の IPv4 アドレスの無い IF、名前付きと IPv6 のクラシックの IF ごとのフィルタ、IPv6 への RIP の再配布、クラシックで IF の「受動」が「既定を受動にする」と同じ値
+
+### 読まない行（「読めなかった」として画面に出ます）
+
+| 行 | 理由 |
+|---|---|
+| `offset-list`、`neighbor`、`metric weights`・`metric maximum-hops`・`metric rib-scale`、`traffic-share`、`nsf`、`eigrp default-route-tag`、`eigrp log-neighbor-warnings`、`default-information`、`maximum-prefix`、`add-paths`・`bfd`・`dampening-change`・`dampening-interval` | 入れる列がありません |
+| `eigrp stub … leak-map`、距離か `leak-map` の付いた集約、`authentication mode hmac-sha-256`、`distribute-list route-map … out`・`gateway`、`redistribute` の `match`・`tag` など | 入れる列がありません |
+| `af-interface default` の下の `passive-interface` 以外の行、名前付きの IPv4 の `af-interface <IF>` の `shutdown` | 「すべての IF の既定」と「IF を止める」を持つ列がありません |
+| IF の下の、その IF の VRF の EIGRP と違う AS 番号の行、EIGRP の動いていない IF の行、機器に無い IF の `af-interface` | 当てる EIGRP インタフェースの行がありません |
+
+### 確かめていないこと
+
+- 名前付きの `address-family` が running-config で `unicast` を付けて出るか（付いていても読めます。生成では付けません）、`af-interface`・`topology base` の字下げの深さ
+- 語なしの `eigrp stub` の表示（`eigrp stub connected summary` と出ると思われます。どちらも読めます）
+- 名前付きの `topology base` で IF ごとの `distribute-list` を書けるか（生成では止めます）
+
 ## 確かめていないこと
 
 資料に決まりが書かれていないか、見つけられなかった点です。実機の出力が手に入ったら、ここから確かめます。
@@ -992,7 +1121,7 @@ GE のスイッチ 8 ポートに `GigabitEthernet8` の WAN を持つ形は、�
 - `dialer-group`・`dialer-list` がなくても PPPoE がつながり続けること。IOS XE の設定ガイドの手順と例に出てこないことと、コマンドリファレンスの「通信があるときだけつなぐ設定をしたときは、これらも要る」という文から、「つなぐきっかけの通信」が空の行には書いていません。古い IOS では要るかもしれません（要るなら「つなぐきっかけの通信」に `ip` と書くと、`dialer-group` と `dialer-list … protocol ip permit` を書きます）
 - `ppp chap password`・`ppp pap sent-username … password` の種別の番号（`0`・`7`）。構文の行にはなく、例にだけあります。取り込みは `0` 付きと番号なしを読み、生成は番号なしです
 - PPPoE のデフォルト経路を自動で作る行。コマンドリファレンスは `ppp ipcp default route`、新しい設定例は `ppp ipcp route default` と、語の順が違います。どちらも読まず、書きません
-- Dialer（PPP）の下の `keepalive` の働き。資料に記述がないので、「監視間隔」は読まず、書きません
+- Dialer（PPP）の下の `keepalive` の働き。資料に記述がないので、PPPoE の「監視間隔」には入れず、IF の「キープアライブの間隔」として読み書きします（別メーカーへは、PPP の監視間隔として引き継ぎません）
 - Dialer の下の行の並び（`encapsulation ppp` をアドレスの後ろに書いています）
 - `pppoe-client dial-pool-number` の後ろの語を 2 つ以上並べられること・その順（コマンドリファレンスの構文は、語を `|` で区切って 1 つだけ選ぶ形です）。引用符で囲んだ `service-name` を機器が受けること
 - `dialer-list` の番号の範囲（1 から順に振ります）
@@ -1078,3 +1207,489 @@ GE のスイッチ 8 ポートに `GigabitEthernet8` の WAN を持つ形は、�
 ### VLAN とスイッチ、IPv6、ルートマップ・BGP・OSPF
 
 それぞれの節の「確かめていないこと」にあります。
+
+## スイッチ・セキュリティ・サービスの残り（M31。別紙 A 3.32）
+
+仕様書 14.33.5。構文は `secretary/m0/cmdref.md` の「スイッチ・セキュリティ・サービスの残り（M31）」の資料で確かめました（Catalyst 9300 のコマンドリファレンス 17.12、Catalyst 9300 のセキュリティとシステム管理の設定ガイド 17.12、IOS の IP Addressing Services・Security・IP Application Services・Flexible NetFlow・QoS のコマンドリファレンス）。
+
+### 読める行と入る表
+
+| 行 | 入る表・列 |
+|---|---|
+| `ip dhcp snooping information option allow-untrusted`（`no` の形も）、`ip dhcp snooping database <URL>`、`ip arp inspection validate [src-mac] [dst-mac] [ip]`、`mac address-table notification change [interval <秒>\|history-size <数>]`、`mac address-table notification mac-move`、`dot1x system-auth-control`、`[no] spanning-tree etherchannel guard misconfig`、`no errdisable detect cause <原因>` | l2_settings |
+| `mac address-table static <MAC> vlan <番号> interface <IF>\|drop` | mac_static |
+| IF の下の `switchport trunk pruning vlan`、`switchport block unicast\|multicast`、`power inline auto\|static [max <mW>]`・`never`・`port priority high\|low`・`police`、`ip verify source [mac-check]`、`ip arp inspection limit rate <数> [burst interval <秒>]`・`limit none`、`authentication host-mode\|open\|order\|priority\|port-control\|periodic\|timer reauthenticate\|violation`、`mab [eap]`、`dot1x pae`、`dot1x timeout tx-period`、`dot1x max-reauth-req` | switchports |
+| `object-group network <名前>`（下の `description`・`host`・`<アドレス> <マスク>`・`range`・`group-object`）、`object-group service <名前>`（下の `description`・`tcp\|udp\|tcp-udp [source <比べ方>] [<比べ方>]`・`icmp [<種類>]`・プロトコル・`group-object`） | object_groups、object_group_entries（中身は 10 刻みの番号） |
+| 拡張 ACL の `object-group <サービス>`（プロトコルの位置）・`object-group <ネットワーク>`（アドレスの位置） | acl_entries の service_group・src_group・dst_group |
+| DHCP のプールの `netbios-name-server`・`netbios-node-type`・`next-server`・`bootfile`・`host`・`hardware-address`・`client-identifier`、`option <番号> ip\|hex\|ascii` | dhcp_pools、dhcp_options（hex は点を外して持ちます。書くときは 4 文字ごとに点を入れます） |
+| `[no] service dhcp`、`[no] ip dhcp conflict logging`、`ip dhcp ping packets\|timeout`、`ip dhcp database <URL>`、`[no] ip dhcp relay information option`、`ip dhcp relay information trust-all`、`ip nat translation timeout\|tcp-timeout\|udp-timeout\|dns-timeout\|icmp-timeout\|syn-timeout\|finrst-timeout <秒>\|never`、`ip nat log translations syslog`、`ip access-list logging interval`、`ip icmp rate-limit unreachable [df] <ミリ秒>`、`control-plane` の下の `service-policy input\|output` | ip_services |
+| `ip nat inside source route-map <名前> interface <IF> overload`・`… pool <名前> [overload]`、`ip nat inside source static … [extendable] [no-alias] [route-map <名前>]`、`ip nat inside source static tcp\|udp … [extendable] [no-alias]`、`ip nat outside source static <外側> <内側> [extendable] [no-alias]` | nat_rules（route_map・no_alias、種類 outside_static） |
+| `flow record`（`description`・`match …`・`collect …`）、`flow exporter`（`description`・`destination [vrf]`・`source`・`transport udp`・`export-protocol`・`template data timeout`・`dscp`）、`flow monitor`（`description`・`record`・`exporter`・`cache timeout active\|inactive`・`cache entries`）、IF の下の `ip flow monitor <名前> input\|output` | flow_records、flow_exporters、flow_monitors（IF は if_input・if_output。項目の語は `_` でつないで持ちます） |
+
+### 読まない行（理由）
+
+| 行 | 理由 |
+|---|---|
+| ゾーンのファイアウォール・古い検査（`ip inspect`）のうち、アプリケーション（L7）の検査など | M32 で、ゾーン・ゾーンの組・L3/L4 のクラスとポリシー・検査の設定・古い検査を読むようにしました。まだ読まない行は、下の「ゾーンのファイアウォールと古い検査」の節の「読まない行」 |
+| `access-session …` と `service-policy type control subscriber …`（新しい形の 802.1X） | 動きを決めるのが、別に書くポリシー（`policy-map type control subscriber`）で、入れる表がありません。古い形の `authentication …` は読みます。**M32 で多くを読むようにしました（下の「M32」の節）** |
+| `authentication event …`・`authentication timer restart\|inactivity`・`authentication fallback`・`dot1x timeout` の `tx-period` 以外、`dot1x critical …`・`authentication critical …` | 入れる列がありません（主なものから読みました）。**M32 で多くを読むようにしました（下の「M32」の節）** |
+| 古い NetFlow（`ip flow-export …`・`ip flow-cache …`・IF の `ip flow ingress\|egress`） | Flexible NetFlow と持ち方が違い、入れる表がありません。**M32 で多くを読むようにしました（下の「M32」の節）** |
+| DHCP のプールの `class`・`update arp`・`import all`・`option … instance …`、空白のある `option … ascii "…"` | 入れる列がありません。**M32 で多くを読むようにしました（下の「M32」の節）** |
+| `ip access-list log-update threshold`、`ip access-list resequence` | 前者は構文を資料で確かめられませんでした。後者は設定を並べ直す命令で、running-config に残りません |
+| `ip icmp rate-limit unreachable … log …` | 入れる列がありません |
+
+### 生成で決めたこと
+
+- オブジェクトグループは ACL の前に書きます。中に入れるグループを先に書きます（互いに入れ合うときは止めます）
+- `ip verify source` の MAC も見る形は、今の形 `ip verify source mac-check` で書きます
+- `power inline` の上限（mW）だけがあって給電の形が空のときは止めます（`auto` か `static` を書いてください）
+- `control-plane` は QoS のポリシーの後ろ（ip_services.j2）に書きます。フローの送り先の `source` の IF は、IF より前に書きます（機器に IF が無いと受け付けられないことがあります。確かめていません）
+
+### 確かめていないこと
+
+- 802.1X の行が running-config に出る順（`authentication host-mode`・`open`・`order`・`priority`・`port-control`・`periodic`・`timer`・`violation`・`mab`・`dot1x …` の順で書いています）
+- オブジェクトグループのサービスの行で、`eq` を省いた入力（`tcp 200`）が表示で `tcp eq 200` になるか（設定ガイドの表示の例は `tcp eq www` です。取り込みは `eq` などの語のある形だけを読みます）
+- `ip nat translation max-entries <数>`（語のない形）が IOS XE で受け付けられるか
+
+## 経路・ポリシーの残り（別紙 A 3.31。仕様書 14.33.4。2026-12-02）
+
+出典は `secretary/m0/cmdref.md` の「経路・ポリシーの残りの構文」（Cisco の OSPF・BGP・Protocol-Independent・First Hop Redundancy Protocols・IP SLAs・IP Application Services の各 Command Reference。PDF）。見本は `tests/import/routing_rest/`・`tests/render/routing_rest/`（架空の値。前のパックでは 235 行のうち 134 行が「読めなかった」で、今は 15 行）。
+
+### 読める行と入る表
+
+| 分野 | 読める行 | 入る表・列 |
+|---|---|---|
+| キーチェーン | `key chain <名前>` の下の `key <番号>`、その下の `key-string [0\|7] <鍵>`、`accept-lifetime`・`send-lifetime <始め> {infinite\|<終わり>\|duration <秒>}`、`cryptographic-algorithm hmac-sha-1\|hmac-sha-256\|aes-128-cmac` | key_chains（RIP の IF の鍵としてだけ使うチェーンは、今までどおり rip_interfaces の鍵。下の「読み方の決まり」） |
+| BFD | `bfd-template single-hop\|multi-hop <名前>` の下の `interval min-tx … min-rx … multiplier …`。IF の下の `bfd interval … min_rx … multiplier …`、`bfd template <名前>`、`no bfd echo`。OSPF の `bfd all-interfaces`、IF の `ip ospf bfd`。BGP の `neighbor … fall-over bfd`。`ip route static bfd <IF> <アドレス>` | bfd_templates、bfd_interfaces、ospf_processes の bfd_all、ospf_interfaces の bfd、bgp_neighbors の fall_over_bfd、static_routes の bfd |
+| OSPF のプロセス | `timers throttle spf <3 つ>`、`timers throttle lsa [all] <3 つ>`、`max-metric router-lsa on-startup <秒>\|wait-for-bgp`、`nsf [ietf\|cisco]`、`nsf ietf helper disable`、`[no] compatible rfc1583`、`capability vrf-lite`、`default-metric`、`summary-address <アドレス> <マスク> [not-advertise] [tag <数>]` | ospf_processes、ospf_summaries |
+| OSPF のエリア | `area … nssa [no-redistribution] [default-information-originate [metric <数>] [metric-type 1\|2]] [no-summary]`、`area … default-cost`、`area … authentication [message-digest]`、`area … filter-list prefix <名前> in\|out`、`area … range … cost <数>` | ospf_areas、ospf_ranges |
+| OSPF の IF | `ip ospf mtu-ignore`、`ip ospf retransmit-interval`、`ip ospf transmit-delay`、`ip ospf database-filter all out`、`ip ospf authentication key-chain <名前>` | ospf_interfaces |
+| BGP 全体 | `bgp bestpath compare-routerid`・`med missing-as-worst`・`med confed [missing-as-worst]`、`bgp always-compare-med`、`bgp deterministic-med`、`bgp graceful-restart [restart-time\|stalepath-time <秒>]`、`bgp cluster-id`、`bgp confederation identifier\|peers`、`no bgp fast-external-fallover`、`bgp maxas-limit`、`timers bgp <ka> <hold> <min>` | bgp_processes（VRF が空の行） |
+| BGP のアドレスファミリ（全体・VRF） | `bgp dampening [<4 つ>]`、`table-map <名前> [filter]`、`maximum-paths [ibgp] <数>`、`default-information originate`、`default-metric`、`network … mask … route-map <名前>`、`aggregate-address … [suppress-map\|advertise-map\|attribute-map <名前>]`、`redistribute ospf <番号> match internal\|external 1\|external 2\|nssa-external 1\|2 …` | bgp_processes、bgp_networks、bgp_aggregates、bgp_redistribute |
+| BGP のネイバー（ピアグループも） | `local-as <AS> [no-prepend [replace-as [dual-as]]]`、`next-hop-self all`、`remove-private-as [all [replace-as]]`、`transport connection-mode passive`、`ttl-security hops`、`timers <ka> <hold> <min>`、`fall-over [bfd]`、`advertise-map <名前> exist-map\|non-exist-map <名前>`、`disable-connected-check`、`allowas-in [<数>]`、`as-override` | bgp_neighbors |
+| VRF | `import map <名前>`（`ip vrf` の下、`address-family ipv4` の下）、`address-family ipv6` と下の `route-target` | vrfs の import_map・ipv6・rt6_import・rt6_export |
+| スタティック経路 | `ipv6 route … tag <数>` | ipv6_routes の tag |
+| 経路制御の方針 | `match length <下限> <上限>`、`match source-protocol <プロトコル> [<番号>]`、`set ip next-hop verify-availability <アドレス> <順番> track <番号>`、`set ip next-hop recursive <アドレス>` | route_policies |
+| 回線監視 | `track … interface <IF> ip routing`、`object <番号> not`、`ip sla` の下の `vrf`・`request-data-size`・`tos` | tracks の up_when（ip_routing）・members_not・vrf・data_size・tos |
+| HSRP・VRRP | `standby\|vrrp <番号> ip <アドレス> secondary`、`standby <番号> timers [msec] <値> [msec] <値>`、`standby <番号> preempt delay [minimum <秒>] [reload <秒>] [sync <秒>]`、`standby\|vrrp <番号> authentication md5 key-chain <名前>\|key-string [7] <鍵>`、`vrrp <番号> authentication [text] <鍵>`、`vrrp <番号> description`・`shutdown`・`timers advertise msec <数>`・`timers learn`、`standby\|vrrp <番号> name <名前>`、`standby <番号> mac-address` | fhrp |
+| 既定の行 | `ip cef`、`ipv6 cef`、`ip classless` | （値を入れない） |
+
+### 読み方の決まり
+
+- **監視つきのネクストホップ**は、`set ip next-hop verify-availability` の行の順（機器は順番の小さい順に出す）に「アドレス:回線監視の番号」を並べます。順番の数は持たず、書き戻しは 10・20…
+- **経路を作ったプロトコル**は `bgp:64496`・`ospf:1`・`connected` の形で持ちます
+- `allowas-in` の数のない行は 3（機器の既定）として持ち、`allowas-in 3` と書き戻します
+- **スタティック経路の BFD**: `ip route static bfd <IF> <アドレス>` は、同じ出力 IF とネクストホップを持つ VRF の無い経路の「ネクストホップを BFD で監視」を有効にします。使う経路が無い行は「読めなかった」です（表に入れる所がありません）。`vrf`・`group`・`passive`・`unassociate` の付いた行も「読めなかった」です
+- **エリアの認証**: `area <エリア> authentication [message-digest]` があるエリアの IF は、IF に `ip ospf authentication` の行が無く鍵の行だけでも、その鍵を ospf_interfaces に入れます（認証の列は空のまま）
+- **RIP のキーチェーン**: キーチェーンはどれも key_chains に入ります。RIP の IF の鍵としてだけ使われるチェーン（鍵が 1 つ・期間と方式なし・OSPF と冗長化から指されない）は、RIP の IF の行に鍵を写したうえで key_chains から外します（RIP のテンプレートが IF ごとに `RIP-<IF>` のチェーンを書くので、同じ鍵を 2 回書かないため）
+- `nsf` だけの行は `nsf cisco` と同じ（OSPF Command Reference の `nsf (OSPF)`）として読みます
+
+### 生成
+
+- キーチェーンと BFD のひな形は `routing_pre.j2`（VRF の後、インタフェースの前）、OSPF の IF の残りと IF の BFD は `routing_if.j2`、冗長化の残りは `fhrp_more.j2`（グループの行の後）
+- 組で書く値の片方だけ（SPF・LSA の 3 つ、ダンプニングの 4 つ、BFD の間隔の 3 つ、パケットの長さの下限と上限）は G-606 で止まります
+- 一緒に書けない値（Hello・Hold・広告間隔の秒とミリ秒、認証の鍵とキーチェーン、`ttl-security` と `ebgp-multihop`、条件付き広告の 2 つの条件、IF の BFD の間隔とひな形、`local-as` の後ろの語の並び、起動後の 2 つの「通過させない」）は G-601 で止まります。同じ出力 IF とネクストホップの経路で「ネクストホップを BFD で監視」がそろっていなければ止まります（Cisco の BFD はネクストホップごとの設定のため）
+- VRRP の版 3 の形（機器の「VRRP の版（IPv4）」が 3）では、冗長化の足した列（2 つ目以降の仮想 IP・説明・グループ名・ミリ秒の間隔・`timers learn`・キーチェーン・有効）は書き方を確かめていないので止まります
+- HSRP の「有効」が無効の行は止まります（HSRP のグループを止める行を確かめていません）。HSRP の md5 の認証は、鍵（`key-string`）かキーチェーンで書きます（前は止めていました）
+
+### 読まない行（「読めなかった」として画面に出ます）
+
+- 列にしにくいもの: `track … list threshold weight|percentage`、`ip sla` の udp-jitter・tcp-connect（回線監視ではないため）、`ip sla responder`・`ip sla reaction-configuration`・`ip sla enable reaction-alerts`、`ip sla schedule` の `life forever start-time now` 以外の形、`timers lsa arrival`・`timers pacing …`、`max-metric router-lsa` の `external-lsa`・`summary-lsa`・`include-stub`、`area … nssa … nssa-only`・`area nssa translate`、`ip ospf demand-circuit`・`flood-reduction`・`resync-timeout`・`ttl-security`・`prefix-suppression`・`dead-interval minimal`、`bgp scan-time`・`bgp listen`・`bgp asnotation`、`neighbor … transport path-mtu-discovery`・`capability orf`・`send-label`・`unsuppress-map`・`dmzlink-bw`・`version`、`neighbor … fall-over bfd single-hop|multi-hop`、`address-family vpnv4`、`standby use-bia`・`follow`・`track … shutdown`・`delay minimum`、`bfd map`・`bfd slow-timers`、`match metric … +- …`・`set metric +<数>`・`set level`・`set automatic-tag`・`set dampening`・`set as-path prepend last-as`・`match tag list`・`match local-preference`・`match extcommunity`・`match ip route-source`
+- 資料で構文を確かめられなかったもの: `bgp bestpath as-path multipath-relax`、`network … backdoor`、`set vrf`・`set global`、VRF の `export map`、ルートマップの `description`、`ispf`、OSPF の `graceful-restart`、`ip subnet-zero`
+- 作りが要るもの: `no bgp default ipv4-unicast`（このパックはネイバーを有効にする行〈`activate`〉を書かないので、読むと IPv4 の経路を交換しないネイバーに変わります）
+
+### 確かめていないこと
+
+- 足した行が running-config に出る順と、既定の行（`ip cef` など）が出るかどうか（取り込みは順を問わず読みます）
+- `area … range … cost` の IPv4 の構文（IPv6 の構文の行で確かめました）、`redistribute ospf … match nssa-external`（構文の行に無い語。同じ形で読み書きします）、`allowas-in` と `as-override` の項そのもの（ピアポリシーテンプレートの一覧と例で確かめました）
+- キーチェーンの期間の形（`hh:mm:ss Month date year`）の月の書き方（資料の例の `Jan` の形で読みます）
+
+
+## 機種固有の設定（M32。別紙 A 3.35。仕様書 14.34.3）
+
+その機種・そのソフトウェアだけの設定の行（ライセンス・冗長・起動時の診断・Call Home・スタック・Catalyst が初めから持つ機器あての通信のポリシー・音声の既定・プログラマビリティ）は、列に分けず、表「機種固有の設定」（platform_lines）に**機器の書き方のまま 1 行ずつ**入れます。同じメーカーへは、そのまま書き戻します。別のメーカーのパックは書かずに、機器ごとに 1 件知らせます（G-614）。
+
+### 読める行と入る表
+
+規則は `import/14_platform.yaml`（ID は `plt.` で始まります）と、IF の下の行は `import/20_interfaces.yaml` の `plt.if.*`。
+
+| かたまり | 行 | 入る所 |
+|---|---|---|
+| プラットフォーム・メモリ | `[no] platform punt-keepalive disable-kernel-core`、`platform qfp utilization monitor load`、`platform hardware throughput level|crypto`、`[no] platform shell`、`platform usb disable`、`memory-size iomem`、`memory reserve` | platform_lines |
+| ライセンス | `license accept end user agreement`、`license boot level|module`、`license feature`、`[no] license smart …` | platform_lines |
+| 冗長・診断 | `redundancy`・`transceiver type all`（下の行ごと）、`diagnostic bootup level`、`[no] diagnostic monitor syslog`、`power redundancy-mode` | platform_lines |
+| Call Home | `[no] service call-home`、`call-home`（下の行ごと。`profile` の下も） | platform_lines |
+| スタック | `stack-mac persistent timer`・`stack-mac update force`、`software auto-upgrade enable`、`stackwise-virtual`（下の行ごと）、IF の `stackwise-virtual link|dual-active-detection` | platform_lines |
+| Catalyst の全体 | `system mtu routing|jumbo`、`sdm prefer`、`mls qos aggregate-policer …`、`auto qos srnd4`、`auto qos global compact`（ほかの MLS QoS の行は「古い Catalyst の QoS」の列） | platform_lines |
+| 機器あての通信の既定のポリシー | `class-map match-any system-cpp-…`、`policy-map system-cpp-policy`（どちらも下の行ごと） | platform_lines（QoS の表には入れません） |
+| 既定の行 | `service internal`・`service unsupported-transceiver`、`ip forward-protocol nd`・`ip tftp blocksize`・`no ipv6 cef`、`multilink bundle-name`、`subscriber templating`、`cts logging verbose`、`mmi …`、`scheduler max-task-time`、`exception data-corruption buffer truncate`、`config-register`、`aqm-register-fnf` | platform_lines |
+| プログラマビリティ | `iox`、`netconf-yang`、`restconf`、`app-hosting appid`・`telemetry ietf subscription`・`wsma agent`・`wsma profile listener`（下の行ごと） | platform_lines |
+| 音声の既定 | `mgcp behavior …`、`sccp …`、`voice-card`・`voice service`・`mgcp profile`・`gatekeeper`・`sccp ccm group`・`dial-peer voice`・`dspfarm profile`・`voice-port`・`telephony-service`（下の行ごと） | platform_lines |
+| MOP | IF の `[no] mop enabled`・`[no] mop sysid` | interfaces の「MOP を使う」「MOP の識別の通知を送る」 |
+| 筐体の製品 ID | `license udi pid … sn …` | 無視（機器が自動で付ける行） |
+
+前から読めていた行（見本で確かめました）: `vrf definition Mgmt-vrf`・`Mgmt-intf` と管理用 IF の `vrf forwarding`（VRF とインタフェース）、`switch <n> provision`（スタックのメンバー）、`spanning-tree extend system-id`・`vlan internal allocation policy`・`mac address-table aging-time`・`lldp run`・`errdisable recovery`（L2 の全体設定）、`control-plane` の `service-policy input`（IP サービスの全体設定）、`ip cef`・`ip classless`、`boot-start-marker`・`boot-end-marker`・`version`（無視）、`! Last configuration change at …`・`! NVRAM config last updated at …`（区切り）。
+
+### 読み方の決まり
+
+- 「設定の行」は、字下げを除き、空白を 1 つにそろえた形です。「かたまり」は、その行が入るかたまりの最初の行（入れ子は「 / 」でつなぎます。3 段まで）
+- 「順番」は読んだ順に 1 から振ります。書き戻しは順番の順です（行の並びではありません）
+- かたまりの下の行は、中身を問わずに入れます（解釈しません）。ただし `password`・`secret`・`key`・`key-string`・`community`・`credentials` の語を持つ行は読みません（「設定の行」は秘密の列ではなく、持ち出しで伏せられないため。「読めなかった」に出ます）
+- `class-map match-any system-cpp-…`・`policy-map system-cpp-policy` は、QoS の規則より先に当たります。ほかの名前の `class-map`・`policy-map` は QoS の表に入ります
+- IF の種類に、資料に出る名前を足しました（`pack.yaml`。`TwentyFiveGigE`・`HundredGigE`・`AppGigabitEthernet`・`Cellular` など 15 個）
+
+### 生成
+
+- `templates/platform.j2`（管理の後ろ）と `templates/if_platform.j2`（IF の下）。「書き方のメーカー」が cisco_ios の行だけを書きます。ほかの行は外して知らせます（G-614）
+- かたまりの最初の行が表に無い行、IF が「インタフェース」の表に無い行は、理由を付けて止まります（G-601）
+- 機種が変わるとき（ルータ → スイッチ など）も、行はそのまま書きます。パラメータブックの「機種固有の設定」のシートを見直してください
+
+### 読まない行（「読めなかった」として画面に出ます）
+
+| 行 | 理由 |
+|---|---|
+| `platform console serial|virtual`、`pnp profile`、`no ip gratuitous-arps`、`upgrade fpd auto`、`facility-alarm` | 公開資料で形を確かめられませんでした |
+| `hw-module …`、`diagnostic monitor interval|threshold`、`transport-map`、`platform trace` | 資料の形が機種ごとに違い、規則にしていません |
+| `controller …`・`card type`・`network-clock`・`isdn` | 回線のハードウェアの設定で、入れる表がありません |
+| IF の `encapsulation slip`（Async・Cellular）、`security …`・`login on-success log`・`crypto pki …`・`device-tracking …`・`ip admission …` | ほかのかたまり（PPP・管理・スイッチ）の行です |
+
+### 確かめていないこと
+
+- `cts logging verbose`・`aqm-register-fnf`・`mmi …` は、資料の `show running-config` の出力例にあるだけで、コマンドの項を読んでいません（値の範囲は見ていません。数は数字として読みます）
+- 音声・WSMA・アプリケーションホスティング・テレメトリのかたまりの、下の行の構文（書かれたとおりに持ちます）
+- 行が running-config に出る順（取り込みは順を問わず読み、書き戻しは「順番」の順です。機器が並べ直す順とは違うことがあります）
+
+## ゾーンのファイアウォールと古い検査（別紙 A 3.33。仕様書 14.34.1。M32）
+
+構文は、Cisco IOS Security Command Reference（Commands A to C・D to L・M to R・S to Z）の本の PDF と、Security Configuration Guide: Zone-Based Policy Firewall（Cisco IOS XE 16 の本と、Cisco IOS Release 15M&T の本）の PDF で確かめました（2026-12-02。読んだ項は下の表）。**実機の出力では確かめていません。** 見本は `tests/import/zone_fw/`・`tests/import/zone_fw_cbac/`・`tests/import/zone_fw_app/`・`tests/render/zone_fw/`・`tests/render/zone_fw_app/`・`tests/render/zone_fw_failed/` です。
+
+| 資料 | 項 |
+|---|---|
+| Security Command Reference: Commands A to C | `alert (zone-based policy)`、`audit-trail (zone)`、`class type inspect`、`class-map type inspect` |
+| 同 Commands D to L | `description (identify zone)`、`dns-timeout`、`drop (zone-based policy)`、`icmp idle-timeout`、`inspect`、`ip inspect`・`ip inspect alert-off`・`audit-trail`・`dns-timeout`・`log drop-pkt`・`max-incomplete high`／`low`・`name`・`one-minute high`／`low`・`tcp finwait-time`・`tcp idle-time`・`tcp max-incomplete host`・`tcp synwait-time`・`tcp window-scale-enforcement loose`・`udp idle-time`、`log (parameter-map type)` |
+| 同 Commands M to R | `match access-group`、`match class-map`、`match protocol (zone)`、`max-incomplete`、`one-minute`、`parameter-map type inspect`・`inspect-global`、`pass`、`police (zone policy)`、`policy-map type inspect` |
+| 同 Commands S to Z | `service-policy type inspect`、`sessions maximum`、`tcp finwait-time`・`tcp idle-time`・`tcp max-incomplete`・`tcp synwait-time`・`tcp window-scale-enforcement loose`、`udp idle-time`、`zone security`、`zone-member security`、`zone pair security`、`zone-mismatch drop` |
+| 同 Commands M to R・S to Z（アプリケーションの検査。2026-12-02 の 2 回目） | `parameter-map type regex`、`reset (zone-based policy)`、`service-policy (policy-map)`（アプリケーションの名前の一覧）。Commands A to C の `class-map type inspect`（L7 のクラスの構文とアプリケーションの名前の一覧: aol・edonkey・fasttrack・gnutella・gtpv0/1/2・h323・http・icq・imap・kazaa2・msnmsgr・pop3・sip・smtp・sunrpc・winmsgr・ymsgr） |
+| Security Configuration Guide: Zone-Based Policy Firewall（Cisco IOS Release 15M&T） | 「Configuring Layer 7 Protocol-Specific Firewall Policies」（HTTP のクラスの `match` の形・HTTP のポリシーの `allow`・`log`・`reset`、IMAP・POP3・SMTP のクラス〈`match data-length gt <数>`〉） |
+| Security Configuration Guide: Zone-Based Policy Firewall（Cisco IOS XE 16） | 章「Zone-Based Policy Firewalls」（ゾーン・ゾーンの組・`class class-default`・`log dropped-packets` の 2 つの形）、IPv6 の章（`match access-group name <IPv6 の ACL>`） |
+
+### 読める行と入る表
+
+| 分野 | 読める行 | 入る表 |
+|---|---|---|
+| ゾーン | `zone security <名前>\|default` と下の `description`、IF の下の `zone-member security <名前>` | fw_zones（IF は「属する IF」に並びます） |
+| ゾーンの組 | `zone-pair security <名前> source <ゾーン>\|self\|default destination <ゾーン>\|self\|default` と下の `description`・`service-policy type inspect <ポリシー>` | fw_zone_pairs |
+| クラス（L3/L4） | `class-map type inspect match-any\|match-all <名前>` と下の `match protocol <名前>`・`match access-group <番号>`・`match access-group name <名前>`・`match class-map <名前>` | fw_classes・fw_class_matches |
+| ポリシー（L3/L4） | `policy-map type inspect <名前>` の下の `class type inspect <クラス>`・`class class-default` と、その下の `inspect [<検査の設定>]`・`pass [log]`・`drop [log]`・`police rate <bps> [burst <バイト>]` | fw_policies |
+| 検査の設定 | `parameter-map type inspect <名前>\|global\|default` の下の `alert on\|off`・`audit-trail on\|off`・`log dropped-packets [enable\|disable]`・`dns-timeout`・`icmp idle-time`（`idle-timeout` も）・`udp idle-time`・`tcp idle-time`・`tcp finwait-time`・`tcp synwait-time`・`max-incomplete low\|high`・`one-minute low\|high`・`tcp max-incomplete host <数> [block-time <分>]`・`sessions maximum`・`tcp window-scale-enforcement loose`・`zone-mismatch drop`。IOS XE の `parameter-map type inspect-global` の下は `alert on\|off`・`log dropped-packets`・`zone-mismatch drop` | fw_parameters（種類 map・device） |
+| アプリケーション（L7）の検査 | `class-map type inspect <アプリケーション> match-any\|match-all <名前>` と下の `match <条件>`（条件は語のまま）、`policy-map type inspect <アプリケーション> <名前>` の下の `class type inspect <アプリケーション> <クラス>`・`class class-default` と、その下の `allow`・`reset`・`log`、L3/L4 のポリシーのクラスの下の `service-policy <アプリケーション> <ポリシー>`、`parameter-map type regex <名前>` と下の `pattern <正規表現>` | fw_classes（アプリケーション）・fw_class_matches（アプリケーションの条件）・fw_policies（アプリケーション・動作 allow・reset・アプリケーションの検査のポリシー）・fw_regex |
+| 古い検査（CBAC） | `ip inspect name <名前> <プロトコル> [alert on\|off] [audit-trail on\|off] [router-traffic] [timeout <秒>]`、IF の下の `ip inspect <名前> in\|out`、全体の `ip inspect audit-trail`・`alert-off`・`log drop-pkt`・`dns-timeout`・`max-incomplete low\|high`・`one-minute low\|high`・`udp idle-time`・`tcp idle-time`・`tcp finwait-time`・`tcp synwait-time`・`tcp max-incomplete host <数> block-time <分>`・`tcp window-scale-enforcement loose` | fw_inspect_rules・fw_inspect_bindings・fw_parameters（種類 classic） |
+
+### 読み方の決まり
+
+- ポリシーのクラスの順は、書かれた順に 10 刻みの「順番」で持ちます。`class class-default` は default。動作の行が無いクラス（`class class-default` だけの行）は、動作を空のまま持ちます
+- クラスの条件は、書かれた順に 10 刻みの「順番」で持ちます（番号はコンフィグに無いので、比べるときは並びの順で突き合わせます）
+- `match access-group name <名前>` の名前は、IPv4 の ACL でも IPv6 の ACL でもよいので、型は文字です（チェック V-340 が、どちらの表にも無い名前を見つけます）
+- `zone-member security` だけがあって `zone security` の行が無いゾーンも、ゾーンの行になります（生成では `zone security` の行も書きます）
+- `icmp idle-time` は、コマンドリファレンスの見出しが `icmp idle-timeout`、例が `icmp idle-time` なので、両方を読み、`icmp idle-time` で書きます
+- `log dropped-packets`（語なし。IOS XE の設定ガイドの形）は `log dropped-packets enable` と同じに読みます
+
+### 生成
+
+- 順は、検査の設定 → 正規表現 → クラス（ほかのクラスを指すクラスは、指されるクラスの後）→ アプリケーションのポリシー → ゾーンの組のポリシー（default は最後）→ ゾーン → ゾーンの組 → 古い検査の全体の設定と規則。IF の `zone-member security`・`ip inspect <名前> in|out` は IF の下に書きます
+- **書けないもの（理由を付けて止めます。G-601）**: 1 行に 2 つ以上（か 0）の条件、クラスの行が無い条件、inspect の行の「記録する」、inspect でない行の「検査の設定」「絞る速さ」「絞るバースト」、速さの無いバースト、数の無い「超えた宛先を止める時間」、機器の既定と同じ値を書いた列（検査の設定の「TCP のウィンドウスケールを厳しく見ない」「ゾーンの組が合わない通信を捨てる」の無効、古い検査の「警告を出す」の有効・「通信の記録を出す」の無効）、古い検査の tcp・udp・h323 でない行の「機器自身の通信も検査する」、インタフェースの表に無い IF
+- アプリケーションのクラスの条件は「アプリケーションの条件」をそのまま `match` の後ろに書きます。L3/L4 のクラスに「アプリケーションの条件」、アプリケーションのクラスにプロトコル・ACL・ほかのクラスがあれば止めます。アプリケーションのポリシーの動作は allow・reset（と `log`）だけ、ゾーンの組のポリシーは inspect・pass・drop だけ。`service-policy <アプリケーション> <ポリシー>` のアプリケーションは、指すポリシーの「アプリケーション」です（V-344）
+- 種類 device（`parameter-map type inspect-global`）と classic（古い検査）の行は、このパックが読む列だけを書きます。ほかの列に値があれば、使われなかった値（G-602）として指摘に出ます
+
+### 読まない行（「読めなかった」として画面に出ます）
+
+| 行 | 理由 |
+|---|---|
+| アプリケーション（L7）の検査のうち、`match-any`・`match-all` の無いクラス、アプリケーションのポリシーの下の `allow`・`reset`・`log` でない行（`drop` など）、URL フィルタ（`class-map type urlfilter`・`policy-map type inspect urlfilter`・`parameter-map type urlfpolicy` ほか）、`parameter-map type protocol-info` | 入れる列がありません（アプリケーションの検査は 2026-12-02 に読むようにしました。条件の語は確かめずにそのまま持つので、資料にない形でも読みます） |
+| `match protocol <名前> signature`・`match protocol <名前> <パラメータマップ>`、`match security-group source\|destination <番号>` | 入れる列がありません |
+| `match-any`・`match-all` の無い `class-map type inspect <名前>` | コマンドリファレンスの構文は、どちらかを必ず書く形です（どちらが既定かを、資料と実機で確かめていません） |
+| 検査の設定の `… ageout-time <秒>` の付いたタイムアウト、`sessions rate`、`sessions packet`、`tcp half-open\|half-close\|idle reset`、`udp half-open idle-time`、`log summary`・`log flow-export`、`max-incomplete low\|high unlimited`、`redundancy`、`application-inspect` | 入れる列がありません |
+| `parameter-map type inspect-global` の下の、上に書いた 3 つ以外（`max-incomplete [tcp\|udp\|icmp]`・`aggressive-aging`・`tcp syn-flood limit`・`vrf <VRF> inspect <名前>` など）、`parameter-map type inspect-zone`・`inspect-vrf`・`urlfilter`・`protocol-info` などほかの種類のパラメータマップ | 入れる表がありません |
+| ゾーンの組の下の `platform inspect match-statistics per-filter` | 入れる列がありません |
+| 古い検査: `ip inspect name` の HTTP の `java-list`・`urlfilter`、SMTP の `max-data`、`rpc program-number`、`fragment`、`appfw`、`parameter max-sessions`、IMAP・POP3 の `reset`・`secure-login`、tcp・udp・h323 でないプロトコルの `router-traffic` | 入れる列がありません（`router-traffic` は、資料がこの 3 つだけに書けるとしています） |
+| 古い検査: 全体の設定の `vrf <VRF>` の付いた行、`ip inspect tcp block-non-session`・`hashtable`・`tcp reassembly`・`waas enable`・`L2-transparent dhcp-passthrough`、IF の下の `ip inspect <名前> in\|out redundancy …` | 入れる列がありません |
+
+### 別メーカーへ（NEC IX・NEC QX）
+
+ゾーンの組ごとに「検査して戻りを通す」設定は、NEC IX・NEC QX にありません。NEC IX へは、NEC IX のパックが IF ごとのフィルタと動的フィルタに置き換えて書きます（通る通信を広げない形だけ。2026-12-03 から、ゾーンが 3 つ以上の形と、外側のアドレスが決まっていない〈PPPoE・DHCP〉形も置き換えます。NEC IX のパックの README の「ゾーンのファイアウォール（置き換え）」）。NEC QX には状態を見るフィルタが無いので、新機器が NEC QX の機器に 8 つの表のどれかの行があれば、機種の定義の `unsupported` でエラー（G-607）にし、機種が分からなければテンプレートが同じ文で止めます（G-601）。
+
+NEC IX のデータから来た ACL の種類 stateful（NEC IX の動的フィルタ）は、このパックでは書けないので、理由を付けて止めます（G-601。ゾーンのファイアウォールの検査で設計し直す）。種類 device の検査の設定の 6 つの時間（NEC IX の `ip access-list dynamic timer`）は、このパックが種類 device では書かないので、使われなかった値（G-602）になります。
+
+### 確かめていないこと
+
+- running-config に出る行の順と字下げ（取り込みは順を問わず読みます）、既定と同じ値の行が出るかどうか
+- `match-any`・`match-all` を書かなかったクラスが running-config にどちらで出るか
+- 検査の設定の `log dropped-packets` が、IOS と IOS XE でどちらの形で出るか（両方を読み、種類 map は `enable` を付けて、種類 device は語なしで書きます）
+- `ip inspect name` の行で、`alert`・`audit-trail`・`router-traffic`・`timeout` が running-config に出る順（構文の行の順で読み書きします。別の順の行は「読めなかった」になります）
+- `match protocol` に書けるプロトコルの名前の一覧（資料は「機器のヘルプで見る」としています。名前はそのまま持ちます）
+
+## 管理の残り（別紙 A 3.34。仕様書 14.34.2。M32）
+
+構文は `secretary/m0/cmdref.md` の「管理の残り（M32）」の資料（SNMP Support・Security〈A〜Z の 4 冊〉・Basic System Management・Configuration Fundamentals・Embedded Syslog Manager・Embedded Event Manager・HTTP Services・IP Application Services・IP Addressing Services・IPv6・Terminal Services・Wide-Area Networking の各 Command Reference、Cisco Networking Services と PKI の設定ガイド、Catalyst 9300 17.12 のコマンドリファレンスとセキュリティの設定ガイド。どれも PDF）で 2026-12-02 に確かめました。**実機の出力では確かめていません。** 見本は `tests/import/mgmt_rest`（架空の値。区切りを除いて 373 行。前の規則では 308 行が「読めなかった」で、今は 17 行）、生成は `tests/render/mgmt_rest`。規則は `import/13_mgmt_rest.yaml`（ID は `mg2.`）、テンプレートは `templates/mgmt_rest.j2`・`line_more.j2` と、`services.j2`・`system.j2`・`mgmt.j2`・`lines.j2` に足した所です。
+
+### 読める行と入る表
+
+| 行 | 入る表・列 |
+|---|---|
+| `snmp-server group <名前> v1\|v2c\|v3 auth\|noauth\|priv [context] [read] [write] [notify] [access [ipv6 <名前>] [<ACL>]]` | snmp_groups |
+| `snmp-server view <名前> <枝> included\|excluded` | snmp_views |
+| `snmp-server user <名前> <グループ> v1\|v2c\|v3 [encrypted] [auth md5\|sha\|sha-2 256\|384\|512 <鍵>] [priv des\|3des\|aes 128\|192\|256 <鍵>] [access …]` | snmp_users（`encrypted` の鍵は「encrypted <値>」） |
+| `snmp-server community <文字> view <ビュー> …`・`… ipv6 <名前> …` | snmp_communities の view・ipv6_acl |
+| `snmp-server host <アドレス> [vrf] [informs\|traps] [version 1\|2c\|3 <段>] <コミュニティかユーザ> [udp-port] [<通知の種類>…]` | snmp_hosts の notify_type・udp_port・vrf・traps・security_level |
+| `snmp-server source-interface traps <IF>` | 前からの「SNMP 通知の送信元」（`trap-source` と同じ） |
+| `snmp-server source-interface informs`・`engineID local`・`ifindex persist`（`snmp ifmib ifindex persist` も）・`packetsize`・`queue-length`・`trap-timeout`・`chassis-id`・`system-shutdown`・`trap link ietf`・`manager`・`tftp-server-list`・`ip dscp`・`inform …`・`context` | mgmt_settings |
+| `login block-for … attempts … within …`・`login quiet-mode access-class`・`login delay`・`login on-failure log`・`login on-success log`、`security passwords min-length`・`security authentication failure rate <回> log`、`enable algorithm-type md5\|sha256\|scrypt`、`aaa local authentication attempts max-fail` | mgmt_settings |
+| `username … algorithm-type <方式> secret <平文>`・`one-time secret …`・`privilege <段>`（1 行だけの形）・`nopassword`・`autocommand`・`nohangup`・`noescape`・`access-class <番号>`・`view <名前>` | users の hash_algorithm・one_time・privilege・nopassword・autocommand・nohangup・noescape・acl・view |
+| `ip ssh server algorithm encryption\|mac\|kex\|hostkey\|publickey\|authentication …`・`ip ssh client algorithm encryption\|mac …`・`ip ssh dh min size`・`logging events`・`rsa keypair-name`・`dscp`・`port <番号> rotary <グループ>` | mgmt_settings |
+| `ip ssh pubkey-chain` → `username <名前>` → `key-hash <種類> <指紋> [<名前>]` | ssh_public_keys |
+| `ip tcp …`（synwait-time・path-mtu-discovery [age-timer]・selective-ack・timestamp・ecn・window-size・mss・queuemax・chunk-size・keepalive）、`[no] service pad\|config\|nagle\|linenumber\|compress-config\|udp-small-servers\|tcp-small-servers\|exec-wait\|prompt config\|slave-log\|pt-vty-logging\|telnet-zeroidle\|password-recovery`・`service counters max age`、`[no] ip source-route`・`ip bootp server`・`ip finger`（`service finger` も）・`ip gratuitous-arps`、`ip telnet source-interface`、`ip domain list\|timeout\|retry\|round-robin`、`ip dns server`、`memory free low-watermark`、`exception …`、`process cpu statistics limit …`、`scheduler allocate\|interval\|process-watchdog` | system_settings |
+| `process cpu threshold type total\|process\|interrupt rising … interval … [falling … interval …]` | cpu_thresholds |
+| `ip host [vrf <VRF>] <名前> <アドレス>…` | host_names |
+| `alias <モード> <別名> <コマンド>`、`privilege <モード> [all] level <段> <コマンド>`、`menu <名前> …` | command_aliases、command_privileges、menus（1 行のまま） |
+| `kron policy-list <名前> [conditional]` → `cli …`、`kron occurrence …` → `policy-list …` | kron_policies、kron_occurrences |
+| `event manager applet <名前> [<指定>]` → `description`・`event`・`trigger`・`action`・`trap`・`class`、`event manager environment <名前> <値>` | event_applets（1 行のまま）、event_variables |
+| `file prompt`・`file verify auto`、`clock save interval`・`clock initialize nvram`、`ip http timeout-policy`・`max-connections`・`secure-ciphersuite`・`secure-trustpoint`・`client source-interface`・`port`・`secure-port`・`path`・`session-idle-timeout`・`secure-client-auth`・`[secure-]active-session-modules` | mgmt_settings |
+| `logging userinfo\|count\|buginf\|esm config`・`[no] logging on`・`queue-limit`・`history size`・`history <重要度>`・`message-counter`・`reload …`・`source-interface <IF> vrf <VRF>`、`ntp logging\|passive\|panic update\|max-associations\|maxdistance\|orphan\|broadcastdelay` | mgmt_settings |
+| `logging host <アドレス> [vrf] transport udp\|tcp [port <番号>]` | syslog_servers の transport・port |
+| `ntp server\|peer [vrf] <アドレスか名前> [version] [key] [source] [prefer] [minpoll] [maxpoll] [burst] [iburst]` | ntp_servers の peer・version・minpoll・maxpoll・burst・iburst |
+| `archive` の下の `log config` → `logging enable`・`logging size`・`notify syslog [contenttype …]`・`hidekeys`、`write-memory` | mgmt_settings |
+| `crypto pki trustpoint <名前>` の下（`enrollment url\|terminal\|selfsigned [pem]`・`subject-name`・`serial-number [none]`・`ip-address`・`revocation-check`・`rsakeypair`・`source interface`・`vrf`・`auto-enroll`・`hash`・`usage`） | pki_trustpoints |
+| `line con 0`・`line aux 0`・`line vty` の下の、`session-timeout`・`absolute-timeout`・`privilege level`・`transport output\|preferred`（コンソールと補助ポートは `transport input` も）・`escape-character`・`length`・`width`・`history size`・`[no] exec`・`exec-banner`・`motd-banner`・`timeout login response`・`access-class … out`・`ipv6 access-class`・`rotary`・`session-limit`・`autocommand`・`lockable`・`terminal-type`・`international`・`ip netmask-format`・`speed`・`stopbits`・`databits`・`parity`・`flowcontrol`。補助ポートの `exec-timeout`・`login [local]`・`password`・`access-class … in` | terminal_lines（線ごとに 1 行）。遠隔ログインの線の `access-class <ACL> in vrf-also` は、ACL を remote_access に、`vrf-also` を terminal_lines に入れます |
+
+### 読み方の決まり
+
+- 機器に 1 つの値は、mgmt_settings（管理）と system_settings（機器の動き）の 1 行に入れます。`no service pad` のように機器の既定を止める行は「無効」として読み、`no` の形で書き戻します
+- SNMP のユーザのビュー・グループの制限は、取り込みの後でグループの行から写します（`derive` の `mg2.snmp.user.group`）
+- メニューと EEM の手順は、1 行を 1 行のまま、順番を振って持ちます（メーカーの外に同じものが無く、置き換えもできないため）
+- kron の打つコマンドと EEM の行には、「書き方のメーカー」cisco_ios を入れます（2026-12-03。別紙 B 12.4.2）。生成は cisco_ios の行だけを書き、ほかのメーカーの行は理由を付けて止めます（Cisco への置き換えはまだ作っていません）。NEC IX・NEC QX へは、時刻で動く EEM と kron を、それぞれのパックが置き換えて書きます
+- 線の残りの規則は `mg2.line` に書き、`line con 0`・`line vty`（`10_system.yaml`）が `children_from` で借ります。devices・remote_access が持つ行はそちらが先に読みます
+
+### 「無視」にする行
+
+- `crypto pki trustpoint TP-self-signed-<数>` とその下（HTTPS のサーバが自分で作る自己署名の証明書の置き場所。Catalyst 9300 の Security Configuration Guide「Configuring Secure Socket Layer HTTP」）
+- `crypto pki certificate chain <名前>`（`crypto ca …` も）とその下（登録した証明書の中身。機器ごとに取り直すもので、別の機器へ写しても使えません）
+- `ntp clock-period <数>`（NTP が測った値を機器が書きます。Basic System Management Command Reference に「このコマンドを使わない」）
+
+### 生成
+
+- 節 `mgmt_rest`（`render.yaml`）に、ログインの守り・SSH・Web の管理・SNMP の全体・ログ・NTP・ファイル・時刻・機器の動き・CPU・名前・別名・権限の段・メニュー・kron（コマンドの並びを予定より前に）・EEM・SSH の公開鍵・証明書の置き場所を書きます。SNMP のビュー・グループ・ユーザ・通知先は `services.j2`、ユーザの残りは `system.j2`、設定の変更の記録は `mgmt.j2` の `archive` の下、線の残りは `lines.j2` から `line_more.j2` を読みます
+- SNMP のグループは 1 回だけ書きます。`adapt.yaml` で、グループの行が無いユーザにはグループの行を作り、ユーザの値がグループと違えば止めます
+- 証明書そのものは書きません（`crypto pki authenticate`・`enroll` は機器で打つ操作です）
+- 組で書く値（ログインを止める 3 つ、Web の管理の 3 つ、スケジューラの 2 つ、CPU の下がったときの 2 つ、RSA 鍵の名前と長さ など）が欠けていれば、理由を付けて止めます。「無効」に意味の無い列の「無効」も止めます（セルを空にしてと案内します）
+
+### 読まない行（「読めなかった」として画面に出ます）
+
+| 行 | 理由 |
+|---|---|
+| `logging discriminator …`、`logging buffered discriminator …`、`logging host … discriminator …` | ログのフィルタの式で、メーカーの外に持てません |
+| `no logging rate-limit` | ログの上限の列に「上限なし」がありません |
+| `enable algorithm-type <方式> secret <値>`、`login on-failure\|on-success log every <n>`、線の `exec prompt timestamp` | 公開資料に構文の行がありません |
+| `enable secret level <n> …` | 段ごとの特権パスワード。特権パスワードの列は 1 つです |
+| `ntp server ip\|ipv6 <名前>` | 名前を引くアドレスの種類の列がありません |
+| `ip ssh pubkey-chain` の下の `key-string` とその下 | 鍵そのもの。機器は指紋（`key-hash`）にして保存するので、running-config には出ません |
+| `snmp-server engineID remote …`、`snmp-server user … remote …` | 相手のエンジンとそのユーザ。入れる列がありません |
+| `privilege … reset …` | 既定に戻す操作で、設定ではありません |
+| `ip host` のポート・ビュー・ほかの種類のレコードの形 | 入れる列がありません |
+
+### 別メーカー
+
+- NEC IX: SNMPv3（ビュー・版 3 のグループ・ユーザ・版 3 の通知先）と SNMP のパケットの大きさを書きます（NEC IX のパックの README）。エンジン ID は外して知らせます。ほかの列と表は、値があれば「使われなかった値」（G-602）
+- NEC QX: 書き方を確かめていません。値があれば G-602
+
+### 確かめていないこと
+
+- 新しい行が running-config に出る順（資料に並びの例が無いものは、近い行の後ろに書いています）
+- `login on-failure log`・`login on-success log` の構文の行（Security Command Reference の関連コマンドの表と、Catalyst 9300 の設定例で語だけを見ました）
+- `ip ssh server algorithm` などの語の一覧は機種と版で違います。表には機器の語のまま入れ、生成でも確かめずに書きます
+## 経路の残り・2 回目（別紙 A 3.36。仕様書 14.34.4。2026-12-02。M32）
+
+出典は `secretary/m0/cmdref.md` の「経路の残りの構文（M32）」。Cisco の公開のコマンドリファレンス（PDF）をテキストにして、構文の行（Syntax）と既定（Command Default）を読みました: IP Routing: BGP・OSPF・EIGRP・Protocol-Independent、Multiprotocol Label Switching、IP SLAs、IP Application Services、First Hop Redundancy Protocols、IP Addressing Services、IPv6、Quality of Service Solutions の各 Command Reference と、Catalyst のコマンドリファレンス（IOS XE 17.12）の IP マルチキャストの章。**実機の出力では確かめていません。** 見本は `tests/import/routing_rest2/`・`tests/import/routing_rest2_named/`、`tests/render/routing_rest2/`・`routing_rest2_named/`・`routing_rest2_failed/` です。マルチキャストと MPLS の残りは、cmdref の「マルチキャストと MPLS の残り（M32）」（IP Multicast のコマンドリファレンスが取れないため、Catalyst 9500 のコマンドリファレンスと IP Multicast の PIM・IGMP の設定ガイド〈IOS XE 16〉）で確かめました。見本は `tests/import/mcast_mpls/`、`tests/render/mcast_mpls/`・`mcast_mpls_failed/` です。
+
+### 読める行と入る表
+
+| 分野 | 読める行 | 入る表・列 |
+|---|---|---|
+| BGP 全体 | `no bgp default ipv4-unicast`、`bgp scan-time <秒>`、`bgp bestpath as-path ignore` | bgp_processes の default_ipv4_unicast・scan_time・bestpath_as_path_ignore |
+| BGP のネイバー | `neighbor … activate`・`no neighbor … activate`、`send-label`、`capability orf prefix-list send\|receive\|both`、`unsuppress-map <名前>`、`transport path-mtu-discovery [disable]`、`soo <値>` | bgp_neighbors の ipv4_unicast・send_label・orf_prefix_list・unsuppress_map・path_mtu_discovery・soo |
+| BGP の経路 | `network <クラスの境目のネットワーク> backdoor`、`maximum-paths eibgp <数>`（VRF） | bgp_networks の backdoor、bgp_processes の max_paths_eibgp |
+| VPN の経路 | `address-family vpnv4\|vpnv6 [unicast]` の下の `neighbor … activate`・`send-community [standard\|extended\|both]`・`next-hop-self`・`route-reflector-client`・`route-map <名前> in\|out` | bgp_vpn_neighbors |
+| OSPF のプロセス | `timers lsa arrival`、`timers pacing flood\|lsa-group\|retransmission`、`nsf ietf restart-interval <秒>`、`nsf cisco helper disable`、`ttl-security all-interfaces [hops <数>]`、`prefix-suppression`、`mpls ldp sync`、`mpls ldp autoconfig` | ospf_processes |
+| OSPF の IF | `ip ospf demand-circuit`、`ip ospf flood-reduction`、`ip ospf ttl-security [hops <数> \| disable]` | ospf_interfaces |
+| EIGRP | `offset-list <ACL\|0> in\|out <数> [<IF>]`、`neighbor <アドレス> <IF>`、`distribute-list gateway <プレフィックスリスト> in`、`distribute-list <ACL> out connected\|static\|rip`、`metric weights 0 <K1〜K5 [K6]>`、`metric maximum-hops`、`metric rib-scale`（名前付き）、`eigrp log-neighbor-warnings [<秒>]`、`eigrp event-log-size`、`nsf`、`summary-metric <アドレス> <マスク> {<5 つ> [distance <数>] \| distance <数>}`（名前付きの `topology base`） | eigrp_offsets、eigrp_interfaces の neighbors、eigrp_processes、eigrp_redistribute の filter_out_acl、eigrp_summary_metrics |
+| 回線監視 | `track … list threshold percentage\|weight` と下の `object <番号> [not] [weight <数>]`・`threshold percentage\|weight [up <数>] [down <数>]`、`ip sla` の下の `tcp-connect`・`udp-echo <アドレス> <ポート> [source-ip …] [control enable\|disable]`、`udp-jitter … [num-packets <数>] [interval <ミリ秒>]`、`http get <URL> [name-server …]`、`dns <名前> name-server <アドレス>` | tracks |
+| HSRP | `standby use-bia`、`standby delay minimum <秒> [reload <秒>]`（IF ごと）、`standby <番号> follow <名前>`、`standby <番号> track <番号> shutdown` | interfaces の hsrp_use_bia・hsrp_delay_minimum・hsrp_delay_reload、fhrp の follow・track_shutdown |
+| BFD | `bfd slow-timers <ミリ秒>`、`bfd map ipv4 <相手/長さ> [vrf <VRF>] <自分/長さ> <ひな形>` | routing_settings の bfd_slow_timers、bfd_maps |
+| VRF | `export map <名前>`、`maximum routes <数> {<割合> \| warning-only}`（`ip vrf` の下、`address-family ipv4` の下） | vrfs |
+| 経路制御の方針 | `match extcommunity <リスト>…`、`match local-preference <数>`、`match ip route-source <ACL>…`、`set vrf <VRF>`、`set ip next-hop peer-address`、`set metric <帯域> <遅延> <信頼性> <負荷> <MTU>`、`set ip precedence <値>`、`set ip tos <値>` | route_policies |
+| リスト | `ip prefix-list <名前> description <文>`、`ip extcommunity-list <番号> \| standard <名前> \| expanded <名前> …` | prefix_lists の description（リストの最初の行）、extcommunity_lists |
+| MPLS | `[no] mpls ip`・`mpls label protocol ldp\|tdp`・`mpls ldp router-id <IF> [force]`（全体）、`mpls ip`・`mpls label protocol ldp\|tdp\|both`・`mpls mtu <数>`（IF） | routing_settings、interfaces |
+| MPLS の残り | `mpls ldp explicit-null`、`mpls ldp graceful-restart`、`mpls ldp session protection`、`mpls ldp igp sync holddown <ミリ秒>`、`mpls ldp holdtime <秒>`、`no mpls ip propagate-ttl [forwarded\|local]` | routing_settings の mpls_ldp_*・mpls_ttl_hide |
+| マルチキャスト | `ip multicast-routing [vrf <VRF> \| distributed]`、IF の `ip pim sparse-mode\|sparse-dense-mode\|dense-mode`、`ip pim [vrf <VRF>] rp-address <アドレス> [<ACL>] [override]`、`ip pim ssm default \| range <ACL>`、`ip pim autorp listener`、`ip pim bsr-candidate <IF> [<マスク長> [<優先度>]]`、`ip pim rp-candidate <IF> [group-list <ACL>] [priority <数>]`、`ip pim send-rp-announce <IF> scope <TTL> [group-list <ACL>]`、`ip pim send-rp-discovery [<IF>] scope <TTL>` | routing_settings の multicast_routing・multicast_distributed・pim_*、vrfs の multicast_routing、interfaces の pim_mode、pim_rps |
+| IGMP（IF） | `ip igmp version 1\|2\|3`、`ip igmp join-group <グループ>`、`ip igmp static-group {* \| <グループ>}`、`ip igmp access-group <ACL>` | interfaces の igmp_version・igmp_join_groups・igmp_static_groups・igmp_access_group |
+| マルチキャストの経路・MSDP | `ip mroute <送信元> <マスク> {<アドレス> \| <IF>} [<優先度>]`、`ip msdp peer <アドレス> [connect-source <IF>] [remote-as <AS>]`、`ip msdp description\|mesh-group\|sa-filter in\|out … list <ACL>`、`ip msdp originator-id <IF>` | multicast_routes、msdp_peers、routing_settings の msdp_originator_if |
+| そのほか | `ip sla responder`、`ip subnet-zero`（値を入れない） | routing_settings の sla_responder |
+
+### 読み方の決まり
+
+- **`no bgp default ipv4-unicast` の機器**: `neighbor … activate`（ピアグループの `activate` も）の無い全体の経路表のネイバーは、「IPv4 の経路を交換する」が無効になります。VRF のネイバーは変えません
+- **VPN のネイバー**は、`activate` の行で行ができます（機器はその行を先に出します）。`activate` の無いネイバーの行は「読めなかった」
+- **IP SLA の計測**は、今までの ping と同じく、それを見る `track <番号> ip sla <番号> reachability|state` と `ip sla schedule … life forever start-time now` がそろったものだけを回線監視の行にします。行の番号は track の番号で、書き戻しでは計測も同じ番号になります
+- **まとめる監視の重み**は「監視の番号:重み」で持ちます。`weight` の無い `object` は機器の既定（10）で、並びに入れません
+- **静的ネイバー**は、その IF が同じ VRF で EIGRP を動かしているとき（`network` が IF のアドレスを含むとき）だけ読みます
+- **`distribute-list <ACL> out <元>`** は、同じ元の `redistribute` の行があるときだけ読みます
+- **プレフィックスリストの説明**は、リストのいちばん若い順番の行に入ります
+
+### 生成
+
+- 「ネイバーは IPv4 の経路を自動で交換する」が無効の機器では、全体の経路表を 2 つに分けて書きます: セッションの行（`remote-as`・`description`・`password`・`ebgp-multihop`・`update-source`・`shutdown`・`timers`・`ttl-security`・`fall-over`・`local-as`・`transport`・`disable-connected-check`）を `router bgp` の下に、ほかの行（`activate` とフィルタ・`network`・`aggregate-address`・`redistribute`・`maximum-paths` など）を `address-family ipv4` の下に。「IPv4 の経路を交換する」が無効のネイバーは、`address-family ipv4` に何も書きません（その行の IPv4 のフィルタなどは G-602 に出ます）。VRF のネイバーには `activate` を書きます
+- 既定の機器（列が空）の文面は、今までと同じです。「IPv4 の経路を交換する」が無効のネイバーがあるときだけ、`address-family ipv4` に `no neighbor … activate` を書きます
+- BFD の map・`bfd slow-timers`・`ip multicast-routing`・MPLS の全体の行は `routing_pre.j2`、RP・SSM・`ip sla responder`・Auto-RP・BSR・`ip mroute`・MSDP は `routing.j2`、IF ごとの行は `routing_if.j2`
+- RP の「受け持つグループ（範囲）」（NEC IX の書き方）は、Cisco では ACL で言うので、置き換え（adapt.yaml）が permit 1 行の標準 ACL `MC-RP-<RP のアドレスの . を - に>` を作って「受け持つグループ（ACL）」にし、知らせます（G-614。集合点の候補のグループは `MC-RP-CANDIDATE`）。ACL と範囲の両方がある行は、理由を付けて止まります
+- 組で書く値・一緒に書けない値・書ける行が決まっている値は、理由を付けて止まります（見本 `tests/render/routing_rest2_failed/`）
+
+### 読まない行（「読めなかった」として画面に出ます）
+
+- 資料で構文を確かめられなかったもの: `bgp bestpath as-path multipath-relax`、マスクを付けた `network … mask … backdoor`、`ispf`、OSPFv2 の `graceful-restart`、ルートマップの `description`・`set global`・`set ip df`・`set ip dscp`・`set as-path prepend last-as`・符号の付いた `set metric`、`match ip next-hop prefix-list`・`match ip route-source prefix-list`、`ip pim dr-priority`（設定ガイドには IPv6 の形しかありません）、`summary-metric <アドレス/長さ> …`
+- 列にしていないもの: `ip sla reaction-configuration`・`ip sla enable reaction-alerts`、track の無い `ip sla`（計測だけ）、`standby redirect`、EIGRP の `default-information`・`traffic-share min`・`dampening-change`・`neighbor … remote`、ピアグループに書いた上の BGP の行、`send-label explicit-null`、`maximum routes … reinstall`、`bfd map ipv6`、`mpls ldp router-id vrf`、`ip pim … bidir`、VRF の形の BSR・Auto-RP・SSM と `ip multicast-routing vrf … distributed`、Auto-RP・候補 RP の `interval`、送信元を付けた `ip igmp join-group`・`static-group`、名前で書いた MSDP の相手と `ip msdp` のそのほか（`default-peer`・`redistribute`・`sa-filter … route-map` など）、`ip pim passive`・`bsr-border`、LDP の相手ごとの設定（`mpls ldp neighbor …`）・引数のある `explicit-null`・`session protection`・`discovery`・`label`・TE、`ip extcommunity-list` の中に入って書く形、`set dampening`・`set automatic-tag`・`set level`
+
+### 確かめていないこと
+
+- `no bgp default ipv4-unicast` の機器の running-config が、セッションの行と `address-family ipv4` の行をどう分けて出すか（取り込みは、どちらに書かれていても読みます。書き出しの分け方は、コマンドリファレンスの各コマンドの Command Modes によります）
+- VRF のアドレスファミリのネイバーに `activate` が要るかどうか（「自動で交換する」が無効の機器では書きます）
+- `address-family vpnv4` で `send-community extended` を機器が自分で足すか（表に無ければ書きません）
+- `bfd map` のアドレスの形（例の `<アドレス>/<長さ>` で読み書きします）、`threshold weight` の up・down の並び（up を先に書きます）
+- `ip pim sparse-mode` は Catalyst 9500 のコマンドリファレンスに項があります。`sparse-dense-mode`・`dense-mode`・IGMP の行・`ip mroute`・MSDP は、設定ガイドの手順と例の形です（コマンドリファレンスの項は開けていません）
+- `ip mroute` の相手をアドレスで書く形は、設定ガイドの例にある形です（構文の行は IF の形だけ）。`ip pim rp-candidate … priority` も例の形です
+
+### マルチキャストの 2 回目（RP の決め方と運用の行。2026-12-03）
+
+出典は `secretary/m0/cmdref.md` の「マルチキャストの残り（2 回目。M32）」。**Cisco IOS IP Multicast Command Reference**（cisco.com では取れず、Internet Archive に残る cisco.com の同じ PDF〈2021-12 の写し〉をテキストにして、構文の行と既定を読みました）と、IP Multicast: PIM Configuration Guide（IOS XE 16）の「Configuring Sparse Mode with Anycast RP」。見本は `tests/import/mcast2/`・`tests/render/mcast2/`。**実機の出力では確かめていません。**
+
+| 分野 | 読める行 | 入る表 |
+|---|---|---|
+| PIM の全体 | `ip pim spt-threshold {<kbps> \| infinity} [group-list <ACL>]`、`ip pim register-source <IF>`、`ip pim register-rate-limit <数>`、`ip pim accept-register list <ACL>`、`ip pim accept-rp {<RP> \| auto-rp} [<ACL>]` | routing_settings の pim_spt_threshold・pim_spt_group_acl・pim_register_source_if・pim_register_rate_limit・pim_accept_register_acl・pim_accept_rps（「RP:ACL」で並べる） |
+| IGMP の全体 | `ip igmp limit <数>` | routing_settings の igmp_limit |
+| PIM（IF） | `ip pim dr-priority <数>`、`ip pim query-interval <秒>`、`ip pim neighbor-filter <ACL>`、`ip pim bsr-border`、`ip pim passive`、`ip multicast boundary <ACL> [filter-autorp \| in \| out]` | interfaces の pim_dr_priority・pim_query_interval・pim_neighbor_filter・pim_bsr_border・pim_passive・multicast_boundary・multicast_boundary_option |
+| IGMP（IF） | `ip igmp query-interval <秒>`、`ip igmp query-max-response-time <秒>`、`ip igmp limit <数> [except <ACL>]` | interfaces の igmp_query_interval・igmp_query_max_response_time・igmp_limit・igmp_limit_except_acl |
+
+- **Anycast-RP**: IOS XE の IPv4 の Anycast-RP は、同じアドレスをループバックに置き、`ip pim rp-address`・`ip msdp peer … connect-source`・`ip msdp originator-id` でつなぐ形です。どれも前から読める行なので、そのまま往復します。`ip pim anycast-rp`（RFC 4610 の PIM の形）は、Cisco の資料では IPv6（`ipv6 pim anycast-rp`）と NX-OS にだけあり、読みません
+- **`register-rate-limit` の数**は、機器の OS の単位のまま持ちます（IOS XE と IOS 15.0(1)M 以降は 1 秒あたりのビット数、それより前はパケット数）
+- **ACL の名前を持つマルチキャストの列**（RP・候補 RP・Auto-RP のグループ、IGMP の加われるグループ、MSDP の知らせのフィルタ、今回の列）は、ACL の表への参照です。使っている ACL を V-210 が「どこからも使われていない」と言わなくなりました
+- **NEC IX から**: 範囲で書いた RP のグループは上の「生成」のとおり ACL にします。「新しい版の IGMP の端末にすぐ版を知らせる」（NEC IX の `notify`）は Cisco に無いので外して知らせます（G-614）
+- **読まない行**: `ip pim anycast-rp`、`ip pim allow-rp`・`ip pim rp-announce-filter`（列にしていない）、`ip multicast boundary block source`、`ip pim query-interval <数> msec`、`ip pim accept-register route-map`、VRF の形（`ip pim vrf … spt-threshold` など）
+
+## PPP・Dialer の残り（M32。別紙 A 3.37。仕様書 14.34.5）
+
+構文は Cisco の公開のコマンドリファレンス（Dial Technologies・Security・Broadband Access Aggregation and DSL）で確かめました。出典は `secretary/m0/cmdref.md`「PPP・Dialer の残り（M32）」。規則は `import/20_interfaces.yaml`（IF の下。ID が `ppp2.` で始まるもの）・`import/50_services.yaml`（`bba-group pppoe` の下）・`import/79_ppp_rest.yaml`、テンプレートは `templates/ppp_if.j2`（IF の下。`interfaces.j2` が読み込む）・`templates/ppp_global.j2`（機器全体の行。`l2tp.j2` が読み込む）。
+
+### 読める行と入る表
+
+- **PPP の細かい設定（ppp_options。IF ごとに 1 行）**: Dialer・Virtual-Template・シリアル・Multilink などの IF の下の次の行
+  - 認証: `ppp authentication <方式…> [callin|optional|<方式リスト>|default]` のうち、PPPoE・L2TP の表で読めない形（`pap chap` の順、`ms-chap`・`eap`、方式リスト、`optional` など。方式の語は chap・pap・ms-chap・eap）、`ppp chap refuse [callin]`、`ppp pap refuse`
+  - IPCP: `ppp ipcp dns|wins request [accept]|accept|reject`、`ppp ipcp mask request|reject`、`ppp ipcp route default`（コマンドの項の書き方 `ppp ipcp default route` も読み、`route default` で書きます）、`ppp ipcp address accept|required|unique`
+  - LCP と時間: `ppp mtu adaptive [proxy]`、`ppp lcp delay <秒> [<ミリ秒>] [random <秒>] [discard]`、`[no] ppp lcp fast-start`、`ppp lcp predictive`、`ppp timeout authentication|idle|ncp|retry <秒>`、`ppp timeout aaa [inbound]`、`ppp max-bad-auth|max-configure|max-failure|max-terminate <数>`
+  - Multilink PPP: `ppp multilink`、`ppp multilink group <番号>`、`ppp multilink links minimum|maximum <数>`、`ppp multilink fragment delay <ミリ秒>`、`ppp multilink interleave`、`ppp multilink endpoint hostname|none|ip <アドレス>|mac <IF>|phone <番号>|string <文字>`、`ppp multilink mrru local|remote <バイト>`、`ppp timeout multilink link add|remove <秒>`
+  - Dialer: `dialer persistent`・`dialer persistent delay <秒>`・`dialer persistent delay initial <秒>`・`dialer persistent max-attempts <数>`、`dialer string <番号> [class <クラス>]`、`dialer in-band`、`dialer watch-group <番号>`
+  - `encapsulation ppp`: プール（`dialer pool`）の無い IF（シリアル・Multilink など）のものは「PPP でつなぐ」。プールのある Dialer は、今までどおり PPPoE の行
+- **回線の見張り（dialer_watch_groups。番号ごとに 1 行）**: `dialer watch-list <番号> ip <アドレス> <マスク> [vrf <VRF>]`（見張る経路）、`dialer watch-list <番号> delay route-check initial <秒>`、`dialer watch-list <番号> delay connect|disconnect <秒>`
+- **PPPoE の受け口（pppoe_servers。グループごとに 1 行）**: 名前のある `bba-group pppoe <名前>` と、その下の `virtual-template <番号>`・`ac name <名前>`・`sessions max limit <数> [threshold <数>]`・`sessions per-mac limit <数>`・`sessions per-vlan limit <数> inner <数>`、ポートの `pppoe enable group <名前>`、Virtual-Template の `peer default ip address pool <プール>`・`ppp authentication chap|pap|chap pap|ms-chap-v2`・`ppp ipcp dns <アドレス> [<アドレス>]`、`ip local pool <プール> <先頭> <末尾>`。L2TP の LAC がある機器では、今までどおり L2TP の行の「PPPoE を受ける IF」に入ります
+- **前から読める行**（M4・M31。変えていません）: `pppoe-client dial-pool-number <番号> [dial-on-demand] [restart <秒>] [service-name <名前>] [mac-override]`、`pppoe enable group global`、`dialer pool`、`dialer-group`、`dialer-list <番号> protocol ip permit|list <ACL>`、`dialer idle-timeout <秒>`、`ppp authentication chap|pap|chap pap callin`、`ppp chap hostname`、`ppp chap password [0|7]`、`ppp pap sent-username … password [0|7]`、`ip mtu`、`ip tcp adjust-mss`
+
+### 読み方・書き方の決まり
+
+- **`ppp authentication` は IF に 1 行**: PPPoE（`chap`・`pap`・`chap pap` と `callin`）・L2TP・PPPoE の受け口の表で持てる形は、その表の「認証方式」に入ります。それ以外の形だけが、PPP の細かい設定の「相手に求める認証（順）」に入ります。両方に値がある IF は、生成が止まります（G-601）。PPPoE の行の認証方式が空で、PPP の細かい設定の方式に chap と pap の片方だけがあるときは、その方式の接続 ID・パスワードの行だけを書きます
+- **後ろの語は 1 つ**: コマンドリファレンスの構文のとおり、方式の後ろの語（`callin`・`optional`・方式リストの名前）は 1 つだけ読み書きします。`one-time`・`if-needed` は読みません
+- **`dialer persistent` は 3 つの形のどれか 1 つ**（構文のとおり）。表に 2 つ以上あれば止まります（V-386・G-601）
+- **回線の見張りの VRF は番号に 1 つ**: 前の行と VRF が違う `dialer watch-list … vrf …` の行は「読めなかった」です（黙って VRF を変えません）
+- **PPPoE の受け口のプールの名前**: 表はアドレスの先頭と末尾で持ち、プールの名前は持ちません。生成では `pppoe-<グループの名前>` と書きます（L2TP の `l2tp-<名前>` と同じ決まり）
+- PPP の細かい設定・PPPoE の受け口が指す IF がインタフェースの表に無いと、生成が止まります（行が黙って消えないように）
+
+### 読まない行（「読めなかった」として画面に出ます）
+
+- **携帯の回線（LTE）の古い形**（IOS 15 の `interface Cellular…` の `encapsulation slip`・`async mode interactive`、`chat-script`、`line` の `script dialer`・`modem InOut`）: 読みません。`encapsulation slip` の使い方を公開の資料で確かめられず、接続先（APN）が EXEC のコマンド（`cellular … lte profile create`）でモデムに書かれて設定に出ないので、コンフィグだけからは同じ回線を作り直せません。IOS XE の `controller Cellular` と設定のモードの `profile id …` は読みます（下の「携帯の回線（LTE）・古い NetFlow・DHCP のクラス（M32）」）
+- **`bba-group pppoe global`**（グループを指さないポートの既定のプロファイル）: PPPoE のクライアントのポートも `pppoe enable group global` と書くので、受け口のポートと見分けられません（M4 から同じ）
+- **PPPoE でない Dialer のプロファイル**（`dialer pool` があり、同じ番号の `pppoe-client` が無い Dialer）の `encapsulation ppp`・`dialer pool`・`dialer-group`・`ppp chap hostname` など、その Dialer が指す `dialer-list`: PPPoE の行にできないので、今までどおり「読めなかった」です
+- 列にしていないもの: `dialer idle-timeout <秒> inbound|either`（向き）、`dialer-list … protocol ip deny`・`protocol ipv6` の permit 以外、`dialer watch-list … ipv6 …`、`dialer string` の `:` 付き（ISDN のサブアドレス）、`dialer in-band no-parity|odd-parity`、`ppp authentication … one-time|if-needed`、`ppp ipcp accept-address`・`ppp ipcp mask <マスク>`・`ppp ipcp dns <アドレス> … accept`、`ppp timeout retry <秒> <ミリ秒>`、`ppp timeout multilink lost-fragment`、`ppp multilink bap`・`load-threshold`・`links minimum … mandatory`・`fragment delay <ミリ秒> <マイクロ秒>`・`mrru <バイト>`（`local`・`remote` なし）、`ppp chap wait`、`tag ppp-max-payload`、`sessions per-vc limit`（ATM）、`pppoe-client` の語がコマンドリファレンスと違う順のもの
+- 資料で構文を確かめられなかったもの: `ppp authentication ms-chap-v2` にほかの方式や `callin` を並べた形（`ms-chap-v2` は別のコマンドの項で、単独の形だけ）、`sessions per-vlan limit <数>`（`inner` なし。構文の行は `inner` 付きだけ）、`ppp chap password 6 …`・`ppp pap sent-username … password 6 …`（暗号化の形 6）、`ppp lcp echo …`
+- プールも受け口も無い IF の `ppp authentication chap`（`callin` なし。Virtual-Template・シリアルに単独で書いたもの）: L2TP・PPPoE の受け口の Virtual-Template のものだけ読みます
+
+### 確かめていないこと
+
+- `ppp ipcp route default` は、Dial Technologies Command Reference の設定例（`dialer pppoe-client-vlan-cos` の項）の書き方です。コマンドの項の見出しと構文は `ppp ipcp default route` です。両方読み、例の形で書きます
+- `ppp authentication` の方式の後ろに語を 2 つ以上並べる書き方（`chap callin <方式リスト>` など）が実機で通るか（構文の行は 1 つ）
+- `dialer persistent` の 3 つの形を 1 つの IF に重ねて書けるか（構文の行は 1 つ）
+- 足した行が running-config に出る順（取り込みは順を問わず読みます）
+
+### 802.1X の新しい形・機器追跡・IPv6 の守り（M32）
+
+- 読む行と入れる所は仕様書 14.34.5・別紙 A 3.37。規則は `import/75_dot1x_new.yaml` と `import/20_interfaces.yaml` の「M32 dx2」、テンプレートは `templates/dot1x_new.j2`・`dot1x_new_if.j2`
+- 値を入れない規則（入れ物）: `dx2.policy`・`dx2.policy.event`・`dx2.policy.class`・`dx2.vlancfg`
+- **新しい形か古い形か**: ポートに「認証の進め方のポリシー」（`service-policy type control subscriber`）があれば `access-session …`、無ければ `authentication …` で書く。ポリシーの無いポートの `access-session …` の行は「読めなかった」（理由付き）。新しい形は認証の前も通すのが既定なので、`access-session closed` を「認証の前も通す」の「無効」として持つ
+- 認証の進め方のきっかけは、表の並び（取り込みでは並べ替えたキーの順）で書く。きっかけどうしの順は動きを変えない
+- 読まない行: 仕様書 14.34.5 の「読まない行」
+
+### スイッチの残り（M32）
+
+- 読む行と入れる表は別紙 A 3.37・仕様書 14.34.5。規則は `import/77_switch_rest.yaml`（`sw3.`）と `import/20_interfaces.yaml` の「M32 sw3」、テンプレートは `switch_rest.j2`・`if_switch_rest.j2`
+- 値を入れない規則（入れ物の行）: `sw3.arp.acl`（`arp access-list`）・`sw3.macacl`（`mac access-list extended`）。値は下の行が入れる
+- 読まない行と理由:
+  - 古い Catalyst の QoS は、2026-12-03 から読みます（下の「古い Catalyst の QoS」）
+  - `system mtu jumbo|routing`・`spanning-tree logging`・`switchport trunk native vlan tag`・IF の `ip dhcp snooping vlan … information option format-type circuit-id …`: 手元の公開資料で構文を確かめられない
+  - `ip verify source port-security`: 古い形（今の資料は `mac-check`）
+  - EnergyWise（`energywise …`）: 確かめていない（後継の機能で置き換えられている）
+  - マクロ（`macro name … @`・`macro global …`・`macro auto …`・IF の `macro description`）: 本文は字下げの無い行が `@` まで続き、設定の行と見分けられない
+  - `switchport host`: 機器がアクセス・PortFast などの行に展開して書く
+  - `switchport trunk allowed vlan remove`: 機器は並びをまとめて表示する
+  - ミラーの写す元の IF の範囲（`interface Gi1/0/5 - 6`）、ARP の ACL の応答の形で相手を書いたもの
+
+### 携帯の回線（LTE）・古い NetFlow・DHCP のクラス（M32）
+
+- 読む行と入れる所は仕様書 14.34.5・別紙 A 3.37。規則は `import/78_lte.yaml`、`import/20_interfaces.yaml` の「M32 lte」（`pulse-time`）、`import/50_services.yaml` の `sw3.dhcpclass.pool`。テンプレートは `cellular.j2`・`netflow_old.j2`・`dhcp_class.j2`・`dhcp_class_pool.j2`、`ppp_if.j2`・`ppp_global.j2` の M32 の行
+- 値を入れない規則（入れ物）: `sw3.dhcpclass.relay`
+- **携帯の回線の接続先**: 設定のモードの `profile id …`（Cellular Pluggable Interface Module Configuration Guide。IOS XE）だけを読みます。EXEC のコマンド `cellular … lte profile create` で作った接続先は設定に出ないので、表に入りません（機器で `show cellular … profile` を見て、表に書き足してください）。`authentication chap|pap|pap_chap` と利用者名・パスワードの付いた行は、書き方を資料で確かめられないので「読めなかった」です
+- **PPPoE でない回線のつなぐきっかけ**: `dialer-group` の番号は表に持たず、生成で PPPoE の行の後ろに続けて振ります
+- **古い NetFlow**: 送り先は 2 つまで。Flexible NetFlow（3.32）とは別の表です
+- **DHCP のクラス**: プールの下の `class` は、書いた順に 10・20・30 … と番号を振って読みます（試す順）
+
+## 古い Catalyst の QoS（M32。別紙 A 3.37。仕様書 14.34.5。2026-12-03）
+
+古い Catalyst（IOS の 2960・3560・3750 系）の MLS QoS を、中立の列で読み書きします。コマンドリファレンスは取れなかったので、Catalyst 3750・2960 の Software Configuration Guide（12.2(55)SE）と、2960-X・3750-X／3560-X の Consolidated Platform Configuration Guide の「Configuring QoS」の章で構文を確かめました（`secretary/m0/cmdref.md`「古い Catalyst の QoS」）。
+
+### 読める行と入る表
+
+| 行 | 入る所 |
+|---|---|
+| `[no] mls qos`、`[no] mls qos rewrite ip dscp` | L2 の全体設定（スイッチの QoS を使う・受けた DSCP を書き換える） |
+| `mls qos map cos-dscp|ip-prec-dscp <8 つ>`、`mls qos map dscp-cos|policed-dscp <値…> to <値>`、`mls qos map dscp-mutation <名前> <値…> to <値>`、`mls qos srr-queue input|output cos-map|dscp-map queue <番号> [threshold <段>] <値…>` | スイッチの QoS の対応表（値 1 つに 1 行） |
+| `mls qos srr-queue input bandwidth|buffers|threshold|priority-queue …`、`mls qos queue-set output <組> buffers|threshold …` | スイッチの QoS の待ち行列 |
+| IF の `mls qos trust [cos|dscp|ip-precedence]`・`mls qos trust device cisco-phone`・`mls qos cos <CoS>|override`・`mls qos vlan-based`・`mls qos dscp-mutation <名前>`・`queue-set`・`srr-queue bandwidth share|shape|limit`・`priority-queue out` | スイッチの QoS（ポート） |
+| `mls qos aggregate-policer …`、`auto qos srnd4`、`auto qos global compact` | 機種固有の設定（書かれたまま） |
+
+### 読み方・書き方の決まり
+
+- 規則は `import/13q_cat_qos.yaml`（機器全体）と `import/20_interfaces.yaml` の「M32 catqos」（IF）。テンプレートは `templates/switch_qos.j2`（節 `switch_qos`）と `templates/if_switch_qos.j2`
+- 対応表は、機器と同じに、同じ行き先（と段）の値を小さい順に 8 つずつ 1 行で書きます。`mls qos trust` だけの行は dscp として読み、`mls qos trust dscp` と書き戻します
+- 待ち行列の番号は 1 から数えます（Cisco の番号のまま）
+- 自動 QoS（IF の `auto qos …`）が作った行は表示に出るので、上の列で読み、書き戻します。`auto qos global compact` のときは作った行が表示に出ないので、IF の `auto qos …` だけが残ります
+- 止まるもの（G-601。理由を付けて止まります）: 8 つの表がそろっていない、待ち行列の番号が機器に無い、組で書く値の片方だけ、受信の優先の待ち行列が 2 つ、ポートの IF がインタフェースの表に無い、名前の無い付け替えの表を指す
+
+### 読まない行（「読めなかった」として画面に出ます）
+
+- 確かめた資料に無い形: `mls qos trust device` の `cisco-phone` 以外、`mls qos cos` の範囲の外など
+
+## 古い Catalyst の QoS の 2 回目・PoE の残り（M32。仕様書 14.34.5。別紙 B 12.4.5。2026-12-03）
+
+| 行 | 入れる所 | 出典 |
+|---|---|---|
+| IF の `power inline consumption <mW>`（4000〜30000） | スイッチポートの「PoE の見込みの電力（mW）」 | Catalyst 2960-X の Consolidated Platform Configuration Guide 15.2(7)E「Budgeting Power to a Specific PoE Port」 |
+| `power inline consumption default <mW>`（機器全体） | L2 の全体設定の「PoE の見込みの電力（既定。mW）」 | 同「Budgeting Power to All PoE ports」 |
+| IF の `power inline police action errdisable\|log` | 「PoE の使いすぎを止める」と「PoE の使いすぎを記録だけする」（log のとき）。errdisable は語の無い形と同じなので、`power inline police` と書き戻します | Catalyst 9300 Command Reference「power inline police」 |
+
+- **上限の元になる速さ**: 出力の上限（`srr-queue bandwidth limit`）か 0 でない待ち行列の上限（`shape`）のあるポートに、IF の名前の種類から決まる最大の速さ（Ethernet 10・FastEthernet 100・GigabitEthernet 1000・TwoGigabitEthernet 2500・FiveGigabitEthernet 5000・TenGigabitEthernet 10000・TwentyFiveGigE 25000・FortyGigabitEthernet 40000・HundredGigE 100000 Mbps）を「上限の元になる速さ（Mbps）」に入れます（`import/13r_catqos2.yaml`）。Cisco へは書かない列で、別メーカー（NEC QX）が % ・1/値を kbps にするときに使います
+- **Cisco に書けない列**: スイッチの QoS（ポート）の「帯域の上限（待ち行列 1〜4。bps）」（NEC QX の `qos gts` から来る値）は、Cisco の上限が速さの比なので書きません（G-602）
+- **PoE の再起動の間の給電**: `power inline port perpetual-poe-ha` は「再起動の間も給電を続ける（Perpetual PoE）」、`power inline port poe-ha` は「電源が戻ったらすぐ給電する（Fast PoE）」（Catalyst 9300 Interface and Hardware Components Configuration Guide 17.12「Configuring Perpetual PoE and Fast POE」。2026-12-03 に見出しを直しました）

@@ -1,0 +1,21 @@
+# NetFlow, the older form: the export of the whole device (appendix A 3.37;
+# M32). The interfaces it watches stand in "NetFlow directions" of the
+# interfaces; Flexible NetFlow has its own tables (3.32).
+table: netflow_settings
+title: {ja: NetFlow の全体設定（従来の形）, en: NetFlow settings}
+since: M32
+key: [device]
+columns:
+  - {name: device, title: {ja: 機器, en: Device}, type: ref, ref: devices.hostname, required: true, note: {ja: "ホスト名。* は全機器、@グループ名 はそのグループの機器", en: "Host name. * = every device, @group = the devices of the group"}}
+  - {name: source_if, title: {ja: "送信元 IF", en: "Source interface"}, type: ifname, note: {ja: "送る統計の送信元アドレスにする IF。空 = 送り出す IF のアドレス", en: "Whose address the export comes from. Empty = the interface it leaves by"}}
+  - {name: version, title: {ja: "形式", en: "Export version"}, type: enum, values: ["1", "5", "9"], note: {ja: "空 = 機器の既定（5）", en: "Empty = the default (5)"}}
+  - {name: version_as, title: {ja: "AS 番号の入れ方", en: "AS numbers"}, type: enum, values: [origin-as, peer-as], note: {ja: "形式 5・9 で、送信元・宛先の AS 番号として、元の AS か隣の AS を入れる", en: "Versions 5 and 9: the origin AS or the peer AS"}}
+  - {name: version_bgp_nexthop, title: {ja: "BGP のネクストホップを入れる", en: "BGP next hop"}, type: bool}
+  - {name: template_refresh, title: {ja: "テンプレートを送り直す間隔（パケット）", en: "Template refresh rate (packets)"}, type: int, min: 1, max: 600, note: {ja: "形式 9", en: "Version 9"}}
+  - {name: template_timeout, title: {ja: "テンプレートを送り直す間隔（分）", en: "Template timeout rate (min)"}, type: int, min: 1, max: 3600}
+  - {name: active_timeout, title: {ja: "続くフローを送る間隔（分）", en: "Active timeout (min)"}, type: int, min: 1, max: 60, note: {ja: "空 = 機器の既定（30）", en: "Empty = the default (30)"}}
+  - {name: inactive_timeout, title: {ja: "止まったフローを送るまで（秒）", en: "Inactive timeout (s)"}, type: int, min: 10, max: 600, note: {ja: "空 = 機器の既定（15）", en: "Empty = the default (15)"}}
+  - {name: cache_entries, title: {ja: "覚えるフローの数", en: "Cache entries"}, type: int, min: 1024}
+  - {name: top_talkers, title: {ja: "通信量の多い相手を数える数", en: "Top talkers"}, type: int, min: 1, max: 200, note: {ja: "機器の中で見る一覧（top talkers）の数。空 = 数えない", en: "How many top talkers the device keeps. Empty = none"}}
+  - {name: top_talkers_sort, title: {ja: "多い相手の並べ方", en: "Top talkers sorted by"}, type: enum, values: [bytes, packets]}
+  - {name: top_talkers_timeout, title: {ja: "多い相手の一覧を保つ時間（ミリ秒）", en: "Top talkers cache timeout (ms)"}, type: int, min: 1, max: 3600000}

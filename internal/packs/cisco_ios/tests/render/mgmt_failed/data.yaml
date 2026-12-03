@@ -1,0 +1,21 @@
+# What this device cannot write (made-up values; appendix A 3.29): each
+# tells why, and how it is put right.
+tables:
+  devices:
+    - hostname: rt-m03
+      vendor: cisco_ios
+      # Methods without AAA on.
+      aaa: false
+      # The text of the origin goes with "string" only.
+      log_origin: hostname
+      log_origin_text: sample-origin
+  aaa_methods:
+    # A method that is not a word of the table.
+    - {kind: authentication, service: login, list: default, methods: [sample-method]}
+  aaa_server_groups:
+    # A server that is not in the table.
+    - {protocol: tacacs, name: TAC-SAMPLE, servers: [TAC-SAMPLE-9]}
+  aaa_servers:
+    # The encrypted form of another vendor.
+    - {protocol: tacacs, name: TAC-SAMPLE-1, address: 192.0.2.11, key: "cipher dummySampleOtherVendor"}
+findings: [G-601]

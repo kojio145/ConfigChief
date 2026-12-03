@@ -1,0 +1,745 @@
+# The management of the device as a whole, what M31 left (appendix A 3.34,
+# spec 14.34.2): SNMPv3 groups, views and users, the guards of the login,
+# the rest of users, SSH, TCP, the services, DNS, memory and CPU, aliases,
+# privilege levels, menus, kron, EEM applets, the HTTP server, the lines,
+# the log, NTP and PKI trustpoints. Syntax: cmdref "管理の残り（M32）".
+rules:
+  # ---- what the device writes by itself ----
+  # The trustpoint "TP-self-signed-<number>" and its certificate are made by
+  # the device when the HTTPS server starts without a trustpoint (Security
+  # Configuration Guide of the Catalyst 9300, "Configuring Secure Socket
+  # Layer HTTP"); a copy from another device is of no use.
+  - id: mg2.pki.selfsigned
+    match: '^crypto pki trustpoint TP-self-signed-\d+$'
+    ignore: 機器が自動で付ける行（HTTPS のサーバが自分で作る自己署名の証明書の置き場所）
+    ignore_children: true
+  # The certificates of a trustpoint: the device stores them when it is
+  # enrolled; they are not typed and differ on every device.
+  - id: mg2.pki.chain
+    match: '^crypto (?:pki|ca) certificate chain \S+$'
+    ignore: 機器が自動で付ける行（登録した証明書の中身。機器ごとに取り直す）
+    ignore_children: true
+  # "Do not use this command": the device writes its measured clock period
+  # (Basic System Management Command Reference).
+  - id: mg2.ntp.clock_period
+    match: '^ntp clock-period \d+$'
+    ignore: 機器が自動で付ける行（NTP が測った時計のずれ）
+
+  # ---- SNMP: groups, views, users ----
+  - id: mg2.snmp.group
+    match: '^snmp-server group (?P<g>\S+) (?:(?P<v12>v1|v2c)|v3 (?P<lvl>auth|noauth|priv))(?: context (?P<ctx>\S+))?(?: read (?P<rv>\S+))?(?: write (?P<wv>\S+))?(?: notify (?P<nv>\S+))?(?: access(?: ipv6 (?P<acl6>\S+))?(?: (?P<acl>\S+))?)?$'
+    when: "acl != 'ipv6'"
+    row: {table: snmp_groups, key: {name: "{{ g }}", version: "{{ (v12 | replace('v', '')) if v12 else '3' }}", security_level: "{{ lvl }}", context: "{{ ctx }}"}}
+    set: {read_view: "{{ rv }}", write_view: "{{ wv }}", notify_view: "{{ nv }}", acl: "{{ acl }}", ipv6_acl: "{{ acl6 }}"}
+  - id: mg2.snmp.view
+    match: '^snmp-server view (?P<v>\S+) (?P<oid>\S+) (?P<mode>included|excluded)$'
+    row: {table: snmp_views, key: {name: "{{ v }}", oid: "{{ oid }}"}}
+    set: {mode: "{{ mode }}"}
+  # A user: shown only when it has no authentication (SNMP Support Command
+  # Reference, "snmp-server user"); the other forms are read for a
+  # configuration that was written by hand. "encrypted" = the keys are
+  # digests: kept as "encrypted <value>" (appendix A 3.26). A user of a
+  # remote engine stays unknown.
+  - id: mg2.snmp.user
+    match: '^snmp-server user (?P<u>\S+) (?P<g>\S+) (?:(?P<v12>v1|v2c)|v3(?P<enc> encrypted)?(?: auth (?P<am>md5|sha|sha-2 (?:256|384|512)) (?P<ak>\S+))?(?: priv (?P<pm>des|3des|aes (?:128|192|256)) (?P<pk>\S+))?)(?: access(?: ipv6 (?P<acl6>\S+))?(?: (?P<acl>\S+))?)?$'
+    when: "acl != 'ipv6' and g != 'remote' and not (pm and not am)"
+    row: {table: snmp_users, key: {name: "{{ u }}"}}
+    set:
+      group: "{{ g }}"
+      version: "{{ (v12 | replace('v', '')) if v12 else '' }}"
+      security_level: "{{ 'priv' if pm else ('auth' if am else 'noauth') }}"
+      auth: "{{ am | replace('sha-2 ', 'sha') }}"
+      auth_key: "{{ ('encrypted ' ~ ak) if (enc and ak) else ak }}"
+      priv: "{{ pm | replace('aes ', 'aes') }}"
+      priv_key: "{{ ('encrypted ' ~ pk) if (enc and pk) else pk }}"
+      acl: "{{ acl }}"
+      ipv6_acl: "{{ acl6 }}"
+  - id: mg2.snmp.community
+    match: '^snmp-server community (?P<name>\S+)(?: view (?P<view>\S+))?(?: (?P<access>(?i:ro|rw)))?(?: ipv6 (?P<acl6>\S+))?(?: (?P<acl>\S+))?$'
+    when: "(view or acl6) and acl != 'ipv6'"
+    row: {table: snmp_communities, key: {community: "{{ name }}"}}
+    set: {access: "{{ access | lower }}", acl: "{{ acl }}", view: "{{ view }}", ipv6_acl: "{{ acl6 }}"}
+  # A destination in its longer forms (the plain one is in 10_system.yaml):
+  # a VRF, informs, version 3 with its level, the port, the kinds sent.
+  - id: mg2.snmp.host
+    match: '^snmp-server host (?P<host>\d+\.\d+\.\d+\.\d+|[0-9A-Fa-f]*:[0-9A-Fa-f:]+)(?: vrf (?P<vrf>\S+))?(?: (?P<nt>informs|traps))?(?: version (?:(?P<ver>1|2c)|3(?: (?P<lvl>auth|noauth|priv))?))? (?P<community>\S+)(?: udp-port (?P<port>\d+))?(?P<kinds>(?: [a-z][a-z0-9-]*)*)$'
+    when: "community not in ['traps', 'informs', 'version', 'vrf', 'udp-port']"
+    row: {table: snmp_hosts, key: {host: "{{ host }}"}}
+    set:
+      version: "{{ ver if ver else ('3' if ' version 3 ' in (line.text ~ ' ') else '') }}"
+      community: "{{ community }}"
+      security_level: "{{ lvl }}"
+      notify_type: "{{ nt }}"
+      udp_port: "{{ port }}"
+      vrf: "{{ vrf }}"
+    append: {traps: "{{ kinds }}"}
+  # "source-interface traps" is the newer spelling of "trap-source".
+  - id: mg2.snmp.source.traps
+    match: '^snmp-server source-interface traps (?P<ifn>\S+)$'
+    emit:
+      - table: x_snmp
+        key: {}
+        set: {source_if: "{{ ifn | ifname }}"}
+  - id: mg2.snmp.source.informs
+    match: '^snmp-server source-interface informs (?P<ifn>\S+)$'
+    row: {table: mgmt_settings, key: {}}
+    set: {snmp_inform_source_if: "{{ ifn | ifname }}"}
+  - id: mg2.snmp.engine
+    match: '^snmp-server engineID local (?P<id>[0-9A-Fa-f]+)$'
+    row: {table: mgmt_settings, key: {}}
+    set: {snmp_engine_id: "{{ id | upper }}"}
+  # Both spellings say the same; the second is the one of IOS XE.
+  - id: mg2.snmp.ifindex
+    match: '^(?:snmp-server ifindex persist|snmp ifmib ifindex persist)$'
+    row: {table: mgmt_settings, key: {}}
+    set: {snmp_ifindex_persist: true}
+  - id: mg2.snmp.packetsize
+    match: '^snmp-server packetsize (?P<n>\d+)$'
+    row: {table: mgmt_settings, key: {}}
+    set: {snmp_packet_size: "{{ n }}"}
+  - id: mg2.snmp.queue
+    match: '^snmp-server queue-length (?P<n>\d+)$'
+    row: {table: mgmt_settings, key: {}}
+    set: {snmp_queue_length: "{{ n }}"}
+  - id: mg2.snmp.trap_timeout
+    match: '^snmp-server trap[ -]timeout (?P<n>\d+)$'
+    row: {table: mgmt_settings, key: {}}
+    set: {snmp_trap_timeout: "{{ n }}"}
+  - id: mg2.snmp.chassis
+    match: '^snmp-server chassis-id (?P<text>.+)$'
+    row: {table: mgmt_settings, key: {}}
+    set: {snmp_chassis_id: "{{ text }}"}
+  - id: mg2.snmp.shutdown
+    match: '^snmp-server system-shutdown$'
+    row: {table: mgmt_settings, key: {}}
+    set: {snmp_system_shutdown: true}
+  - id: mg2.snmp.link_ietf
+    match: '^snmp-server trap link ietf$'
+    row: {table: mgmt_settings, key: {}}
+    set: {snmp_trap_link_ietf: true}
+  - id: mg2.snmp.manager
+    match: '^snmp-server manager$'
+    row: {table: mgmt_settings, key: {}}
+    set: {snmp_manager: true}
+  - id: mg2.snmp.tftp
+    match: '^snmp-server tftp-server-list (?P<acl>\S+)$'
+    row: {table: mgmt_settings, key: {}}
+    set: {snmp_tftp_acl: "{{ acl }}"}
+  - id: mg2.snmp.dscp
+    match: '^snmp-server ip dscp (?P<n>\d+)$'
+    row: {table: mgmt_settings, key: {}}
+    set: {snmp_dscp: "{{ n }}"}
+  - id: mg2.snmp.inform
+    match: '^snmp-server inform(?: pending (?P<p>\d+))?(?: retries (?P<r>\d+))?(?: timeout (?P<t>\d+))?$'
+    when: "p or r or t"
+    row: {table: mgmt_settings, key: {}}
+    set: {snmp_inform_pending: "{{ p }}", snmp_inform_retries: "{{ r }}", snmp_inform_timeout: "{{ t }}"}
+  - id: mg2.snmp.context
+    match: '^snmp-server context (?P<c>\S+)$'
+    row: {table: mgmt_settings, key: {}}
+    append: {snmp_contexts: "{{ c }}"}
+
+  # ---- the guards of the login ----
+  - id: mg2.login.block
+    match: '^login block-for (?P<s>\d+) attempts (?P<n>\d+) within (?P<w>\d+)$'
+    row: {table: mgmt_settings, key: {}}
+    set: {login_block_seconds: "{{ s }}", login_block_attempts: "{{ n }}", login_block_within: "{{ w }}"}
+  - id: mg2.login.quiet
+    match: '^login quiet-mode access-class (?P<acl>\S+)$'
+    row: {table: mgmt_settings, key: {}}
+    set: {login_quiet_acl: "{{ acl }}"}
+  - id: mg2.login.delay
+    match: '^login delay (?P<s>\d+)$'
+    row: {table: mgmt_settings, key: {}}
+    set: {login_delay: "{{ s }}"}
+  # The form with "every <n>" stays unknown.
+  - id: mg2.login.log
+    match: '^login on-(?P<what>failure|success) log$'
+    row: {table: mgmt_settings, key: {}}
+    set: {"login_log_{{ what }}": true}
+  - id: mg2.security.min_length
+    match: '^security passwords min-length (?P<n>\d+)$'
+    row: {table: mgmt_settings, key: {}}
+    set: {password_min_length: "{{ n }}"}
+  - id: mg2.security.failure_rate
+    match: '^security authentication failure rate (?P<n>\d+) log$'
+    row: {table: mgmt_settings, key: {}}
+    set: {auth_failure_rate: "{{ n }}"}
+  - id: mg2.enable.algorithm
+    match: '^enable algorithm-type (?P<alg>md5|sha256|scrypt)$'
+    row: {table: mgmt_settings, key: {}}
+    set: {enable_algorithm: "{{ alg }}"}
+  - id: mg2.aaa.max_fail
+    match: '^aaa local authentication attempts max-fail (?P<n>\d+)$'
+    row: {table: mgmt_settings, key: {}}
+    set: {local_auth_max_fail: "{{ n }}"}
+
+  # ---- the rest of users ----
+  # A password in plain text that the device hashes in the way named.
+  - id: mg2.user.algorithm
+    match: '^username (?P<name>\S+)(?: privilege (?P<priv>\d+))? algorithm-type (?P<alg>md5|sha256|scrypt) secret (?:0 )?(?P<value>\S+)$'
+    row: {table: users, key: {name: "{{ name }}"}}
+    set: {privilege: "{{ (priv | unlex('user_role')) if priv == '15' else priv }}", secret: "{{ value }}", secret_form: plain, hash_algorithm: "{{ alg }}"}
+  - id: mg2.user.one_time.hashed
+    match: '^username (?P<name>\S+) one-time secret (?P<type>5|8|9) (?P<value>\S+)$'
+    row: {table: users, key: {name: "{{ name }}"}}
+    set: {secret: "{{ value }}", secret_form: hashed, one_time: true}
+  - id: mg2.user.one_time
+    match: '^username (?P<name>\S+) one-time secret (?:0 )?(?P<value>\S+)$'
+    row: {table: users, key: {name: "{{ name }}"}}
+    set: {secret: "{{ value }}", secret_form: plain, one_time: true}
+  - id: mg2.user.privilege
+    match: '^username (?P<name>\S+) privilege (?P<priv>\d+)$'
+    row: {table: users, key: {name: "{{ name }}"}}
+    set: {privilege: "{{ (priv | unlex('user_role')) if priv == '15' else priv }}"}
+  - id: mg2.user.nopassword
+    match: '^username (?P<name>\S+)(?: privilege (?P<priv>\d+))? nopassword$'
+    row: {table: users, key: {name: "{{ name }}"}}
+    set: {privilege: "{{ (priv | unlex('user_role')) if priv == '15' else priv }}", nopassword: true}
+  - id: mg2.user.autocommand
+    match: '^username (?P<name>\S+)(?: privilege (?P<priv>\d+))?(?P<nh> nohangup)? autocommand (?P<cmd>.+)$'
+    row: {table: users, key: {name: "{{ name }}"}}
+    set: {privilege: "{{ (priv | unlex('user_role')) if priv == '15' else priv }}", autocommand: "{{ cmd }}", nohangup: "{{ 'true' if nh else '' }}"}
+  - id: mg2.user.acl
+    match: '^username (?P<name>\S+) access-class (?P<acl>\d+)$'
+    row: {table: users, key: {name: "{{ name }}"}}
+    set: {acl: "{{ acl }}"}
+  - id: mg2.user.view
+    match: '^username (?P<name>\S+) view (?P<view>\S+)$'
+    row: {table: users, key: {name: "{{ name }}"}}
+    set: {view: "{{ view }}"}
+  - id: mg2.user.flag
+    match: '^username (?P<name>\S+) (?P<what>nohangup|noescape)$'
+    row: {table: users, key: {name: "{{ name }}"}}
+    set: {"{{ what }}": true}
+
+  # ---- SSH ----
+  # The lists of algorithms, in the order of use; the words are those of the
+  # device.
+  - id: mg2.ssh.server.alg
+    match: '^ip ssh server algorithm (?P<kind>encryption|mac|kex|hostkey|publickey|authentication) (?P<list>\S+(?: \S+)*)$'
+    row: {table: mgmt_settings, key: {}}
+    append: {"ssh_server_{{ kind }}": "{{ list }}"}
+  - id: mg2.ssh.client.alg
+    match: '^ip ssh client algorithm (?P<kind>encryption|mac) (?P<list>\S+(?: \S+)*)$'
+    row: {table: mgmt_settings, key: {}}
+    append: {"ssh_client_{{ kind }}": "{{ list }}"}
+  - id: mg2.ssh.dh
+    match: '^ip ssh dh min size (?P<n>\d+)$'
+    row: {table: mgmt_settings, key: {}}
+    set: {ssh_dh_min_size: "{{ n }}"}
+  - id: mg2.ssh.logging
+    match: '^ip ssh logging events$'
+    row: {table: mgmt_settings, key: {}}
+    set: {ssh_logging: true}
+  - id: mg2.ssh.keypair
+    match: '^ip ssh rsa keypair-name (?P<k>\S+)$'
+    row: {table: mgmt_settings, key: {}}
+    set: {ssh_keypair: "{{ k }}"}
+  - id: mg2.ssh.dscp
+    match: '^ip ssh dscp (?P<n>\d+)$'
+    row: {table: mgmt_settings, key: {}}
+    set: {ssh_dscp: "{{ n }}"}
+  - id: mg2.ssh.port
+    match: '^ip ssh port (?P<p>\d+) rotary (?P<g>\d+)$'
+    row: {table: mgmt_settings, key: {}}
+    append: {ssh_line_ports: "{{ p }}:{{ g }}"}
+  # The public keys of the users: the device keeps the hash of a key
+  # ("key-hash"); a key typed as "key-string" stays unknown.
+  - id: mg2.ssh.pubkey
+    match: '^ip ssh pubkey-chain$'
+    children:
+      - id: mg2.ssh.pubkey.user
+        match: '^username (?P<u>\S+)$'
+        children:
+          - id: mg2.ssh.pubkey.hash
+            match: '^key-hash (?P<kt>\S+) (?P<h>[0-9A-Fa-f]+)(?: (?P<c>\S+))?$'
+            row: {table: ssh_public_keys, key: {user: "{{ u }}"}}
+            set: {key_type: "{{ kt }}", key_hash: "{{ h | upper }}", comment: "{{ c }}"}
+
+  # ---- TCP and the small services of the device ----
+  - id: mg2.tcp.synwait
+    match: '^ip tcp synwait-time (?P<n>\d+)$'
+    row: {table: system_settings, key: {}}
+    set: {tcp_synwait_time: "{{ n }}"}
+  - id: mg2.tcp.pmtu
+    match: '^ip tcp path-mtu-discovery(?: age-timer (?P<age>\d+|infinite))?$'
+    row: {table: system_settings, key: {}}
+    set: {tcp_path_mtu_discovery: true, tcp_path_mtu_age: "{{ age }}"}
+  - id: mg2.tcp.flag
+    match: '^ip tcp (?P<what>selective-ack|timestamp|ecn)$'
+    row: {table: system_settings, key: {}}
+    set: {"tcp_{{ what | replace('-', '_') }}": true}
+  - id: mg2.tcp.number
+    match: '^ip tcp (?P<what>window-size|mss|queuemax|chunk-size) (?P<n>\d+)$'
+    row: {table: system_settings, key: {}}
+    set: {"tcp_{{ what | replace('-', '_') }}": "{{ n }}"}
+  - id: mg2.tcp.keepalive
+    match: '^ip tcp keepalive (?P<what>interval|retries) (?P<n>\d+)$'
+    row: {table: system_settings, key: {}}
+    set: {"tcp_keepalive_{{ what }}": "{{ n }}"}
+  - id: mg2.service.flag
+    match: '^(?P<no>no )?service (?P<what>pad|config|nagle|linenumber|compress-config|udp-small-servers|tcp-small-servers|exec-wait|prompt config|slave-log|pt-vty-logging|telnet-zeroidle|password-recovery)$'
+    row: {table: system_settings, key: {}}
+    set: {"service_{{ what | replace('-', '_') | replace(' ', '_') }}": "{{ 'false' if no else 'true' }}"}
+  - id: mg2.service.counters
+    match: '^service counters max age (?P<n>\d+)$'
+    row: {table: system_settings, key: {}}
+    set: {service_counters_max_age: "{{ n }}"}
+  - id: mg2.ip.source_route
+    match: '^(?P<no>no )?ip source-route$'
+    row: {table: system_settings, key: {}}
+    set: {ip_source_route: "{{ 'false' if no else 'true' }}"}
+  - id: mg2.ip.bootp
+    match: '^(?P<no>no )?ip bootp server$'
+    row: {table: system_settings, key: {}}
+    set: {bootp_server: "{{ 'false' if no else 'true' }}"}
+  # "service finger" is the older spelling of "ip finger".
+  - id: mg2.ip.finger
+    match: '^(?P<no>no )?(?:ip|service) finger$'
+    row: {table: system_settings, key: {}}
+    set: {finger: "{{ 'false' if no else 'true' }}"}
+  - id: mg2.ip.garp
+    match: '^(?P<no>no )?ip gratuitous-arps$'
+    row: {table: system_settings, key: {}}
+    set: {gratuitous_arps: "{{ 'false' if no else 'true' }}"}
+  - id: mg2.telnet.source
+    match: '^ip telnet source-interface (?P<ifn>\S+)$'
+    row: {table: system_settings, key: {}}
+    set: {telnet_source_if: "{{ ifn | ifname }}"}
+
+  # ---- DNS ----
+  - id: mg2.dns.list
+    match: '^ip domain[ -]list (?P<n>\S+)$'
+    when: "n != 'vrf'"
+    row: {table: system_settings, key: {}}
+    append: {domain_list: "{{ n }}"}
+  - id: mg2.dns.timeout
+    match: '^ip domain timeout (?P<n>\d+)$'
+    row: {table: system_settings, key: {}}
+    set: {dns_timeout: "{{ n }}"}
+  - id: mg2.dns.retry
+    match: '^ip domain retry (?P<n>\d+)$'
+    row: {table: system_settings, key: {}}
+    set: {dns_retry: "{{ n }}"}
+  - id: mg2.dns.round_robin
+    match: '^ip domain round-robin$'
+    row: {table: system_settings, key: {}}
+    set: {dns_round_robin: true}
+  - id: mg2.dns.server
+    match: '^ip dns server$'
+    row: {table: system_settings, key: {}}
+    set: {dns_server: true}
+  # A name and its addresses; the forms with a port, a view, or records of
+  # other kinds stay unknown.
+  - id: mg2.host
+    match: '^ip host(?: vrf (?P<vrf>\S+))? (?P<n>[A-Za-z][A-Za-z0-9._-]*) (?P<addrs>(?:\d+\.\d+\.\d+\.\d+|[0-9A-Fa-f]*:[0-9A-Fa-f:]+)(?: (?:\d+\.\d+\.\d+\.\d+|[0-9A-Fa-f]*:[0-9A-Fa-f:]+))*)$'
+    when: "n not in ['vrf', 'view']"
+    row: {table: host_names, key: {vrf: "{{ vrf }}", name: "{{ n }}"}}
+    append: {addresses: "{{ addrs }}"}
+
+  # ---- memory, crash files, CPU, the scheduler ----
+  - id: mg2.memory.low
+    match: '^memory free low-watermark (?P<what>processor|io|IO) (?P<n>\d+)$'
+    row: {table: system_settings, key: {}}
+    set: {"memory_low_{{ what | lower }}": "{{ n }}"}
+  - id: mg2.exception.crashinfo
+    match: '^exception crashinfo (?P<what>maximum files|buffersize) (?P<n>\d+)$'
+    row: {table: system_settings, key: {}}
+    set: {"crashinfo_{{ 'max_files' if what == 'maximum files' else 'buffersize' }}": "{{ n }}"}
+  - id: mg2.exception.core_file
+    match: '^exception core-file (?P<f>\S+)$'
+    row: {table: system_settings, key: {}}
+    set: {core_file: "{{ f }}"}
+  - id: mg2.exception.protocol
+    match: '^exception protocol (?P<p>ftp|rcp|tftp)$'
+    row: {table: system_settings, key: {}}
+    set: {core_protocol: "{{ p }}"}
+  - id: mg2.exception.dump
+    match: '^exception dump (?P<a>\d+\.\d+\.\d+\.\d+)$'
+    row: {table: system_settings, key: {}}
+    set: {core_server: "{{ a }}"}
+  - id: mg2.exception.overflow
+    match: '^exception memory ignore overflow (?P<what>io|processor)$'
+    row: {table: system_settings, key: {}}
+    append: {memory_ignore_overflow: "{{ what }}"}
+  - id: mg2.cpu.threshold
+    match: '^process cpu threshold type (?P<type>total|process|interrupt) rising (?P<r>\d+) interval (?P<ri>\d+)(?: falling (?P<f>\d+) interval (?P<fi>\d+))?$'
+    row: {table: cpu_thresholds, key: {type: "{{ type }}"}}
+    set: {rising: "{{ r }}", rising_interval: "{{ ri }}", falling: "{{ f }}", falling_interval: "{{ fi }}"}
+  - id: mg2.cpu.stats
+    match: '^process cpu statistics limit entry-percentage (?P<n>\d+)(?: size (?P<s>\d+))?$'
+    row: {table: system_settings, key: {}}
+    set: {cpu_stats_entry_percent: "{{ n }}", cpu_stats_size: "{{ s }}"}
+  - id: mg2.scheduler.allocate
+    match: '^scheduler allocate (?P<a>\d+) (?P<b>\d+)$'
+    row: {table: system_settings, key: {}}
+    set: {scheduler_interrupt_time: "{{ a }}", scheduler_process_time: "{{ b }}"}
+  - id: mg2.scheduler.interval
+    match: '^scheduler interval (?P<n>\d+)$'
+    row: {table: system_settings, key: {}}
+    set: {scheduler_interval: "{{ n }}"}
+  - id: mg2.scheduler.watchdog
+    match: '^scheduler process-watchdog (?P<w>hang|normal|reload|terminate)$'
+    row: {table: system_settings, key: {}}
+    set: {scheduler_watchdog: "{{ w }}"}
+
+  # ---- aliases, privilege levels, menus ----
+  - id: mg2.alias
+    match: '^alias (?P<mode>\S+) (?P<a>\S+) (?P<cmd>.+)$'
+    row: {table: command_aliases, key: {mode: "{{ mode }}", alias: "{{ a }}"}}
+    set: {command: "{{ cmd }}"}
+  # "reset" (back to the default) is not a setting to keep: it stays unknown.
+  - id: mg2.privilege
+    match: '^privilege (?P<mode>\S+)(?P<all> all)? level (?P<lv>\d+) (?P<cmd>.+)$'
+    row: {table: command_privileges, key: {mode: "{{ mode }}", command: "{{ cmd }}"}}
+    set: {level: "{{ lv }}", all: "{{ 'true' if all else '' }}"}
+  # A menu is kept line by line, as the device writes it.
+  - id: mg2.menu
+    match: '^menu (?P<m>\S+) (?P<st>(?:title|text|command|prompt|clear-screen|line-mode|single-space|status-line|default|options)(?: .+)?)$'
+    row: {table: menus, key: {name: "{{ m }}", seq: "{{ rows('menus', name=m) | length + 1 }}"}}
+    set: {statement: "{{ st }}"}
+
+  # ---- the command scheduler (kron) ----
+  - id: mg2.kron.occurrence
+    match: '^kron occurrence (?P<n>\S+)(?: user (?P<u>\S+))? (?P<sch>(?:in|at) \S+(?: \S+)*?) (?P<rep>oneshot|recurring|system-startup)$'
+    row: {table: kron_occurrences, key: {name: "{{ n }}"}}
+    set: {schedule: "{{ sch }}", repeat: "{{ rep }}", user: "{{ u }}"}
+    children:
+      - id: mg2.kron.occurrence.policy
+        match: '^policy-list (?P<p>\S+)$'
+        append: {policies: "{{ p }}"}
+  - id: mg2.kron.policy
+    match: '^kron policy-list (?P<n>\S+)(?P<cond> conditional)?$'
+    children:
+      - id: mg2.kron.policy.cli
+        match: '^cli (?P<cmd>.+)$'
+        row: {table: kron_policies, key: {name: "{{ n }}", seq: "{{ rows('kron_policies', name=n) | length + 1 }}"}}
+        set: {command: "{{ cmd }}", conditional: "{{ 'true' if cond else '' }}", vendor: cisco_ios}
+
+  # ---- the event manager ----
+  - id: mg2.eem.variable
+    match: '^event manager environment (?P<n>\S+) (?P<v>.+)$'
+    row: {table: event_variables, key: {name: "{{ n }}"}}
+    set: {value: "{{ v }}"}
+  # An applet is kept line by line, as the device writes it.
+  - id: mg2.eem.applet
+    match: '^event manager applet (?P<n>\S+)(?: (?P<opts>.+))?$'
+    children:
+      - id: mg2.eem.applet.line
+        match: '^(?P<st>(?:description|event|trigger|action|trap|class) .+)$'
+        row: {table: event_applets, key: {name: "{{ n }}", seq: "{{ rows('event_applets', name=n) | length + 1 }}"}}
+        set: {statement: "{{ st }}", options: "{{ opts if rows('event_applets', name=n) | length == 0 else '' }}", vendor: cisco_ios}
+
+  # ---- files ----
+  - id: mg2.file.prompt
+    match: '^file prompt (?P<p>alert|noisy|quiet)$'
+    row: {table: mgmt_settings, key: {}}
+    set: {file_prompt: "{{ p }}"}
+  - id: mg2.file.verify
+    match: '^file verify auto$'
+    row: {table: mgmt_settings, key: {}}
+    set: {file_verify_auto: true}
+
+  # ---- the rest of the HTTP server ----
+  - id: mg2.http.timeout
+    match: '^ip http timeout-policy idle (?P<i>\d+) life (?P<l>\d+) requests (?P<r>\d+)$'
+    row: {table: mgmt_settings, key: {}}
+    set: {http_idle_timeout: "{{ i }}", http_life_timeout: "{{ l }}", http_max_requests: "{{ r }}"}
+  - id: mg2.http.max
+    match: '^ip http max-connections (?P<n>\d+)$'
+    row: {table: mgmt_settings, key: {}}
+    set: {http_max_connections: "{{ n }}"}
+  - id: mg2.http.ciphers
+    match: '^ip http secure-ciphersuite (?P<list>\S+(?: \S+)*)$'
+    row: {table: mgmt_settings, key: {}}
+    append: {https_ciphers: "{{ list }}"}
+  - id: mg2.http.trustpoint
+    match: '^ip http secure-trustpoint (?P<tp>\S+)$'
+    row: {table: mgmt_settings, key: {}}
+    set: {https_trustpoint: "{{ tp }}"}
+  - id: mg2.http.client_source
+    match: '^ip http client source-interface (?P<ifn>\S+)$'
+    row: {table: mgmt_settings, key: {}}
+    set: {http_client_source_if: "{{ ifn | ifname }}"}
+  - id: mg2.http.port
+    match: '^ip http (?P<sec>secure-)?port (?P<n>\d+)$'
+    row: {table: mgmt_settings, key: {}}
+    set: {"{{ 'https' if sec else 'http' }}_port": "{{ n }}"}
+  - id: mg2.http.path
+    match: '^ip http path (?P<p>\S+)$'
+    row: {table: mgmt_settings, key: {}}
+    set: {http_path: "{{ p }}"}
+  - id: mg2.http.session_idle
+    match: '^ip http session-idle-timeout (?P<n>\d+)$'
+    row: {table: mgmt_settings, key: {}}
+    set: {http_session_idle_timeout: "{{ n }}"}
+  - id: mg2.http.client_auth
+    match: '^ip http secure-client-auth$'
+    row: {table: mgmt_settings, key: {}}
+    set: {https_client_auth: true}
+  - id: mg2.http.modules
+    match: '^ip http (?P<sec>secure-)?active-session-modules (?P<m>\S+)$'
+    row: {table: mgmt_settings, key: {}}
+    set: {"{{ 'https' if sec else 'http' }}_modules": "{{ m }}"}
+
+  # ---- the rest of the log ----
+  - id: mg2.log.flag
+    match: '^logging (?P<what>userinfo|count|buginf|esm config)$'
+    row: {table: mgmt_settings, key: {}}
+    set: {"log_{{ what | replace(' ', '_') }}": true}
+  - id: mg2.log.on
+    match: '^(?P<no>no )?logging on$'
+    row: {table: mgmt_settings, key: {}}
+    set: {log_enabled: "{{ 'false' if no else 'true' }}"}
+  - id: mg2.log.queue
+    match: '^logging queue-limit (?P<n>\d+)$'
+    row: {table: mgmt_settings, key: {}}
+    set: {log_queue_limit: "{{ n }}"}
+  - id: mg2.log.history.size
+    match: '^logging history size (?P<n>\d+)$'
+    row: {table: mgmt_settings, key: {}}
+    set: {log_history_size: "{{ n }}"}
+  - id: mg2.log.history
+    match: '^logging history (?P<lv>emergencies|alerts|critical|errors|warnings|notifications|informational|debugging)$'
+    row: {table: mgmt_settings, key: {}}
+    set: {log_history_level: "{{ lv }}"}
+  - id: mg2.log.counter
+    match: '^logging message-counter (?P<what>debug|log|syslog)$'
+    row: {table: mgmt_settings, key: {}}
+    append: {log_message_counters: "{{ what }}"}
+  - id: mg2.log.reload
+    match: '^logging reload(?: message-limit (?P<n>\d+))?(?: (?P<lv>emergencies|alerts|critical|errors|warnings|notifications|informational|debugging))?$'
+    when: "n or lv"
+    row: {table: mgmt_settings, key: {}}
+    set: {log_reload_limit: "{{ n }}", log_reload_level: "{{ lv }}"}
+  # The source towards the servers of a VRF: one line for each VRF.
+  - id: mg2.log.source.vrf
+    match: '^logging source-interface (?P<ifn>\S+) vrf (?P<vrf>\S+)$'
+    row: {table: mgmt_settings, key: {}}
+    append: {log_source_vrf_ifs: "{{ vrf }}:{{ ifn | ifname }}"}
+  # A destination with how it is sent: "transport {udp | tcp} [port <n>]".
+  - id: mg2.syslog.host.transport
+    match: '^logging host (?P<server>\d+\.\d+\.\d+\.\d+)(?: vrf (?P<vrf>\S+))? transport (?P<tr>udp|tcp)(?: port (?P<port>\d+))?$'
+    row: {table: syslog_servers, key: {server: "{{ server }}"}}
+    set: {vrf: "{{ vrf }}", transport: "{{ tr }}", port: "{{ port }}"}
+
+  # ---- the rest of NTP ----
+  - id: mg2.ntp.flag
+    match: '^ntp (?P<what>logging|passive|panic update)$'
+    row: {table: mgmt_settings, key: {}}
+    set: {"ntp_{{ what | replace(' ', '_') }}": true}
+  - id: mg2.ntp.number
+    match: '^ntp (?P<what>max-associations|maxdistance|orphan|broadcastdelay) (?P<n>\d+)$'
+    row: {table: mgmt_settings, key: {}}
+    set: {"ntp_{{ what | replace('-', '_') }}": "{{ n }}"}
+  # A server or a peer in its longer forms (the plain server is in
+  # 10_system.yaml): a name, the version, the poll limits, the bursts. The
+  # form with "ip" / "ipv6" before a name stays unknown.
+  - id: mg2.ntp.assoc
+    match: '^ntp (?P<kind>server|peer)(?: vrf (?P<vrf>\S+))? (?P<server>\d+\.\d+\.\d+\.\d+|[0-9A-Fa-f]*:[0-9A-Fa-f:]+|[A-Za-z][A-Za-z0-9._-]*)(?: version (?P<ver>\d)| key (?P<key>\d+)| source (?P<src>[A-Za-z]\S*)|(?P<prefer> prefer)| maxpoll (?P<maxp>\d+)| minpoll (?P<minp>\d+)|(?P<burst> burst)|(?P<iburst> iburst))*$'
+    when: "server not in ['vrf', 'ip', 'ipv6']"
+    row: {table: ntp_servers, key: {server: "{{ server | lower }}"}}
+    set:
+      vrf: "{{ vrf }}"
+      peer: "{{ 'true' if kind == 'peer' else '' }}"
+      prefer: "{{ 'true' if prefer else '' }}"
+      source_if: "{{ src | ifname }}"
+      auth_key_id: "{{ key }}"
+      version: "{{ ver }}"
+      minpoll: "{{ minp }}"
+      maxpoll: "{{ maxp }}"
+      burst: "{{ 'true' if burst else '' }}"
+      iburst: "{{ 'true' if iburst else '' }}"
+
+  # ---- the clock ----
+  - id: mg2.clock.save
+    match: '^clock save interval (?P<n>\d+)$'
+    row: {table: mgmt_settings, key: {}}
+    set: {clock_save_interval: "{{ n }}"}
+  - id: mg2.clock.nvram
+    match: '^clock initialize nvram$'
+    row: {table: mgmt_settings, key: {}}
+    set: {clock_initialize_nvram: true}
+
+  # ---- PKI trustpoints ----
+  # The trustpoints a person made (the self-signed one of the device is
+  # ignored above). The certificates themselves are not kept.
+  - id: mg2.pki
+    match: '^crypto pki trustpoint (?P<tp>\S+)$'
+    row: {table: pki_trustpoints, key: {name: "{{ tp }}"}}
+    children:
+      - id: mg2.pki.selfsigned.own
+        match: '^enrollment selfsigned$'
+        set: {enrollment: selfsigned}
+      - id: mg2.pki.terminal
+        match: '^enrollment terminal(?P<pem> pem)?$'
+        set: {enrollment: terminal, enrollment_pem: "{{ 'true' if pem else '' }}"}
+      - id: mg2.pki.url
+        match: '^enrollment url (?P<url>\S+)(?P<pem> pem)?$'
+        set: {enrollment: url, enrollment_url: "{{ url }}", enrollment_pem: "{{ 'true' if pem else '' }}"}
+      - id: mg2.pki.subject
+        match: '^subject-name (?P<s>.+)$'
+        set: {subject_name: "{{ s }}"}
+      - id: mg2.pki.serial
+        match: '^serial-number(?P<off> none)?$'
+        set: {serial_number: "{{ 'false' if off else 'true' }}"}
+      - id: mg2.pki.ip
+        match: '^ip-address (?P<a>\S+)$'
+        set: {ip_address: "{{ a }}"}
+      - id: mg2.pki.revocation
+        match: '^revocation-check (?P<list>(?:crl|ocsp|none)(?: (?:crl|ocsp|none))*)$'
+        append: {revocation_check: "{{ list }}"}
+      - id: mg2.pki.rsakeypair
+        match: '^rsakeypair (?P<k>\S+)(?: (?P<bits>\d+))?$'
+        set: {rsakeypair: "{{ k }}", rsakeypair_bits: "{{ bits }}"}
+      - id: mg2.pki.source
+        match: '^source interface (?P<ifn>\S+)$'
+        set: {source_if: "{{ ifn | ifname }}"}
+      - id: mg2.pki.vrf
+        match: '^vrf (?P<vrf>\S+)$'
+        set: {vrf: "{{ vrf }}"}
+      - id: mg2.pki.auto_enroll
+        match: '^auto-enroll(?: (?P<pct>\d+))?(?P<regen> regenerate)?$'
+        when: "pct"
+        set: {auto_enroll: "{{ pct }}", auto_enroll_regenerate: "{{ 'true' if regen else '' }}"}
+      - id: mg2.pki.hash
+        match: '^hash (?P<h>md5|sha1|sha256|sha384|sha512)$'
+        set: {hash: "{{ h }}"}
+      - id: mg2.pki.usage
+        match: '^usage (?P<list>\S+(?: \S+)*)$'
+        append: {usage: "{{ list }}"}
+
+  # ---- the lines ----
+  # What may stand under the console, the auxiliary port and the virtual
+  # lines alike: "line con 0" and "line vty" (10_system.yaml) borrow these
+  # rules, and "ln" tells which line it is. What the devices and
+  # remote_access tables already hold for the console and the virtual lines
+  # is read there first.
+  - id: mg2.line
+    match: '^line (?P<ln>aux) 0$'
+    children:
+      - id: mg2.line.session_timeout
+        match: '^session-timeout (?P<n>\d+)(?P<out> output)?$'
+        emit:
+          - table: terminal_lines
+            key: {line: "{{ 'console' if ln == 'con' else ln }}"}
+            set: {session_timeout: "{{ n }}", session_timeout_output: "{{ 'true' if out else '' }}"}
+      - id: mg2.line.number
+        match: '^(?P<what>absolute-timeout|privilege level|length|width|history size|rotary|session-limit|speed|timeout login response) (?P<n>\d+)$'
+        emit:
+          - table: terminal_lines
+            key: {line: "{{ 'console' if ln == 'con' else ln }}"}
+            set: {"{{ {'absolute-timeout': 'absolute_timeout', 'privilege level': 'privilege_level', 'length': 'length', 'width': 'width', 'history size': 'history_size', 'rotary': 'rotary', 'session-limit': 'session_limit', 'speed': 'speed', 'timeout login response': 'login_timeout'}[what] }}": "{{ n }}"}
+      - id: mg2.line.transport.output
+        match: '^transport output (?P<list>\S+(?: \S+)*)$'
+        emit:
+          - table: terminal_lines
+            key: {line: "{{ 'console' if ln == 'con' else ln }}"}
+            append: {transport_output: "{{ list }}"}
+      - id: mg2.line.transport.preferred
+        match: '^transport preferred (?P<w>\S+)$'
+        emit:
+          - table: terminal_lines
+            key: {line: "{{ 'console' if ln == 'con' else ln }}"}
+            set: {transport_preferred: "{{ w }}"}
+      - id: mg2.line.transport.input
+        match: '^transport input (?P<list>\S+(?: \S+)*)$'
+        when: "ln != 'vty'"
+        emit:
+          - table: terminal_lines
+            key: {line: "{{ 'console' if ln == 'con' else ln }}"}
+            append: {transport_input: "{{ list }}"}
+      - id: mg2.line.word
+        match: '^(?P<what>escape-character|terminal-type|ip netmask-format|stopbits|databits|parity|flowcontrol) (?P<w>\S+)$'
+        emit:
+          - table: terminal_lines
+            key: {line: "{{ 'console' if ln == 'con' else ln }}"}
+            set: {"{{ {'escape-character': 'escape_character', 'terminal-type': 'terminal_type', 'ip netmask-format': 'netmask_format', 'stopbits': 'stopbits', 'databits': 'databits', 'parity': 'parity', 'flowcontrol': 'flowcontrol'}[what] }}": "{{ w }}"}
+      - id: mg2.line.switch
+        match: '^(?P<no>no )?(?P<what>exec|exec-banner|motd-banner|lockable|international)$'
+        emit:
+          - table: terminal_lines
+            key: {line: "{{ 'console' if ln == 'con' else ln }}"}
+            set: {"{{ what | replace('-', '_') }}": "{{ 'false' if no else 'true' }}"}
+      - id: mg2.line.autocommand
+        match: '^autocommand (?P<cmd>.+)$'
+        when: "not cmd is startingwith('no-suppress-linenumber')"
+        emit:
+          - table: terminal_lines
+            key: {line: "{{ 'console' if ln == 'con' else ln }}"}
+            set: {autocommand: "{{ cmd }}"}
+      # The source list of the virtual lines is a column of remote_access;
+      # "vrf-also" lets it count for the connections that come in by a VRF.
+      - id: mg2.line.acl.vrf
+        match: '^access-class (?P<acl>\S+) in vrf-also$'
+        when: "ln == 'vty'"
+        emit:
+          - table: remote_access
+            key: {}
+            set: {acl: "{{ acl }}"}
+          - table: terminal_lines
+            key: {line: vty}
+            set: {acl_vrf_also: true}
+      - id: mg2.line.acl.in
+        match: '^access-class (?P<acl>\S+) in(?P<also> vrf-also)?$'
+        when: "ln != 'vty'"
+        emit:
+          - table: terminal_lines
+            key: {line: "{{ 'console' if ln == 'con' else ln }}"}
+            set: {acl_in: "{{ acl }}", acl_vrf_also: "{{ 'true' if also else '' }}"}
+      - id: mg2.line.acl.out
+        match: '^access-class (?P<acl>\S+) out$'
+        emit:
+          - table: terminal_lines
+            key: {line: "{{ 'console' if ln == 'con' else ln }}"}
+            set: {acl_out: "{{ acl }}"}
+      - id: mg2.line.acl6
+        match: '^ipv6 access-class (?P<acl>\S+) (?P<dir>in|out)$'
+        emit:
+          - table: terminal_lines
+            key: {line: "{{ 'console' if ln == 'con' else ln }}"}
+            set: {"ipv6_acl_{{ dir }}": "{{ acl }}"}
+      # The auxiliary port: its timeout (the console and the virtual lines
+      # have theirs in devices and remote_access).
+      - id: mg2.line.timeout
+        match: '^exec-timeout (?P<min>\d+)(?: (?P<sec>\d+))?$'
+        when: "ln == 'aux'"
+        emit:
+          - table: terminal_lines
+            key: {line: aux}
+            set: {idle_timeout: "{{ min }}", idle_timeout_sec: "{{ sec if sec and sec | int != 0 else '' }}"}
+      # The login of the console and the auxiliary port.
+      - id: mg2.line.login
+        match: '^login(?P<local> local)?$'
+        when: "ln != 'vty'"
+        emit:
+          - table: terminal_lines
+            key: {line: "{{ 'console' if ln == 'con' else ln }}"}
+            set: {auth: "{{ 'local' if local else 'password' }}"}
+      - id: mg2.line.password.encrypted
+        match: '^password 7 (?P<value>\S+)$'
+        when: "ln != 'vty'"
+        emit:
+          - table: terminal_lines
+            key: {line: "{{ 'console' if ln == 'con' else ln }}"}
+            set: {password: "7 {{ value }}"}
+      - id: mg2.line.password
+        match: '^password (?:0 )?(?P<value>\S+)$'
+        when: "ln != 'vty' and value != '7'"
+        emit:
+          - table: terminal_lines
+            key: {line: "{{ 'console' if ln == 'con' else ln }}"}
+            set: {password: "{{ value }}"}
+
+derive:
+  # The views and the list of the group of a user (appendix A 3.24: the rows
+  # of a group carry what the group says).
+  - id: mg2.snmp.user.group
+    for: snmp_users
+    as: u
+    let:
+      g: "rows('snmp_groups', name=u.group, version=(u.version if u.version else '3')) | selectattr('security_level', 'equalto', (u.security_level if (u.version | string) in ['', '3'] else '')) | selectattr('context', 'equalto', '') | first"
+    when: "g"
+    row: {table: snmp_users, key: {name: "{{ u.name }}"}}
+    set: {read_view: "{{ g.read_view }}", write_view: "{{ g.write_view }}", notify_view: "{{ g.notify_view }}", group_acl: "{{ g.acl }}"}

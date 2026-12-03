@@ -1,0 +1,70 @@
+# The details of PPP and of a dialer on an interface (appendix A 3.37; M32).
+# A row is an interface: a Dialer, a Virtual-Template, a serial port, a
+# bundle of Multilink PPP. The lines of a PPPoE client stay on the sheet
+# "PPPoE"; this sheet holds what that sheet has no column for.
+table: ppp_options
+title: {ja: PPP の細かい設定, en: PPP options}
+since: M32
+key: [device, if_name]
+columns:
+  - {name: device, title: {ja: 機器, en: Device}, type: ref, ref: devices.hostname, required: true, note: {ja: "ホスト名。* は全機器、@グループ名 はそのグループの機器", en: "Host name. * = every device, @group = the devices of the group"}}
+  - {name: if_name, title: {ja: "IF", en: "Interface"}, type: ifname, required: true, note: {ja: "PPP を使う IF（Dialer、Virtual-Template、シリアル、Multilink など）", en: "The interface that runs PPP (a Dialer, a Virtual-Template, a serial port, a Multilink bundle)"}}
+  - {name: encap_ppp, title: {ja: "PPP でつなぐ", en: "PPP encapsulation"}, type: bool, note: {ja: "PPPoE のシートに行がある IF では書かない（そちらが書く）", en: "Not for an interface that has a row on the PPPoE sheet (that row says so)"}}
+  - {name: auth_methods, title: {ja: "相手に求める認証（順）", en: "Authentication asked for"}, type: "list<enum>", values: [chap, pap, ms-chap, eap], note: {ja: "PPPoE・L2TP のシートの「認証方式」で書けない並びのときだけ書く（例: pap,chap）。書いた順に試す", en: "Only for what the PPPoE and L2TP sheets cannot say (e.g. pap,chap). Tried in this order"}}
+  - {name: auth_callin, title: {ja: "かかってきたときだけ認証を求める", en: "Authenticate incoming calls only"}, type: bool}
+  - {name: auth_list, title: {ja: "認証の方式リスト", en: "Authentication method list"}, type: string, note: {ja: "AAA の方式リストの名前（default も可）", en: "The name of an AAA method list (or default)"}}
+  - {name: auth_optional, title: {ja: "相手が認証を断ってもつなぐ", en: "Authentication optional"}, type: bool}
+  - {name: chap_refuse, title: {ja: "CHAP を断る", en: "Refuse CHAP"}, type: enum, values: [all, callin], note: {ja: "all = いつも断る、callin = 相手の求めには答えないが、こちらからは求める", en: "all = always; callin = does not answer the peer, still asks the peer"}}
+  - {name: pap_refuse, title: {ja: "PAP を断る", en: "Refuse PAP"}, type: bool}
+  - {name: ipcp_dns, title: {ja: "DNS サーバのもらい方", en: "DNS from the peer"}, type: enum, values: [request, request_accept, accept, reject], note: {ja: "request = 相手に求める、request_accept = 求めて、どのアドレスでも受ける、accept = 言われたアドレスを受ける、reject = 断る", en: "request = asks the peer; request_accept = asks and takes any address; accept = takes what it is told; reject = refuses"}}
+  - {name: ipcp_wins, title: {ja: "WINS サーバのもらい方", en: "WINS from the peer"}, type: enum, values: [request, request_accept, accept, reject]}
+  - {name: ipcp_mask, title: {ja: "サブネットマスクのもらい方", en: "Subnet mask from the peer"}, type: enum, values: [request, reject]}
+  - {name: ipcp_default_route, title: {ja: "つながったらデフォルト経路を作る", en: "Default route when up"}, type: bool, note: {ja: "PPP がつながっている間だけ、この IF 向きのデフォルト経路を持つ", en: "A default route through this interface while PPP is up"}}
+  - {name: ipcp_address, title: {ja: "相手のアドレスの扱い", en: "Peer address handling"}, type: "list<enum>", values: [accept, required, unique], note: {ja: "accept = どのアドレスでも受ける、required = アドレスが決まらなければ切る、unique = 使用中のアドレスなら切る", en: "accept = any address; required = drops the peer without an address; unique = drops the peer if the address is in use"}}
+  - {name: mtu_adaptive, title: {ja: "相手に合わせて MTU を変える", en: "Adaptive MTU"}, type: enum, values: [on, proxy], note: {ja: "proxy = 手前の機器（LAC）が決めた値に合わせる", en: "proxy = follows what the LAC has negotiated"}}
+  - {name: lcp_delay, title: {ja: "LCP を始めるまでの待ち（秒）", en: "LCP delay (s)"}, type: int, min: 0, max: 255}
+  - {name: lcp_delay_ms, title: {ja: "LCP を始めるまでの待ちの端数（ミリ秒）", en: "LCP delay, the fraction (ms)"}, type: int, min: 0, max: 999}
+  - {name: lcp_delay_random, title: {ja: "LCP の待ちに足すばらつきの上限（秒）", en: "LCP delay, random part (s)"}, type: int, min: 1, max: 255}
+  - {name: lcp_delay_discard, title: {ja: "LCP の待ちの間の求めを捨てる", en: "Discard requests during the LCP delay"}, type: bool}
+  - {name: lcp_fast_start, title: {ja: "つながったらすぐ LCP に答える", en: "LCP fast start"}, type: bool, note: {ja: "空 = 機器の既定（答える）", en: "Empty = the default of the device (it answers)"}}
+  - {name: lcp_predictive, title: {ja: "LCP の応答を先読みする", en: "LCP predictive"}, type: bool}
+  - {name: timeout_authentication, title: {ja: "認証の応答を待つ時間（秒）", en: "Authentication timeout (s)"}, type: int, min: 0, max: 255}
+  - {name: timeout_idle, title: {ja: "PPP の無通信で切る時間（秒）", en: "PPP idle timeout (s)"}, type: int, min: 1}
+  - {name: timeout_ncp, title: {ja: "ネットワーク層が決まるのを待つ時間（秒）", en: "NCP timeout (s)"}, type: int, min: 1}
+  - {name: timeout_retry, title: {ja: "応答を待って送り直すまでの時間（秒）", en: "Retry timeout (s)"}, type: int, min: 0, max: 255}
+  - {name: timeout_aaa, title: {ja: "無通信の時間を認証サーバに決めさせる", en: "Idle timeout from AAA"}, type: enum, values: [on, inbound], note: {ja: "inbound = 入ってくる通信だけで数える", en: "inbound = counts incoming traffic only"}}
+  - {name: max_bad_auth, title: {ja: "認証のやり直しを許す回数", en: "Authentication retries"}, type: int, min: 0}
+  - {name: max_configure, title: {ja: "設定の求めを送る回数", en: "Configure-Request attempts"}, type: int, min: 1, max: 255}
+  - {name: max_failure, title: {ja: "設定の断りを送る回数", en: "Configure-Nak attempts"}, type: int, min: 1, max: 255}
+  - {name: max_terminate, title: {ja: "切断の求めを送る回数", en: "Terminate-Request attempts"}, type: int, min: 1, max: 255}
+  - {name: multilink, title: {ja: "回線を束ねる（Multilink PPP）", en: "Multilink PPP"}, type: bool}
+  - {name: multilink_group, title: {ja: "束の番号", en: "Multilink group"}, type: int, min: 1, note: {ja: "この IF が入る束（Multilink の IF の番号）", en: "The bundle this interface joins (the number of the Multilink interface)"}}
+  - {name: multilink_links_min, title: {ja: "束の回線の最小数", en: "Multilink links, minimum"}, type: int, min: 0, max: 255}
+  - {name: multilink_links_max, title: {ja: "束の回線の最大数", en: "Multilink links, maximum"}, type: int, min: 1, max: 255}
+  - {name: multilink_fragment_delay, title: {ja: "束の分割の遅れの上限（ミリ秒）", en: "Multilink fragment delay (ms)"}, type: int, min: 0, max: 1000}
+  - {name: multilink_interleave, title: {ja: "束で小さいパケットを割り込ませる", en: "Multilink interleave"}, type: bool}
+  - {name: multilink_endpoint, title: {ja: "束で名乗る値", en: "Multilink endpoint"}, type: string, note: {ja: "hostname、none、ip <アドレス>、mac <IF>、phone <番号>、string <文字>", en: "hostname, none, ip <address>, mac <interface>, phone <number>, string <text>"}}
+  - {name: multilink_mrru_local, title: {ja: "束で受け取れる大きさ（バイト）", en: "Multilink MRRU, local"}, type: int, min: 128, max: 16384}
+  - {name: multilink_mrru_remote, title: {ja: "束で相手に求める大きさの下限（バイト）", en: "Multilink MRRU, remote"}, type: int, min: 128, max: 16384}
+  - {name: timeout_multilink_link_add, title: {ja: "束に回線を足すのを待つ時間（秒）", en: "Multilink link add timeout (s)"}, type: int, min: 1, max: 65535}
+  - {name: timeout_multilink_link_remove, title: {ja: "束から回線を外すまでの時間（秒）", en: "Multilink link remove timeout (s)"}, type: int, min: 1, max: 65535}
+  - {name: persistent, title: {ja: "つなぎっぱなしにする", en: "Persistent"}, type: bool, note: {ja: "通信が無くても回線をつないだままにする", en: "Keeps the line up without traffic"}}
+  - {name: persistent_delay, title: {ja: "つなぎ直すまでの待ち（秒）", en: "Persistent, delay (s)"}, type: int, min: 1, note: {ja: "次の 3 つは、書けるのは 1 つだけ", en: "Of this and the next two, one at most"}}
+  - {name: persistent_initial_delay, title: {ja: "起動のあと、つなぐまでの待ち（秒）", en: "Persistent, initial delay (s)"}, type: int, min: 1}
+  - {name: persistent_max_attempts, title: {ja: "つなぎ直しの回数の上限", en: "Persistent, attempts"}, type: int, min: 1}
+  - {name: dial_string, title: {ja: "かける番号", en: "Dial string"}, type: string, note: {ja: "電話番号か、モデムに渡す文字", en: "A telephone number, or the text handed to the modem"}}
+  - {name: dial_string_class, title: {ja: "かける番号のクラス", en: "Dial string class"}, type: string}
+  - {name: in_band, title: {ja: "回線の中で発信の合図を送る", en: "In-band dialing"}, type: bool}
+  - {name: watch_group, title: {ja: "回線の見張りの番号", en: "Watch group"}, type: int, min: 1, max: 255, note: {ja: "「回線の見張り」のシートの番号。その経路が消えたら、この IF でつなぐ", en: "A number of the Dialer watch sheet: this interface dials when those routes are gone"}}
+  # ---- M32: a line that dials without PPPoE (a cellular modem and the like) ----
+  - {name: idle_timeout, title: {ja: "無通信で切る時間（秒）", en: "Idle timeout (s)"}, type: int, min: 0, note: {ja: "通信が無いまま、この時間が過ぎたら回線を切る。0 = 切らない。PPPoE の IF は PPPoE のシートの同じ列に書く", en: "The line is cut after this time without traffic. 0 = never. A PPPoE interface has it on the PPPoE sheet"}}
+  - {name: dial_trigger, title: {ja: "つなぐきっかけの通信", en: "Dial trigger"}, type: string, note: {ja: "ip（IP の通信すべて）か、ACL の番号。この通信が来たら回線をつなぐ。PPPoE の IF は PPPoE のシートの同じ列に書く", en: "ip (every IP packet) or the number of an ACL. A PPPoE interface has it on the PPPoE sheet"}}
+  - {name: dial_trigger_ipv6, title: {ja: "IPv6 の通信でもつなぐ", en: "Dial on IPv6 too"}, type: bool, note: {ja: "IPv6 の通信すべてを、つなぐきっかけにする", en: "Every IPv6 packet starts a call too"}}
+  - {name: pulse_time, title: {ja: "回線が落ちたらモデムを止めておく時間（秒）", en: "DTR pulse time (s)"}, type: int, min: 0, note: {ja: "回線が落ちたとき、モデムへの合図（DTR）を止めておく時間。モデムをやり直させる", en: "How long DTR is held down when the line goes down, to reset the modem"}}
+checks:
+  - id: V-386
+    when: "((row.persistent_delay | string != '' or row.persistent_initial_delay | string != '' or row.persistent_max_attempts | string != '') and not row.persistent in [true, 'true']) or ((1 if row.persistent_delay | string != '' else 0) + (1 if row.persistent_initial_delay | string != '' else 0) + (1 if row.persistent_max_attempts | string != '' else 0)) > 1"
+    message: {ja: "つなぎ直しの待ち・起動のあとの待ち・回数の上限は、「つなぎっぱなしにする」が有効のときに、どれか 1 つだけ書けます", en: "The delay, the initial delay and the attempts need Persistent, and only one of them can be written"}
+  - id: V-387
+    when: "((row.auth_callin in [true, 'true'] or row.auth_list or row.auth_optional in [true, 'true']) and not row.auth_methods) or ((row.lcp_delay_ms | string != '' or row.lcp_delay_random | string != '' or row.lcp_delay_discard in [true, 'true']) and row.lcp_delay | string == '') or (row.dial_string_class and not row.dial_string)"
+    message: {ja: "元になる値のない値があります（認証の細かい指定は「相手に求める認証（順）」、LCP の待ちの端数・ばらつき・捨てる は「LCP を始めるまでの待ち（秒）」、「かける番号のクラス」は「かける番号」を書いたときだけ書けます）", en: "A value without the value it belongs to (the options of the authentication need the methods, the parts of the LCP delay need the delay, the class needs the dial string)"}

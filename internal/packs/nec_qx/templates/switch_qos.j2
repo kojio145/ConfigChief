@@ -1,0 +1,28 @@
+{# The priority maps (M32, appendix A 3.37, switch_qos_maps). Syntax: QX-S5600G
+   Command References, ACL and QoS, "3. Priority mapping commands". The map
+   of CoS to the output queue is the 802.1p-local priority map (queue 1 of
+   the dataset is local priority 0); the map of DSCP to CoS is the
+   DSCP-802.1p map. The other maps of the switch QoS are left out by
+   adapt.yaml (cq.adapt.*). #}
+{% for mt in ['dot1p-lp', 'dscp-dot1p'] %}
+{% set k = 'out_cos_queue' if mt == 'dot1p-lp' else 'dscp_cos' %}
+{% set rows = t.switch_qos_maps | selectattr('kind', 'equalto', k) | list %}
+{% if rows %}
+{% for m in rows %}
+{% if m.map_name != '' %}
+{{ fail('スイッチの QoS の対応表（' ~ k ~ ' の ' ~ m.from_value ~ '）: 「表の名前」は dscp_mutation にだけ書きます') }}
+{% endif %}
+{% if k == 'out_cos_queue' and (m.from_value > 7 or m.to_value < 1 or m.to_value > 8) %}
+{{ fail('スイッチの QoS の対応表（out_cos_queue の ' ~ m.from_value ~ '）: QX では CoS 0〜7 を、待ち行列 1〜8（ローカル優先度 0〜7）に入れます') }}
+{% endif %}
+{% if k == 'dscp_cos' and m.to_value > 7 %}
+{{ fail('スイッチの QoS の対応表（dscp_cos の ' ~ m.from_value ~ '）: 行き先の CoS は 0〜7 です') }}
+{% endif %}
+{% endfor %}
+qos map-table {{ mt }}
+{% for to in rows | map(attribute='to_value') | unique | sort %}
+ import {{ rows | selectattr('to_value', 'equalto', to) | map(attribute='from_value') | sort | join(' ') }} export {{ to - 1 if k == 'out_cos_queue' else to }}
+{% endfor %}
+#
+{% endif %}
+{% endfor %}

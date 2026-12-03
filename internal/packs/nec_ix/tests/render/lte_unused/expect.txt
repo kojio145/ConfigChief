@@ -1,0 +1,5 @@
+hostname ix-l01
+!
+interface GigaEthernet0.0
+  no shutdown
+!

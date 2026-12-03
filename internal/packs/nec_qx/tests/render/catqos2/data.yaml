@@ -1,0 +1,19 @@
+# The most a queue sends and the rate of what a port sends on NEC QX
+# (made-up values; M32 catqos2, 2026-12-03; spec 14.34.5), written and read
+# back: qos gts of the queues 0 to 3 and qos lr outbound.
+tables:
+  devices:
+    - {hostname: sw-q28, vendor: nec_qx}
+  interfaces:
+    - {name: GigabitEthernet1/0/1, enabled: true}
+    - {name: Ten-GigabitEthernet1/0/25, enabled: true}
+  l2_settings:
+    - {stp_enabled: false}
+  switch_qos_ports:
+    - {if_name: GigabitEthernet1/0/1, share2: 4, share3: 6, share4: 2, priority_queue: true, shape_bps2: 125000000, shape_bps4: 6400000}
+    - {if_name: Ten-GigabitEthernet1/0/25, shape_bps1: 1000000000, shape_bps3: 2500000000}
+  qos_bindings:
+    - {if_name: GigabitEthernet1/0/1, direction: output, shape_bps: 500000000}
+  switchports:
+    - {if_name: GigabitEthernet1/0/1, mode: access}
+    - {if_name: Ten-GigabitEthernet1/0/25, mode: access}

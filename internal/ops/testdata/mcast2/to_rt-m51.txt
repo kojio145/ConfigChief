@@ -1,0 +1,35 @@
+hostname rt-m51
+!
+ip multicast-routing
+!
+interface GigabitEthernet0/0
+ ip address 203.0.113.51 255.255.255.0
+ ip pim sparse-mode
+ no shutdown
+!
+interface GigabitEthernet0/1
+ ip address 198.51.100.51 255.255.255.0
+ ip pim sparse-mode
+ ip igmp version 2
+ ip igmp query-interval 60
+ ip igmp query-max-response-time 5
+ no shutdown
+!
+interface Loopback0
+ ip address 192.0.2.51 255.255.255.255
+ ip pim sparse-mode
+ no shutdown
+!
+ip route 0.0.0.0 0.0.0.0 203.0.113.1 1
+!
+ip pim rp-address 192.0.2.52 MC-RP-192-0-2-52 override
+ip pim bsr-candidate Loopback0 30 10
+ip pim rp-candidate Loopback0 group-list MC-RP-CANDIDATE priority 5
+!
+ip access-list standard MC-RP-192-0-2-52
+ permit 233.252.0.0 0.0.0.127
+!
+ip access-list standard MC-RP-CANDIDATE
+ permit 233.252.0.128 0.0.0.127
+!
+end

@@ -1,0 +1,86 @@
+{# IP services of the whole device (M31; appendix A 3.32): DHCP, NAT
+   timeouts, ACL logging, ICMP unreachables, the policy of the control plane
+   (CoPP). After the QoS policies (qos.j2) the control plane names. #}
+{% set ips = namespace(line=false) %}
+{% for v in t.ip_services %}
+{% if v.dhcp_service == false %}
+{% set ips.line = true %}
+no service dhcp
+{% elif v.dhcp_service == true %}
+{% set ips.line = true %}
+service dhcp
+{% endif %}
+{% if v.dhcp_conflict_logging == false %}
+{% set ips.line = true %}
+no ip dhcp conflict logging
+{% elif v.dhcp_conflict_logging == true %}
+{% set ips.line = true %}
+ip dhcp conflict logging
+{% endif %}
+{% for d in v.dhcp_databases %}
+{% set ips.line = true %}
+ip dhcp database {{ d }}
+{% endfor %}
+{% if v.dhcp_ping_packets != '' %}
+{% set ips.line = true %}
+ip dhcp ping packets {{ v.dhcp_ping_packets }}
+{% endif %}
+{% if v.dhcp_ping_timeout != '' %}
+{% set ips.line = true %}
+ip dhcp ping timeout {{ v.dhcp_ping_timeout }}
+{% endif %}
+{% if v.dhcp_relay_option82 == true %}
+{% set ips.line = true %}
+ip dhcp relay information option
+{% elif v.dhcp_relay_option82 == false %}
+{% set ips.line = true %}
+no ip dhcp relay information option
+{% endif %}
+{% if v.dhcp_relay_trust_all == true %}
+{% set ips.line = true %}
+ip dhcp relay information trust-all
+{% elif v.dhcp_relay_trust_all == false %}
+{{ fail('「DHCP の中継で option 82 を全部の IF で信じる」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）') }}
+{% endif %}
+{% for k in [['nat_timeout', 'timeout'], ['nat_tcp_timeout', 'tcp-timeout'], ['nat_udp_timeout', 'udp-timeout'], ['nat_dns_timeout', 'dns-timeout'], ['nat_icmp_timeout', 'icmp-timeout'], ['nat_syn_timeout', 'syn-timeout'], ['nat_finrst_timeout', 'finrst-timeout']] %}
+{% set x = v[k[0]] %}
+{% if x %}
+{% if not (x is digits or x == 'never') %}
+{{ fail('NAT の変換を消すまでの時間（' ~ k[1] ~ '）「' ~ x ~ '」は書けません（秒の数か never と書きます）') }}
+{% endif %}
+{% set ips.line = true %}
+ip nat translation {{ k[1] }} {{ x }}
+{% endif %}
+{% endfor %}
+{% if v.nat_log == true %}
+{% set ips.line = true %}
+ip nat log translations syslog
+{% elif v.nat_log == false %}
+{{ fail('「NAT の変換を syslog に記録する」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）') }}
+{% endif %}
+{% if v.acl_log_interval != '' %}
+{% set ips.line = true %}
+ip access-list logging interval {{ v.acl_log_interval }}
+{% endif %}
+{% if v.icmp_unreachable_interval != '' %}
+{% set ips.line = true %}
+ip icmp rate-limit unreachable {{ v.icmp_unreachable_interval }}
+{% endif %}
+{% if v.icmp_unreachable_df_interval != '' %}
+{% set ips.line = true %}
+ip icmp rate-limit unreachable df {{ v.icmp_unreachable_df_interval }}
+{% endif %}
+{% if ips.line %}
+!
+{% endif %}
+{% if v.copp_input or v.copp_output %}
+control-plane
+{% if v.copp_input %}
+ service-policy input {{ v.copp_input }}
+{% endif %}
+{% if v.copp_output %}
+ service-policy output {{ v.copp_output }}
+{% endif %}
+!
+{% endif %}
+{% endfor %}

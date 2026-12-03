@@ -1,0 +1,1141 @@
+{#- The plan of the replacement of the zone-based firewall and the old
+   inspection (CBAC) of Cisco by the filters of NEC IX (spec 14.34.1,
+   appendix B 12.4.1, README "ゾーンのファイアウォール"). The steps "zfw.*" of
+   adapt.yaml include it as their "each": every line is one item, and each
+   step takes the items of its kind.
+
+     fail|<why>                    the replacement cannot be made (one item)
+     note|<text>                   what the replacement changes (G-614)
+     acl|<name>|<type>|<acl>       an access list the replacement makes
+                                   (type stateful: a dynamic list on <acl>)
+     ace|<acl>|<seq>|<action>|<protocol>|<src>|<src port>|<dst>|<dst port>|<flags>|<icmp type>|<icmp code>|<dscp>|<precedence>|<tos>
+     if|<interface>|in|out|<first list>|<the others, with spaces>
+     par|<syn>|<fin>|<tcp idle>|<udp idle>|<dns>|<icmp>   the timers
+
+   The device filters by interface and direction: a packet is looked at by
+   the lists of the filters in the order of their numbers, the first entry
+   it matches says pass or drop, and with a filter on the interface a packet
+   that matches none is dropped (FD 2.30.1). A dynamic list (CRM 24-6, FD
+   2.30.2 "access lists") passes the packets of its list and lets their replies back in
+   the other direction of the same interface. An interface without a filter
+   passes all. Cisco drops between zones what no zone pair passes; so the
+   plan never lets more pass than Cisco did: what it cannot write the same
+   it writes narrower (and tells it) or it stops.
+
+   Two zones with interfaces, F and G. The filters stand on the interfaces of
+   F only, in both directions: every packet between the zones crosses one
+   interface of F. F in: the traffic to the device itself (the pair F->self,
+   or all of it), then the pair F->G. F out: the pair G->F. An interface of G
+   gets a filter only for the pair G->self (in: to the device, then all the
+   rest passes). F is the zone whose interfaces have no access list of their
+   own, then the one whose addresses are all fixed (the traffic to the
+   device is written by its addresses), then the source of an inspection.
+   An address that is not fixed (dhcp, negotiated) cannot be written: the
+   way in of G then passes the networks of F and puts the rest through the
+   pair G->self, and the pair F->G must not let more to the device than
+   F->self.
+
+   Three zones or more: a packet meets the filters of the way in of the
+   interface it comes in on and of the way out of the one it leaves by, the
+   dynamic ones first in both, the way out before NAPT (FD 12.1). The way in
+   of a zone tells the zone of the destination by its address (the networks
+   of the interfaces and of the static routes out of them; what is in none
+   goes to the zone of the default route, R) and holds the pairs; the way
+   out of a zone opens the replies of the inspected pairs to it, the zone of
+   the source told by its address, and passes all. Where the addresses
+   cannot tell (routes learned, an address not fixed) the plan writes the
+   narrower or stops.
+
+   The names of what the plan makes begin with "zf" (a list of the data with
+   such a name stops the plan): zf-any (permit all), zf-deny (deny all), zfa<n>
+   (the packets of a class or a rule), zfd<n> (the same, denied), zfi<n> (a
+   dynamic list), zfs<n> (the traffic to the device). The numbers follow the
+   order of the plan, which is the same for the same data.
+
+   The plan is worked out anew by every step, after the steps before it
+   changed the data; so it takes the lists it makes, and the lists of the
+   interfaces it set, as they are (and anything else of those names as the
+   data's own). "ok" ends a plan that can be made. -#}
+{%- set PORTS = {'tcp': ['tcp|'], 'udp': ['udp|'], 'icmp': ['icmp|'], 'ftp': ['tcp|21'], 'http': ['tcp|80'], 'https': ['tcp|443'], 'ssh': ['tcp|22'], 'telnet': ['tcp|23'], 'smtp': ['tcp|25'], 'dns': ['udp|53', 'tcp|53'], 'tftp': ['udp|69'], 'pop3': ['tcp|110'], 'imap': ['tcp|143'], 'ntp': ['udp|123'], 'snmp': ['udp|161'], 'bootps': ['udp|67'], 'bootpc': ['udp|68'], 'syslog': ['udp|514'], 'ldap': ['tcp|389'], 'isakmp': ['udp|500'], 'h323': ['tcp|1720'], 'sip': ['udp|5060', 'tcp|5060'], 'sccp': ['tcp|2000'], 'msrpc': ['tcp|135'], 'sql-net': ['tcp|1521'], 'exec': ['tcp|512'], 'login': ['tcp|513']} -%}
+{%- set ALG = ['tftp', 'h323', 'sip', 'sccp', 'msrpc', 'sql-net', 'exec'] -%}
+{%- set CISCO = {'tcp_synwait': 30, 'tcp_finwait': 5, 'tcp_idle': 3600, 'udp_idle': 30, 'dns_timeout': 5, 'icmp_idle': 10} -%}
+{%- set TIMERS = ['tcp_synwait', 'tcp_finwait', 'tcp_idle', 'udp_idle', 'dns_timeout', 'icmp_idle'] -%}
+{%- set TITLE = {'tcp_synwait': 'TCP の確立を待つ時間', 'tcp_finwait': 'TCP の終了を待つ時間', 'tcp_idle': 'TCP の無通信', 'udp_idle': 'UDP の無通信', 'dns_timeout': 'DNS の待ち時間', 'icmp_idle': 'ICMP の無通信'} -%}
+{%- set zones = rows('fw_zones') | natural(attribute='name') -%}
+{%- set pairs = rows('fw_zone_pairs') | natural(attribute='name') -%}
+{%- set binds = rows('fw_inspect_bindings') | natural(attribute='if_name') -%}
+{%- set others = rows('fw_classes') or rows('fw_class_matches') or rows('fw_policies') or rows('fw_inspect_rules') or rows('fw_regex') or (rows('fw_parameters') | rejectattr('kind', 'eq', 'device') | list) -%}
+{%- if zones or pairs or binds or others -%}
+{%- set Z = namespace(err=[], notes=[], items=[], keys=[], names=[], n=0, last='', used=[], timers=[]) -%}
+
+{#- ---- the mark of a replacement made (the step zfw.done) ---- -#}
+{%- if rows('fw_parameters', kind='map', name='zf-done') -%}
+{%- set Z.err = Z.err + ['検査の設定に名前 zf-done の行があります（置き換えが使う名前です。名前を変えてください）。'] -%}
+{%- endif -%}
+{%- set CLASSACL = rows('fw_class_matches') | selectattr('acl') | map(attribute='acl') | list -%}
+
+{#- ---- the addresses of the device: the traffic to the device itself ---- -#}
+{%- set O = namespace(own=[], unknown=[]) -%}
+{%- for i in rows('interfaces') | natural(attribute='name') -%}
+{%- for a in ([i.ipv4] if i.ipv4 else []) + (i.ipv4_secondary or []) -%}
+{%- if a is cidr -%}
+{%- if (a | ip) not in O.own -%}{%- set O.own = O.own + [a | ip] -%}{%- endif -%}
+{%- elif i.name not in O.unknown and not (a is startingwith('unnumbered')) -%}
+{#- unnumbered borrows the address of another interface: no own one. -#}
+{%- set O.unknown = O.unknown + [i.name] -%}
+{%- endif -%}
+{%- endfor -%}
+{%- endfor -%}
+{%- for f in rows('fhrp') -%}
+{%- for a in ([f.virtual_ip] if f.virtual_ip else []) + (f.virtual_ip_secondary or []) -%}
+{%- if (a ~ '/32') is cidr and a not in O.own -%}{%- set O.own = O.own + [a] -%}{%- endif -%}
+{%- endfor -%}
+{%- endfor -%}
+{#- The link-local multicast (routing protocols) and the broadcast of the
+    link never leave the link: they are traffic to the device only. -#}
+{%- set OWN = O.own + ['224.0.0.0/24', '255.255.255.255'] -%}
+
+{#- ---- macros ---- -#}
+{#- make: the list of the lines (each "action|protocol|src|sport|dst|dport|flags|type|code|dscp|prec|tos")
+    under the key, once; Z.last is its name. -#}
+{%- macro make(Z, key, prefix, lines, kind) -%}
+{%- set h = namespace(v='') -%}
+{%- for k in Z.keys -%}{%- if k == key -%}{%- set h.v = Z.names[loop.index0] -%}{%- endif -%}{%- endfor -%}
+{%- if not h.v -%}
+{%- if key == 'any' -%}{%- set h.v = 'zf-any' -%}
+{%- elif key == 'deny' -%}{%- set h.v = 'zf-deny' -%}
+{%- else -%}{%- set Z.n = Z.n + 1 -%}{%- set h.v = prefix ~ Z.n -%}
+{%- endif -%}
+{%- set Z.keys = Z.keys + [key] -%}
+{%- set Z.names = Z.names + [h.v] -%}
+{%- if kind -%}
+{%- set Z.items = Z.items + ['acl|' ~ h.v ~ '|stateful|' ~ kind] -%}
+{%- else -%}
+{%- set Z.items = Z.items + ['acl|' ~ h.v ~ '|extended|'] -%}
+{%- for l in lines -%}
+{%- set Z.items = Z.items + ['ace|' ~ h.v ~ '|' ~ (loop.index * 10) ~ '|' ~ l] -%}
+{%- endfor -%}
+{%- endif -%}
+{%- endif -%}
+{%- set Z.last = h.v -%}
+{%- endmacro -%}
+
+{#- conds: the conditions of a class, with a class it names opened (one level). -#}
+{%- macro conds(Z, C, cname, what) -%}
+{%- set C.list = [] -%}
+{%- set cl = rows('fw_classes', name=cname) -%}
+{%- set ms = rows('fw_class_matches', class=cname) | natural(attribute='seq') -%}
+{%- if not cl -%}
+{%- set Z.err = Z.err + [what ~ ': クラス ' ~ cname ~ ' が「ファイアウォールの見分け方」にありません。'] -%}
+{%- elif cl[0].match == 'all' and ms | length > 1 -%}
+{%- set Z.err = Z.err + [what ~ ': クラス ' ~ cname ~ ' は「すべての条件に合えば」で、条件が ' ~ (ms | length) ~ ' つあります。NEC IX のフィルタは条件を 1 行ずつ見るので、条件を重ねた形を書けません（条件を 1 つの ACL の行にまとめてください）。'] -%}
+{%- endif -%}
+{%- for m in ms -%}
+{%- if m.class_ref -%}
+{%- set cl2 = rows('fw_classes', name=m.class_ref) -%}
+{%- set ms2 = rows('fw_class_matches', class=m.class_ref) | natural(attribute='seq') -%}
+{%- if cl2 and cl2[0].match == 'all' and ms2 | length > 1 -%}
+{%- set Z.err = Z.err + [what ~ ': クラス ' ~ cname ~ ' が指すクラス ' ~ m.class_ref ~ ' は「すべての条件に合えば」で、条件が ' ~ (ms2 | length) ~ ' つあります（条件を重ねた形を書けません）。'] -%}
+{%- endif -%}
+{%- for m2 in ms2 -%}
+{%- if m2.class_ref -%}
+{%- set Z.err = Z.err + [what ~ ': クラス ' ~ m.class_ref ~ ' が、さらにほかのクラス ' ~ m2.class_ref ~ ' を指しています（置き換えは 1 段まで開きます）。'] -%}
+{%- else -%}
+{%- set C.list = C.list + [m2] -%}
+{%- endif -%}
+{%- endfor -%}
+{%- else -%}
+{%- set C.list = C.list + [m] -%}
+{%- endif -%}
+{%- endfor -%}
+{%- endmacro -%}
+
+{#- plines: the lines of a protocol of Cisco, or the error. -#}
+{%- macro plines(Z, L, proto, action, dst, what) -%}
+{%- set L.list = [] -%}
+{%- if proto not in PORTS -%}
+{%- set Z.err = Z.err + [what ~ ': プロトコル ' ~ proto ~ ' を、NEC IX のフィルタに書くプロトコルとポートに直せません（置き換えるのは ' ~ (PORTS | list | join(' ')) ~ ' です。ACL で書いてください）。'] -%}
+{%- else -%}
+{%- for p in PORTS[proto] -%}
+{%- set pp = p | split('|') -%}
+{%- set L.list = L.list + [action ~ '|' ~ pp[0] ~ '|any||' ~ dst ~ '|' ~ pp[1] ~ '||||||'] -%}
+{%- endfor -%}
+{%- if proto in ALG -%}
+{%- set t = what ~ ': ' ~ proto ~ ' は、最初の通信（' ~ (PORTS[proto] | join('・') | replace('|', ' ')) ~ '）だけを書きます。NEC IX の動的フィルタは、' ~ proto ~ ' がほかに開く通信（データ・音声など）を開けません（自動で開けるのは FTP だけです）。その通信は捨てられます' -%}
+{%- if t not in Z.notes -%}{%- set Z.notes = Z.notes + [t] -%}{%- endif -%}
+{%- endif -%}
+{%- endif -%}
+{%- endmacro -%}
+
+{#- aceof: one line of an ACL of the data as an item. -#}
+{%- macro aceof(e, action, dst) -%}{{ action }}|{{ e.protocol }}|{{ e.src }}|{{ e.src_port }}|{{ dst }}|{{ e.dst_port }}|{{ (e.flags or []) | join(' ') }}|{{ e.icmp_type }}|{{ e.icmp_code }}|{{ e.dscp }}|{{ e.precedence }}|{{ e.tos }}{%- endmacro -%}
+
+{#- aclcheck: an ACL a class names must be one of IPv4 the plan can copy. -#}
+{%- macro aclcheck(Z, x, what) -%}
+{%- if not rows('acls', name=x) -%}
+{%- set Z.err = Z.err + [what ~ ': ACL ' ~ x ~ ' が「ACL」にありません（IPv6 の ACL は置き換えません）。'] -%}
+{%- elif rows('acls', name=x)[0].type == 'stateful' -%}
+{%- set Z.err = Z.err + [what ~ ': ACL ' ~ x ~ ' は動的フィルタのリストです。'] -%}
+{%- endif -%}
+{%- for e in rows('acl_entries', acl=x) -%}
+{%- if e.src_group or e.dst_group or e.service_group -%}
+{%- set Z.err = Z.err + [what ~ ': ACL ' ~ x ~ ' の ' ~ e.seq ~ ' 番がオブジェクトグループを使っています（置き換えでは開きません。行をアドレスとポートで書いてください）。'] -%}
+{%- endif -%}
+{%- endfor -%}
+{%- endmacro -%}
+
+{#- timer: what an inspection with the parameter map (a row, or none) holds. -#}
+{%- macro timer(Z, row) -%}
+{%- set v = namespace(l=[]) -%}
+{%- for t in TIMERS -%}
+{%- set base = (row[t] | int) if row and row[t] else CISCO[t] -%}
+{#- The shorter time under attack (ageout-time) is taken: never longer. -#}
+{%- set v.l = v.l + [[base, row[t ~ '_ageout'] | int] | min if row and row[t ~ '_ageout'] else base] -%}
+{%- endfor -%}
+{%- set Z.timers = Z.timers + [v.l] -%}
+{%- endmacro -%}
+
+{#- policy: the filters of a zone pair (its policy) for one direction; or,
+    with own (the addresses of the device), the list of the traffic to the
+    device (a zone pair to self). -#}
+{%- macro policy(Z, F, pname, pair, toself) -%}
+{%- set prs = rows('fw_policies', policy=pname) | natural(attribute='seq') -%}
+{%- set prs = (prs | rejectattr('class', 'eq', 'default') | list) + (prs | selectattr('class', 'eq', 'default') | list) -%}
+{%- if pname and not prs -%}
+{%- set Z.err = Z.err + ['ゾーンの組 ' ~ pair ~ ': ポリシー ' ~ pname ~ ' が「ファイアウォールのポリシー」にありません。'] -%}
+{%- endif -%}
+{%- set S = namespace(lines=[], stop=false) -%}
+{%- set C = namespace(list=[]) -%}
+{%- set L = namespace(list=[]) -%}
+{%- for p in prs -%}
+{%- if not S.stop -%}
+{%- set what = 'ゾーンの組 ' ~ pair ~ ' のポリシー ' ~ pname ~ ' のクラス ' ~ p.class -%}
+{%- set act = p.action or 'drop' -%}
+{%- if p.log -%}
+{%- set Z.notes = Z.notes + [what ~ ': 「記録する」は書きません（NEC IX のフィルタに、通した通信を記録する書き方はありません。捨てた通信のログは、機器のログの設定で出ます）'] -%}
+{%- endif -%}
+{%- if p.police_rate -%}
+{%- set Z.notes = Z.notes + [what ~ ': 「絞る速さ」（' ~ p.police_rate ~ ' bps）は書きません（NEC IX のフィルタに速さの上限はありません。要るなら QoS で絞ってください）'] -%}
+{%- endif -%}
+{%- if act == 'inspect' -%}
+{%- set prow = rows('fw_parameters', kind='map', name=(p.parameter or 'default')) -%}
+{%- if p.parameter and not prow -%}
+{%- set Z.err = Z.err + [what ~ ': 検査の設定 ' ~ p.parameter ~ ' が「ファイアウォールの検査の設定」にありません。'] -%}
+{%- endif -%}
+{%- set _ = timer(Z, prow[0] if prow else none) -%}
+{%- endif -%}
+{%- if toself -%}
+{#- The traffic to the device: inspect and pass let it in; the replies of
+    the device go out without a filter on G, and through the list of the
+    pair G->F on F. -#}
+{%- set a = 'deny' if act == 'drop' else 'permit' -%}
+{%- if p.class == 'default' -%}
+{%- for o in OWN -%}{%- set S.lines = S.lines + [a ~ '|ip|any||' ~ o ~ '|||||||'] -%}{%- endfor -%}
+{%- set S.stop = true -%}
+{%- else -%}
+{%- set _ = conds(Z, C, p.class, what) -%}
+{%- for m in C.list -%}
+{%- if m.protocol -%}
+{%- for o in OWN -%}
+{%- set _ = plines(Z, L, m.protocol, a, o, what) -%}
+{#- No TCP goes to a group or to the broadcast. -#}
+{%- set S.lines = S.lines + (L.list if o in O.own else (L.list | reject('containing', '|tcp|') | list)) -%}
+{%- endfor -%}
+{%- elif m.acl -%}
+{%- set _ = aclcheck(Z, m.acl, what) -%}
+{%- for e in rows('acl_entries', acl=m.acl) | natural(attribute='seq') -%}
+{%- if e.action != 'remark' -%}
+{%- set a2 = 'deny' if e.action == 'deny' else a -%}
+{%- for o in OWN -%}
+{%- if e.dst in ['', 'any'] -%}
+{%- set S.lines = S.lines + [aceof(e, a2, o)] -%}
+{%- elif '/' not in o and (e.dst == o or ('/' in e.dst and o | in_net(e.dst))) -%}
+{%- set S.lines = S.lines + [aceof(e, a2, o)] -%}
+{%- endif -%}
+{%- endfor -%}
+{%- endif -%}
+{%- endfor -%}
+{%- endif -%}
+{%- endfor -%}
+{%- endif -%}
+{%- else -%}
+{#- Between the zones. -#}
+{%- if p.class == 'default' -%}
+{%- if act == 'inspect' -%}
+{%- set _ = make(Z, 'any', '', ['permit|ip|any||any|||||||'], '') -%}
+{%- set _ = make(Z, 'i:zf-any', 'zfi', [], 'zf-any') -%}
+{%- set S.lines = S.lines + [Z.last] -%}
+{%- elif act == 'pass' -%}
+{%- set _ = make(Z, 'any', '', ['permit|ip|any||any|||||||'], '') -%}
+{%- set S.lines = S.lines + [Z.last] -%}
+{%- endif -%}
+{%- set S.stop = true -%}
+{%- else -%}
+{%- set _ = conds(Z, C, p.class, what) -%}
+{#- The protocols of the class are one list (any of them: the same action). -#}
+{%- set P = namespace(l=[], names=[]) -%}
+{%- for m in C.list -%}
+{%- if m.protocol -%}
+{%- set _ = plines(Z, L, m.protocol, 'deny' if act == 'drop' else 'permit', 'any', what) -%}
+{%- set P.l = P.l + L.list -%}
+{%- set P.names = P.names + [m.protocol] -%}
+{%- endif -%}
+{%- endfor -%}
+{%- if P.l -%}
+{%- set _ = make(Z, ('pd:' if act == 'drop' else 'p:') ~ (P.names | join(',')), 'zfd' if act == 'drop' else 'zfa', P.l, '') -%}
+{%- set t = Z.last -%}
+{%- if act == 'inspect' -%}
+{%- set _ = make(Z, 'i:' ~ t, 'zfi', [], t) -%}
+{%- endif -%}
+{%- set S.lines = S.lines + [Z.last] -%}
+{%- endif -%}
+{%- for m in C.list -%}
+{%- if m.protocol -%}
+{%- elif m.acl -%}
+{%- set _ = aclcheck(Z, m.acl, what) -%}
+{%- set es = rows('acl_entries', acl=m.acl) | natural(attribute='seq') -%}
+{%- if act == 'drop' -%}
+{%- set D = namespace(l=[]) -%}
+{%- for e in es -%}{%- if e.action != 'remark' -%}{%- set D.l = D.l + [aceof(e, 'deny', e.dst)] -%}{%- endif -%}{%- endfor -%}
+{%- set _ = make(Z, 'xd:' ~ m.acl, 'zfd', D.l, '') -%}
+{%- set S.lines = S.lines + [Z.last] -%}
+{%- else -%}
+{%- if es | selectattr('action', 'eq', 'deny') | list -%}
+{%- set Z.notes = Z.notes + [what ~ ': ACL ' ~ m.acl ~ ' に deny の行があります。NEC IX はその行に当たった通信をそこで捨てます（Cisco は次のクラスを見ます）'] -%}
+{%- endif -%}
+{%- if act == 'inspect' -%}
+{%- set _ = make(Z, 'i:' ~ m.acl, 'zfi', [], m.acl) -%}
+{%- set S.lines = S.lines + [Z.last] -%}
+{%- else -%}
+{%- set S.lines = S.lines + [m.acl] -%}
+{%- endif -%}
+{%- endif -%}
+{%- endif -%}
+{%- endfor -%}
+{%- endif -%}
+{%- endif -%}
+{%- endif -%}
+{%- endfor -%}
+{%- if toself and not S.stop -%}
+{%- for o in OWN -%}{%- set S.lines = S.lines + ['deny|ip|any||' ~ o ~ '|||||||'] -%}{%- endfor -%}
+{%- endif -%}
+{%- set Z.last = S.lines -%}
+{%- endmacro -%}
+
+{#- isect: the part of two addresses (any, a host or a network with its
+    length) that both hold, in X.v; '' when they have none in common. -#}
+{%- macro isect(Z, X, a, b) -%}
+{%- set X.v = '' -%}
+{%- set a2 = 'any' if a in ['', 'any'] else a -%}
+{%- set b2 = 'any' if b in ['', 'any'] else b -%}
+{%- if a2 == 'any' -%}{%- set X.v = b2 -%}
+{%- elif b2 == 'any' -%}{%- set X.v = a2 -%}
+{%- else -%}
+{%- set na = a2 if '/' in a2 else a2 ~ '/32' -%}
+{%- set nb = b2 if '/' in b2 else b2 ~ '/32' -%}
+{%- if not (na is cidr) or not (nb is cidr) -%}
+{%- set Z.err = Z.err + ['アドレス ' ~ (a2 if not (na is cidr) else b2) ~ ' を、ゾーンのネットワークで絞れません（ACL の行のアドレスは any・ホスト・長さ付きのネットワークで書いてください）。'] -%}
+{%- elif (na | network | ip) | in_net(nb) and (na | prefixlen) >= (nb | prefixlen) -%}{%- set X.v = a2 -%}
+{%- elif (nb | network | ip) | in_net(na) and (nb | prefixlen) >= (na | prefixlen) -%}{%- set X.v = b2 -%}
+{%- endif -%}
+{%- endif -%}
+{%- endmacro -%}
+
+{#- aceof2: aceof with the source and the destination given. -#}
+{%- macro aceof2(e, action, src, dst) -%}{{ action }}|{{ e.protocol }}|{{ src }}|{{ e.src_port }}|{{ dst }}|{{ e.dst_port }}|{{ (e.flags or []) | join(' ') }}|{{ e.icmp_type }}|{{ e.icmp_code }}|{{ e.dscp }}|{{ e.precedence }}|{{ e.tos }}{%- endmacro -%}
+
+{#- pol: the zone pair from s to d: V.n its name ('' when there is none),
+    V.v its policy; without a pair '' (nothing passes), or ALL to self (Cisco
+    lets all to the device itself without a pair). -#}
+{%- macro pol(V, s, d) -%}
+{%- set x = rows('fw_zone_pairs', source=s, destination=d) -%}
+{%- set V.n = x[0].name if x else '' -%}
+{%- set V.v = x[0].policy if x else ('ALL' if d == 'self' else '') -%}
+{%- endmacro -%}
+
+{#- covers: K.ok when the policy big lets pass at least what small does:
+    small lets nothing pass, both are the same, or big passes all (ALL, or
+    every class of it passes or inspects, the default among them). -#}
+{%- macro covers(K, big, small) -%}
+{%- set prs = rows('fw_policies', policy=big) if big and big != 'ALL' else [] -%}
+{%- set K.ok = small == '' or big == small or big == 'ALL' or ((prs | selectattr('class', 'eq', 'default') | list | length) > 0 and (prs | rejectattr('action', 'in', ['pass', 'inspect']) | list | length) == 0) -%}
+{%- endmacro -%}
+
+{#- plist: the classes of a policy in order, with the conditions narrowed to
+    the sources snet and the destinations dnet (any, a host or a network):
+    Q.groups gets [action, lines] for each class (the lines as in make;
+    drop and the deny lines of an ACL deny). -#}
+{%- macro plist(Z, Q, pname, pair, snet, dnet) -%}
+{%- set Q.groups = [] -%}
+{%- set prs = rows('fw_policies', policy=pname) | natural(attribute='seq') -%}
+{%- set prs = (prs | rejectattr('class', 'eq', 'default') | list) + (prs | selectattr('class', 'eq', 'default') | list) -%}
+{%- if pname and not prs -%}
+{%- set Z.err = Z.err + ['ゾーンの組 ' ~ pair ~ ': ポリシー ' ~ pname ~ ' が「ファイアウォールのポリシー」にありません。'] -%}
+{%- endif -%}
+{%- set C = namespace(list=[]) -%}
+{%- set L = namespace(list=[]) -%}
+{%- set X = namespace(v='') -%}
+{%- set Y = namespace(v='') -%}
+{%- set S = namespace(stop=false) -%}
+{%- for p in prs -%}
+{%- if not S.stop -%}
+{%- set what = 'ゾーンの組 ' ~ pair ~ ' のポリシー ' ~ pname ~ ' のクラス ' ~ p.class -%}
+{%- set act = p.action or 'drop' -%}
+{%- if p.log -%}
+{%- set Z.notes = Z.notes + [what ~ ': 「記録する」は書きません（NEC IX のフィルタに、通した通信を記録する書き方はありません。捨てた通信のログは、機器のログの設定で出ます）'] -%}
+{%- endif -%}
+{%- if p.police_rate -%}
+{%- set Z.notes = Z.notes + [what ~ ': 「絞る速さ」（' ~ p.police_rate ~ ' bps）は書きません（NEC IX のフィルタに速さの上限はありません。要るなら QoS で絞ってください）'] -%}
+{%- endif -%}
+{%- if act == 'inspect' -%}
+{%- set prow = rows('fw_parameters', kind='map', name=(p.parameter or 'default')) -%}
+{%- if p.parameter and not prow -%}
+{%- set Z.err = Z.err + [what ~ ': 検査の設定 ' ~ p.parameter ~ ' が「ファイアウォールの検査の設定」にありません。'] -%}
+{%- endif -%}
+{%- set _ = timer(Z, prow[0] if prow else none) -%}
+{%- endif -%}
+{%- set a = 'deny' if act == 'drop' else 'permit' -%}
+{%- set G = namespace(l=[]) -%}
+{%- if p.class == 'default' -%}
+{%- if act != 'drop' -%}{%- set G.l = ['permit|ip|' ~ snet ~ '||' ~ dnet ~ '|||||||'] -%}{%- endif -%}
+{%- set S.stop = true -%}
+{%- else -%}
+{%- set _ = conds(Z, C, p.class, what) -%}
+{%- for m in C.list -%}
+{%- if m.protocol -%}
+{%- set _ = plines(Z, L, m.protocol, a, dnet, what) -%}
+{%- for l in L.list -%}
+{%- set f = l | split('|') -%}
+{%- set G.l = G.l + [([f[0], f[1], snet] + f[3:]) | join('|')] -%}
+{%- endfor -%}
+{%- elif m.acl -%}
+{%- set _ = aclcheck(Z, m.acl, what) -%}
+{%- set es = rows('acl_entries', acl=m.acl) | natural(attribute='seq') -%}
+{%- if a == 'permit' and es | selectattr('action', 'eq', 'deny') | list -%}
+{%- set Z.notes = Z.notes + [what ~ ': ACL ' ~ m.acl ~ ' に deny の行があります。NEC IX はその行に当たった通信をそこで捨てます（Cisco は次のクラスを見ます）'] -%}
+{%- endif -%}
+{%- for e in es -%}
+{%- if e.action != 'remark' -%}
+{%- set _ = isect(Z, X, e.src, snet) -%}
+{%- set _ = isect(Z, Y, e.dst, dnet) -%}
+{%- if X.v and Y.v -%}
+{%- set G.l = G.l + [aceof2(e, 'deny' if e.action == 'deny' else a, X.v, Y.v)] -%}
+{%- endif -%}
+{%- endif -%}
+{%- endfor -%}
+{%- endif -%}
+{%- endfor -%}
+{%- endif -%}
+{%- set Q.groups = Q.groups + [[act, G.l]] -%}
+{%- endif -%}
+{%- endfor -%}
+{%- endmacro -%}
+
+{#- trig: the lists of the way out of the interfaces of the zone x for the
+    pair s->x, the sources narrowed to the networks nets of s: an inspected
+    class is a dynamic list (its replies come back in on the same interface,
+    FD 2.30.2, "from the inside only"), a passed class a plain list before it (so that it does
+    not open the replies of a later class). Dropped classes and the deny lines
+    are left to the way in. -#}
+{%- macro trig(Z, Q, H, s, x, nets) -%}
+{%- set V = namespace(v='', n='') -%}
+{%- set _ = pol(V, s, x) -%}
+{%- if V.v -%}
+{%- set GG = namespace(all=[]) -%}
+{%- for n in nets -%}
+{%- set _ = plist(Z, Q, V.v, V.n, n, 'any') -%}
+{%- set GG.all = GG.all + [Q.groups] -%}
+{%- endfor -%}
+{%- if GG.all -%}
+{%- for gi in range(GG.all[0] | length) -%}
+{%- set act = GG.all[0][gi][0] -%}
+{%- if act in ['inspect', 'pass'] -%}
+{%- set LL = namespace(l=[]) -%}
+{%- for gs in GG.all -%}{%- set LL.l = LL.l + (gs[gi][1] | reject('startingwith', 'deny|') | list) -%}{%- endfor -%}
+{%- if LL.l -%}
+{%- set _ = make(Z, 't:' ~ s ~ '>' ~ x ~ ':' ~ gi, 'zfa', LL.l, '') -%}
+{%- if act == 'inspect' -%}
+{%- set t = Z.last -%}
+{%- set _ = make(Z, 'i:' ~ t, 'zfi', [], t) -%}
+{%- endif -%}
+{%- set H.l = H.l + [Z.last] -%}
+{%- endif -%}
+{%- endif -%}
+{%- endfor -%}
+{%- endif -%}
+{%- endif -%}
+{%- endmacro -%}
+
+{#- ---- the application (Layer 7) inspection ----
+    The series has no inspection of the contents: without it, what the
+    contents dropped would pass. A policy of an application that no zone
+    pair uses says nothing. -#}
+{%- set L7 = rows('fw_policies') | selectattr('app_policy') | list -%}
+{%- if L7 -%}
+{%- set Z.err = Z.err + ['アプリケーション（L7）の検査（' ~ (L7 | map(attribute='policy') | unique | join('・')) ~ ' のクラスの ' ~ (L7 | map(attribute='app_policy') | unique | join('・')) ~ '）は置き換えません。NEC IX に通信の中身を見る検査はなく、外すと中身を見て捨てていた通信が通るためです（検査を外す設計にするか、ほかの機器で検査してください）。'] -%}
+{%- elif rows('fw_classes') | selectattr('app') | list or rows('fw_regex') -%}
+{%- set Z.notes = Z.notes + ['どのゾーンの組のポリシーにも使われていないアプリケーション（L7）の検査のクラス・ポリシー・正規表現は書きません'] -%}
+{%- endif -%}
+
+{#- ---- the zone-based firewall ---- -#}
+{%- set ZW = zones | selectattr('interfaces') | list -%}
+{%- set FW = namespace(F='', G='', fifs=[], gifs=[], fg='', gf='', fs='', gs='', fgp='', gfp='', fsp='', gsp='', fsx=false, gsx=false) -%}
+{%- for z in zones -%}
+{%- if z.name == 'default' -%}
+{%- set Z.err = Z.err + ['ゾーン default（どのゾーンにも入れていない IF）は置き換えません。IF をゾーンに入れてください。'] -%}
+{%- elif not z.interfaces and ZW -%}
+{%- set Z.notes = Z.notes + ['ゾーン ' ~ z.name ~ ' には IF が無いので、書きません（その組も書きません）'] -%}
+{%- endif -%}
+{%- endfor -%}
+{#- The networks of the zones: told apart by the destination address when
+    there are three zones or more, and the zone G passes the way to F by
+    them when an address is not fixed (spec 14.34.1). NW.zone[k] holds
+    NW.net[k]: the networks of the interfaces, then the static routes out of
+    them (by the out interface, or the network the next hop is in). -#}
+{%- set NW = namespace(keys=[], zone=[], net=[], conn=0, unk=[], defz=[], dhcpz=[], dyn=[], uz=[], bgpany=false, vrf=[]) -%}
+{%- for z in ZW -%}
+{%- for i in rows('interfaces') | selectattr('name', 'in', z.interfaces) | natural(attribute='name') -%}
+{%- if i.vrf and i.name not in NW.vrf -%}{%- set NW.vrf = NW.vrf + [i.name] -%}{%- endif -%}
+{%- for a in ([i.ipv4] if i.ipv4 else []) + (i.ipv4_secondary or []) -%}
+{%- if a is cidr -%}
+{%- set k = z.name ~ '|' ~ (a | network) -%}
+{%- if k not in NW.keys -%}{%- set NW.keys = NW.keys + [k] -%}{%- set NW.zone = NW.zone + [z.name] -%}{%- set NW.net = NW.net + [a | network] -%}{%- endif -%}
+{%- elif not (a is startingwith('unnumbered')) -%}
+{%- set NW.uz = NW.uz + [[z.name, i.name]] -%}
+{#- An address by DHCP brings the default route of the server. -#}
+{%- if a == 'dhcp' -%}{%- set NW.defz = NW.defz + [z.name] -%}{%- set NW.dhcpz = NW.dhcpz + [z.name] -%}{%- endif -%}
+{%- endif -%}
+{%- endfor -%}
+{%- endfor -%}
+{%- endfor -%}
+{%- set NW.conn = NW.net | length -%}
+{%- for r in rows('static_routes') | natural(attribute='prefix') -%}
+{%- if not r.vrf and not (r.out_if is startingwith('Null')) -%}
+{%- set W = namespace(z='') -%}
+{%- if r.out_if -%}
+{%- for z in ZW -%}{%- if r.out_if in z.interfaces -%}{%- set W.z = z.name -%}{%- endif -%}{%- endfor -%}
+{%- elif r.next_hop == 'dhcp' -%}
+{%- if NW.dhcpz | unique | list | length == 1 -%}{%- set W.z = NW.dhcpz[0] -%}{%- endif -%}
+{%- elif r.next_hop and (r.next_hop ~ '/32') is cidr -%}
+{%- for k in range(NW.conn) -%}{%- if r.next_hop | in_net(NW.net[k]) -%}{%- set W.z = NW.zone[k] -%}{%- endif -%}{%- endfor -%}
+{%- endif -%}
+{%- if (r.prefix | network) == '0.0.0.0/0' -%}
+{%- set NW.defz = NW.defz + [W.z or '?'] -%}
+{%- elif W.z -%}
+{%- set k = W.z ~ '|' ~ (r.prefix | network) -%}
+{%- if k not in NW.keys -%}{%- set NW.keys = NW.keys + [k] -%}{%- set NW.zone = NW.zone + [W.z] -%}{%- set NW.net = NW.net + [r.prefix | network] -%}{%- endif -%}
+{%- elif (r.prefix | network) not in NW.unk -%}
+{%- set NW.unk = NW.unk + [r.prefix | network] -%}
+{%- endif -%}
+{%- endif -%}
+{%- endfor -%}
+{%- for p in rows('pppoe') -%}
+{%- if (p.default_route | string) == 'true' -%}
+{%- for z in ZW -%}{%- if p.logical_if in z.interfaces -%}{%- set NW.defz = NW.defz + [z.name] -%}{%- endif -%}{%- endfor -%}
+{%- endif -%}
+{%- endfor -%}
+{#- The zones that learn routes: OSPF, RIP or EIGRP on an interface that is
+    not passive, or a BGP neighbor in the network of an interface (one that
+    is in none makes every zone such a zone). -#}
+{%- for z in ZW -%}
+{%- set D = namespace(on=false) -%}
+{%- for o in rows('ospf_interfaces') | selectattr('if_name', 'in', z.interfaces) -%}{%- if (o.passive | string) != 'true' -%}{%- set D.on = true -%}{%- endif -%}{%- endfor -%}
+{%- for o in rows('eigrp_interfaces') | selectattr('if_name', 'in', z.interfaces) -%}{%- if (o.passive | string) != 'true' -%}{%- set D.on = true -%}{%- endif -%}{%- endfor -%}
+{%- if rows('rip_interfaces') | selectattr('if_name', 'in', z.interfaces) | list -%}{%- set D.on = true -%}{%- endif -%}
+{%- if D.on -%}{%- set NW.dyn = NW.dyn + [z.name] -%}{%- endif -%}
+{%- endfor -%}
+{%- for b in rows('bgp_neighbors') -%}
+{%- if not b.vrf -%}
+{%- set D = namespace(z='') -%}
+{%- if (b.neighbor ~ '/32') is cidr -%}
+{%- for k in range(NW.conn) -%}{%- if b.neighbor | in_net(NW.net[k]) -%}{%- set D.z = NW.zone[k] -%}{%- endif -%}{%- endfor -%}
+{%- endif -%}
+{%- if D.z -%}
+{%- if D.z not in NW.dyn -%}{%- set NW.dyn = NW.dyn + [D.z] -%}{%- endif -%}
+{%- else -%}
+{%- set NW.bgpany = true -%}
+{%- endif -%}
+{%- endif -%}
+{%- endfor -%}
+{%- if ZW | length == 1 -%}
+{%- set Z.err = Z.err + ['IF のあるゾーンが 1 つ（' ~ (ZW | map(attribute='name') | join('・')) ~ '）だけです。NEC IX のフィルタでは、ゾーンの IF とゾーンに入れていない IF の間の通信を捨てる形を書けません（ゾーンに入れていない IF の側にもゾーンを作ってください）。'] -%}
+{%- elif ZW | length == 0 and (zones or pairs) -%}
+{%- set Z.notes = Z.notes + ['ゾーンに IF が無いので、ゾーンのファイアウォールは何もしていません。ゾーン・ゾーンの組は書きません'] -%}
+{%- elif ZW | length == 2 -%}
+{%- set A = ZW[0] -%}
+{%- set B = ZW[1] -%}
+{%- set both = A.interfaces | select('in', B.interfaces) | list -%}
+{%- if both -%}
+{%- set Z.err = Z.err + ['IF ' ~ (both | join('・')) ~ ' が 2 つのゾーンに入っています。'] -%}
+{%- endif -%}
+{%- set zif = A.interfaces + B.interfaces -%}
+{%- set R = namespace(stray=[], v6=[]) -%}
+{%- for i in rows('interfaces') | natural(attribute='name') -%}
+{%- if i.name in zif and i.ipv6 -%}
+{%- set R.v6 = R.v6 + [i.name] -%}
+{%- elif i.name not in zif and i.ipv4 and i.kind != 'loopback' and not (i.name is startingwith('Loopback') or i.name is startingwith('Null')) -%}
+{%- set R.stray = R.stray + [i.name] -%}
+{%- endif -%}
+{%- endfor -%}
+{%- if R.stray -%}
+{%- set Z.err = Z.err + ['IF ' ~ (R.stray | join('・')) ~ ' はアドレスがあるのに、どのゾーンにも入っていません。Cisco はゾーンの IF とゾーンに入れていない IF の間の通信を捨てますが、NEC IX のフィルタでは同じ形を書けません（IF をどちらかのゾーンに入れてください）。'] -%}
+{%- endif -%}
+{%- if R.v6 -%}
+{%- set Z.err = Z.err + ['ゾーンの IF ' ~ (R.v6 | join('・')) ~ ' に IPv6 のアドレスがあります。IPv6 の通信を絞るフィルタへの置き換えは作っていません（そのままでは IPv6 の通信がすべて通ります）。'] -%}
+{%- endif -%}
+{#- Which zone carries the filters. -#}
+{%- set SC = namespace(a=0, b=0) -%}
+{%- for z in [A, B] -%}
+{%- set s = namespace(acl=false, fixed=true, insp=false) -%}
+{%- for i in rows('interfaces') | selectattr('name', 'in', z.interfaces) -%}
+{%- for x in ([i.acl_in] if i.acl_in else []) + ([i.acl_out] if i.acl_out else []) + (i.acl_in_more or []) + (i.acl_out_more or []) -%}
+{%- if not (x is startingwith('zf')) and x not in CLASSACL -%}{%- set s.acl = true -%}{%- endif -%}
+{%- endfor -%}
+{%- if not (i.ipv4 is cidr) -%}{%- set s.fixed = false -%}{%- endif -%}
+{%- endfor -%}
+{%- for zp in pairs -%}
+{%- if zp.source == z.name and zp.destination in [A.name, B.name] and zp.destination != z.name and rows('fw_policies', policy=zp.policy) | selectattr('action', 'eq', 'inspect') | list -%}{%- set s.insp = true -%}{%- endif -%}
+{%- endfor -%}
+{%- set v = (0 if s.acl else 4) + (2 if s.fixed else 0) + (1 if s.insp else 0) -%}
+{%- if loop.first -%}{%- set SC.a = v -%}{%- else -%}{%- set SC.b = v -%}{%- endif -%}
+{%- endfor -%}
+{%- set FW.F = A.name if SC.a >= SC.b else B.name -%}
+{%- set FW.G = B.name if SC.a >= SC.b else A.name -%}
+{%- set FW.fifs = A.interfaces if SC.a >= SC.b else B.interfaces -%}
+{%- set FW.gifs = B.interfaces if SC.a >= SC.b else A.interfaces -%}
+{%- if (SC.a if SC.a >= SC.b else SC.b) < 4 -%}
+{%- set Z.err = Z.err + ['ゾーン ' ~ A.name ~ '・' ~ B.name ~ ' のどちらにも、ACL を当てた IF があります。NEC IX は最初に当たったフィルタで通すか捨てるかを決めるので、IF の ACL とゾーンの組の両方を満たす形を書けません（ACL の行をゾーンの組のクラスの条件に入れるか、ACL をもう一方のゾーンの IF に寄せてください）。'] -%}
+{%- endif -%}
+{#- The pairs. -#}
+{%- for zp in pairs -%}
+{%- if zp.source == 'self' -%}
+{%- set Z.err = Z.err + ['ゾーンの組 ' ~ zp.name ~ ' は機器自身から出る通信の組です。NEC IX のフィルタが機器自身の出す通信に効くかを資料で確かめられないので、置き換えません（組を消すか、機器が出す通信を絞らない設計にしてください）。'] -%}
+{%- elif zp.source == 'default' or zp.destination == 'default' -%}
+{%- set Z.err = Z.err + ['ゾーンの組 ' ~ zp.name ~ ' はゾーン default（どのゾーンにも入れていない IF）の組です。置き換えません。'] -%}
+{%- elif zp.source == zp.destination -%}
+{%- set Z.err = Z.err + ['ゾーンの組 ' ~ zp.name ~ ' は同じゾーンの中の組です。置き換えません（NEC IX のフィルタでは、同じゾーンの IF どうしの通信だけを選べません）。'] -%}
+{%- elif zp.source not in [A.name, B.name] or zp.destination not in [A.name, B.name, 'self'] -%}
+{%- set Z.notes = Z.notes + ['ゾーンの組 ' ~ zp.name ~ ' は IF の無いゾーンの組なので、書きません'] -%}
+{%- else -%}
+{%- set key = ('f' if zp.source == FW.F else 'g') ~ ('s' if zp.destination == 'self' else '') -%}
+{%- set had = FW.fgp if key == 'f' else (FW.gfp if key == 'g' else (FW.fsp if key == 'fs' else FW.gsp)) -%}
+{%- if had -%}
+{%- set Z.err = Z.err + ['ゾーンの組 ' ~ had ~ ' と ' ~ zp.name ~ ' は、送信元と宛先が同じです。'] -%}
+{%- endif -%}
+{%- if key == 'f' -%}{%- set FW.fgp = zp.name -%}{%- set FW.fg = zp.policy -%}
+{%- elif key == 'g' -%}{%- set FW.gfp = zp.name -%}{%- set FW.gf = zp.policy -%}
+{%- elif key == 'fs' -%}{%- set FW.fsp = zp.name -%}{%- set FW.fs = zp.policy -%}
+{%- else -%}{%- set FW.gsp = zp.name -%}{%- set FW.gs = zp.policy -%}
+{%- endif -%}
+{%- if zp.description -%}
+{%- set Z.notes = Z.notes + ['ゾーンの組 ' ~ zp.name ~ ' の「説明」（' ~ zp.description ~ '）は書きません（NEC IX のフィルタに説明はありません）'] -%}
+{%- endif -%}
+{%- endif -%}
+{%- endfor -%}
+{#- The lists. -#}
+{%- set _ = policy(Z, FW.F, FW.fs, FW.fsp, true) -%}
+{%- set SF = namespace(l=Z.last) -%}
+{%- if not FW.fsp -%}
+{%- set SF.l = [] -%}
+{%- for o in OWN -%}{%- set SF.l = SF.l + ['permit|ip|any||' ~ o ~ '|||||||'] -%}{%- endfor -%}
+{%- endif -%}
+{%- set _ = make(Z, 's:' ~ FW.F, 'zfs', SF.l, '') -%}
+{%- set fin = [Z.last] -%}
+{%- if FW.fgp -%}
+{%- set _ = policy(Z, FW.F, FW.fg, FW.fgp, false) -%}
+{%- set fin = fin + Z.last -%}
+{%- endif -%}
+{%- set fout = [] -%}
+{%- if FW.gfp -%}
+{%- set _ = policy(Z, FW.F, FW.gf, FW.gfp, false) -%}
+{%- set fout = Z.last -%}
+{%- endif -%}
+{%- if not fout -%}
+{%- set _ = make(Z, 'deny', '', ['deny|ip|any||any|||||||'], '') -%}
+{%- set fout = [Z.last] -%}
+{%- endif -%}
+{%- for n in FW.fifs -%}
+{%- if rows('interfaces', name=n) -%}
+{%- set Z.items = Z.items + ['if|' ~ n ~ '|in|' ~ fin[0] ~ '|' ~ (fin[1:] | join(' ')), 'if|' ~ n ~ '|out|' ~ fout[0] ~ '|' ~ (fout[1:] | join(' '))] -%}
+{%- set Z.used = Z.used + [n] -%}
+{%- endif -%}
+{%- endfor -%}
+{%- if FW.gsp -%}
+{%- set _ = policy(Z, FW.G, FW.gs, FW.gsp, true) -%}
+{%- set _ = make(Z, 's:' ~ FW.G, 'zfs', Z.last, '') -%}
+{%- set gin = Z.last -%}
+{%- if O.unknown -%}
+{#- An address that is not fixed cannot be written in the list to the
+    device: what goes to no other address of the device and to no network
+    of F goes by the pair G->self (to that address, or back to G); the way
+    to F passes, and meets the pair G->F on the way out of F. -#}
+{%- set T = namespace(l=[], rest='') -%}
+{%- for k in range(NW.net | length) -%}
+{%- if NW.zone[k] == FW.F -%}{%- set T.l = T.l + ['permit|ip|any||' ~ NW.net[k] ~ '|||||||'] -%}{%- endif -%}
+{%- endfor -%}
+{%- set Q = namespace(groups=[]) -%}
+{%- if FW.gs -%}
+{%- set _ = plist(Z, Q, FW.gs, FW.gsp, 'any', 'any') -%}
+{%- for g in Q.groups -%}{%- set T.l = T.l + g[1] -%}{%- endfor -%}
+{%- endif -%}
+{%- if T.l -%}
+{%- set _ = make(Z, 'z:' ~ FW.G, 'zfz', T.l, '') -%}
+{%- set T.rest = Z.last -%}
+{%- endif -%}
+{%- else -%}
+{%- set _ = make(Z, 'any', '', ['permit|ip|any||any|||||||'], '') -%}
+{%- set T = namespace(rest='zf-any') -%}
+{%- endif -%}
+{%- for i in rows('interfaces') | selectattr('name', 'in', FW.gifs) -%}
+{%- set n = i.name -%}
+{%- if n -%}
+{%- set Z.items = Z.items + ['if|' ~ n ~ '|in|' ~ gin ~ '|' ~ T.rest] -%}
+{%- set Z.used = Z.used + [n] -%}
+{%- endif -%}
+{%- endfor -%}
+{%- endif -%}
+{#- What the replacement changes. -#}
+{%- set Z.notes = ['ゾーンのファイアウォールを、NEC IX の IF ごとのフィルタに置き換えます。フィルタはゾーン ' ~ FW.F ~ ' の IF（' ~ (FW.fifs | join('・')) ~ '）の入る向き（機器あての通信 → ' ~ (FW.fgp or '組なし') ~ '）と出る向き（' ~ (FW.gfp or '組なし') ~ '）に当て、ゾーン ' ~ FW.G ~ ' の IF には' ~ ('、入る向きに機器あての通信（' ~ FW.gsp ~ '）のフィルタだけを当てます' if FW.gsp else '当てません') ~ '。どのフィルタにも合わない通信は捨てられます。検査（inspect）は動的フィルタ（ip access-list dynamic）にし、戻りの通信を通します'] + Z.notes -%}
+{%- if FW.fgp and rows('fw_policies', policy=FW.fg) | selectattr('action', 'eq', 'inspect') | list -%}
+{%- set Z.notes = Z.notes + ['ゾーンの組 ' ~ FW.fgp ~ ' の検査は、ゾーン ' ~ FW.F ~ ' の IF の入る向きに当てた動的フィルタで書きます。動的フィルタを入る向きに当てた例は資料（FD 2.30.2）にありません。戻りの通信が通るかを検証機で確かめてください（通らないときも、通る通信が広がることはありません）'] -%}
+{%- endif -%}
+{%- if FW.fifs | length > 1 -%}
+{%- set Z.notes = Z.notes + ['ゾーン ' ~ FW.F ~ ' の IF どうしの通信（Cisco は通します）は、NEC IX ではゾーンの組のフィルタに合わなければ捨てられます'] -%}
+{%- endif -%}
+{%- set Z.notes = Z.notes + ['機器が自分で出す通信（経路制御・DHCP の応答・syslog など）に IF の出る向きのフィルタが効くかは、資料で確かめられません。効くときは、ゾーン ' ~ FW.F ~ ' の IF から出る機器の通信のうち、出る向きのフィルタに合わないものが捨てられます。検証機で確かめてください'] -%}
+{%- if O.unknown -%}
+{#- The traffic from F to that address goes by the pair F->G: never more
+    than the pair F->self. -#}
+{%- set K = namespace(ok=true) -%}
+{%- set _ = covers(K, FW.fs if FW.fsp else 'ALL', FW.fg if FW.fgp else '') -%}
+{%- if not K.ok -%}
+{%- set Z.err = Z.err + ['IF ' ~ (O.unknown | join('・')) ~ ' のアドレスが決まっていない（dhcp・negotiated など）ので、ゾーン ' ~ FW.F ~ ' からそのアドレスあての通信は、機器あての組 ' ~ FW.fsp ~ ' でなく組 ' ~ FW.fgp ~ ' で絞ることになり、通る通信が広がります（' ~ FW.fsp ~ ' のポリシーを ' ~ FW.fgp ~ ' と同じにするか、IF のアドレスを決めてください）。'] -%}
+{%- endif -%}
+{%- set NS = namespace(l=[]) -%}
+{%- for k in range(NW.net | length) -%}{%- if NW.zone[k] == FW.F -%}{%- set NS.l = NS.l + [NW.net[k]] -%}{%- endif -%}{%- endfor -%}
+{%- set Z.notes = Z.notes + ['IF ' ~ (O.unknown | join('・')) ~ ' のアドレスが決まっていない（dhcp・negotiated など）ので、機器あての通信のフィルタにそのアドレスを書けません。ゾーン ' ~ FW.F ~ ' からそのアドレスあての通信は、' ~ (('組 ' ~ FW.fgp ~ ' で絞ります') if FW.fgp else '捨てられます') ~ (('（機器あての組 ' ~ FW.fsp ~ ' より広がらないことを確かめました）') if FW.fsp else '（Cisco は全部通します）') ~ '。' ~ (('ゾーン ' ~ FW.G ~ ' の IF に入る通信のうち、機器のほかのアドレスでもゾーン ' ~ FW.F ~ ' のネットワーク（' ~ ((NS.l | join('・')) or 'なし') ~ '）でもない宛先は、機器あての組 ' ~ FW.gsp ~ ' で絞ります' ~ (('（ゾーン ' ~ FW.F ~ ' のネットワークの外へ行く通信は、組 ' ~ FW.gsp ~ ' と ' ~ FW.gfp ~ ' の両方に合うものだけが通ります）') if FW.gfp else '')) if FW.gsp else ('ゾーン ' ~ FW.G ~ ' からそのアドレスあての通信は、Cisco と同じく全部通ります'))] -%}
+{%- endif -%}
+{%- for z in zones -%}
+{%- if z.description -%}
+{%- set Z.notes = Z.notes + ['ゾーン ' ~ z.name ~ ' の「説明」（' ~ z.description ~ '）は書きません（NEC IX にゾーンはありません）'] -%}
+{%- endif -%}
+{%- endfor -%}
+{%- elif ZW | length > 2 -%}
+{#- Three zones or more (spec 14.34.1). A packet through the device meets
+    the filter of the way in of the interface it comes in on and the one of
+    the way out of the interface it leaves by (FD 2.30.1). The way in of an
+    interface of the zone S says what passes: the traffic to the device
+    (zfs), then what leaves S (zfz), told apart by the destination: for each
+    network of another zone D, the pair S->D narrowed to it and the rest of
+    it dropped; the networks of S pass; what is in no network goes to the
+    zone R of the default route (the pair S->R as it is). The way out of an
+    interface of the zone D opens the replies of the inspected pairs to D
+    (a dynamic list: its replies come in on the same interface, FD 2.30.2,
+    "from the inside only"), the source told apart by the address, and passes all the rest. -#}
+{%- set ZN = ZW | map(attribute='name') | list -%}
+{%- set M = namespace(zif=[], both=[], stray=[], v6=[], keys=[], names=[]) -%}
+{%- for z in ZW -%}{%- for n in z.interfaces -%}
+{%- if n in M.zif and n not in M.both -%}{%- set M.both = M.both + [n] -%}{%- endif -%}
+{%- set M.zif = M.zif + [n] -%}
+{%- endfor -%}{%- endfor -%}
+{%- if M.both -%}
+{%- set Z.err = Z.err + ['IF ' ~ (M.both | join('・')) ~ ' が 2 つのゾーンに入っています。'] -%}
+{%- endif -%}
+{%- for i in rows('interfaces') | natural(attribute='name') -%}
+{%- if i.name in M.zif and i.ipv6 -%}
+{%- set M.v6 = M.v6 + [i.name] -%}
+{%- elif i.name not in M.zif and i.ipv4 and i.kind != 'loopback' and not (i.name is startingwith('Loopback') or i.name is startingwith('Null')) -%}
+{%- set M.stray = M.stray + [i.name] -%}
+{%- endif -%}
+{%- endfor -%}
+{%- if M.stray -%}
+{%- set Z.err = Z.err + ['IF ' ~ (M.stray | join('・')) ~ ' はアドレスがあるのに、どのゾーンにも入っていません。Cisco はゾーンの IF とゾーンに入れていない IF の間の通信を捨てますが、NEC IX のフィルタでは同じ形を書けません（IF をどれかのゾーンに入れてください）。'] -%}
+{%- endif -%}
+{%- if M.v6 -%}
+{%- set Z.err = Z.err + ['ゾーンの IF ' ~ (M.v6 | join('・')) ~ ' に IPv6 のアドレスがあります。IPv6 の通信を絞るフィルタへの置き換えは作っていません（そのままでは IPv6 の通信がすべて通ります）。'] -%}
+{%- endif -%}
+{%- if NW.vrf -%}
+{%- set Z.err = Z.err + ['ゾーンの IF ' ~ (NW.vrf | join('・')) ~ ' が VRF に入っています。ゾーンが 3 つ以上のときは、どのゾーンへの通信かを宛先のアドレスで見分けるので、経路表が 1 つでないと書けません。'] -%}
+{%- endif -%}
+{#- The pairs. -#}
+{%- for zp in pairs -%}
+{%- if zp.source == 'self' -%}
+{%- set Z.err = Z.err + ['ゾーンの組 ' ~ zp.name ~ ' は機器自身から出る通信の組です。NEC IX のフィルタが機器自身の出す通信に効くかを資料で確かめられないので、置き換えません（組を消すか、機器が出す通信を絞らない設計にしてください）。'] -%}
+{%- elif zp.source == 'default' or zp.destination == 'default' -%}
+{%- set Z.err = Z.err + ['ゾーンの組 ' ~ zp.name ~ ' はゾーン default（どのゾーンにも入れていない IF）の組です。置き換えません。'] -%}
+{%- elif zp.source == zp.destination -%}
+{%- set Z.err = Z.err + ['ゾーンの組 ' ~ zp.name ~ ' は同じゾーンの中の組です。置き換えません（NEC IX のフィルタでは、同じゾーンの IF どうしの通信だけを選べません）。'] -%}
+{%- elif zp.source not in ZN or zp.destination not in ZN + ['self'] -%}
+{%- set Z.notes = Z.notes + ['ゾーンの組 ' ~ zp.name ~ ' は IF の無いゾーンの組なので、書きません'] -%}
+{%- else -%}
+{%- set k = zp.source ~ '>' ~ zp.destination -%}
+{%- if k in M.keys -%}
+{%- set Z.err = Z.err + ['ゾーンの組 ' ~ zp.name ~ ' と、送信元と宛先が同じ組がほかにあります。'] -%}
+{%- endif -%}
+{%- set M.keys = M.keys + [k] -%}
+{%- set M.names = M.names + [zp.name] -%}
+{%- if zp.description -%}
+{%- set Z.notes = Z.notes + ['ゾーンの組 ' ~ zp.name ~ ' の「説明」（' ~ zp.description ~ '）は書きません（NEC IX のフィルタに説明はありません）'] -%}
+{%- endif -%}
+{%- endif -%}
+{%- endfor -%}
+{#- The zone of the default route (R): what is in no network of a zone goes
+    there. -#}
+{%- set RR = namespace(r='', unk=[], nets=[]) -%}
+{%- set dz = NW.defz | unique | list -%}
+{%- if '?' in dz -%}
+{%- set Z.notes = Z.notes + ['デフォルト経路の出口が、どのゾーンの IF か決まりません。どのゾーンのネットワークでもない宛先への通信は、どのゾーンからも捨てます'] -%}
+{%- elif dz | length > 1 -%}
+{%- set Z.err = Z.err + ['デフォルト経路の出口が 2 つ以上のゾーン（' ~ (dz | join('・')) ~ '）にあります。どのゾーンのネットワークでもない宛先への通信を、どのゾーンへの組で絞るかを決められません。'] -%}
+{%- elif dz -%}
+{%- set RR.r = dz[0] -%}
+{%- elif NW.dyn | length == 1 and not NW.bgpany -%}
+{%- set RR.r = NW.dyn[0] -%}
+{%- set Z.notes = Z.notes + ['デフォルト経路が無いので、経路制御で宛先を学ぶゾーン ' ~ RR.r ~ ' を、どのゾーンのネットワークでもない宛先のゾーンとします'] -%}
+{%- else -%}
+{%- set Z.notes = Z.notes + ['デフォルト経路が無いので、どのゾーンのネットワークでもない宛先への通信は、どのゾーンからも捨てます'] -%}
+{%- endif -%}
+{%- set R = RR.r -%}
+{#- The networks must not overlap: a packet goes by the longest match, and
+    the zone of a network that holds another one could not be told apart. -#}
+{%- set OV = namespace(l=[]) -%}
+{%- for k in range(NW.net | length) -%}
+{%- for j in range(k + 1, NW.net | length) -%}
+{%- if NW.zone[k] != NW.zone[j] and ((NW.net[k] | ip) | in_net(NW.net[j]) or (NW.net[j] | ip) | in_net(NW.net[k])) -%}
+{%- set OV.l = OV.l + [NW.net[k] ~ '（' ~ NW.zone[k] ~ '）と ' ~ NW.net[j] ~ '（' ~ NW.zone[j] ~ '）'] -%}
+{%- endif -%}
+{%- endfor -%}
+{%- endfor -%}
+{%- if OV.l -%}
+{%- set Z.err = Z.err + ['ゾーンのネットワークが重なっています: ' ~ (OV.l | join('・')) ~ '。どのゾーンへの通信かを宛先のアドレスで見分けられません（スタティック経路の宛先か IF のアドレスを見直してください）。'] -%}
+{%- endif -%}
+{%- for u in NW.unk -%}
+{%- set Z.notes = Z.notes + ['スタティック経路 ' ~ u ~ ' の出口が、どのゾーンの IF か決まりません。その宛先への通信は、どのゾーンからも捨てます'] -%}
+{%- endfor -%}
+{#- The interfaces whose address is not fixed. -#}
+{%- for x in NW.uz -%}
+{%- if x[0] != R -%}
+{%- set Z.err = Z.err + ['IF ' ~ x[1] ~ '（ゾーン ' ~ x[0] ~ '）のアドレスが決まっていません（dhcp・negotiated など）。ゾーンが 3 つ以上のときは宛先のアドレスでゾーンを見分けるので、デフォルト経路の出口でないゾーンのネットワークが分からないと書けません。'] -%}
+{%- elif x[1] not in RR.unk -%}
+{%- set RR.unk = RR.unk + [x[1]] -%}
+{%- endif -%}
+{%- endfor -%}
+{%- set V = namespace(v='', n='') -%}
+{%- set V2 = namespace(v='', n='') -%}
+{%- set K = namespace(ok=true) -%}
+{%- set Q = namespace(groups=[]) -%}
+{#- The zones whose destinations are not all known: their learned ones fall
+    into the rest, which goes by the pair to R. Never more than Cisco. -#}
+{%- set AM = namespace(l=[]) -%}
+{%- for z in ZN -%}
+{%- if z != R and (z in NW.dyn or NW.bgpany or z not in NW.zone) -%}{%- set AM.l = AM.l + [z] -%}{%- endif -%}
+{%- endfor -%}
+{%- for d in AM.l -%}
+{%- set E = namespace(n=Z.err | length) -%}
+{%- set why = (' は経路制御で宛先を学ぶ' if (d in NW.dyn or NW.bgpany) else ' にネットワークが 1 つも無い') -%}
+{%- for s in ZN -%}
+{%- if s != d and s != R and R -%}
+{%- set _ = pol(V, s, d) -%}{%- set _ = pol(V2, s, R) -%}
+{%- set _ = covers(K, V.v, V2.v) -%}
+{%- if not K.ok -%}
+{%- set Z.err = Z.err + ['ゾーン ' ~ d ~ why ~ 'ので、その宛先はアドレスで見分けられず、ゾーン ' ~ s ~ ' からは組 ' ~ V2.n ~ '（' ~ s ~ '→' ~ R ~ '）で絞ることになりますが、' ~ s ~ '→' ~ d ~ ' の組' ~ (('（' ~ V.n ~ '）') if V.n else '（無いので全部捨てる）') ~ 'より広くなります（' ~ d ~ ' の宛先をスタティック経路で書くか、2 つの組のポリシーを同じにしてください）。'] -%}
+{%- endif -%}
+{%- elif s == R and RR.unk -%}
+{%- set _ = pol(V, s, d) -%}{%- set _ = pol(V2, s, 'self') -%}
+{%- set _ = covers(K, V.v, V2.v) -%}
+{%- if not K.ok -%}
+{%- set Z.err = Z.err + ['ゾーン ' ~ d ~ why ~ 'ので、ゾーン ' ~ R ~ ' からその宛先への通信は、アドレスの決まっていない IF あての通信と見分けられず、機器あての組' ~ (('（' ~ V2.n ~ '）') if V2.n else '（無いので全部通す）') ~ 'で絞ることになりますが、' ~ R ~ '→' ~ d ~ ' の組' ~ (('（' ~ V.n ~ '）') if V.n else '（無いので全部捨てる）') ~ 'より広くなります。'] -%}
+{%- endif -%}
+{%- endif -%}
+{%- endfor -%}
+{%- if R -%}
+{%- for x in ZN -%}
+{%- if x != d and x != R -%}
+{%- set _ = pol(V, R, x) -%}{%- set _ = pol(V2, d, x) -%}
+{%- if V.v and (rows('fw_policies', policy=V.v) | selectattr('action', 'eq', 'inspect') | list) and V.v != V2.v -%}
+{%- set Z.err = Z.err + ['ゾーン ' ~ d ~ why ~ 'ので、その送信元からゾーン ' ~ x ~ ' への通信が、' ~ R ~ '→' ~ x ~ ' の組（' ~ V.n ~ '）の検査で戻りの通信を開けてしまいます（' ~ d ~ '→' ~ x ~ ' の組とポリシーが違います）。'] -%}
+{%- endif -%}
+{%- endif -%}
+{%- endfor -%}
+{%- endif -%}
+{%- if Z.err | length == E.n -%}
+{%- set Z.notes = Z.notes + ['ゾーン ' ~ d ~ why ~ 'ので、アドレスで見分けられない宛先への通信は、ほかの宛先と同じく' ~ (('ゾーン ' ~ R ~ ' への組で') if R else '') ~ '絞ります（' ~ d ~ ' への組より広がらないことを確かめました。通っていた通信が捨てられることがあります）'] -%}
+{%- endif -%}
+{%- endfor -%}
+{#- The traffic from another zone to an address that is not fixed goes by
+    the pair to R, not by the pair to the device. -#}
+{%- if RR.unk -%}
+{%- for s in ZN -%}
+{%- if s != R -%}
+{%- set _ = pol(V, s, 'self') -%}{%- set _ = pol(V2, s, R) -%}
+{%- set _ = covers(K, V.v, V2.v) -%}
+{%- if not K.ok -%}
+{%- set Z.err = Z.err + ['IF ' ~ (RR.unk | join('・')) ~ ' のアドレスが決まっていない（dhcp・negotiated など）ので、ゾーン ' ~ s ~ ' からそのアドレスあての通信は、機器あての組 ' ~ V.n ~ ' でなく組 ' ~ V2.n ~ ' で絞ることになり、通る通信が広がります（' ~ V.n ~ ' のポリシーを ' ~ V2.n ~ ' と同じにするか、IF のアドレスを決めてください）。'] -%}
+{%- else -%}
+{%- set Z.notes = Z.notes + ['ゾーン ' ~ s ~ ' から IF ' ~ (RR.unk | join('・')) ~ '（アドレスが決まっていない）あての通信は、機器あての組' ~ (('（' ~ V.n ~ '）') if V.n else '') ~ 'でなく、組 ' ~ (V2.n or (s ~ '→' ~ R ~ '（無いので捨てる）')) ~ ' で絞ります（広がらないことを確かめました）'] -%}
+{%- endif -%}
+{%- endif -%}
+{%- endfor -%}
+{%- endif -%}
+{#- The way in. -#}
+{%- for s in ZN -%}
+{%- set z = (ZW | selectattr('name', 'eq', s) | list)[0] -%}
+{%- set _ = pol(V, s, 'self') -%}
+{%- if V.n -%}
+{%- set _ = policy(Z, s, V.v, V.n, true) -%}
+{%- set SF = namespace(l=Z.last) -%}
+{%- else -%}
+{%- set SF = namespace(l=[]) -%}
+{%- for o in OWN -%}{%- set SF.l = SF.l + ['permit|ip|any||' ~ o ~ '|||||||'] -%}{%- endfor -%}
+{%- endif -%}
+{%- set _ = make(Z, 's:' ~ s, 'zfs', SF.l, '') -%}
+{%- set fin = [Z.last] -%}
+{%- set T = namespace(l=[]) -%}
+{%- for k in range(NW.net | length) -%}
+{%- set d = NW.zone[k] -%}
+{%- set p = NW.net[k] -%}
+{%- if d == s -%}
+{%- set T.l = T.l + ['permit|ip|any||' ~ p ~ '|||||||'] -%}
+{%- else -%}
+{%- set _ = pol(V, s, d) -%}
+{%- if V.v -%}
+{%- set _ = plist(Z, Q, V.v, V.n, 'any', p) -%}
+{%- for g in Q.groups -%}{%- set T.l = T.l + g[1] -%}{%- endfor -%}
+{%- endif -%}
+{%- set T.l = T.l + ['deny|ip|any||' ~ p ~ '|||||||'] -%}
+{%- endif -%}
+{%- endfor -%}
+{%- for u in NW.unk -%}{%- set T.l = T.l + ['deny|ip|any||' ~ u ~ '|||||||'] -%}{%- endfor -%}
+{%- if R and s != R -%}
+{%- set _ = pol(V, s, R) -%}
+{%- if V.v -%}
+{%- set _ = plist(Z, Q, V.v, V.n, 'any', 'any') -%}
+{%- for g in Q.groups -%}{%- set T.l = T.l + g[1] -%}{%- endfor -%}
+{%- endif -%}
+{%- elif R and s == R and RR.unk -%}
+{%- set _ = pol(V, s, 'self') -%}
+{%- if V.v == 'ALL' -%}
+{%- set T.l = T.l + ['permit|ip|any||any|||||||'] -%}
+{%- elif V.v -%}
+{%- set _ = plist(Z, Q, V.v, V.n, 'any', 'any') -%}
+{%- for g in Q.groups -%}{%- set T.l = T.l + g[1] -%}{%- endfor -%}
+{%- endif -%}
+{%- endif -%}
+{%- if T.l -%}
+{%- set _ = make(Z, 'z:' ~ s, 'zfz', T.l, '') -%}
+{%- set fin = fin + [Z.last] -%}
+{%- endif -%}
+{%- for i in rows('interfaces') | selectattr('name', 'in', z.interfaces) | natural(attribute='name') -%}
+{%- set Z.items = Z.items + ['if|' ~ i.name ~ '|in|' ~ fin[0] ~ '|' ~ (fin[1:] | join(' '))] -%}
+{%- set Z.used = Z.used + [i.name] -%}
+{%- endfor -%}
+{%- if z.interfaces | length > 1 -%}
+{%- set Z.notes = Z.notes + ['ゾーン ' ~ s ~ ' の IF どうしの通信（Cisco は通します）は、ゾーンのネットワークあてだけを通します'] -%}
+{%- endif -%}
+{%- endfor -%}
+{#- The way out: the replies of the inspected pairs. -#}
+{%- set KN = namespace(l=[]) -%}
+{%- for k in range(NW.net | length) -%}
+{%- if NW.zone[k] != R -%}{%- set KN.l = KN.l + ['permit|ip|' ~ NW.net[k] ~ '||any|||||||'] -%}{%- endif -%}
+{%- endfor -%}
+{%- set INS = namespace(l=[]) -%}
+{%- for x in ZN -%}
+{%- set z = (ZW | selectattr('name', 'eq', x) | list)[0] -%}
+{%- set H = namespace(l=[], any=false) -%}
+{%- for s in ZN -%}
+{%- if s != x -%}
+{%- set _ = pol(V, s, x) -%}
+{%- if V.v and rows('fw_policies', policy=V.v) | selectattr('action', 'eq', 'inspect') | list -%}{%- set H.any = true -%}{%- if V.n not in INS.l -%}{%- set INS.l = INS.l + [V.n] -%}{%- endif -%}{%- endif -%}
+{%- endif -%}
+{%- endfor -%}
+{%- if H.any -%}
+{%- set OL = namespace(l=[]) -%}
+{%- for o in O.own -%}{%- set OL.l = OL.l + ['permit|ip|' ~ o ~ '||any|||||||'] -%}{%- endfor -%}
+{%- if OL.l -%}
+{%- set _ = make(Z, 'own', 'zfo', OL.l, '') -%}
+{%- set H.l = H.l + [Z.last] -%}
+{%- endif -%}
+{%- for s in ZN -%}
+{%- if s != x and s != R -%}
+{%- set NS = namespace(l=[]) -%}
+{%- for k in range(NW.net | length) -%}{%- if NW.zone[k] == s -%}{%- set NS.l = NS.l + [NW.net[k]] -%}{%- endif -%}{%- endfor -%}
+{%- set _ = trig(Z, Q, H, s, x, NS.l) -%}
+{%- endif -%}
+{%- endfor -%}
+{%- if KN.l -%}
+{%- set _ = make(Z, 'known', 'zfk', KN.l, '') -%}
+{%- set H.l = H.l + [Z.last] -%}
+{%- endif -%}
+{%- if R and R != x -%}
+{%- set _ = trig(Z, Q, H, R, x, ['any']) -%}
+{%- endif -%}
+{%- set _ = make(Z, 'any', '', ['permit|ip|any||any|||||||'], '') -%}
+{%- set H.l = H.l + [Z.last] -%}
+{%- for i in rows('interfaces') | selectattr('name', 'in', z.interfaces) | natural(attribute='name') -%}
+{%- set Z.items = Z.items + ['if|' ~ i.name ~ '|out|' ~ H.l[0] ~ '|' ~ (H.l[1:] | join(' '))] -%}
+{%- endfor -%}
+{%- endif -%}
+{%- endfor -%}
+{#- What the replacement changes. -#}
+{%- set NT = namespace(l=[]) -%}
+{%- for s in ZN -%}
+{%- set NS = namespace(l=[]) -%}
+{%- for k in range(NW.net | length) -%}{%- if NW.zone[k] == s -%}{%- set NS.l = NS.l + [NW.net[k]] -%}{%- endif -%}{%- endfor -%}
+{%- set NT.l = NT.l + [s ~ ' = ' ~ ((NS.l | join('・')) if NS.l else 'なし')] -%}
+{%- endfor -%}
+{%- set Z.notes = ['ゾーンのファイアウォールを、NEC IX の IF ごとのフィルタに置き換えます（ゾーンが ' ~ (ZN | length) ~ ' つ: ' ~ (ZN | join('・')) ~ '）。どのゾーンへの通信かは宛先のアドレスで見分け、送信元のゾーンの IF の入る向きのフィルタ（機器あての通信 → ゾーンから出る通信）で、ゾーンの組のクラスを順に当てます。どのフィルタにも合わない通信は捨てられます。検査（inspect）は、宛先のゾーンの IF の出る向きの動的フィルタ（ip access-list dynamic）にし、戻りの通信を通します' ~ (('（' ~ (INS.l | join('・')) ~ '）') if INS.l else ''), 'どのゾーンへの通信かは、今の IF のアドレスとスタティック経路で決めます（' ~ (NT.l | join('、')) ~ (('、ほかの宛先 = ' ~ R) if R else '') ~ '）。アドレスや経路を変えたら、置き換えをやり直してください'] + Z.notes -%}
+{%- if CLASSACL -%}
+{%- set Z.notes = Z.notes + ['クラスの条件の ACL（' ~ (CLASSACL | unique | join('・')) ~ '）は、ゾーンのネットワークで絞った写し（zf で始まる ACL）に書き換えます。ほかで使っていなければ、どこからも使われない ACL として残ります（V-210 で知らせます）'] -%}
+{%- endif -%}
+{%- if R and not RR.unk -%}
+{%- set Z.notes = Z.notes + ['ゾーン ' ~ R ~ ' から入って、どのゾーンのネットワークでも機器のアドレスでもない宛先へ出る通信（Cisco は同じゾーンの中の通信として通します）は捨てます'] -%}
+{%- elif RR.unk -%}
+{%- set _ = pol(V, R, 'self') -%}
+{%- set Z.notes = Z.notes + ['IF ' ~ (RR.unk | join('・')) ~ ' のアドレスが決まっていない（dhcp・negotiated など）ので、機器あての通信のフィルタにそのアドレスを書けません。ゾーン ' ~ R ~ ' の IF に入る通信のうち、機器のほかのアドレスでもどのゾーンのネットワークでもない宛先は、機器あての通信として' ~ (('組 ' ~ V.n ~ ' で絞ります') if V.n else '全部通します（' ~ R ~ '→self の組がありません）') ~ '。' ~ R ~ ' から入って ' ~ R ~ ' へ戻る通信（Cisco は通します）も同じに扱います'] -%}
+{%- endif -%}
+{%- for z in zones -%}
+{%- if z.description -%}
+{%- set Z.notes = Z.notes + ['ゾーン ' ~ z.name ~ ' の「説明」（' ~ z.description ~ '）は書きません（NEC IX にゾーンはありません）'] -%}
+{%- endif -%}
+{%- endfor -%}
+{%- endif -%}
+
+{#- ---- the old inspection (CBAC) ---- -#}
+{%- for b in binds -%}
+{%- set what = '古い検査の適用 ' ~ b.if_name ~ ' ' ~ b.direction -%}
+{%- set ii = rows('interfaces', name=b.if_name) -%}
+{%- set rs = rows('fw_inspect_rules', name=b.name) -%}
+{%- if b.direction == 'in' -%}
+{%- set Z.err = Z.err + [what ~ ': IF に入る向きの検査（ip inspect ' ~ b.name ~ ' in）は置き換えません。NEC IX の動的フィルタは、当てた IF の逆の向きにしか戻りの通信を通さないので、外側の IF の入力 ACL を開けられません（検査を外側の IF の out に当て直してください）。'] -%}
+{%- elif b.if_name in Z.used -%}
+{%- set Z.err = Z.err + [what ~ ': IF ' ~ b.if_name ~ ' はゾーンのファイアウォールのフィルタも当てる IF です（両方を満たす形を書けません）。'] -%}
+{%- elif not rs -%}
+{%- set Z.err = Z.err + [what ~ ': 規則 ' ~ b.name ~ ' が「古い検査の規則（CBAC）」にありません。'] -%}
+{%- elif ii -%}
+{%- set T = namespace(l=[], protos=[]) -%}
+{%- set L = namespace(list=[]) -%}
+{%- set cls = ((rows('fw_parameters', kind='classic') | selectattr('name', 'eq', '') | list) + [none])[0] -%}
+{%- for r in rs | natural(attribute='protocol') -%}
+{%- set T.protos = T.protos + [r.protocol] -%}
+{%- endfor -%}
+{%- for r in rs | natural(attribute='protocol') -%}
+{%- set rw = '古い検査の規則 ' ~ b.name ~ ' の ' ~ r.protocol -%}
+{%- if r.protocol in PORTS -%}
+{%- set _ = plines(Z, L, r.protocol, 'permit', 'any', rw) -%}
+{%- set T.l = T.l + L.list -%}
+{%- elif 'tcp' in T.protos and 'udp' in T.protos -%}
+{%- set Z.notes = Z.notes + [rw ~ ': NEC IX の動的フィルタは ' ~ r.protocol ~ ' を見分けません。この規則の tcp・udp の行で、最初の通信だけを通します'] -%}
+{%- else -%}
+{%- set _ = plines(Z, L, r.protocol, 'permit', 'any', rw) -%}
+{%- endif -%}
+{%- if r.alert != '' or r.audit_trail != '' or r.router_traffic -%}
+{%- set Z.notes = Z.notes + [rw ~ ': 「警告を出す」「通信の記録を出す」「機器自身の通信も検査する」は書きません（NEC IX の動的フィルタにありません）'] -%}
+{%- endif -%}
+{%- set tv = namespace(l=[]) -%}
+{%- for t in TIMERS -%}
+{%- set base = (cls[t] | int) if cls and cls[t] else CISCO[t] -%}
+{%- if r.timeout and ((t == 'tcp_idle' and r.protocol not in ['udp', 'icmp', 'dns', 'tftp', 'ntp', 'snmp', 'syslog', 'bootps', 'bootpc', 'isakmp']) or (t == 'udp_idle' and r.protocol in ['udp', 'tftp', 'ntp', 'snmp', 'syslog', 'bootps', 'bootpc', 'isakmp', 'sip']) or (t == 'icmp_idle' and r.protocol == 'icmp') or (t == 'dns_timeout' and r.protocol == 'dns')) -%}
+{%- set tv.l = tv.l + [r.timeout | int] -%}
+{%- else -%}
+{%- set tv.l = tv.l + [base] -%}
+{%- endif -%}
+{%- endfor -%}
+{%- set Z.timers = Z.timers + [tv.l] -%}
+{%- for vp in rows('fw_parameters', kind='classic') | rejectattr('name', 'eq', '') -%}
+{%- set _ = timer(Z, vp) -%}
+{%- endfor -%}
+{%- endfor -%}
+{%- if T.l -%}
+{%- set _ = make(Z, 'c:' ~ b.name, 'zfa', T.l, '') -%}
+{%- set trig = Z.last -%}
+{%- set _ = make(Z, 'i:' ~ trig, 'zfi', [], trig) -%}
+{%- set dyn = Z.last -%}
+{%- set _ = make(Z, 'any', '', ['permit|ip|any||any|||||||'], '') -%}
+{%- set Z.items = Z.items + ['if|' ~ b.if_name ~ '|out|' ~ dyn ~ '|zf-any'] -%}
+{%- set Z.notes = Z.notes + ['古い検査 ' ~ b.name ~ '（IF ' ~ b.if_name ~ ' の out）を、NEC IX の動的フィルタ ' ~ dyn ~ '（ACL ' ~ trig ~ ' に合う通信を通し、戻りを通す）と、ほかの通信を通すフィルタ zf-any に置き換えます'] -%}
+{%- endif -%}
+{%- endif -%}
+{%- endfor -%}
+
+{#- ---- what the series cannot hold and is a limit of what passes ---- -#}
+{%- for p in rows('fw_parameters', kind='classic') -%}
+{%- if p.tcp_block_non_session == 'true' -%}
+{%- set Z.err = Z.err + ['古い検査の「検査していない TCP を捨てる」' ~ (('（VRF ' ~ p.name ~ '）') if p.name else '') ~ 'は置き換えません（NEC IX の動的フィルタに当たる設定が無く、外すと検査していない TCP が通るためです）。'] -%}
+{%- elif p.name -%}
+{%- set Z.notes = Z.notes + ['古い検査の VRF ' ~ p.name ~ ' の設定は、時間だけを機器全体の動的フィルタの時間に入れます（NEC IX の動的フィルタの時間は VRF ごとに持てません）'] -%}
+{%- endif -%}
+{%- endfor -%}
+{%- for r in rows('fw_inspect_rules') -%}
+{%- if r.java_list -%}
+{%- set Z.err = Z.err + ['古い検査の規則 ' ~ r.name ~ ' の「Java を許す送信元の ACL」（' ~ r.java_list ~ '）は置き換えません（NEC IX に通信の中身を見る検査がなく、外すと Java アプレットが通るためです）。'] -%}
+{%- endif -%}
+{%- if r.max_sessions -%}
+{%- set Z.notes = Z.notes + ['古い検査の規則 ' ~ r.name ~ ' の「通信の数の上限」（' ~ r.max_sessions ~ '）は書きません（NEC IX の動的フィルタにありません。通す通信の範囲は変わりません）'] -%}
+{%- endif -%}
+{%- endfor -%}
+
+{#- ---- the settings of the inspection ---- -#}
+{%- set lost = namespace(cols=[]) -%}
+{%- for p in rows('fw_parameters') -%}
+{%- set LOST = {'alert': '警告を出す', 'audit_trail': '通信の記録を出す', 'log_dropped': '捨てた通信を記録する', 'max_incomplete_low': '確立前の通信の数', 'max_incomplete_high': '確立前の通信の数', 'one_minute_low': '1 分の新しい通信の数', 'one_minute_high': '1 分の新しい通信の数', 'tcp_host_max_incomplete': '1 つの宛先への確立前の TCP の数', 'tcp_host_block_time': '1 つの宛先への確立前の TCP の数', 'sessions_max': '通信の数の上限', 'tcp_window_scale_loose': 'TCP のウィンドウスケールを厳しく見ない', 'zone_mismatch_drop': 'ゾーンの組が合わない通信を捨てる', 'log_summary': '捨てた通信のまとめを記録する', 'log_summary_flows': '捨てた通信のまとめを記録する', 'log_summary_interval': '捨てた通信のまとめを記録する', 'sessions_rate_high': '決めた時間の新しい通信の数', 'sessions_rate_low': '決めた時間の新しい通信の数', 'sessions_rate_time': '決めた時間の新しい通信の数'} -%}
+{%- for c in LOST | list -%}
+{%- if p[c] != '' and LOST[c] not in lost.cols and p.kind != 'device' -%}{%- set lost.cols = lost.cols + [LOST[c]] -%}{%- endif -%}
+{%- endfor -%}
+{%- endfor -%}
+{%- if lost.cols -%}
+{%- set Z.notes = Z.notes + ['検査の設定のうち、NEC IX の動的フィルタにないもの（' ~ (lost.cols | join('・')) ~ '）は書きません（通す通信の範囲は変わりません）'] -%}
+{%- endif -%}
+{%- if Z.timers -%}
+{%- set V = namespace(v=[], differ=[]) -%}
+{%- for t in TIMERS -%}
+{%- set k = loop.index0 -%}
+{%- set W = namespace(l=[]) -%}
+{%- for vec in Z.timers -%}{%- set W.l = W.l + [vec[k]] -%}{%- endfor -%}
+{%- set V.v = V.v + [W.l | min] -%}
+{%- if W.l | unique | list | length > 1 -%}{%- set V.differ = V.differ + [TITLE[t]] -%}{%- endif -%}
+{%- endfor -%}
+{%- set Z.items = Z.items + ['par|' ~ (V.v | join('|'))] -%}
+{%- set Z.notes = Z.notes + ['動的フィルタの時間を、Cisco の検査の時間に合わせて機器全体に書きます（TCP の確立 ' ~ V.v[0] ~ ' 秒・終了 ' ~ V.v[1] ~ ' 秒・TCP の無通信 ' ~ V.v[2] ~ ' 秒・UDP ' ~ V.v[3] ~ ' 秒・DNS ' ~ V.v[4] ~ ' 秒・ICMP ' ~ V.v[5] ~ ' 秒。NEC IX の既定は TCP の無通信 300 秒・DNS と ICMP 30 秒）' ~ (('。' ~ (V.differ | join('・')) ~ 'は検査ごとに違う値があったので、いちばん短い値にまとめました（長い値の通信は早く切れます）') if V.differ else '')] -%}
+{%- endif -%}
+{%- if rows('fw_classes') | rejectattr('name', 'in', rows('fw_policies') | map(attribute='class') | list) | list -%}
+{%- set Z.notes = Z.notes + ['どのポリシーにも使われていないクラスは書きません'] -%}
+{%- endif -%}
+
+{#- ---- what the data has already ----
+    Each step of adapt.yaml works the plan out anew, after the steps before
+    it changed the data: a list the plan makes may stand there, and the
+    lists of an interface may be those of the plan. Anything else of the
+    same name is the data's own, and stops the plan. -#}
+{%- for x in Z.items -%}
+{%- set f = x | split('|') -%}
+{%- if f[0] == 'acl' -%}
+{%- set exs = rows('acls', name=f[1]) -%}
+{%- if exs -%}
+{%- set ex = exs[0] -%}
+{%- set want = Z.items | select('startingwith', 'ace|' ~ f[1] ~ '|') | list -%}
+{%- set H = namespace(l=[]) -%}
+{%- for e in rows('acl_entries', acl=f[1]) | natural(attribute='seq') -%}{%- set H.l = H.l + ['ace|' ~ f[1] ~ '|' ~ e.seq ~ '|' ~ aceof(e, e.action, e.dst)] -%}{%- endfor -%}
+{%- if (ex.type or 'extended') != f[2] or ex.stateful_acl != f[3] or (H.l and H.l != want) -%}
+{%- set Z.err = Z.err + ['ACL ' ~ f[1] ~ ' がもうあり、置き換えで作る ACL と中身が違います（置き換えは zf で始まる名前の ACL を作ります。その ACL の名前を変えてください）。'] -%}
+{%- endif -%}
+{%- endif -%}
+{%- elif f[0] == 'if' -%}
+{%- set i = rows('interfaces', name=f[1])[0] -%}
+{%- set c1 = i['acl_' ~ f[2]] -%}
+{%- set c2 = i['acl_' ~ f[2] ~ '_more'] or [] -%}
+{%- set w2 = (f[4] | split(' ') | select | list) if f[4] else [] -%}
+{%- if (c1 or c2) and (c1 != f[3] or c2 != w2) -%}
+{%- set Z.err = Z.err + ['IF ' ~ f[1] ~ ' に' ~ ('入力' if f[2] == 'in' else '出力') ~ ' ACL（' ~ (([c1] if c1 else []) + c2) | join('・') ~ '）があります。NEC IX は最初に当たったフィルタで通すか捨てるかを決めるので、その ACL と置き換えのフィルタの両方を満たす形を書けません（ACL の行をゾーンの組のクラスの条件に入れるか、ACL を外してください）。'] -%}
+{%- endif -%}
+{%- endif -%}
+{%- endfor -%}
+
+{#- ---- out ---- -#}
+{%- if Z.err -%}
+{{ 'fail|ゾーンのファイアウォール・古い検査（CBAC）を NEC IX のフィルタに置き換えられません: ' ~ (Z.err | unique | join(' ')) }}
+{%- else -%}
+{%- set OUT = namespace(l=[]) -%}
+{%- for n in Z.notes | unique -%}{%- set OUT.l = OUT.l + ['note|' ~ n] -%}{%- endfor -%}
+{{ (OUT.l + Z.items + ['ok']) | join('\n') }}
+{%- endif -%}
+{%- endif -%}

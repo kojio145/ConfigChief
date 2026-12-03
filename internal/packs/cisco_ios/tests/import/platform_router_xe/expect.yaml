@@ -1,0 +1,68 @@
+# A router of IOS XE (made-up values; M32, appendix A 3.35): the platform
+# lines, the license, Call Home and its profile (a block in a block), the
+# redundancy, the programmability services. The management VRF and its
+# interface are read as a VRF and an interface.
+tables:
+  platform_lines:
+    - {if_name: "", section: "", line: "service internal", seq: "1"}
+    - {if_name: "", section: "", line: "service call-home", seq: "2"}
+    - {if_name: "", section: "", line: "platform qfp utilization monitor load 80", seq: "3"}
+    - {if_name: "", section: "", line: "platform punt-keepalive disable-kernel-core", seq: "4"}
+    - {if_name: "", section: "", line: "platform hardware throughput level 300000", seq: "5"}
+    - {if_name: "", section: "", line: "platform hardware throughput crypto 1G", seq: "6"}
+    - {if_name: "", section: "", line: "subscriber templating", seq: "7"}
+    - {if_name: "", section: "", line: "multilink bundle-name authenticated", seq: "8"}
+    - {if_name: "", section: "", line: "call-home", seq: "9"}
+    - {if_name: "", section: "call-home", line: "contact-email-addr sch-smart-licensing@cisco.com", seq: "10"}
+    - {if_name: "", section: "call-home", line: "profile \"CiscoTAC-1\"", seq: "11"}
+    - {if_name: "", section: "call-home / profile \"CiscoTAC-1\"", line: "active", seq: "12"}
+    - {if_name: "", section: "call-home / profile \"CiscoTAC-1\"", line: "destination transport-method http", seq: "13"}
+    - {if_name: "", section: "call-home / profile \"CiscoTAC-1\"", line: "no destination transport-method email", seq: "14"}
+    - {if_name: "", section: "", line: "license accept end user agreement", seq: "15"}
+    - {if_name: "", section: "", line: "license boot level appxk9", seq: "16"}
+    - {if_name: "", section: "", line: "license boot level securityk9", seq: "17"}
+    - {if_name: "", section: "", line: "license smart transport off", seq: "18"}
+    - {if_name: "", section: "", line: "license feature hseck9", seq: "19"}
+    - {if_name: "", section: "", line: "diagnostic bootup level minimal", seq: "20"}
+    - {if_name: "", section: "", line: "redundancy", seq: "21"}
+    - {if_name: "", section: "redundancy", line: "mode none", seq: "22"}
+    - {if_name: "", section: "redundancy", line: "main-cpu", seq: "23"}
+    - {if_name: "", section: "redundancy / main-cpu", line: "auto-sync standard", seq: "24"}
+    - {if_name: "", section: "", line: "transceiver type all", seq: "25"}
+    - {if_name: "", section: "transceiver type all", line: "monitoring", seq: "26"}
+    - {if_name: "", section: "", line: "ip forward-protocol nd", seq: "27"}
+    - {if_name: "", section: "", line: "ip tftp blocksize 8192", seq: "28"}
+    - {if_name: "", section: "", line: "mgcp behavior rsip-range tgcp-only", seq: "29"}
+    - {if_name: "", section: "", line: "mgcp behavior comedia-role none", seq: "30"}
+    - {if_name: "", section: "", line: "mgcp behavior comedia-check-media-src disable", seq: "31"}
+    - {if_name: "", section: "", line: "mgcp behavior comedia-sdp-force disable", seq: "32"}
+    - {if_name: "", section: "", line: "mgcp profile default", seq: "33"}
+    - {if_name: "", section: "", line: "iox", seq: "34"}
+    - {if_name: "", section: "", line: "netconf-yang", seq: "35"}
+    - {if_name: "", section: "", line: "netconf-yang feature candidate-datastore", seq: "36"}
+    - {if_name: "", section: "", line: "restconf", seq: "37"}
+    - {if_name: "", section: "", line: "app-hosting appid sample-app", seq: "38"}
+    - {if_name: "", section: "app-hosting appid sample-app", line: "app-vnic gateway1 virtualportgroup 0 guest-interface 0", seq: "39"}
+    - {if_name: "", section: "app-hosting appid sample-app / app-vnic gateway1 virtualportgroup 0 guest-interface 0", line: "guest-ipaddress 198.51.100.130 netmask 255.255.255.252", seq: "40"}
+    - {if_name: "", section: "app-hosting appid sample-app", line: "app-default-gateway 198.51.100.129 guest-interface 0", seq: "41"}
+    - {if_name: "", section: "app-hosting appid sample-app", line: "app-resource profile custom", seq: "42"}
+    - {if_name: "", section: "app-hosting appid sample-app / app-resource profile custom", line: "cpu 1500", seq: "43"}
+    - {if_name: "", section: "app-hosting appid sample-app / app-resource profile custom", line: "memory 512", seq: "44"}
+    - {if_name: "", section: "", line: "telemetry ietf subscription 101", seq: "45"}
+    - {if_name: "", section: "telemetry ietf subscription 101", line: "encoding encode-kvgpb", seq: "46"}
+    - {if_name: "", section: "telemetry ietf subscription 101", line: "filter xpath /memory-ios-xe-oper:memory-statistics/memory-statistic", seq: "47"}
+    - {if_name: "", section: "telemetry ietf subscription 101", line: "stream yang-push", seq: "48"}
+    - {if_name: "", section: "telemetry ietf subscription 101", line: "update-policy periodic 6000", seq: "49"}
+    - {if_name: "", section: "telemetry ietf subscription 101", line: "source-vrf Mgmt-intf", seq: "50"}
+    - {if_name: "", section: "telemetry ietf subscription 101", line: "receiver ip address 192.0.2.45 57555 protocol grpc-tcp", seq: "51"}
+    - {if_name: "", section: "", line: "config-register 0x2102", seq: "52"}
+  interfaces:
+    - {name: "GigabitEthernet0/0/0", kind: "physical"}
+    - {name: "GigabitEthernet0/0/1", kind: "physical"}
+    - {name: "GigabitEthernet0", kind: "physical", vrf: "Mgmt-intf"}
+    - {name: "BDI10", kind: "other"}
+    - {name: "Cellular0/2/0", kind: "physical"}
+    - {name: "VirtualPortGroup0", kind: "other"}
+  vrfs:
+    - {name: "Mgmt-intf", ipv6: "true"}
+ignored_min: 5

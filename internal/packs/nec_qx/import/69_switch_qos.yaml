@@ -1,0 +1,28 @@
+# The priority maps of the switch (M32, appendix A 3.37, switch_qos_maps;
+# spec 14.34.5 "古い Catalyst の QoS"). Syntax: QX-S5600G Command References,
+# ACL and QoS, "3. Priority mapping commands" (qos map-table, import); cmdref,
+# "古い Catalyst の QoS".
+#
+# The local priority is the output queue (Operation Manual, ACL and QoS,
+# 4.1.1): the 802.1p-local priority map is what the dataset calls the map of
+# CoS to the output queue, numbered from 1 (local priority 0 is queue 1).
+# The DSCP-802.1p map is the map of DSCP to CoS. A line goes to the work
+# table x_cq_map; the derive below makes a row of every value.
+rules:
+  - id: cq.maptable
+    match: '^qos map-table (?P<mt>dot1p-lp|dscp-dot1p)$'
+    children:
+      - id: cq.maptable.import
+        match: '^import (?P<v>\d+(?: \d+)*) export (?P<e>\d+)$'
+        emit:
+          - table: x_cq_map
+            key: {n: "{{ rows('x_cq_map') | length + 1 }}"}
+            set: {kind: "{{ 'out_cos_queue' if mt == 'dot1p-lp' else 'dscp_cos' }}", vals: "{{ v }}", to: "{{ e | int + 1 if mt == 'dot1p-lp' else e }}"}
+
+derive:
+  - id: cq.maptable.rows
+    for: x_cq_map
+    as: m
+    each: {v: "m.vals | split(' ')"}
+    row: {table: switch_qos_maps, key: {kind: "{{ m.kind }}", map_name: "", from_value: "{{ v }}"}}
+    set: {to_value: "{{ m.to }}"}

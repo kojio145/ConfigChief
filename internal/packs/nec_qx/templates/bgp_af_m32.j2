@@ -1,0 +1,76 @@
+{# The rest of BGP in the IPv4 unicast address family (M32). "p" is the
+   process. #}
+{% if (p.max_paths != '' and p.max_paths > 8) or (p.max_paths_ibgp != '' and p.max_paths_ibgp > 8) %}
+{{ fail('BGP: 「等コストで使う経路の数」は、QX では 1〜8 です') }}
+{% endif %}
+{% if p.max_paths != '' %}
+  balance ebgp {{ p.max_paths }}
+{% endif %}
+{% if p.max_paths_ibgp != '' %}
+  balance ibgp {{ p.max_paths_ibgp }}
+{% endif %}
+{% if p.dampening == true %}
+  dampening
+{% elif p.dampening == false %}
+{{ fail('BGP: 「経路の抑制」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）') }}
+{% endif %}
+{% if p.default_local_preference != '' %}
+  default local-preference {{ p.default_local_preference }}
+{% endif %}
+{% if p.redist_default_metric != '' %}
+  default med {{ p.redist_default_metric }}
+{% endif %}
+{% if p.default_originate == true %}
+  default-route imported
+{% elif p.default_originate == false %}
+{{ fail('BGP: 「再配布でデフォルト経路も出す」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）') }}
+{% endif %}
+{% if p.distance_ebgp != '' or p.distance_ibgp != '' or p.distance_local != '' %}
+  preference {{ p.distance_ebgp | required('BGP の優先度（eBGP の経路。QX は、3 つを組で書きます）') }} {{ p.distance_ibgp | required('BGP の優先度（iBGP の経路）') }} {{ p.distance_local | required('BGP の優先度（自分で作った経路）') }}
+{% endif %}
+{% if p.cluster_id %}
+  reflector cluster-id {{ p.cluster_id }}
+{% endif %}
+{% for x in t.bgp_aggregates %}
+{% if x.vrf %}
+{{ fail('BGP の集約経路 ' ~ x.prefix ~ ': VRF の中の BGP は、このパックでは書けません') }}
+{% endif %}
+  aggregate {{ x.prefix | ip }} {{ x.prefix | prefixlen }}{{ ' as-set' if x.as_set == true else '' }}{{ ' attribute-policy ' ~ x.attribute_map if x.attribute_map else '' }}{{ ' detail-suppressed' if x.summary_only == true else '' }}{{ ' origin-policy ' ~ x.advertise_map if x.advertise_map else '' }}{{ ' suppress-policy ' ~ x.suppress_map if x.suppress_map else '' }}
+{% endfor %}
+{% for n in t.bgp_neighbors %}
+{% set what = 'BGP ネイバー ' ~ n.neighbor %}
+{% if n.allowas_in != '' %}
+  peer {{ n.neighbor }} allow-as-loop {{ n.allowas_in }}
+{% endif %}
+{% if n.remove_private_as == 'private_only' %}
+  peer {{ n.neighbor }} public-as-only
+{% elif n.remove_private_as %}
+{{ fail(what ~ ': 「プライベート AS を外す」の ' ~ n.remove_private_as ~ ' は、QX では書けません（QX の public-as-only は、AS パスがプライベート AS だけのときに外す形〈private_only〉だけです）') }}
+{% endif %}
+{% if n.route_reflector_client == true %}
+  peer {{ n.neighbor }} reflect-client
+{% endif %}
+{% if n.weight != '' %}
+  peer {{ n.neighbor }} preferred-value {{ n.weight }}
+{% endif %}
+{% if n.send_ext_community == true %}
+  peer {{ n.neighbor }} advertise-ext-community
+{% endif %}
+{% for d in ['in', 'out'] %}
+{% set al = n.as_path_filter_in if d == 'in' else n.as_path_filter_out %}
+{% if al %}
+{% if al is not digits %}
+{{ fail(what ~ ': AS パスのリスト「' ~ al ~ '」は、QX では番号（1〜256）で書きます') }}
+{% endif %}
+  peer {{ n.neighbor }} as-path-acl {{ al }} {{ 'import' if d == 'in' else 'export' }}
+{% endif %}
+{% endfor %}
+{% if n.max_prefix != '' and n.max_prefix_restart != '' and n.max_prefix_restart > 1092 %}
+{{ fail(what ~ ': 「上限で切れた後に戻すまで（分）」の ' ~ n.max_prefix_restart ~ ' は、QX では書けません（QX は秒で書き、65535 秒〈1092 分〉までです）') }}
+{% endif %}
+{% if n.max_prefix != '' %}
+  peer {{ n.neighbor }} route-limit {{ n.max_prefix }}{{ ' alert-only' if n.max_prefix_action == 'warning_only' else (' discard' if n.max_prefix_action == 'discard_extra' else (' reconnect ' ~ (n.max_prefix_restart * 60) if n.max_prefix_restart != '' else '')) }}{{ ' ' ~ n.max_prefix_threshold if n.max_prefix_threshold != '' else '' }}
+{% elif n.max_prefix_threshold != '' or n.max_prefix_action or n.max_prefix_restart != '' %}
+{{ fail(what ~ ': 上限の警告の割合・超えたときの動作・戻すまでの時間は、「受け取る経路数の上限」があるときだけ書けます') }}
+{% endif %}
+{% endfor %}

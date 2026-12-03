@@ -1,0 +1,29 @@
+!
+hostname rt-k02
+!
+scheduler timetable cl-sample-save datetime 3 00
+scheduler timetable cl-sample-save datetime 18 30 fri
+scheduler timetable cl-sample-show interval hour 1 minute 30
+scheduler timetable cl-sample-show interval minute 10
+scheduler timetable cl-sample-show datetime 8 0 1 jan
+scheduler timetable cl-sample-show datetime 9 0 15
+scheduler timetable cl-sample-show datetime * 30
+scheduler timetable cl-sample-show datetime 0 0 1 1 2027
+command-action list cl-sample-save
+  command 1 write memory
+!
+command-action list cl-sample-show
+  command 10 show version
+  command 20 show ip route
+  command 30 show interfaces
+  command 40 show running-config
+  command 50 clear counters
+  command 60 show tech-support
+!
+scheduler list cl-sample-old
+  command 1 show clock
+!
+interface GigaEthernet0.0
+  ip address 192.0.2.2/24
+  no shutdown
+!

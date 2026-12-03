@@ -5,3 +5,7 @@ ignore:
   - {match: '^Current configuration : \d+ bytes$', reason: 表示上の行}
   - {match: '^version \d+\.\d+$', reason: 機器が自動で付ける行}
   - {match: '^end$', reason: 終わりの印}
+  - {match: '^boot-(?:start|end)-marker$', reason: 機器が自動で付ける行}
+  # The product ID and the serial number of the chassis: the device writes
+  # the line by itself, nobody can set it (M32; appendix B 12.4.3).
+  - {match: '^license udi pid \S+ sn \S+$', reason: 機器が自動で付ける行}

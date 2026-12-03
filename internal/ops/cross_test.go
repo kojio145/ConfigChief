@@ -83,6 +83,7 @@ func TestCrossVendor(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	setTargetVersions(t, e, "nec_ix", testTargetVersion)
 	if a := b.Applied; len(a.Undecided) != 0 || len(a.Dropped) != 1 || len(a.Cleared) != 0 || len(a.Clashes) != 0 || len(b.Problems) != 0 {
 		t.Fatalf("the mapping: %d not decided, %d dropped, %d cleared, %d clashes, problems %v",
 			len(a.Undecided), len(a.Dropped), len(a.Cleared), len(a.Clashes), b.Problems)

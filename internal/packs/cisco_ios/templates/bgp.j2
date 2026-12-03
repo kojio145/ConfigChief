@@ -9,9 +9,22 @@
 {{ fail('BGP の AS 番号が行によって違います（Cisco の BGP は機器に 1 つです。全部の行で同じ番号にしてください）') }}
 {% endif %}
 {% endfor %}
+{# With "no bgp default ipv4-unicast" (the row of the global table says
+   "default_ipv4_unicast: false"; appendix A 3.36) a neighbor exchanges IPv4
+   routes only where "address-family ipv4" activates it: the sessions are
+   then written under "router bgp" and what is done with IPv4 routes under
+   "address-family ipv4" (afmode). Otherwise everything of the global table
+   stands under "router bgp", as before. #}
+{% set mode = namespace(af=false) %}
+{% for b in procs %}
+{% if not b.vrf and b.default_ipv4_unicast == false %}
+{% set mode.af = true %}
+{% elif b.vrf and b.default_ipv4_unicast != '' %}
+{{ fail('BGP（VRF ' ~ b.vrf ~ '）: 「ネイバーは IPv4 の経路を自動で交換する」は、VRF が空の行にだけ書けます（Cisco では、機器の BGP 全体の設定です）') }}
+{% endif %}
+{% endfor %}
 router bgp {{ procs[0].asn }}
 {% for b in procs %}
-{% set pad = ' ' if not b.vrf else '  ' %}
 {% if not b.vrf %}
 {% if b.router_id %}
  bgp router-id {{ b.router_id }}
@@ -24,24 +37,134 @@ router bgp {{ procs[0].asn }}
 {% if b.default_local_preference != '' %}
  bgp default local-preference {{ b.default_local_preference }}
 {% endif %}
-{% if b.keepalive != '' or b.holdtime != '' %}
- timers bgp {{ b.keepalive | required('BGP の Keepalive（Hold と組で書きます）') }} {{ b.holdtime | required('BGP の Hold（Keepalive と組で書きます）') }}
+{% if b.keepalive != '' or b.holdtime != '' or b.min_holdtime != '' %}
+ timers bgp {{ b.keepalive | required('BGP の Keepalive（Hold と組で書きます）') }} {{ b.holdtime | required('BGP の Hold（Keepalive と組で書きます）') }}{{ ' ' ~ b.min_holdtime if b.min_holdtime != '' else '' }}
+{% endif %}
+{# What the device does for the whole BGP (appendix A 3.31; BGP Command
+   Reference). #}
+{% if b.bestpath_compare_routerid == true %}
+ bgp bestpath compare-routerid
+{% endif %}
+{% if b.bestpath_med_confed == true and b.bestpath_med_missing_as_worst == true %}
+ bgp bestpath med confed missing-as-worst
+{% elif b.bestpath_med_confed == true %}
+ bgp bestpath med confed
+{% elif b.bestpath_med_missing_as_worst == true %}
+ bgp bestpath med missing-as-worst
+{% endif %}
+{% if b.always_compare_med == true %}
+ bgp always-compare-med
+{% endif %}
+{% if b.deterministic_med == true %}
+ bgp deterministic-med
+{% endif %}
+{% if b.graceful_restart == true %}
+ bgp graceful-restart
+{% endif %}
+{% if b.gr_restart_time != '' %}
+ bgp graceful-restart restart-time {{ b.gr_restart_time }}
+{% endif %}
+{% if b.gr_stalepath_time != '' %}
+ bgp graceful-restart stalepath-time {{ b.gr_stalepath_time }}
+{% endif %}
+{% if b.cluster_id %}
+ bgp cluster-id {{ b.cluster_id }}
+{% endif %}
+{% if b.confed_id != '' %}
+ bgp confederation identifier {{ b.confed_id }}
+{% endif %}
+{% if b.confed_peers | length > 0 %}
+ bgp confederation peers {{ b.confed_peers | join(' ') }}
+{% endif %}
+{% if b.fast_external_fallover == false %}
+ no bgp fast-external-fallover
+{% elif b.fast_external_fallover == true %}
+ bgp fast-external-fallover
+{% endif %}
+{% if b.maxas_limit != '' %}
+ bgp maxas-limit {{ b.maxas_limit }}
+{% endif %}
+{# The rest of the whole BGP (appendix A 3.36; BGP Command Reference, "bgp
+   default ipv4-unicast", "bgp scan-time", "bgp bestpath as-path ignore"). #}
+{% if b.default_ipv4_unicast == false %}
+ no bgp default ipv4-unicast
+{% endif %}
+{% if b.scan_time != '' %}
+ bgp scan-time {{ b.scan_time }}
+{% endif %}
+{% if b.bestpath_as_path_ignore == true %}
+ bgp bestpath as-path ignore
+{% endif %}
+{% if b.max_paths_eibgp != '' %}
+{{ fail('BGP: 「等コストで使う経路の数（eBGP と iBGP を混ぜる）」は、VRF の行にだけ書けます') }}
 {% endif %}
 {% else %}
  address-family ipv4 vrf {{ b.vrf }}
 {% if b.keepalive != '' or b.holdtime != '' or b.default_local_preference != '' or b.log_neighbor_changes != '' %}
 {{ fail('BGP（VRF ' ~ b.vrf ~ '）の Keepalive・Hold・ローカルプリファレンスの既定値・ネイバーの変化の記録は、VRF が空の行にだけ書けます（Cisco では、機器の BGP 全体の設定です）') }}
 {% endif %}
+{% if b.bestpath_compare_routerid != '' or b.bestpath_med_missing_as_worst != '' or b.bestpath_med_confed != '' or b.always_compare_med != '' or b.deterministic_med != '' or b.graceful_restart != '' or b.gr_restart_time != '' or b.gr_stalepath_time != '' or b.cluster_id != '' or b.confed_id != '' or b.confed_peers | length > 0 or b.fast_external_fallover != '' or b.min_holdtime != '' or b.maxas_limit != '' %}
+{{ fail('BGP（VRF ' ~ b.vrf ~ '）: 最良経路の選び方・グレースフルリスタート・クラスタ ID・コンフェデレーション・リンク断で eBGP をすぐ切る・受け付ける Hold の下限・AS パスの長さの上限は、VRF が空の行にだけ書けます（Cisco では、機器の BGP 全体の設定です）') }}
+{% endif %}
+{% if b.scan_time != '' or b.bestpath_as_path_ignore != '' %}
+{{ fail('BGP（VRF ' ~ b.vrf ~ '）: 「経路を見直す間隔」「AS パスの長さを比べない」は、VRF が空の行にだけ書けます（Cisco では、機器の BGP 全体の設定です）') }}
+{% endif %}
+{% endif %}
+{# The parts of a row: "all" is the one pass of the flat form and of a VRF;
+   with afmode the global table is written twice, the sessions ("session")
+   and then the address family ("af"). #}
+{% for part in (['session', 'af'] if mode.af and not b.vrf else ['all']) %}
+{% set pad = ' ' if not b.vrf and part != 'af' else '  ' %}
+{% if part == 'af' %}
+ !
+ address-family ipv4
+{% endif %}
+{% if part != 'session' %}
+{# What the process does with its routes, for the global table or a VRF. #}
+{% if b.dampening == true %}
+{% if b.dampening_half_life != '' or b.dampening_reuse != '' or b.dampening_suppress != '' or b.dampening_max_suppress != '' %}
+{{ pad }}bgp dampening {{ b.dampening_half_life | required('BGP の抑制の半減期（4 つは組で書きます）') }} {{ b.dampening_reuse | required('BGP の抑制を解く値（4 つは組で書きます）') }} {{ b.dampening_suppress | required('BGP の抑制を始める値（4 つは組で書きます）') }} {{ b.dampening_max_suppress | required('BGP の抑制の最長（4 つは組で書きます）') }}
+{% else %}
+{{ pad }}bgp dampening
+{% endif %}
+{% elif b.dampening_half_life != '' or b.dampening_reuse != '' or b.dampening_suppress != '' or b.dampening_max_suppress != '' %}
+{{ fail('BGP: 抑制の 4 つの数は、「経路の抑制（ダンプニング）」が有効の行にだけ書けます') }}
+{% endif %}
+{% if b.table_map %}
+{{ pad }}table-map {{ b.table_map }}{{ ' filter' if b.table_map_filter == true else '' }}
+{% elif b.table_map_filter == true %}
+{{ fail('BGP: 「方針で経路表に入れる経路を絞る」は、「経路表に入れるときの方針」がある行にだけ書けます') }}
+{% endif %}
+{% if b.max_paths != '' %}
+{{ pad }}maximum-paths {{ b.max_paths }}
+{% endif %}
+{% if b.max_paths_ibgp != '' %}
+{{ pad }}maximum-paths ibgp {{ b.max_paths_ibgp }}
+{% endif %}
+{% if b.default_originate == true %}
+{{ pad }}default-information originate
+{% endif %}
+{% if b.redist_default_metric != '' %}
+{{ pad }}default-metric {{ b.redist_default_metric }}
 {% endif %}
 {# The three distances stand on one line: adapt.yaml has put the default
    of the device into an empty one. #}
 {% if b.distance_ebgp != '' or b.distance_ibgp != '' or b.distance_local != '' %}
 {{ pad }}distance bgp {{ b.distance_ebgp }} {{ b.distance_ibgp }} {{ b.distance_local }}
 {% endif %}
+{% if b.max_paths_eibgp != '' and b.vrf %}
+{{ pad }}maximum-paths eibgp {{ b.max_paths_eibgp }}
+{% endif %}
+{% endif %}
 {% for n in t.bgp_neighbors %}
 {% if n.vrf == b.vrf %}
 {% set nb = pad ~ 'neighbor ' ~ n.neighbor %}
 {% set what = 'BGP ネイバー ' ~ n.neighbor %}
+{# sess: the lines of the session; pol: what is done with IPv4 routes (not
+   written, with afmode, for a neighbor that does not exchange them). #}
+{% set sess = part != 'af' %}
+{% set pol = part != 'session' and not (part == 'af' and n.ipv4_unicast == false) %}
+{% if sess %}
 {{ nb }} remote-as {{ n.remote_as | required(what ~ ' の相手 AS 番号') }}
 {% if n.description %}
 {{ nb }} description {{ n.description }}
@@ -58,8 +181,19 @@ router bgp {{ procs[0].asn }}
 {% if n.enabled == false %}
 {{ nb }} shutdown
 {% endif %}
+{% endif %}
+{% if part == 'af' or (b.vrf and mode.af) %}
+{% if n.ipv4_unicast != false %}
+{{ nb }} activate
+{% endif %}
+{% elif n.ipv4_unicast == false and b.vrf %}
+{{ pad }}no neighbor {{ n.neighbor }} activate
+{% endif %}
+{% if pol %}
 {% if n.next_hop_self == true %}
-{{ nb }} next-hop-self
+{{ nb }} next-hop-self{{ ' all' if n.next_hop_self_all == true else '' }}
+{% elif n.next_hop_self_all == true %}
+{{ fail(what ~ ': 「反射した経路もネクストホップを自分に」は、「ネクストホップを自分にする」が有効の行にだけ書けます') }}
 {% endif %}
 {% if n.soft_reconfig_in == true %}
 {{ nb }} soft-reconfiguration inbound
@@ -88,9 +222,11 @@ router bgp {{ procs[0].asn }}
 {% elif n.default_originate_filter %}
 {{ fail(what ~ ' の「デフォルト経路の広告の条件」は、「デフォルト経路の広告」が有効の行にだけ書けます') }}
 {% endif %}
-{% if n.keepalive != '' or n.holdtime != '' %}
-{{ nb }} timers {{ n.keepalive | required(what ~ ' の Keepalive（Hold と組で書きます）') }} {{ n.holdtime | required(what ~ ' の Hold（Keepalive と組で書きます）') }}
 {% endif %}
+{% if sess and (n.keepalive != '' or n.holdtime != '' or n.min_holdtime != '') %}
+{{ nb }} timers {{ n.keepalive | required(what ~ ' の Keepalive（Hold と組で書きます）') }} {{ n.holdtime | required(what ~ ' の Hold（Keepalive と組で書きます）') }}{{ ' ' ~ n.min_holdtime if n.min_holdtime != '' else '' }}
+{% endif %}
+{% if pol %}
 {% for d in ['in', 'out'] %}
 {% set fl = n['as_path_filter_' ~ d] %}
 {% if fl %}
@@ -122,15 +258,96 @@ router bgp {{ procs[0].asn }}
 {{ nb }} advertisement-interval {{ n.advertisement_interval }}
 {% endif %}
 {% endif %}
+{% if sess %}
+{# The rest of a neighbor (appendix A 3.31). #}
+{% if n.ttl_security_hops != '' %}
+{% if n.ebgp_multihop != '' %}
+{{ fail(what ~ ': 「TTL で相手との距離を確かめる」と「eBGP マルチホップ」は、どちらか 1 つだけ書けます') }}
+{% endif %}
+{{ nb }} ttl-security hops {{ n.ttl_security_hops }}
+{% endif %}
+{% if n.fall_over_bfd == true %}
+{{ nb }} fall-over bfd
+{% endif %}
+{% if n.fall_over == true %}
+{{ nb }} fall-over
+{% endif %}
+{% if n.local_as != '' %}
+{{ nb }} local-as {{ n.local_as }}{{ ' no-prepend' if n.local_as_no_prepend == true else '' }}{{ ' replace-as' if n.local_as_no_prepend == true and n.local_as_replace_as == true else '' }}{{ ' dual-as' if n.local_as_no_prepend == true and n.local_as_replace_as == true and n.local_as_dual_as == true else '' }}
+{% endif %}
+{% if (n.local_as_dual_as == true and n.local_as_replace_as != true) or (n.local_as_replace_as == true and n.local_as_no_prepend != true) or ((n.local_as_no_prepend == true or n.local_as_replace_as == true or n.local_as_dual_as == true) and n.local_as == '') %}
+{{ fail(what ~ ': 「受けた経路に見せる番号を足さない」「出す経路の AS を見せる番号に置き換える」「本当の AS 番号でもつなぐ」は、この順に前のものが有効のときだけ書けます（「相手に見せる自分の AS 番号」も要ります）') }}
+{% endif %}
+{% if n.passive == true %}
+{{ nb }} transport connection-mode passive
+{% endif %}
+{% if n.disable_connected_check == true %}
+{{ nb }} disable-connected-check
+{% endif %}
+{% if n.path_mtu_discovery == true %}
+{{ nb }} transport path-mtu-discovery
+{% elif n.path_mtu_discovery == false %}
+{{ nb }} transport path-mtu-discovery disable
+{% endif %}
+{% endif %}
+{% if pol %}
+{% if n.allowas_in != '' %}
+{{ nb }} allowas-in {{ n.allowas_in }}
+{% endif %}
+{% if n.as_override == true %}
+{{ nb }} as-override
+{% endif %}
+{% if n.remove_private_as %}
+{{ nb }} remove-private-as{{ ' all' if n.remove_private_as in ['all', 'replace'] else '' }}{{ ' replace-as' if n.remove_private_as == 'replace' else '' }}
+{% endif %}
+{% if n.advertise_map %}
+{% if (1 if n.advertise_exist_map else 0) + (1 if n.advertise_non_exist_map else 0) != 1 %}
+{{ fail(what ~ ': 「条件付きで広告する経路」には、広告の条件（この経路があるとき・ないとき）のどちらか 1 つが要ります') }}
+{% endif %}
+{{ nb }} advertise-map {{ n.advertise_map }}{{ ' exist-map ' ~ n.advertise_exist_map if n.advertise_exist_map else '' }}{{ ' non-exist-map ' ~ n.advertise_non_exist_map if n.advertise_non_exist_map else '' }}
+{% elif n.advertise_exist_map or n.advertise_non_exist_map %}
+{{ fail(what ~ ': 広告の条件は、「条件付きで広告する経路」がある行にだけ書けます') }}
+{% endif %}
+{# The rest (appendix A 3.36; BGP Command Reference, "neighbor capability
+   orf prefix-list", "neighbor unsuppress-map", "neighbor soo"; MPLS Command
+   Reference, "neighbor send-label"). #}
+{% if n.send_label == true %}
+{{ nb }} send-label
+{% endif %}
+{% if n.orf_prefix_list %}
+{{ nb }} capability orf prefix-list {{ n.orf_prefix_list }}
+{% endif %}
+{% if n.unsuppress_map %}
+{{ nb }} unsuppress-map {{ n.unsuppress_map }}
+{% endif %}
+{% if n.soo %}
+{% if not b.vrf %}
+{{ fail(what ~ ': Site of Origin は、VRF のネイバーにだけ書けます') }}
+{% endif %}
+{{ nb }} soo {{ n.soo }}
+{% endif %}
+{% endif %}
+{% endif %}
 {% endfor %}
+{% if part != 'session' %}
 {% for w in t.bgp_networks %}
 {% if w.vrf == b.vrf %}
-{{ pad }}network {{ w.prefix | ip }} mask {{ w.prefix | mask }}
+{% if w.backdoor == true %}
+{# "network ip-address backdoor" (BGP Command Reference): the form without
+   a mask, so the network of a class only. #}
+{% set o = (w.prefix | ip | split('.'))[0] | int %}
+{% if w.filter or (w.prefix | prefixlen | int) != (8 if o < 128 else (16 if o < 192 else 24)) or o > 223 %}
+{{ fail('BGP 広告経路 ' ~ w.prefix ~ ': 「BGP より内側の経路を優先する（backdoor）」は、クラスの境目のネットワーク（例 198.51.100.0/24）で、「広告するときの方針」が空の行にだけ書けます（マスクを付けた書き方を、Cisco の資料で確かめていません）') }}
+{% endif %}
+{{ pad }}network {{ w.prefix | ip }} backdoor
+{% else %}
+{{ pad }}network {{ w.prefix | ip }} mask {{ w.prefix | mask }}{{ ' route-map ' ~ w.filter if w.filter else '' }}
+{% endif %}
 {% endif %}
 {% endfor %}
 {% for a in t.bgp_aggregates %}
 {% if a.vrf == b.vrf %}
-{{ pad }}aggregate-address {{ a.prefix | ip }} {{ a.prefix | mask }}{{ ' as-set' if a.as_set == true else '' }}{{ ' summary-only' if a.summary_only == true else '' }}
+{{ pad }}aggregate-address {{ a.prefix | ip }} {{ a.prefix | mask }}{{ ' as-set' if a.as_set == true else '' }}{{ ' summary-only' if a.summary_only == true else '' }}{{ ' suppress-map ' ~ a.suppress_map if a.suppress_map else '' }}{{ ' advertise-map ' ~ a.advertise_map if a.advertise_map else '' }}{{ ' attribute-map ' ~ a.attribute_map if a.attribute_map else '' }}
 {% endif %}
 {% endfor %}
 {% for r in t.bgp_redistribute %}
@@ -153,14 +370,83 @@ router bgp {{ procs[0].asn }}
 {% endif %}
 {% set src = 'ospf ' ~ pid.v %}
 {% endif %}
-{{ pad }}redistribute {{ src }}{{ ' metric ' ~ r.metric if r.metric != '' else '' }}{{ ' route-map ' ~ r.filter if r.filter else '' }}
+{% if r.ospf_match | length > 0 and r.source != 'ospf' %}
+{{ fail('BGP 再配布 ' ~ r.source ~ ': 「再配布する OSPF の経路の種類」は、再配布の元が ospf の行にだけ書けます') }}
+{% endif %}
+{{ pad }}redistribute {{ src }}{{ ' metric ' ~ r.metric if r.metric != '' else '' }}{{ ' match ' ~ (r.ospf_match | join(' ') | replace('nssa_external_', 'nssa-external ') | replace('external_', 'external ')) if r.ospf_match | length > 0 else '' }}{{ ' route-map ' ~ r.filter if r.filter else '' }}
 {% endif %}
 {% endfor %}
+{% endif %}
+{% if part == 'af' %}
+ exit-address-family
+{% endif %}
+{% endfor %}
+{# Without afmode, a neighbor of the global table that does not exchange
+   IPv4 routes is switched off in the address family. #}
+{% if not b.vrf and not mode.af %}
+{% set off = namespace(n=0) %}
+{% for n in t.bgp_neighbors %}
+{% if not n.vrf and n.ipv4_unicast == false %}
+{% if off.n == 0 %}
+ !
+ address-family ipv4
+{% endif %}
+{% set off.n = off.n + 1 %}
+  no neighbor {{ n.neighbor }} activate
+{% endif %}
+{% endfor %}
+{% if off.n > 0 %}
+ exit-address-family
+{% endif %}
+{% endif %}
 {% if b.vrf %}
  exit-address-family
 {% endif %}
 {% endfor %}
 {% include 'bgp_ipv6.j2' %}
+{# VPN routes (appendix A 3.36; BGP Command Reference, "address-family
+   vpnv4"; IPv6 Command Reference, "address-family vpnv6"): a row is a
+   neighbor of the global table that is activated here. #}
+{% for fam in ['vpnv4', 'vpnv6'] %}
+{% set vp = namespace(n=0) %}
+{% for x in t.bgp_vpn_neighbors %}
+{% if x.family == fam %}
+{% set known = namespace(v=false) %}
+{% for n in t.bgp_neighbors %}
+{% if not n.vrf and n.neighbor == x.neighbor %}
+{% set known.v = true %}
+{% endif %}
+{% endfor %}
+{% if not known.v %}
+{{ fail('BGP VPN ネイバー ' ~ x.neighbor ~ '（' ~ fam ~ '）が、BGP ネイバーの表（VRF が空の行）にありません（先にそちらへ行を足してください）') }}
+{% endif %}
+{% if vp.n == 0 %}
+ !
+ address-family {{ fam }}
+{% endif %}
+{% set vp.n = vp.n + 1 %}
+  neighbor {{ x.neighbor }} activate
+{% if x.send_community %}
+  neighbor {{ x.neighbor }} send-community {{ x.send_community }}
+{% endif %}
+{% if x.next_hop_self == true %}
+  neighbor {{ x.neighbor }} next-hop-self
+{% endif %}
+{% if x.route_reflector_client == true %}
+  neighbor {{ x.neighbor }} route-reflector-client
+{% endif %}
+{% if x.filter_in %}
+  neighbor {{ x.neighbor }} route-map {{ x.filter_in }} in
+{% endif %}
+{% if x.filter_out %}
+  neighbor {{ x.neighbor }} route-map {{ x.filter_out }} out
+{% endif %}
+{% endif %}
+{% endfor %}
+{% if vp.n > 0 %}
+ exit-address-family
+{% endif %}
+{% endfor %}
 !
 {% endif %}
 {# A row that belongs to no process is written nowhere. #}

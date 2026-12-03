@@ -1,0 +1,81 @@
+{# Scheduled commands (appendix A 3.34, appendix B 12.4.2): a list of
+   commands is a command list (CRM 19 章: "command-action list <name>",
+   "command <seq> <command>"), its schedules are lines of the scheduler (CRM
+   18 章: "scheduler timetable <list> datetime <hour> <minute> [<day>
+   [<month>]]" and "… interval [hour <hours>] [minute <minutes>]"). The list
+   runs in the global configuration mode (FD 2.29.2 の 1). adapt.yaml has put
+   the commands of Cisco into the words of this device and the schedules the
+   way the import reads them; what stays in another way stops here. #}
+{% set names = namespace(v=[]) %}
+{% for k in t.kron_policies | natural(attribute='name') %}
+{% if k.name not in names.v %}
+{% set names.v = names.v + [k.name] %}
+{% endif %}
+{% endfor %}
+{% for n in names.v %}
+{% if n | length > 31 %}
+{{ fail('決まった時刻に打つコマンド ' ~ n ~ ': 名前は 31 文字までです（NEC IX のコマンドリスト名）') }}
+{% endif %}
+command-action list {{ n }}
+{% set seq = namespace(v=0) %}
+{% for k in t.kron_policies | natural(attribute='seq') %}
+{% if k.name == n %}
+{% set seq.v = seq.v + 1 %}
+{% if k.vendor != 'nec_ix' %}
+{{ fail('決まった時刻に打つコマンド ' ~ n ~ ' の「' ~ k.command ~ '」は、書き方のメーカーが ' ~ k.vendor ~ ' です（NEC IX のコマンドに書き直し、「書き方のメーカー」を nec_ix にしてください）') }}
+{% elif '"' in k.command or '?' in k.command %}
+{{ fail('決まった時刻に打つコマンド ' ~ n ~ ' の「' ~ k.command ~ '」: NEC IX のコマンドに「"」と「?」は入れられません') }}
+{% endif %}
+{% if k.conditional == true %}
+{{ fail('決まった時刻に打つコマンド ' ~ n ~ ': 「誤りが出たら止める」は書けません（NEC IX のコマンドリストに当たる指定がありません）') }}
+{% endif %}
+  command {{ seq.v }} {{ k.command }}
+{% endif %}
+{% endfor %}
+!
+{% endfor %}
+{% set months = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'] %}
+{% for o in t.kron_occurrences | natural(attribute='name') %}
+{% set what = 'コマンドを打つ予定 ' ~ o.name %}
+{% set w = o.schedule | required('時刻の決まり') | string | split %}
+{% if o.user %}
+{{ fail(what ~ ': 「動かすユーザ」は書けません（NEC IX のスケジューラにユーザの指定はありません）') }}
+{% endif %}
+{% if o.repeat != 'recurring' %}
+{{ fail(what ~ ': 繰り返し ' ~ o.repeat ~ ' は書けません（NEC IX のスケジューラで 1 回だけ動かすには年まで書きますが、表に年がありません。起動のときに動かす指定もありません）') }}
+{% endif %}
+{% set line = namespace(v='') %}
+{% if w[0] == 'at' %}
+{% set hm = w[1] | split(':') %}
+{% set rest = w[2:] %}
+{% if rest | length == 0 %}
+{% set line.v = 'datetime ' ~ (hm[0] | int) ~ ' ' ~ (hm[1] | int) %}
+{% elif rest | length == 1 %}
+{% set line.v = 'datetime ' ~ (hm[0] | int) ~ ' ' ~ (hm[1] | int) ~ ' ' ~ rest[0] %}
+{% elif rest | length == 2 and rest[0] in months and rest[1] is digits %}
+{% set line.v = 'datetime ' ~ (hm[0] | int) ~ ' ' ~ (hm[1] | int) ~ ' ' ~ rest[1] ~ ' ' ~ rest[0] %}
+{% else %}
+{{ fail(what ~ ': 時刻の決まり「' ~ o.schedule ~ '」は書けません（NEC IX は、日か曜日のどちらか 1 つを決めます）') }}
+{% endif %}
+{% elif w[0] == 'in' %}
+{% set ps = w[1] | split(':') %}
+{% set mins = (ps[0] | int) * 60 + (ps[1] | int) %}
+{% if mins < 1 or mins > 1440 %}
+{{ fail(what ~ ': 間隔「' ~ o.schedule ~ '」は書けません（NEC IX の間隔は 1 分から 24 時間までです）') }}
+{% elif mins < 60 %}
+{% set line.v = 'interval minute ' ~ mins %}
+{% elif mins % 60 == 0 %}
+{% set line.v = 'interval hour ' ~ (mins // 60) %}
+{% else %}
+{% set line.v = 'interval hour ' ~ (mins // 60) ~ ' minute ' ~ (mins % 60) %}
+{% endif %}
+{% else %}
+{{ fail(what ~ ': 時刻の決まり「' ~ o.schedule ~ '」が読めません') }}
+{% endif %}
+{% for p in o.policies %}
+scheduler timetable {{ p }} {{ line.v }}
+{% endfor %}
+{% endfor %}
+{% if t.kron_occurrences %}
+!
+{% endif %}

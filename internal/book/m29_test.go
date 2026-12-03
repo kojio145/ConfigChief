@@ -331,15 +331,15 @@ func TestOddTextsReadBackTheSame(t *testing.T) {
 // a word.
 func TestSecondFreeColumnAndErrorCellsAreTold(t *testing.T) {
 	sc := defs(t)
-	data := editBook(t) // has the free column 回線メモ at AZ
+	data := editBook(t) // has the free column 回線メモ at EZ
 	data = inExcel(t, data, func(f *excelize.File) {
-		must(t, f.SetCellStr("インタフェース", "BA1", "回線メモ"))
-		must(t, f.SetCellStr("インタフェース", "BA2", "second note"))
+		must(t, f.SetCellStr("インタフェース", "FA1", "回線メモ"))
+		must(t, f.SetCellStr("インタフェース", "FA2", "second note"))
 	})
 	bk := mustRead(t, data, sc)
 	found := 0
 	for _, p := range bk.Problems {
-		if p.Sheet == "インタフェース" && p.Addr == "BA1" && strings.Contains(p.Text, "見出し「回線メモ」が 2 つあります。AZ1 の列を使います") {
+		if p.Sheet == "インタフェース" && p.Addr == "FA1" && strings.Contains(p.Text, "見出し「回線メモ」が 2 つあります。EZ1 の列を使います") {
 			found++
 		}
 	}

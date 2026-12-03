@@ -21,16 +21,62 @@ banner {{ kind }} {{ mark.c }}
 !
 {% endif %}
 {% endfor %}
-{# The console: only its timeout is written (appendix A 3.26). #}
-{% if device.console_timeout != '' %}
+{# The console: its timeout (appendix A 3.26), the log while typing and the
+   list of AAA logins (appendix A 3.29). #}
+{% set tl = namespace(con=false, also=false) %}
+{% for x in t.terminal_lines %}
+{% if x.line == 'console' %}
+{% set tl.con = true %}
+{% endif %}
+{% if x.line == 'vty' and x.acl_vrf_also == true %}
+{% set tl.also = true %}
+{% endif %}
+{% endfor %}
+{% if device.console_timeout != '' or device.console_logging_sync == true or device.console_auth_list or tl.con %}
 line con 0
+{% if device.console_timeout != '' %}
  exec-timeout {{ device.console_timeout }} {{ device.console_timeout_sec if device.console_timeout_sec != '' else '0' }}
-{% elif device.console_timeout_sec != '' %}
+{% endif %}
+{% if device.console_logging_sync == true %}
+ logging synchronous
+{% endif %}
+{% if device.console_auth_list %}
+{% if device.aaa != true %}
+{{ fail('コンソールの AAA のリストがありますが、「AAA を使う」が有効ではありません') }}
+{% endif %}
+ login authentication {{ device.console_auth_list }}
+{% endif %}
+{# the rest of the line (appendix A 3.34) #}
+{% for x in t.terminal_lines %}
+{% if x.line == 'console' %}
+{% include 'line_more.j2' %}
+{% endif %}
+{% endfor %}
+{% endif %}
+{# The auxiliary port (appendix A 3.34). #}
+{% for x in t.terminal_lines %}
+{% if x.line == 'aux' %}
+line aux 0
+{% include 'line_more.j2' %}
+{% endif %}
+{% endfor %}
+{% if device.console_timeout == '' and device.console_timeout_sec != '' %}
 {{ fail('コンソールの無操作切断は、分を書いたときだけ秒の端数を書けます（分がなければ 0 と書きます）') }}
 {% endif %}
 {% for ra in t.remote_access %}
 {% if ra.ssh_version %}
 ip ssh version {{ ra.ssh_version }}
+{% endif %}
+{% if ra.ssh_timeout != '' %}
+ip ssh time-out {{ ra.ssh_timeout }}
+{% endif %}
+{% if ra.ssh_retries != '' %}
+ip ssh authentication-retries {{ ra.ssh_retries }}
+{% endif %}
+{% if ra.ssh_source_if %}
+ip ssh source-interface {{ ra.ssh_source_if }}
+{% endif %}
+{% if ra.ssh_version or ra.ssh_timeout != '' or ra.ssh_retries != '' or ra.ssh_source_if %}
 !
 {% endif %}
 {% for rg in (ra.lines if ra.lines else ['0-4']) %}
@@ -40,7 +86,9 @@ ip ssh version {{ ra.ssh_version }}
 {% endif %}
 line vty {{ ends[0] }}{{ ' ' ~ ends[1] if ends | length == 2 and ends[1] != ends[0] else '' }}
 {% if ra.acl %}
- access-class {{ ra.acl }} in
+ access-class {{ ra.acl }} in{{ ' vrf-also' if tl.also else '' }}
+{% elif tl.also %}
+{{ fail('端末の線の設定（vty）: 「接続元の制限を VRF からの接続にも当てる」は、遠隔ログインの「接続元の制限」と一緒に書きます') }}
 {% endif %}
 {% if ra.idle_timeout != '' %}
  exec-timeout {{ ra.idle_timeout }} {{ ra.idle_timeout_sec if ra.idle_timeout_sec != '' else '0' }}
@@ -62,11 +110,29 @@ line vty {{ ends[0] }}{{ ' ' ~ ends[1] if ends | length == 2 and ends[1] != ends
 {% endif %}
  login
 {% elif ra.auth == 'aaa' %}
-{{ fail('認証 aaa は、このパックでは書けません（追加コンフィグに書いてください）') }}
+{# The default list needs no line: with AAA on it is what a line uses. #}
+{% if device.aaa != true %}
+{{ fail('遠隔ログインの認証が aaa ですが、「AAA を使う」が有効ではありません') }}
+{% endif %}
+{% if ra.auth_list %}
+ login authentication {{ ra.auth_list }}
+{% endif %}
+{% endif %}
+{% if ra.auth_list and ra.auth != 'aaa' %}
+{{ fail('遠隔ログインの「AAA のリスト」は、認証が aaa のときだけ書けます') }}
+{% endif %}
+{% if ra.logging_sync == true %}
+ logging synchronous
 {% endif %}
 {% if ra.protocols %}
  transport input {{ ra.protocols | join(' ') }}
 {% endif %}
+{# the rest of the line (appendix A 3.34) #}
+{% for x in t.terminal_lines %}
+{% if x.line == 'vty' %}
+{% include 'line_more.j2' %}
+{% endif %}
+{% endfor %}
 {% endfor %}
 !
 {% endfor %}

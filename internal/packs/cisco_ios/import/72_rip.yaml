@@ -3,20 +3,9 @@
 # IP Routing: Protocol-Independent Command Reference and IPv6 Command
 # Reference (README, "参照した資料").
 rules:
-  # A key chain: the key of the RIP authentication of an interface. The
-  # lifetimes of a key and the algorithm have no column.
-  - id: keychain
-    match: '^key chain (?P<chain>\S+)$'
-    children:
-      - id: keychain.key
-        match: '^key (?P<kid>\d+)$'
-        children:
-          - id: keychain.key.string
-            match: '^key-string (?P<key>\S+)$'
-            emit:
-              - table: x_keychain
-                key: {name: "{{ chain }}", id: "{{ kid }}"}
-                set: {key: "{{ key }}"}
+  # The key chains are read in 32_routing_more.yaml (the table of key
+  # chains, appendix A 3.31); the rules there also keep the key of every key
+  # aside (x_keychain) for the RIP authentication of an interface.
 
   - id: rip
     match: '^router rip$'
@@ -146,6 +135,15 @@ derive:
       prefix_list_in: "{{ fi.list }}"
       prefix_list_out: "{{ fo.list }}"
     append: {send_version: "{{ x.send_version }}", receive_version: "{{ x.receive_version }}"}
+  # A key chain that only carries the key of RIP interfaces (one key, no
+  # lifetime, no algorithm, named by nothing else) is the one the template
+  # writes from the RIP interface (rip.j2 names it after the interface): it
+  # leaves the table of key chains, so that it is not written twice.
+  - id: keychain.rip_only
+    for: key_chains
+    as: k
+    remove: true
+    when: "k.key_string and rows('rip_interfaces', auth_key=k.key_string) | length > 0 and rows('key_chains', name=k.name) | length == 1 and not k.accept_lifetime and not k.send_lifetime and not k.algorithm and rows('ospf_interfaces', auth_key_chain=k.name) | length == 0 and rows('fhrp', auth_key_chain=k.name) | length == 0"
   - id: rip.interface.summary
     for: x_rip_if_summary
     as: s

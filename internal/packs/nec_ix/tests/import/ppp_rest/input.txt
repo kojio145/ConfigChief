@@ -1,0 +1,34 @@
+hostname ix-p01
+!
+ppp profile ppp-sample-a
+  authentication myname example-user-a@example.com
+  authentication password example-user-a@example.com dummy-ppp-sample-a
+  authentication accept chap
+  lcp config-retry 20
+  lcp nak-retry 10
+  lcp terminate-retry 3
+  lcp retry-timer 3000
+!
+ppp profile ppp-sample-b
+  authentication myname example-user-b@example.com
+  authentication password example-user-b@example.com dummy-ppp-sample-b
+  lcp retry-timer 1500
+!
+interface GigaEthernet0.0
+  no ip address
+  no shutdown
+!
+interface GigaEthernet0.1
+  encapsulation pppoe
+  auto-connect
+  ppp binding ppp-sample-a
+  ip address ipcp
+  no shutdown
+!
+interface GigaEthernet0.2
+  encapsulation pppoe
+  auto-connect
+  ppp binding ppp-sample-b
+  ip address ipcp
+  no shutdown
+!

@@ -124,6 +124,39 @@ rules:
         match: '^qos lr outbound cir (?P<kbps>\d+)$'
         row: {table: qos_bindings, key: {if_name: "{{ parent.name | ifname }}", direction: output}}
         set: {shape_bps: "{{ kbps | int * 1000 }}"}
+      # ---- the QoS of the port (M32, switch_qos_ports; Priority mapping
+      # commands, Congestion management commands): the priority trusted,
+      # the port priority (the CoS of what is not trusted), the weights of
+      # WRR of queues 0 to 3 (the output queues 1 to 4 of the dataset) and
+      # queue 0 in the SP group (the dataset's queue 1 served first). "qos wrr
+      # weight" turns WRR on, as the device does by default; the weights are
+      # read from the lines below it. ----
+      - id: if.cq.trust
+        match: '^qos trust (?P<k>dot1p|dscp)$'
+        row: {table: switch_qos_ports, key: {if_name: "{{ parent.name | ifname }}"}}
+        set: {trust: "{{ 'cos' if k == 'dot1p' else 'dscp' }}"}
+      - id: if.cq.priority
+        match: '^qos priority (?P<n>[0-7])$'
+        row: {table: switch_qos_ports, key: {if_name: "{{ parent.name | ifname }}"}}
+        set: {default_cos: "{{ n }}"}
+      - id: if.cq.wrr
+        match: '^qos wrr weight$'
+      - id: if.cq.wrr.weight
+        match: '^qos wrr (?P<q>[0-3]|be|af1|af2|af3) group 1 weight (?P<w>\d+)$'
+        row: {table: switch_qos_ports, key: {if_name: "{{ parent.name | ifname }}"}}
+        set: {"share{{ 1 if q in ['0', 'be'] else (2 if q in ['1', 'af1'] else (3 if q in ['2', 'af2'] else 4)) }}": "{{ w }}"}
+      - id: if.cq.wrr.sp
+        match: '^qos wrr (?:0|be) group sp$'
+        row: {table: switch_qos_ports, key: {if_name: "{{ parent.name | ifname }}"}}
+        set: {priority_queue: true}
+      # The most a queue sends (M32 catqos2; ACL and QoS, "4. GTS and rate
+      # limit commands", qos gts): queues 0 to 3 are the dataset's output
+      # queues 1 to 4, the rate in kbps on the device and in bps in the
+      # dataset. A line with the burst ("cbs") has no column.
+      - id: if.cq2.gts
+        match: '^qos gts queue (?P<q>[0-3]) cir (?P<kbps>\d+)$'
+        row: {table: switch_qos_ports, key: {if_name: "{{ parent.name | ifname }}"}}
+        set: {"shape_bps{{ q | int + 1 }}": "{{ kbps | int * 1000 }}"}
 
       # ---- policy-based routing ----
       - id: if.pbr
@@ -150,6 +183,21 @@ rules:
       - id: if.duplex
         match: '^duplex (?P<v>auto|full|half)$'
         set: {duplex: "{{ v }}"}
+      # The rest of the settings of an interface (appendix A 3.30; command
+      # manual "flow-interval", "flow-control", "ip forward-broadcast",
+      # "enable snmp trap updown"). Flow control here is both ways at once.
+      - id: if.flow_interval
+        match: '^flow-interval (?P<n>\d+)$'
+        set: {load_interval: "{{ n }}"}
+      - id: if.flow_control
+        match: '^flow-control$'
+        set: {flow_control_receive: "on", flow_control_send: "on"}
+      - id: if.forward_broadcast
+        match: '^ip forward-broadcast$'
+        set: {directed_broadcast: true}
+      - id: if.snmp_updown
+        match: '^(?P<no>undo )?enable snmp trap updown$'
+        set: {snmp_link_trap: "{{ 'false' if no else 'true' }}"}
 
       # ---- the port as a switch port (VLAN commands) ----
       # "bridge" says that the port is a layer-2 port: its row is opened, and
@@ -354,6 +402,9 @@ rules:
             set: {version: "{{ v }}"}
       - id: if.vrrp.ip
         match: '^vrrp vrid (?P<g>\d+) virtual-ip (?P<addr>\d+\.\d+\.\d+\.\d+)$'
+        # The first address of the group; the ones behind it are read by
+        # if.m32.vrrp.ip.more (M32).
+        when: "rows('fhrp', if_name=(parent.name | ifname), group=g) | map(attribute='virtual_ip') | join('') == ''"
         row: {table: fhrp, key: {if_name: "{{ parent.name | ifname }}", group: "{{ g }}"}}
         set: {protocol: vrrp, virtual_ip: "{{ addr }}"}
       - id: if.vrrp.priority
@@ -436,3 +487,173 @@ rules:
           - table: x_ospf_if
             key: {if_name: "{{ parent.name | ifname }}"}
             set: {auth_type: "{{ 'hmac_md5' if how == 'hmac-md5' else 'md5' }}", auth_key_id: "{{ id }}", auth_key: "{{ 'cipher ' if form == 'cipher' else '' }}{{ key }}"}
+
+      # ==== M32: the rest of a port (spec 14.34.6; appendix B 12.4.6).
+      # Syntax: the command manual, the chapters named on each group. ====
+      # ---- spanning tree, port isolation (Spanning tree commands, Port
+      # isolation commands). "auto" is the default; only isolation group 1
+      # has a column (the protected ports of the dataset are one group). ----
+      - id: if.m32.stp_p2p
+        match: '^stp point-to-point (?P<how>force-true|force-false)$'
+        row: {table: switchports, key: {if_name: "{{ parent.name | ifname }}"}}
+        set: {stp_link_type: "{{ 'point_to_point' if how == 'force-true' else 'shared' }}"}
+      - id: if.m32.isolate
+        match: '^port-isolate enable group 1$'
+        emit:
+          - table: x_isolate_port
+            key: {if_name: "{{ parent.name | ifname }}"}
+            set: {group: "1"}
+      # ---- ARP attack detection, the ARP packet rate limit, IP source
+      # guard (ARP attack protection commands, IP source guard commands) ----
+      - id: if.m32.arp_trust
+        match: '^arp detection trust$'
+        row: {table: switchports, key: {if_name: "{{ parent.name | ifname }}"}}
+        set: {arp_inspection_trust: true}
+      - id: if.m32.arp_rate
+        match: '^arp rate-limit (?P<n>\d+)$'
+        row: {table: switchports, key: {if_name: "{{ parent.name | ifname }}"}}
+        set: {arp_inspection_rate: "{{ n }}"}
+      - id: if.m32.arp_rate.off
+        match: '^undo arp rate-limit$'
+        row: {table: switchports, key: {if_name: "{{ parent.name | ifname }}"}}
+        set: {arp_inspection_unlimited: true}
+      # On a port only: the form on a VLAN interface has no column.
+      - id: if.m32.ipsg
+        match: '^ip verify source ip-address(?P<mac> mac-address)?$'
+        when: "not (parent.name | ifname) is startingwith('Vlan-interface')"
+        row: {table: switchports, key: {if_name: "{{ parent.name | ifname }}"}}
+        set: {ip_source_guard: "{{ 'ip_mac' if mac else 'ip' }}"}
+      # ---- 802.1X and MAC authentication (802.1X commands, MAC
+      # authentication commands). The lines of a port are kept aside and
+      # joined in import/70_switch.yaml: they count on a port that has
+      # "dot1x". ----
+      - id: if.m32.dot1x
+        match: '^dot1x$'
+        emit:
+          - table: x_dot1x
+            key: {if_name: "{{ parent.name | ifname }}"}
+            set: {enabled: "true"}
+      - id: if.m32.dot1x.control
+        match: '^dot1x port-control (?P<how>auto|authorized-force|unauthorized-force)$'
+        emit:
+          - table: x_dot1x
+            key: {if_name: "{{ parent.name | ifname }}"}
+            set: {control: "{{ how }}"}
+      - id: if.m32.dot1x.method
+        match: '^dot1x port-method (?P<how>macbased|portbased)$'
+        emit:
+          - table: x_dot1x
+            key: {if_name: "{{ parent.name | ifname }}"}
+            set: {method: "{{ how }}"}
+      # One user on the port: the dataset calls it single_host.
+      - id: if.m32.dot1x.one
+        match: '^dot1x max-user 1$'
+        emit:
+          - table: x_dot1x
+            key: {if_name: "{{ parent.name | ifname }}"}
+            set: {one: "true"}
+      - id: if.m32.dot1x.reauth
+        match: '^dot1x re-authenticate$'
+        emit:
+          - table: x_dot1x
+            key: {if_name: "{{ parent.name | ifname }}"}
+            set: {reauth: "true"}
+      - id: if.m32.dot1x.period
+        match: '^dot1x timer reauth-period (?P<n>\d+)$'
+        emit:
+          - table: x_dot1x
+            key: {if_name: "{{ parent.name | ifname }}"}
+            set: {period: "{{ n }}"}
+      - id: if.m32.mab
+        match: '^mac-authentication$'
+        emit:
+          - table: x_mab
+            key: {if_name: "{{ parent.name | ifname }}"}
+            set: {enabled: "true"}
+      # ---- LLDP, LACP (LLDP commands, Ethernet link aggregation commands) ----
+      - id: if.m32.lldp
+        match: '^lldp admin-status (?P<how>disable|rx|tx|txrx)$'
+        set: {lldp_transmit: "{{ 'true' if how in ['tx', 'txrx'] else 'false' }}", lldp_receive: "{{ 'true' if how in ['rx', 'txrx'] else 'false' }}"}
+      - id: if.m32.lacp_priority
+        match: '^link-aggregation port-priority (?P<n>\d+)$'
+        emit:
+          - table: x_lacp_priority
+            key: {if_name: "{{ parent.name | ifname }}"}
+            set: {priority: "{{ n }}"}
+      # ---- OSPF on the interface: BFD, the MTU in DD packets, two timers
+      # (OSPF commands). "ospf bfd enable echo" stays unknown. Joined in
+      # import/30_routing.yaml. ----
+      - id: if.m32.ospf.bfd
+        match: '^ospf bfd enable$'
+        emit:
+          - table: x_ospf_if_more
+            key: {if_name: "{{ parent.name | ifname }}"}
+            set: {bfd: "true"}
+      # The device checks the MTU of a neighbour only with this line.
+      - id: if.m32.ospf.mtu
+        match: '^ospf mtu-enable$'
+        emit:
+          - table: x_ospf_if_more
+            key: {if_name: "{{ parent.name | ifname }}"}
+            set: {mtu_ignore: "false"}
+      - id: if.m32.ospf.retransmit
+        match: '^ospf timer retransmit (?P<n>\d+)$'
+        emit:
+          - table: x_ospf_if_more
+            key: {if_name: "{{ parent.name | ifname }}"}
+            set: {retransmit: "{{ n }}"}
+      - id: if.m32.ospf.trans_delay
+        match: '^ospf trans-delay (?P<n>\d+)$'
+        emit:
+          - table: x_ospf_if_more
+            key: {if_name: "{{ parent.name | ifname }}"}
+            set: {transmit_delay: "{{ n }}"}
+      # ---- BFD on the interface (BFD commands) ----
+      - id: if.m32.bfd.tx
+        match: '^bfd min-transmit-interval (?P<n>\d+)$'
+        row: {table: bfd_interfaces, key: {if_name: "{{ parent.name | ifname }}"}}
+        set: {interval: "{{ n }}"}
+      - id: if.m32.bfd.rx
+        match: '^bfd min-receive-interval (?P<n>\d+)$'
+        row: {table: bfd_interfaces, key: {if_name: "{{ parent.name | ifname }}"}}
+        set: {min_rx: "{{ n }}"}
+      - id: if.m32.bfd.multiplier
+        match: '^bfd detect-multiplier (?P<n>\d+)$'
+        row: {table: bfd_interfaces, key: {if_name: "{{ parent.name | ifname }}"}}
+        set: {multiplier: "{{ n }}"}
+      - id: if.m32.bfd.echo
+        match: '^bfd echo enable$'
+        row: {table: bfd_interfaces, key: {if_name: "{{ parent.name | ifname }}"}}
+        set: {echo: true}
+      # ---- VRRP: the addresses behind the first one, and an interval that
+      # is no whole second (VRRP commands) ----
+      - id: if.m32.vrrp.ip.more
+        match: '^vrrp vrid (?P<g>\d+) virtual-ip (?P<addr>\d+\.\d+\.\d+\.\d+)$'
+        row: {table: fhrp, key: {if_name: "{{ parent.name | ifname }}", group: "{{ g }}"}}
+        append: {virtual_ip_secondary: "{{ addr }}"}
+      - id: if.m32.vrrp.timer.ms
+        match: '^vrrp vrid (?P<g>\d+) timer advertise (?P<cs>\d+)$'
+        when: "cs | int % 100 != 0 and not lookup('devices').os_version is startingwith('5.')"
+        row: {table: fhrp, key: {if_name: "{{ parent.name | ifname }}", group: "{{ g }}"}}
+        set: {protocol: vrrp, advert_interval_ms: "{{ cs | int * 10 }}"}
+      # ---- PoE (the PoE chapter of the command manuals of the series with
+      # PoE models; 2026-12-03, spec 14.34.6). "poe enable" is the default
+      # of a port; the priority counts only when the device manages power
+      # by priority ("poe pd-policy priority"): joined in
+      # import/70_switch.yaml. ----
+      - id: if.m32.poe
+        match: '^(?P<no>undo )?poe enable$'
+        emit:
+          - table: x_poe_port
+            key: {if_name: "{{ parent.name | ifname }}"}
+            set: {state: "{{ 'off' if no else 'on' }}"}
+      - id: if.m32.poe.max
+        match: '^poe max-power (?P<n>\d+)$'
+        row: {table: switchports, key: {if_name: "{{ parent.name | ifname }}"}}
+        set: {poe_max: "{{ n }}"}
+      - id: if.m32.poe.priority
+        match: '^poe priority (?P<how>critical|high|low)$'
+        emit:
+          - table: x_poe_priority
+            key: {if_name: "{{ parent.name | ifname }}"}
+            set: {priority: "{{ how }}"}

@@ -1,0 +1,29 @@
+# The old inspection (CBAC) of Cisco on NEC IX (made-up values; spec
+# 14.34.1, appendix B 12.4.1): the rule on the way out of the outside
+# interface becomes a dynamic list there (the packets of its protocols pass
+# and their replies come back through the access list in), and a filter
+# that passes the rest. The timers of the inspection become those of the
+# dynamic filter; what the series has not is told (G-614).
+tables:
+  devices:
+    - hostname: ix-z21
+      vendor: nec_ix
+      model: ix-2ge-8sw
+  interfaces:
+    - {name: GigaEthernet0.0, enabled: true, ipv4: 203.0.113.6/30, acl_in: acl-wan-in}
+    - {name: GigaEthernet1.0, enabled: true, ipv4: 198.51.100.129/25}
+  acls:
+    - {name: acl-wan-in, type: extended}
+  acl_entries:
+    - {acl: acl-wan-in, seq: 10, action: permit, protocol: icmp, src: any, dst: any, icmp_type: echo-reply}
+    - {acl: acl-wan-in, seq: 20, action: deny, protocol: ip, src: any, dst: any}
+  fw_parameters:
+    - {kind: classic, name: "", tcp_idle: 1200, max_incomplete_high: 500, max_incomplete_low: 400}
+  fw_inspect_rules:
+    - {name: FW-SAMPLE, protocol: ftp, timeout: 600}
+    - {name: FW-SAMPLE, protocol: icmp}
+    - {name: FW-SAMPLE, protocol: tcp}
+    - {name: FW-SAMPLE, protocol: udp, audit_trail: true}
+  fw_inspect_bindings:
+    - {if_name: GigaEthernet0.0, direction: out, name: FW-SAMPLE}
+findings: [G-614, G-614, G-614, G-614]

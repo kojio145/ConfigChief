@@ -1,0 +1,14 @@
+# The rest of the settings of an interface as another vendor has them
+# (appendix A 3.30, M31; made-up values): a load interval that is no step
+# of Cisco is moved up (G-614); "off" for what has no "no" line goes
+# without a word.
+tables:
+  devices:
+    - hostname: rt-i03
+      vendor: cisco_ios
+  interfaces:
+    - {name: GigabitEthernet0/0/0, enabled: true, ipv4: 203.0.113.1/30, load_interval: 100, nbar_discovery: false}
+    - {name: Tunnel1, enabled: true, ipv4: 192.0.2.5/30}
+  tunnels:
+    - {if_name: Tunnel1, type: gre, source: GigabitEthernet0/0/0, destination: 203.0.113.9, checksum: false, sequence: false, path_mtu_discovery: false}
+findings: [G-614]

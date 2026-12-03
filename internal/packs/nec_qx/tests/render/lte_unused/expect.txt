@@ -1,0 +1,12 @@
+#
+ sysname qx-l01
+#
+ stp global enable
+#
+vlan 10
+#
+interface GigabitEthernet1/0/1
+ port link-type access
+ port access vlan 10
+#
+return

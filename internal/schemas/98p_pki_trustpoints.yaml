@@ -1,0 +1,29 @@
+table: pki_trustpoints
+title: {ja: 証明書の置き場所, en: PKI trustpoints}
+since: M32
+key: [device, name]
+columns:
+  - {name: device, title: {ja: 機器, en: Device}, type: ref, ref: devices.hostname, required: true, note: {ja: "ホスト名。* は全機器、@グループ名 はそのグループの機器", en: "Host name. * = every device, @group = the devices of the group"}}
+  - {name: name, title: {ja: "名前", en: "Name"}, type: string, required: true}
+  - {name: enrollment, title: {ja: "証明書の取り方", en: "Enrollment"}, type: enum, values: [url, terminal, selfsigned], note: {ja: "url = 認証局に申し込む、terminal = 貼り付ける、selfsigned = 自分で署名する", en: "url = from the CA, terminal = cut and paste, selfsigned"}}
+  - {name: enrollment_url, title: {ja: "認証局の URL", en: "Enrollment URL"}, type: string}
+  - {name: enrollment_pem, title: {ja: "PEM の形でやり取りする", en: "PEM"}, type: bool}
+  - {name: subject_name, title: {ja: "証明書の持ち主の名前", en: "Subject name"}, type: string, note: {ja: "例 cn=rt-a01.example.com,o=Example", en: "e.g. cn=rt-a01.example.com,o=Example"}}
+  - {name: serial_number, title: {ja: "シリアル番号を入れる", en: "Serial number"}, type: bool, note: {ja: "無効 = 入れない（聞かれない）", en: "false = not in the request (and no question)"}}
+  - {name: ip_address, title: {ja: "入れる IP アドレス", en: "IP address"}, type: string, note: {ja: "アドレスか IF 名。none = 入れない", en: "An address or an interface; none = not in the request"}}
+  - {name: revocation_check, title: {ja: "失効の確かめ方", en: "Revocation check"}, type: "list<enum>", values: [crl, ocsp, "none"], note: {ja: "試す順。crl・ocsp・none", en: "In the order tried: crl, ocsp, none"}}
+  - {name: rsakeypair, title: {ja: "RSA 鍵の名前", en: "RSA key pair"}, type: string}
+  - {name: rsakeypair_bits, title: {ja: "RSA 鍵の長さ（ビット）", en: "RSA key size"}, type: int, min: 360}
+  - {name: source_if, title: {ja: "送信元 IF", en: "Source interface"}, type: ifname}
+  - {name: vrf, title: {ja: "VRF", en: "VRF"}, type: ref, ref: vrfs.name}
+  - {name: auto_enroll, title: {ja: "自動で取り直す時期（有効期間の %）", en: "Auto-enroll (%)"}, type: int, min: 0, max: 100}
+  - {name: auto_enroll_regenerate, title: {ja: "取り直すときに鍵も作り直す", en: "Regenerate the key"}, type: bool}
+  - {name: hash, title: {ja: "署名のハッシュ", en: "Hash"}, type: enum, values: [md5, sha1, sha256, sha384, sha512]}
+  - {name: usage, title: {ja: "使い道", en: "Usage"}, type: "list<string>", note: {ja: "ike・ssl-client・ssl-server など（機器の語）", en: "ike, ssl-client, ssl-server ... (words of the device)"}}
+checks:
+  - id: V-354
+    when: "(row.enrollment == 'url') != (row.enrollment_url != '')"
+    message: {ja: "「認証局の URL」は、「証明書の取り方」が url のときに書きます（url のときは必ず書きます）", en: "The URL goes with the enrollment url, and only with it"}
+  - id: V-354
+    when: "(row.rsakeypair_bits != '' and not row.rsakeypair) or (row.auto_enroll_regenerate in [true, 'true'] and row.auto_enroll == '')"
+    message: {ja: "「RSA 鍵の長さ」は「RSA 鍵の名前」と、「取り直すときに鍵も作り直す」は「自動で取り直す時期」と一緒に書きます", en: "The key size needs the key pair, and regenerate needs auto-enroll"}

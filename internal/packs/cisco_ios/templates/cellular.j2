@@ -1,0 +1,66 @@
+{# Cellular modems (LTE) and their profiles (M32; appendix A 3.37; README,
+   "携帯の回線（LTE）（M32）"). Syntax: Cellular Pluggable Interface Module
+   Configuration Guide; Dial Technologies Command Reference. #}
+{% set seen = namespace(c=[]) %}
+{% for m in t.cellular_modems %}
+{% set seen.c = seen.c + [m.controller] %}
+{% endfor %}
+{% for p in t.cellular_profiles %}
+{% if not p.controller in seen.c %}
+{{ fail('携帯の回線の接続先 ' ~ p.controller ~ ' の ' ~ p.profile_id ~ ': 「携帯の回線のモデム」に、そのモデムの行がありません') }}
+{% endif %}
+{% endfor %}
+{% for m in t.cellular_modems %}
+{% set what = '携帯の回線のモデム ' ~ m.controller %}
+controller Cellular {{ m.controller }}
+{% for s in [['', '0'], ['_sim2', '1']] %}
+{% if m['data_profile' ~ s[0]] != '' or m['attach_profile' ~ s[0]] != '' %}
+ lte sim data-profile {{ m['data_profile' ~ s[0]] | required(what ~ ' の通信に使うプロファイル') }} attach-profile {{ m['attach_profile' ~ s[0]] | required(what ~ ' の網に登録するプロファイル') }} slot {{ s[1] }}
+{% endif %}
+{% endfor %}
+{% if m.sim_profile != '' %}
+ lte sim profile {{ m.sim_profile }}
+{% endif %}
+{% if m.primary_sim %}
+ lte sim primary slot {{ '0' if m.primary_sim == '1' else '1' }}
+{% endif %}
+{% if m.failover_timer != '' %}
+ lte failovertimer {{ m.failover_timer }}
+{% endif %}
+{% if m.max_retry != '' %}
+ lte sim max-retry {{ m.max_retry }}
+{% endif %}
+{% if m.gps %}
+ lte gps mode {{ m.gps }}
+{% endif %}
+{% if m.link_recovery == false %}
+ lte modem link-recovery disable
+{% elif m.link_recovery == true %}
+{{ fail(what ~ ' の「通信できないモデムを自動でやり直す」の「有効」は書けません（機器の既定です。セルを空にしてください）') }}
+{% endif %}
+{% if m.link_recovery_rssi != '' %}
+ lte modem link-recovery rssi onset-threshold {{ m.link_recovery_rssi }}
+{% endif %}
+{% if m.link_recovery_monitor != '' %}
+ lte modem link-recovery monitor-timer {{ m.link_recovery_monitor }}
+{% endif %}
+{% if m.link_recovery_wait != '' %}
+ lte modem link-recovery wait-timer {{ m.link_recovery_wait }}
+{% endif %}
+{% if m.link_recovery_debounce != '' %}
+ lte modem link-recovery debounce-count {{ m.link_recovery_debounce }}
+{% endif %}
+{% for p in t.cellular_profiles %}
+{% if p.controller == m.controller %}
+{% set pw = what ~ ' の接続先 ' ~ p.profile_id %}
+{% if p.auth and p.auth != 'none' or p.username or p.password %}
+{{ fail(pw ~ ': 認証（chap・pap）と利用者名・パスワードは、Cisco の書き方を公開の資料で確かめられていないので書けません。機器でプロファイルを作ってください') }}
+{% endif %}
+{% if ' ' in p.apn %}
+{{ fail(pw ~ ' の接続先（APN）に、空白があります') }}
+{% endif %}
+ profile id {{ p.profile_id }} apn {{ p.apn | required(pw ~ ' の接続先（APN）') }}{{ ' authentication ' ~ p.auth if p.auth else '' }}{{ ' pdn-type ' ~ p.pdn_type if p.pdn_type else '' }}{{ (' slot ' ~ ('0' if p.sim == '1' else '1')) if p.sim else '' }}{{ ' no-overwrite' if p.keep_modem == true else '' }}
+{% endif %}
+{% endfor %}
+!
+{% endfor %}

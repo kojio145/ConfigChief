@@ -1,0 +1,191 @@
+version 17.9
+hostname sw-d01
+!
+aaa new-model
+!
+radius-server attribute 6 on-for-login-auth
+radius-server attribute 8 include-in-access-req
+radius-server attribute 25 access-request include
+radius-server attribute 31 mac format ietf upper-case
+radius-server attribute 31 send nas-port-detail mac-only
+radius-server dead-criteria time 5 tries 3
+radius-server deadtime 10
+radius-server vsa send accounting
+radius-server vsa send authentication
+!
+access-session mac-move deny
+access-session accounting attributes filter-list list SAMPLE-ATTR
+access-session attributes filter-list list SAMPLE-ATTR2
+dot1x critical eapol
+dot1x critical recovery delay 1500
+dot1x test timeout 30
+!
+service-template SAMPLE-CRITICAL
+ description sample critical access
+ vlan 30
+ access-group ACL-SAMPLE-CRIT
+ inactivity-timer 60 probe
+ absolute-timer 120
+service-template SAMPLE-VOICE
+ voice vlan
+service-template SAMPLE-SECURE
+ linksec policy must-secure
+service-template SAMPLE-EMPTY
+!
+device-tracking policy SAMPLE-DT
+ security-level glean
+ no protocol ndp
+ no protocol dhcp6
+ tracking enable
+ trusted-port
+ device-role switch
+ limit address-count 10
+!
+ip device tracking
+ip device tracking probe delay 10
+device-tracking tracking
+device-tracking tracking auto-source
+!
+class-map type control subscriber match-all SAMPLE-DOT1X
+ match method dot1x
+class-map type control subscriber match-all SAMPLE-DOT1X-FAILED
+ match method dot1x
+ match result-type method dot1x authoritative
+class-map type control subscriber match-any SAMPLE-AAA-DOWN
+ match result-type aaa-timeout
+ match authorization-status unauthorized
+class-map type control subscriber match-none SAMPLE-NOT-CRIT
+ match activated-service-template SAMPLE-CRITICAL
+class-map type control subscriber match-all SAMPLE-PRI
+ no-match current-method-priority gt 20
+!
+policy-map type control subscriber SAMPLE-PORT-POLICY
+ event session-started match-all
+  10 class always do-until-failure
+   10 authenticate using dot1x priority 10
+ event authentication-failure match-first
+  5 class SAMPLE-AAA-DOWN do-until-failure
+   10 activate service-template SAMPLE-CRITICAL
+   20 authorize
+   30 pause reauthentication
+  10 class SAMPLE-DOT1X-FAILED do-until-failure
+   10 terminate dot1x
+   20 authenticate using mab priority 20
+  40 class always do-until-failure
+   10 terminate dot1x
+   20 terminate mab
+   30 authentication-restart 60
+ event agent-found match-all
+  10 class always do-until-failure
+   10 terminate mab
+   20 authenticate using dot1x retries 2 retry-time 0 priority 10
+ event aaa-available match-all
+  10 class SAMPLE-NOT-CRIT do-until-failure
+   10 clear-session
+  20 class SAMPLE-PRI do-all
+   10 resume reauthentication
+   20 deactivate service-template SAMPLE-CRITICAL
+ event violation match-all
+  10 class always do-until-failure
+   10 restrict
+!
+ipv6 nd raguard policy SAMPLE-RA-HOST
+ device-role host
+ipv6 nd raguard policy SAMPLE-RA-ROUTER
+ device-role router
+ managed-config-flag on
+ other-config-flag off
+ router-preference maximum high
+ hop-limit maximum 64
+ hop-limit minimum 2
+ trusted-port
+ match ra prefix-list PL6-SAMPLE
+ match ipv6 access-list ACL6-SAMPLE
+ipv6 snooping policy SAMPLE-SNOOP
+ security-level guard
+ device-role node
+ tracking disable
+ limit address-count 5
+ no protocol ndp
+ trusted-port
+ipv6 dhcp guard policy SAMPLE-DG-CLIENT
+ device-role client
+ipv6 dhcp guard policy SAMPLE-DG-SERVER
+ device-role server
+ trusted-port
+ match server access-list ACL6-SAMPLE
+ match reply prefix-list PL6-SAMPLE
+ preference min 0
+ preference max 255
+ipv6 nd raguard attach-policy SAMPLE-RA-HOST vlan 10
+!
+vlan configuration 10
+ ipv6 nd raguard attach-policy SAMPLE-RA-HOST
+ ipv6 dhcp guard attach-policy SAMPLE-DG-CLIENT
+ device-tracking attach-policy SAMPLE-DT
+vlan configuration 20-30
+ ipv6 snooping attach-policy SAMPLE-SNOOP
+!
+interface GigabitEthernet1/0/1
+ description sample-ibns
+ switchport access vlan 10
+ switchport mode access
+ switchport voice vlan 20
+ device-tracking attach-policy SAMPLE-DT
+ access-session host-mode multi-domain
+ access-session closed
+ access-session control-direction in
+ access-session port-control auto
+ access-session interface-template sticky
+ access-session interface-template sticky timer 30
+ access-session inherit disable autoconf
+ mab
+ dot1x pae authenticator
+ dot1x timeout tx-period 7
+ dot1x timeout supp-timeout 5
+ dot1x timeout quiet-period 30
+ dot1x timeout server-timeout 20
+ dot1x timeout held-period 30
+ dot1x timeout ratelimit-period 10
+ dot1x timeout start-period 5
+ dot1x timeout auth-period 25
+ dot1x max-req 3
+ service-policy type control subscriber SAMPLE-PORT-POLICY
+ ipv6 nd raguard attach-policy SAMPLE-RA-HOST
+ ipv6 snooping attach-policy SAMPLE-SNOOP
+ ipv6 dhcp guard attach-policy SAMPLE-DG-CLIENT
+!
+interface GigabitEthernet1/0/2
+ description sample-legacy
+ switchport access vlan 10
+ switchport mode access
+ ip device tracking maximum 8
+ authentication control-direction in
+ authentication event fail retry 2 action authorize vlan 40
+ authentication event server dead action authorize vlan 30
+ authentication event server dead action authorize voice
+ authentication event server alive action reinitialize
+ authentication event no-response action authorize vlan 50
+ authentication fallback SAMPLE-WEBAUTH
+ authentication host-mode multi-auth
+ authentication port-control auto
+ authentication timer restart 60
+ authentication timer inactivity server
+ authentication linksec policy should-secure
+ mab
+ dot1x pae authenticator
+!
+interface GigabitEthernet1/0/3
+ switchport access vlan 10
+ switchport mode access
+ authentication event fail action next-method
+ authentication event server dead action reinitialize vlan 30
+ dot1x pae both
+ dot1x credentials SAMPLE-CRED
+!
+interface GigabitEthernet1/0/4
+ switchport access vlan 10
+ switchport mode access
+ access-session port-control auto
+!
+end

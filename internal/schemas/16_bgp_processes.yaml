@@ -16,3 +16,32 @@ columns:
   - {name: distance_ibgp, title: {ja: 優先度（iBGP の経路）, en: Distance (iBGP)}, type: int, min: 1, max: 255, note: {ja: "空 = 機器の既定（200）", en: "Empty = the default of the device (200)"}}
   - {name: distance_local, title: {ja: 優先度（自分で作った経路）, en: Distance (local)}, type: int, min: 1, max: 255, note: {ja: "空 = 機器の既定（200）。Cisco だけ", en: "Empty = the default of the device (200). Cisco only"}}
   - {name: default_local_preference, title: {ja: ローカルプリファレンスの既定値, en: Default local preference}, type: int, min: 0, note: {ja: "空 = 機器の既定（100）", en: "Empty = the default of the device (100)"}}
+  - {name: bestpath_compare_routerid, title: {ja: 同じ経路はルータ ID で選ぶ, en: Best path compare router ID}, type: bool, note: {ja: "有効 = eBGP の同じ条件の経路を、先に届いた順でなくルータ ID の小さい方で選ぶ。VRF が空の行だけ", en: "On = equal eBGP paths are chosen by the lower router ID, not by age. Row with an empty VRF only"}}
+  - {name: bestpath_med_missing_as_worst, title: {ja: MED の無い経路をいちばん悪く, en: MED missing as worst}, type: bool, note: {ja: "有効 = MED を持たない経路を、MED が最大の経路とみなす。VRF が空の行だけ", en: "On = a path without a MED counts as the worst MED. Row with an empty VRF only"}}
+  - {name: bestpath_med_confed, title: {ja: コンフェデレーションの中で MED を比べる, en: MED confed}, type: bool, note: {ja: "VRF が空の行だけ", en: "Row with an empty VRF only"}}
+  - {name: always_compare_med, title: {ja: 別の AS の経路の MED も比べる, en: Always compare MED}, type: bool, note: {ja: "VRF が空の行だけ", en: "Row with an empty VRF only"}}
+  - {name: deterministic_med, title: {ja: MED を AS ごとにまとめて比べる, en: Deterministic MED}, type: bool, note: {ja: "VRF が空の行だけ", en: "Row with an empty VRF only"}}
+  - {name: graceful_restart, title: {ja: グレースフルリスタート, en: Graceful restart}, type: bool, note: {ja: "有効 = 再起動の間も相手に経路を保ってもらう。VRF が空の行だけ", en: "On = the peers keep the routes during a restart. Row with an empty VRF only"}}
+  - {name: gr_restart_time, title: {ja: 再起動を待つ時間（秒）, en: Graceful restart time (s)}, type: int, min: 1, max: 3600}
+  - {name: gr_stalepath_time, title: {ja: 古い経路を残す時間（秒）, en: Stale path time (s)}, type: int, min: 1, max: 3600}
+  - {name: cluster_id, title: {ja: クラスタ ID, en: Cluster ID}, type: string, note: {ja: "ルートリフレクタのクラスタ ID。192.0.2.1 の形か数。空 = ルータ ID。VRF が空の行だけ", en: "The cluster ID of a route reflector: like 192.0.2.1, or a number. Empty = the router ID. Row with an empty VRF only"}}
+  - {name: confed_id, title: {ja: コンフェデレーションの AS 番号, en: Confederation identifier}, type: int, min: 1, note: {ja: "外から見える AS 番号。VRF が空の行だけ。Cisco だけ", en: "The AS number seen from outside. Row with an empty VRF only. Cisco only"}}
+  - {name: confed_peers, title: {ja: コンフェデレーションの仲間の AS, en: Confederation peers}, type: "list<int>", min: 1, note: {ja: "同じコンフェデレーションのほかの AS 番号。Cisco だけ", en: "The other AS numbers of the confederation. Cisco only"}}
+  - {name: fast_external_fallover, title: {ja: リンク断で eBGP をすぐ切る, en: Fast external fallover}, type: bool, note: {ja: "空 = 機器の既定（Cisco は有効）。無効 = リンクが落ちても Hold の時間まで待つ。VRF が空の行だけ", en: "Empty = the default of the device (on for Cisco). Off = the session waits for the hold time when the link goes down. Row with an empty VRF only"}}
+  - {name: min_holdtime, title: {ja: 受け付ける Hold の下限（秒）, en: Minimum hold time (s)}, type: int, min: 0, max: 65535, note: {ja: "相手がこれより短い Hold を言ってきたら、つながない。VRF が空の行だけ。Cisco だけ", en: "A peer that asks for a shorter hold time is refused. Row with an empty VRF only. Cisco only"}}
+  - {name: maxas_limit, title: {ja: AS パスの長さの上限, en: Max AS limit}, type: int, min: 1, max: 254, note: {ja: "これより長い AS パスの経路を捨てる。VRF が空の行だけ。Cisco だけ", en: "Routes with a longer AS path are dropped. Row with an empty VRF only. Cisco only"}}
+  - {name: dampening, title: {ja: 経路の抑制（ダンプニング）, en: Dampening}, type: bool, note: {ja: "有効 = 何度も出たり消えたりする経路を、しばらく使わない", en: "On = a route that comes and goes again and again is not used for a while"}}
+  - {name: dampening_half_life, title: {ja: 抑制の半減期（分）, en: Dampening half-life (min)}, type: int, min: 1, max: 45, note: {ja: "抑制の 4 つの数は組で書く。空 = 機器の既定", en: "The four numbers of dampening go together. Empty = the default of the device"}}
+  - {name: dampening_reuse, title: {ja: 抑制を解く値, en: Dampening reuse}, type: int, min: 1, max: 20000}
+  - {name: dampening_suppress, title: {ja: 抑制を始める値, en: Dampening suppress}, type: int, min: 1, max: 20000}
+  - {name: dampening_max_suppress, title: {ja: 抑制の最長（分）, en: Dampening max suppress (min)}, type: int, min: 1, max: 255}
+  - {name: table_map, title: {ja: 経路表に入れるときの方針, en: Table map}, type: string, note: {ja: "BGP の経路を経路表に入れるときに当てる経路制御の方針。Cisco だけ", en: "The route policy applied when BGP routes go into the routing table. Cisco only"}}
+  - {name: table_map_filter, title: {ja: 方針で経路表に入れる経路を絞る, en: Table map filter}, type: bool, note: {ja: "有効 = 方針が deny した経路を経路表に入れない", en: "On = routes the policy denies stay out of the routing table"}}
+  - {name: max_paths, title: {ja: 等コストで使う経路の数（eBGP）, en: Maximum paths (eBGP)}, type: int, min: 1, max: 32}
+  - {name: max_paths_ibgp, title: {ja: 等コストで使う経路の数（iBGP）, en: Maximum paths (iBGP)}, type: int, min: 1, max: 32}
+  - {name: default_originate, title: {ja: 再配布でデフォルト経路も出す, en: Default information originate}, type: bool, note: {ja: "有効 = 再配布で、デフォルト経路も BGP に入れる", en: "On = the redistribution takes the default route into BGP too"}}
+  - {name: redist_default_metric, title: {ja: 再配布の既定のメトリック, en: Default metric of redistribution}, type: int, min: 0}
+  - {name: default_ipv4_unicast, title: {ja: "ネイバーは IPv4 の経路を自動で交換する", en: "Default IPv4 unicast"}, type: bool, note: {ja: "無効 = ネイバーごとに「IPv4 の経路を交換する」を決める（Cisco の no bgp default ipv4-unicast）。空 = 機器の既定（自動で交換する）。VRF が空の行にだけ書く", en: "false = each neighbor says whether it exchanges IPv4 routes (no bgp default ipv4-unicast of Cisco). Empty = the default (on). Rows without a VRF only"}}
+  - {name: scan_time, title: {ja: "経路を見直す間隔（秒）", en: "Scan time (s)"}, type: int, min: 5, max: 60, note: {ja: "空 = 機器の既定（60）。Cisco だけ", en: "Empty = the default (60). Cisco only"}}
+  - {name: bestpath_as_path_ignore, title: {ja: "AS パスの長さを比べない", en: "Bestpath AS path ignore"}, type: bool, note: {ja: "最良経路を選ぶとき AS パスの長さを見ない。Cisco だけ", en: "The AS path length is not compared. Cisco only"}}
+  - {name: max_paths_eibgp, title: {ja: "等コストで使う経路の数（eBGP と iBGP を混ぜる）", en: "Maximum paths eiBGP"}, type: int, min: 1, max: 32, note: {ja: "VRF の行にだけ書ける。Cisco だけ", en: "Rows of a VRF only. Cisco only"}}

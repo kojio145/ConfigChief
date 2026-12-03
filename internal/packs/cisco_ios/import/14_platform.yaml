@@ -1,0 +1,131 @@
+# The lines a device has from the start, and the lines of its platform (M32;
+# appendix A 3.35, appendix B 12.4.3, spec 14.34.3): the license, the
+# redundancy, the diagnostics, Call Home, the built-in policy of the control
+# plane, the stack, the voice defaults, the programmability services.
+#
+# No other vendor has these lines, so they are kept as the device writes
+# them, one row of platform_lines a line: the interface it stands under (if
+# any), the block it stands in ("section"; a block in a block is joined with
+# " / "), the line, and the order. The Cisco templates write them back as
+# they are; another vendor's pack leaves them out and tells (G-614).
+#
+# Sources (secretary/m0/cmdref.md, "機器が初めから持つ行・プラットフォームの
+# 行"): the outputs of "show running-config" and the syntax lines in the
+# vendor's software configuration guides of the routers, the command
+# references and configuration guides of the Catalyst switches, the
+# Configuration Fundamentals Command Reference and the Smart Licensing Using
+# Policy guide. A line that was not found there has no rule (README, "機種固
+# 有の設定").
+#
+# A rule here matches one command (or one family of commands of a platform
+# feature); the line below a block is kept whatever it is, but a line that
+# may hold a secret (password, secret, key, community) is left unknown: the
+# column is not a secret one.
+rules:
+  # ---- one line at the top ----
+  - id: plt.platform
+    match: '^(?P<txt>(?:no )?platform punt-keepalive disable-kernel-core|platform qfp utilization monitor load \d+|platform hardware throughput level (?:\d+|boost)|platform hardware throughput crypto \S+|(?:no )?platform shell|platform usb disable)$'
+    row: {table: platform_lines, key: {if_name: "", section: "", line: "{{ txt }}"}}
+    set: {vendor: cisco_ios, seq: "{{ rows('platform_lines') | length + 1 }}"}
+  - id: plt.memory
+    match: '^(?P<txt>memory-size iomem \d+|memory reserve (?:critical|console) \d+)$'
+    row: {table: platform_lines, key: {if_name: "", section: "", line: "{{ txt }}"}}
+    set: {vendor: cisco_ios, seq: "{{ rows('platform_lines') | length + 1 }}"}
+  - id: plt.license
+    match: '^(?P<txt>license accept end user agreement|license boot level \S+(?: addon \S+)?|license boot module \S+ (?:technology-package|level) \S+|license feature \S+|(?:no )?license smart (?:transport (?:automatic|callhome|cslu|off|smart)|url \S+(?: \S+)?|usage interval \d+|utility|enable|reservation))$'
+    row: {table: platform_lines, key: {if_name: "", section: "", line: "{{ txt }}"}}
+    set: {vendor: cisco_ios, seq: "{{ rows('platform_lines') | length + 1 }}"}
+  - id: plt.diagnostic
+    match: '^(?P<txt>diagnostic bootup level (?:minimal|complete)|(?:no )?diagnostic monitor syslog)$'
+    row: {table: platform_lines, key: {if_name: "", section: "", line: "{{ txt }}"}}
+    set: {vendor: cisco_ios, seq: "{{ rows('platform_lines') | length + 1 }}"}
+  - id: plt.stack
+    match: '^(?P<txt>stack-mac persistent timer \d+|stack-mac update force|software auto-upgrade enable)$'
+    row: {table: platform_lines, key: {if_name: "", section: "", line: "{{ txt }}"}}
+    set: {vendor: cisco_ios, seq: "{{ rows('platform_lines') | length + 1 }}"}
+  # The rest of MLS QoS is read into columns (13q_cat_qos.yaml). The
+  # aggregate policer (named by "police aggregate" in a policy map), the line
+  # the device writes when the enhanced auto-QoS was used and the compact
+  # form of auto-QoS stay here.
+  - id: plt.switch
+    match: '^(?P<txt>system mtu (?:routing|jumbo) \d+|sdm prefer \S+ \S+|mls qos aggregate-policer \S+ \d+ \d+ exceed-action (?:drop|policed-dscp-transmit)|auto qos srnd4|auto qos global compact|power redundancy-mode (?:combined|redundant))$'
+    row: {table: platform_lines, key: {if_name: "", section: "", line: "{{ txt }}"}}
+    set: {vendor: cisco_ios, seq: "{{ rows('platform_lines') | length + 1 }}"}
+  - id: plt.service
+    match: '^(?P<txt>(?:no )?service call-home|service internal|service unsupported-transceiver)$'
+    row: {table: platform_lines, key: {if_name: "", section: "", line: "{{ txt }}"}}
+    set: {vendor: cisco_ios, seq: "{{ rows('platform_lines') | length + 1 }}"}
+  - id: plt.ip
+    match: '^(?P<txt>ip forward-protocol nd|ip tftp blocksize \d+|no ipv6 cef)$'
+    row: {table: platform_lines, key: {if_name: "", section: "", line: "{{ txt }}"}}
+    set: {vendor: cisco_ios, seq: "{{ rows('platform_lines') | length + 1 }}"}
+  - id: plt.system
+    match: '^(?P<txt>multilink bundle-name (?:authenticated|endpoint|both)|subscriber templating|cts logging verbose|mmi polling-interval \d+|(?:no )?mmi auto-configure|(?:no )?mmi pvc|mmi snmp-timeout \d+|scheduler max-task-time \d+|exception data-corruption buffer truncate|config-register 0x[0-9A-Fa-f]+|aqm-register-fnf)$'
+    row: {table: platform_lines, key: {if_name: "", section: "", line: "{{ txt }}"}}
+    set: {vendor: cisco_ios, seq: "{{ rows('platform_lines') | length + 1 }}"}
+  - id: plt.programmability
+    match: '^(?P<txt>iox|netconf-yang(?: feature candidate-datastore)?|restconf)$'
+    row: {table: platform_lines, key: {if_name: "", section: "", line: "{{ txt }}"}}
+    set: {vendor: cisco_ios, seq: "{{ rows('platform_lines') | length + 1 }}"}
+  - id: plt.voice.line
+    match: '^(?P<txt>mgcp behavior \S+(?: \S+)+|sccp|sccp local \S+|sccp ccm \S+ identifier \d+(?: priority \d+)?(?: version \S+)?)$'
+    row: {table: platform_lines, key: {if_name: "", section: "", line: "{{ txt }}"}}
+    set: {vendor: cisco_ios, seq: "{{ rows('platform_lines') | length + 1 }}"}
+
+  # ---- a block: its first line, and the lines below it as they are, three
+  # levels deep. The other blocks borrow these children (children_from), so
+  # the first line of every block is taken out as "blk". ----
+  - id: plt.block
+    match: '^(?P<blk>redundancy|call-home|transceiver type all|stackwise-virtual)$'
+    row: {table: platform_lines, key: {if_name: "", section: "", line: "{{ blk }}"}}
+    set: {vendor: cisco_ios, seq: "{{ rows('platform_lines') | length + 1 }}"}
+    children:
+      - id: plt.block.l1
+        match: '^(?P<c1>.+)$'
+        when: "not (' password ' in (' ' ~ c1 ~ ' ') or ' secret ' in (' ' ~ c1 ~ ' ') or ' key ' in (' ' ~ c1 ~ ' ') or ' key-string ' in (' ' ~ c1 ~ ' ') or ' community ' in (' ' ~ c1 ~ ' ') or ' credentials ' in (' ' ~ c1 ~ ' '))"
+        row: {table: platform_lines, key: {if_name: "", section: "{{ blk }}", line: "{{ c1 }}"}}
+        set: {vendor: cisco_ios, seq: "{{ rows('platform_lines') | length + 1 }}"}
+        children:
+          - id: plt.block.l2
+            match: '^(?P<c2>.+)$'
+            when: "not (' password ' in (' ' ~ c2 ~ ' ') or ' secret ' in (' ' ~ c2 ~ ' ') or ' key ' in (' ' ~ c2 ~ ' ') or ' key-string ' in (' ' ~ c2 ~ ' ') or ' community ' in (' ' ~ c2 ~ ' ') or ' credentials ' in (' ' ~ c2 ~ ' '))"
+            row: {table: platform_lines, key: {if_name: "", section: "{{ blk }} / {{ c1 }}", line: "{{ c2 }}"}}
+            set: {vendor: cisco_ios, seq: "{{ rows('platform_lines') | length + 1 }}"}
+            children:
+              - id: plt.block.l3
+                match: '^(?P<c3>.+)$'
+                when: "not (' password ' in (' ' ~ c3 ~ ' ') or ' secret ' in (' ' ~ c3 ~ ' ') or ' key ' in (' ' ~ c3 ~ ' ') or ' key-string ' in (' ' ~ c3 ~ ' ') or ' community ' in (' ' ~ c3 ~ ' ') or ' credentials ' in (' ' ~ c3 ~ ' '))"
+                row: {table: platform_lines, key: {if_name: "", section: "{{ blk }} / {{ c1 }} / {{ c2 }}", line: "{{ c3 }}"}}
+                set: {vendor: cisco_ios, seq: "{{ rows('platform_lines') | length + 1 }}"}
+
+  # The policy of the control plane a Catalyst switch has from the start
+  # (Security Configuration Guide, "Configuring Control Plane Policing": the
+  # classes system-cpp-… and the policy system-cpp-policy are made by the
+  # device; only the rates of the policy can be changed). They are not QoS
+  # classes of the design: they stay with the platform. The line that puts
+  # the policy on the control plane is read as before (ip_services).
+  - id: plt.copp.class
+    match: '^(?P<blk>class-map match-any system-cpp-\S+)$'
+    row: {table: platform_lines, key: {if_name: "", section: "", line: "{{ blk }}"}}
+    set: {vendor: cisco_ios, seq: "{{ rows('platform_lines') | length + 1 }}"}
+    children_from: plt.block
+  - id: plt.copp.policy
+    match: '^(?P<blk>policy-map system-cpp-policy)$'
+    row: {table: platform_lines, key: {if_name: "", section: "", line: "{{ blk }}"}}
+    set: {vendor: cisco_ios, seq: "{{ rows('platform_lines') | length + 1 }}"}
+    children_from: plt.block
+
+  # Voice: the lines a router with voice hardware or a voice image shows.
+  - id: plt.voice.block
+    match: '^(?P<blk>voice-card \d+(?:/\d+)?|voice service (?:voip|pots)|mgcp profile \S+|gatekeeper|sccp ccm group \d+|dial-peer voice \d+ (?:voip|pots)|dspfarm profile \d+ \S+(?: \S+)?|voice-port \S+|telephony-service)$'
+    row: {table: platform_lines, key: {if_name: "", section: "", line: "{{ blk }}"}}
+    set: {vendor: cisco_ios, seq: "{{ rows('platform_lines') | length + 1 }}"}
+    children_from: plt.block
+
+  # The programmability services of IOS XE and the web services agents of
+  # the older routers.
+  - id: plt.programmability.block
+    match: '^(?P<blk>app-hosting appid \S+|telemetry ietf subscription \d+|wsma agent (?:exec|config|filesys|notify)|wsma profile listener \S+)$'
+    row: {table: platform_lines, key: {if_name: "", section: "", line: "{{ blk }}"}}
+    set: {vendor: cisco_ios, seq: "{{ rows('platform_lines') | length + 1 }}"}
+    children_from: plt.block

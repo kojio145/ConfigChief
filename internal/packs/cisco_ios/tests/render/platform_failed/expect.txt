@@ -1,0 +1,8 @@
+hostname sw-p12
+!
+interface GigabitEthernet1/0/1
+ no shutdown
+!
+redundancy
+ mode sso
+end

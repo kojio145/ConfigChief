@@ -1,0 +1,8 @@
+{# EIGRP (appendix A 3.28): the NEC QX series has no EIGRP (README, "EIGRP").
+   With the model of the device known, check G-607 tells of the rows
+   (models.yaml, unsupported); without it the generation stops here. Nothing
+   is written: putting another routing protocol in place of EIGRP is a matter
+   of the design. #}
+{% if (t.eigrp_processes or t.eigrp_interfaces or t.eigrp_redistribute) and not model.id %}
+{{ fail('EIGRP は NEC QX シリーズにありません（シート「EIGRP」「EIGRP インタフェース」「EIGRP 再配布」に、この機器の行があります）。OSPF かスタティックで設計し直してください（EIGRP を別の経路制御に置き換えるのは設計の判断なので、ツールは書き換えません）') }}
+{% endif %}

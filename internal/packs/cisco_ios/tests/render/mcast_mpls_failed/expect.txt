@@ -1,0 +1,11 @@
+hostname rt-m23
+!
+interface Loopback0
+ ip address 192.0.2.23 255.255.255.255
+ ip pim sparse-mode
+ no shutdown
+!
+ip access-list standard 23
+ permit 233.252.0.0 0.0.0.255
+!
+end

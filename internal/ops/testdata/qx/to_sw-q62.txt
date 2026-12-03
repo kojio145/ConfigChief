@@ -1,0 +1,59 @@
+#
+ sysname sw-q62
+#
+local-user admin class manage
+ password simple Example-Secret-2
+ service-type terminal ssh telnet
+ authorization-attribute user-role network-admin
+#
+ stp global enable
+ stp mode pvst
+ poe pd-policy priority
+#
+vlan 20
+ name sample-phones
+#
+interface GigabitEthernet1/0/1
+ port link-type access
+ port access vlan 20
+ poe priority high
+#
+interface GigabitEthernet1/0/2
+ port link-type access
+ port access vlan 20
+ poe enable
+ poe max-power 15400
+#
+interface GigabitEthernet1/0/3
+ port link-type access
+ port access vlan 20
+ poe enable
+ poe max-power 30000
+ poe priority critical
+#
+interface GigabitEthernet1/0/4
+ port link-type access
+ port access vlan 20
+ undo poe enable
+#
+interface Vlan-interface20
+ ip address 198.51.100.11 255.255.255.0
+#
+ radius nas-ip 198.51.100.11
+#
+radius scheme RAD-SAMPLE-B
+ primary authentication 198.51.100.21 1812 key simple dummy-sample-radius-2
+ primary accounting 198.51.100.21 1813 key simple dummy-sample-radius-2
+ user-name-format keep-original
+#
+domain system
+ authentication login radius-scheme RAD-SAMPLE-B local
+ authorization login radius-scheme RAD-SAMPLE-B local
+#
+ ssh server enable
+#
+line vty 0 63
+ authentication-mode scheme
+ protocol inbound ssh
+#
+return

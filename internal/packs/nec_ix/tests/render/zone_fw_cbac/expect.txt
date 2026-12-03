@@ -1,0 +1,29 @@
+hostname ix-z21
+!
+ip access-list acl-wan-in permit icmp echo-reply src any dest any
+ip access-list acl-wan-in deny ip src any dest any
+ip access-list zfa1 permit tcp src any dest any dport eq 21
+ip access-list zfa1 permit icmp src any dest any
+ip access-list zfa1 permit tcp src any dest any
+ip access-list zfa1 permit udp src any dest any
+ip access-list zf-any permit ip src any dest any
+ip access-list dynamic zfi2 access zfa1
+!
+ip access-list dynamic timer tcp-syn-timeout 30
+ip access-list dynamic timer tcp-fin-timeout 5
+ip access-list dynamic timer tcp-idle-time 600
+ip access-list dynamic timer udp-idle-time 30
+ip access-list dynamic timer dns-timeout 5
+ip access-list dynamic timer icmp-timeout 10
+!
+interface GigaEthernet0.0
+  ip address 203.0.113.6/30
+  ip filter acl-wan-in 1 in
+  ip filter zfi2 1 out
+  ip filter zf-any 2 out
+  no shutdown
+!
+interface GigaEthernet1.0
+  ip address 198.51.100.129/25
+  no shutdown
+!

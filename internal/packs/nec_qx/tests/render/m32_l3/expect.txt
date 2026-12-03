@@ -1,0 +1,113 @@
+#
+ sysname sw-q22
+#
+ip vpn-instance vpn-a
+ route-distinguisher 64496:1
+ import route-policy RP-IMPORT
+#
+vlan 10
+#
+vlan 20
+#
+acl advanced 3001
+ rule 0 permit ip source 192.0.2.0 0.0.0.127
+#
+ ip prefix-list PL-A index 10 permit 198.51.100.0 24
+ ip as-path 10 permit ^64497_
+#
+policy-based-route PBR-A permit node 10
+ if-match acl 3001
+ apply next-hop 192.0.2.2 track 1 192.0.2.3 track 1
+#
+route-policy RP-IMPORT permit node 10
+#
+ track 1 interface Vlan-interface20
+#
+interface Vlan-interface10
+ ip address 192.0.2.1 255.255.255.128
+ ip policy-based-route PBR-A
+ vrrp version 3
+ vrrp vrid 1 virtual-ip 192.0.2.126
+ vrrp vrid 1 priority 110
+ vrrp vrid 1 preempt-mode
+ ospf bfd enable
+ ospf mtu-enable
+ ospf timer retransmit 10
+ ospf trans-delay 2
+ bfd min-transmit-interval 300
+ bfd min-receive-interval 300
+ bfd detect-multiplier 3
+ bfd echo enable
+ vrrp vrid 1 virtual-ip 192.0.2.125
+ vrrp vrid 1 timer advertise 25
+#
+interface Vlan-interface20
+ ip binding vpn-instance vpn-a
+ ip address 192.0.2.129 255.255.255.128
+#
+ospf 1 router-id 192.0.2.1
+ default cost 20
+ undo rfc1583 compatible
+ stub-router
+ graceful-restart ietf
+ undo graceful-restart helper enable
+ spf-schedule-interval 5 50 200
+ lsa-generation-interval 5 10 100
+ preference 110
+ preference ase 160
+ asbr-summary 198.18.0.0 24 not-advertise
+ asbr-summary 203.0.113.0 24 tag 7
+ area 0
+  network 192.0.2.1 0.0.0.0
+ area 1
+  nssa default-route-advertise no-import-route no-summary
+  default-cost 5
+  filter prefix-list PL-A import
+  filter prefix-list PL-A export
+  abr-summary 198.51.100.0 24 cost 30
+#
+ospf 2 vpn-instance vpn-a
+ vpn-instance-capability simple
+ area 0
+  network 192.0.2.129 0.0.0.0
+#
+ ipv6 route-static 2001:db8:1:: 48 2001:db8::2 tag 100
+#
+bgp 64496
+ router-id 192.0.2.1
+ peer 192.0.2.2 as-number 64497
+ peer 192.0.2.3 as-number 64496
+ compare-different-as-med
+ bestroute compare-med
+ bestroute med-confederation
+ graceful-restart
+ graceful-restart timer restart 120
+ confederation id 64500
+ confederation peer-as 64501 64502
+ peer 192.0.2.2 bfd
+ peer 192.0.2.2 substitute-as
+ peer 192.0.2.2 route-update-interval 5
+ #
+ address-family ipv4 unicast
+  peer 192.0.2.2 enable
+  peer 192.0.2.3 enable
+  balance ebgp 4
+  balance ibgp 2
+  dampening
+  default local-preference 200
+  default med 50
+  default-route imported
+  preference 20 200 200
+  reflector cluster-id 192.0.2.1
+  aggregate 198.51.100.0 24 suppress-policy RP-IMPORT
+  aggregate 203.0.113.0 24 as-set detail-suppressed
+  peer 192.0.2.2 allow-as-loop 2
+  peer 192.0.2.2 public-as-only
+  peer 192.0.2.2 preferred-value 100
+  peer 192.0.2.2 advertise-ext-community
+  peer 192.0.2.2 as-path-acl 10 import
+  peer 192.0.2.2 route-limit 1000 reconnect 300 80
+  peer 192.0.2.3 reflect-client
+  peer 192.0.2.3 route-limit 500 alert-only
+#
+return

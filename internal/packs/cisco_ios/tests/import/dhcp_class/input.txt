@@ -1,0 +1,22 @@
+hostname rt-d01
+!
+ip dhcp class SAMPLE-CLASS-A
+ relay agent information
+  relay-information hex 010400010203
+  relay-information hex 0106*
+ip dhcp class SAMPLE-CLASS-B
+ relay agent information
+  relay-information hex 0104000a0b0c bitmask ffffff000000
+ip dhcp class SAMPLE-CLASS-C
+!
+ip dhcp pool SAMPLE-POOL
+ network 198.51.100.0 255.255.255.0
+ default-router 198.51.100.1
+ class SAMPLE-CLASS-A
+  address range 198.51.100.10 198.51.100.50
+ class SAMPLE-CLASS-C
+!
+interface GigabitEthernet0/0/0
+ ip address 198.51.100.1 255.255.255.0
+!
+end

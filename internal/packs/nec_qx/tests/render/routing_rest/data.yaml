@@ -1,0 +1,18 @@
+# The rest of routing (appendix A 3.31) on this switch: a watch of an
+# interface "while it can route IPv4" is written as the watch of the
+# interface (G-614); a key chain has no line here (G-602); the BFD of an
+# interface is written (M32). Made-up values.
+tables:
+  devices:
+    - {hostname: sw-q31, vendor: nec_qx}
+  vlans:
+    - {vlan_id: 10, name: sample-office}
+  interfaces:
+    - {name: Vlan-interface10, enabled: true, ipv4: 198.51.100.1/24}
+  tracks:
+    - {id: "3", type: interface, target: Vlan-interface10, up_when: ip_routing}
+  key_chains:
+    - {name: KC-SAMPLE, key_id: 1, key_string: Example-Key-1}
+  bfd_interfaces:
+    - {if_name: Vlan-interface10, interval: 300, min_rx: 300, multiplier: 3}
+findings: [G-602, G-614]

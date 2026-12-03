@@ -1,0 +1,23 @@
+table: eigrp_interfaces
+title: {ja: EIGRP インタフェース, en: EIGRP interfaces}
+since: M31
+key: [device, family, if_name]
+columns:
+  - {name: device, title: {ja: 機器, en: Device}, type: ref, ref: devices.hostname, required: true, note: {ja: "ホスト名。* は全機器、@グループ名 はそのグループの機器", en: "Host name. * = every device, @group = the devices of the group"}}
+  - {name: family, title: {ja: 種類, en: Family}, type: enum, values: [ipv4, ipv6], required: true, note: {ja: "ipv4 = EIGRP、ipv6 = EIGRP for IPv6", en: "ipv4 = EIGRP, ipv6 = EIGRP for IPv6"}}
+  - {name: if_name, title: {ja: IF 名, en: Interface}, type: ifname, required: true, note: {ja: "行があれば、その IF で EIGRP が動く。どの EIGRP の行に入るかは、IF の VRF で決まる", en: "A row means EIGRP runs on the interface, in the EIGRP of the VRF of the interface"}}
+  - {name: passive, title: {ja: 受動, en: Passive}, type: bool, note: {ja: "有効 = 経路は広告するが、隣接を作らない。空 = EIGRP の行の「既定を受動にする」に従う", en: "true = the network is advertised, no adjacency is formed. Empty = as the EIGRP row says by default"}}
+  - {name: hello, title: {ja: Hello の間隔（秒）, en: Hello interval (s)}, type: int, min: 1, max: 65535, note: {ja: "空 = 機器の既定（Cisco は 5 秒。遅い NBMA は 60 秒）", en: "Empty = the default (Cisco: 5 s, 60 s on slow NBMA)"}}
+  - {name: hold, title: {ja: ホールドタイム（秒）, en: Hold time (s)}, type: int, min: 1, max: 65535, note: {ja: "相手が切れたとみなすまで。空 = 機器の既定（Cisco は 15 秒。遅い NBMA は 180 秒）", en: "Until the neighbor is taken for down. Empty = the default (Cisco: 15 s, 180 s on slow NBMA)"}}
+  - {name: auth_mode, title: {ja: 認証, en: Authentication}, type: enum, values: [md5]}
+  - {name: auth_key, title: {ja: 認証の鍵, en: Authentication key}, type: secret}
+  - {name: auth_key_id, title: {ja: 認証の鍵番号, en: Authentication key ID}, type: int, min: 0, max: 2147483647, note: {ja: "空 = 1", en: "Empty = 1"}}
+  - {name: summary, title: {ja: 集約して送る経路, en: Summary addresses}, type: "list<net>"}
+  - {name: split_horizon, title: {ja: スプリットホライズン, en: Split horizon}, type: bool, note: {ja: "無効 = 受けた IF へも経路を送り返す（ハブ・アンド・スポーク）。空 = 機器の既定（有効）", en: "false = routes are sent back out of the interface they came in (hub and spoke). Empty = the default (on)"}}
+  - {name: next_hop_self, title: {ja: 自分をネクストホップにする, en: Next hop self}, type: bool, note: {ja: "無効 = 受けた経路のネクストホップを変えずに広告する（DMVPN のスポーク間の直接の通信）。空 = 機器の既定（有効）", en: "false = routes are advertised with their own next hop (spoke to spoke in DMVPN). Empty = the default (on)"}}
+  - {name: bandwidth_percent, title: {ja: EIGRP が使う帯域の上限（%）, en: Bandwidth percent}, type: int, min: 1, max: 999999, note: {ja: "IF の帯域のうち、EIGRP の通信に使ってよい割合。空 = 機器の既定（50%）", en: "The share of the bandwidth of the interface EIGRP may use. Empty = the default (50%)"}}
+  - {name: filter_in_prefix_list, title: {ja: 受信フィルタ（プレフィックスリスト）, en: Distribute list in (prefix list)}, type: string, note: {ja: "この IF で受け取る経路だけに当てる", en: "For the routes received on this interface only"}}
+  - {name: filter_out_prefix_list, title: {ja: 送信フィルタ（プレフィックスリスト）, en: Distribute list out (prefix list)}, type: string}
+  - {name: filter_in_acl, title: {ja: 受信フィルタ（ACL）, en: Distribute list in (ACL)}, type: string, note: {ja: "ipv4 だけ", en: "ipv4 only"}}
+  - {name: filter_out_acl, title: {ja: 送信フィルタ（ACL）, en: Distribute list out (ACL)}, type: string, note: {ja: "ipv4 だけ", en: "ipv4 only"}}
+  - {name: neighbors, title: {ja: "決まった相手だけと話す（静的ネイバー）", en: "Static neighbors"}, type: "list<ip4>", note: {ja: "書くと、この IF ではマルチキャストの Hello を止め、並べたアドレスの相手とだけ隣接する。ipv4 だけ", en: "With addresses here the interface stops multicast hellos and peers with these only. ipv4 only"}}

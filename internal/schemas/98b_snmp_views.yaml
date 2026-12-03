@@ -1,0 +1,9 @@
+table: snmp_views
+title: {ja: SNMP ビュー, en: SNMP views}
+since: M32
+key: [device, name, oid]
+columns:
+  - {name: device, title: {ja: 機器, en: Device}, type: ref, ref: devices.hostname, required: true, note: {ja: "ホスト名。* は全機器、@グループ名 はそのグループの機器", en: "Host name. * = every device, @group = the devices of the group"}}
+  - {name: name, title: {ja: "ビュー名", en: "View name"}, type: string, required: true}
+  - {name: oid, title: {ja: "MIB の枝", en: "OID subtree"}, type: string, required: true, note: {ja: "見せる（か隠す）MIB の枝。名前（iso、system）か番号（1.3.6.1.2.1）", en: "The subtree shown (or hidden): a name (iso, system) or numbers (1.3.6.1.2.1)"}}
+  - {name: mode, title: {ja: "見せる／隠す", en: "Included / excluded"}, type: enum, values: [included, excluded], required: true, note: {ja: "included = この枝を見せる、excluded = この枝を隠す", en: "included = the subtree is in the view, excluded = it is not"}}

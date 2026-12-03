@@ -17,6 +17,7 @@ columns:
   - {name: connected_only, title: {ja: つながっている間だけ有効, en: Only while connected}, type: bool, note: {ja: "NEC IX だけ（つなぎに行く IF の経路）", en: "NEC IX only (a route over a dial-on-demand interface)"}}
   - {name: next_hop_global, title: {ja: ネクストホップを全体の経路表で引く, en: Next hop in the global table}, type: bool, note: {ja: "VRF の経路だけ。Cisco だけ", en: "Routes of a VRF only. Cisco only"}}
   - {name: multicast, title: {ja: マルチキャストの確認だけに使う, en: Multicast only}, type: bool, note: {ja: "Cisco だけ", en: "Cisco only"}}
+  - {name: bfd, title: {ja: ネクストホップを BFD で監視, en: BFD}, type: bool, note: {ja: "有効 = ネクストホップを BFD で見て、断のあいだ経路を使わない。出力 IF とネクストホップの両方が要る。Cisco だけ", en: "On = BFD watches the next hop, and the route is not used while it is down. Needs both the out interface and the next hop. Cisco only"}}
 checks:
   - id: V-101
     when: "not row.next_hop and not row.out_if"

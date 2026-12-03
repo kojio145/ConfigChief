@@ -1,0 +1,17 @@
+hostname sw-u01
+!
+aaa new-model
+radius server RAD-SAMPLE-1
+ address ipv4 192.0.2.21
+ key 0 dummy-sample-radius-1
+!
+!
+aaa group server radius RAD-SAMPLE-A
+ server name RAD-SAMPLE-1
+!
+aaa group server radius RAD-SAMPLE-B
+ server name RAD-SAMPLE-1
+!
+aaa authentication login default group RAD-SAMPLE-A group RAD-SAMPLE-B local
+!
+end

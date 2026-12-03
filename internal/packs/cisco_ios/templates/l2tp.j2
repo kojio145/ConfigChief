@@ -197,3 +197,4 @@ username {{ u.name }} password 0 {{ u.password | required(what ~ ' の接続パ�
 {% if t.l2tp_users %}
 !
 {% endif %}
+{% include 'ppp_global.j2' %}

@@ -11,7 +11,7 @@ NEC UNIVERGE IX2000 / IX3000 シリーズの running-config を読み取り、�
 
 ## 参照した資料
 
-NEC の公開ページから 2026-11-14 に入手し、2026-11-20〜21 に同じ版を入手し直して読みました。2026-12-01 に CRM と FD をもう一度入手し（同じ版）、IPsec・QoS・BGP・OSPF・IPv6・内蔵スイッチの取り込み規則とテンプレートを、CRM の構文の行と 1 行ずつ比べました。
+NEC の公開ページから 2026-11-14 に入手し、2026-11-20〜21 に同じ版を入手し直して読みました。2026-12-01 に CRM と FD をもう一度入手し（同じ版）、IPsec・QoS・BGP・OSPF・IPv6・内蔵スイッチの取り込み規則とテンプレートを、CRM の構文の行と 1 行ずつ比べました。2026-12-03 にも新しい版を探しましたが、公開されている最新は ver.10.11 対応のままでした（マルチキャストを読み直しました。「経路の残り（2 回目）」の「マルチキャストの 2 回目」）。
 
 | 略号 | 資料の名前 | 版 |
 |---|---|---|
@@ -58,6 +58,8 @@ NEC の公開ページから 2026-11-14 に入手し、2026-11-20〜21 に同じ
 | ネイバーの「コミュニティを送る」 | 当たる行がないので書きません（コミュニティが相手に届くかどうかは、機器で確かめてください。「経路制御の方針」の節） | X-362 |
 | L2 延伸（L2TPv3） | この機器にありません（FD の対応していない機能の一覧）。行があれば、理由を付けて止まります。L2 をつなぐのは EtherIP です | X-371 |
 | IPv6 の BGP | 書けません（BGP のアドレスファミリは IPv4 だけです。「IPv6」の節の「書けないもの」）。行があれば、理由を付けて止まります | X-398 |
+| EIGRP | この機器にありません（FD 1 章の「ルーティングプロトコル」の一覧はスタティック・RIP/RIPv2・RIPng・OSPFv2・OSPFv3・BGP4・ポリシールーティングだけで、CRM・FD に EIGRP の語がありません。2026-12-02 に読みました）。EIGRP の表に行があれば、機種が分かればエラー（G-607。全部の機種の `models.yaml` の `unsupported`）、分からなければ理由を付けて止まります。どちらも「OSPF かスタティックで設計し直してください」と案内します。パックは書き換えません（別の経路制御にするのは設計の判断です） | V-293 |
+| ゾーンのファイアウォール・古い検査（Cisco の Zone-Based Policy Firewall と CBAC。別紙 A 3.33） | この機器にありません（CRM に、ゾーンを作る・IF をゾーンに入れる・ゾーンの組にポリシーを当てるコマンドがありません）。パックが、IF のフィルタ（`ip filter`）・ACL・動的フィルタ（`ip access-list dynamic <名前> access <ACL>`）・動的フィルタの時間（`ip access-list dynamic timer`）に**置き換えて書きます**。通る通信が Cisco より広がる所は作りません。狭くなる所・確かめられない所は知らせ（G-614）、書けない形は理由を付けて止まります（G-601）。詳しくは「ゾーンのファイアウォール（置き換え）」の節 | V-340〜V-345 |
 
 ## 対応一覧
 
@@ -76,6 +78,9 @@ NEC の公開ページから 2026-11-14 に入手し、2026-11-20〜21 に同じ
 | ユーザ | `username <名前> password hash <値> [administrator\|operator\|monitor]`、`username <名前> password plain [0\|1] <値> [administrator\|operator\|monitor]`（入力の形。CRM p.2-12。生成した文面を読み直すためのものです） | users |
 | リモート接続 | `telnet-server ip enable`、`ssh-server ip enable`、`telnet-server ip access-list <名前>`・`ssh-server ip access-list <名前>`（別々のリストでも）、`terminal timeout <分>` | remote_access（リストは acl。Telnet と SSH で違えば acl_telnet・acl_ssh） |
 | NTP | `ntp [vrf <VRF>] server <アドレス> [source <IF>]`（IPv6 のアドレスは VRF なしの形だけ）、`ntp source <IF>` | ntp_servers |
+| AAA（別紙 A 3.29） | `aaa enable`、`aaa authentication login\|ppp\|dot1x <リスト> <方式>…`、`aaa authorization exec\|network <リスト> <方式>…`、`aaa accounting exec\|network\|system <リスト> start-stop\|stop-only <方式>…`（方式は `group radius`・`group <名前>`・`local`・`local-case`・`none`。CRM 21 章）、`terminal authentication <リスト>`（CRM p.2-9）、`ssh-server`／`telnet-server authentication <リスト>`（CRM 32 章。default は空のまま） | aaa_methods、devices の「AAA を使う」「コンソールの AAA のリスト」、remote_access の「AAA のリスト」 |
+| RADIUS | `radius host ip <アドレス> [acct-port] [auth-port] [retransmit] [source <IF>] [timeout] key 0\|1 <鍵>`（CRM p.21-19。鍵 1 は暗号化した形で `1 <値>` のまま）、`aaa group server radius <名前> ip <アドレス>`（CRM p.21-14） | aaa_servers（名前はアドレス）、aaa_server_groups、devices の「RADIUS の送信元 IF」 |
+| 管理の残り | `ntp master [<階層>]`（CRM 26 章）、`syslog id hostname`（CRM 32 章）、`http-server ip enable`（CRM 27 章） | devices の「NTP の親として動く階層」「ログに付ける送り元の名前」「Web の管理（HTTP）」 |
 | syslog | `syslog [vrf <VRF>] ip host <アドレス>`、`syslog facility <名前>`、`syslog [vrf <VRF>] ip source <アドレス>`（CRM p.32-26） | syslog_servers（送信元は、そのアドレスを持つ IF の名前を「送信元 IF」に） |
 | IPv6 の宛先 | `ipv6 name-server <アドレス>`、`syslog ipv6 host <アドレス>`・`syslog ipv6 source <アドレス>`、`snmp-agent ipv6 enable`・`snmp-agent ipv6 community <名前> [ro\|rw]`・`snmp-agent ipv6 host <アドレス> <コミュニティ> [version 1\|2]`・`snmp-agent ipv6 trap-source <IF>` | devices（DNS サーバ）、syslog_servers、snmp_communities、snmp_hosts |
 | SNMP | `snmp-agent ip enable`、`snmp-agent ip community <名前> [<リスト>] [ro\|rw]`、`snmp-agent ip host <アドレス> <コミュニティ> [version <1\|2>]`、`snmp-agent ip trap-source <IF>` | snmp_communities、snmp_hosts |
@@ -107,6 +112,7 @@ NEC の公開ページから 2026-11-14 に入手し、2026-11-20〜21 に同じ
 | アクセスリスト | `ip access-list <名前> [<番号>] permit\|deny ip\|tcp\|udp\|icmp\|<プロトコルの番号> src … [sport …] dest … [dport …]`。ポートは `eq` / `lt` / `gt` / `neq` と数字 1 つ、`range <開始> <終了>`、`any`。TCP のフラグ（`tcp` の後ろの `established`・`ack`・`fin`・`psh`・`rst`・`syn`・`urg` のどれか 1 つ）、ICMP の `type <番号> [code <番号>]` とメッセージの名前（`echo`・`echo-reply`・`unreachable`・`port-unreachable`・`time-exceeded` など 39 語）、末尾の `tos`・`precedence`・`dscp`・`fragments` | acls、acl_entries（flags・icmp_type・icmp_code・tos・precedence・dscp・src_port・dst_port・protocol） |
 | アクセスリストの番号 | `ip access-list <名前> sequence-mode [<間隔>]` と、番号付きの行 | acls（seq_step）、acl_entries（seq） |
 | フィルタ | 同じ向きに並べた `ip filter <リスト> <番号> in\|out`、`ipv6 filter …` | interfaces・ipv6_interfaces（acl_in・acl_in_more、acl_out・acl_out_more） |
+| 動的フィルタ | `ip access-list dynamic <名前> access <ACL>`（IF の `ip filter` が指す名前）、`ip access-list dynamic timer tcp-syn-timeout\|tcp-fin-timeout\|tcp-idle-time\|udp-idle-time\|dns-timeout\|icmp-timeout <秒>`（1 以上） | acls（種類 stateful・状態を見る通信の ACL）、fw_parameters（種類 device の 6 つの時間） |
 | プレフィックスリスト | `ip prefix-list <名前> <番号> permit\|deny <アドレス>/<長さ> [min <数>] [max <数>]`、`ip prefix-list <名前> <番号> permit\|deny any` | prefix_lists |
 | NAT | インタフェースの下の `ip napt enable`、`ip napt inside list <リスト>`、`ip napt inside list <リスト> outside <アドレス>`、`ip napt address <アドレス>`、`ip napt static <内側アドレス> <プロトコル> <ポート>`、`ip napt service <名前> <サーバ> <変換後のポート\|none> tcp\|udp <ポート>`、予約されたサービス名だけの形（`ip napt service dns\|http\|https\|snmp\|ssh\|telnet <サーバ>`）、`ip nat enable`、`ip nat static <内側アドレス> <外側アドレス>`、`ip nat static network <内側>/<長さ> <外側>/<長さ>`、`ip nat dynamic list <リスト> pool <名前>` と `ip nat pool <名前> <先頭> <末尾>` | nat_rules（種類 pat_interface・pat_pool・static_port・static・static_network・dynamic_pool） |
 | 回線監視 | `watch-group <名前>` の下の `event <番号> [vrf <VRF>] ip unreach-host <宛先> [<IF> [<ネクストホップ>]] [source <IF>]`、`event <番号> [vrf <VRF>] ip unreach-route <宛先>/<長さ> [<ネクストホップ>\|<IF>]`、`event <番号> interface-down <IF>`、1 つの監視グループに複数の `event`（番号が違うもの、同じ番号で `sub` が違うもの）、`probe-counter variance\|restorer <回数>`、`probe-timer variance\|restorer <秒>`、`probe-timer wait <秒>`・`probe-timer wait msec <ミリ秒>`（応答を待つ時間。CRM p.17-23）、`action <番号> ip shutdown-route <宛先>/<長さ> [<次ホップ>]`、`action <番号> shutdown-interface <IF>`、`action <番号> ip decrement-vrrp-priority <VR 番号> <減らす値>`。`network-monitor <名前> enable` | tracks（via_if・via_next_hop・vrf、type が icmp・interface・route・list、members・list_rule、restore_interval、timeout、shutdown_ifs）、static_routes の track 列、fhrp（track・track_decrement） |
@@ -276,7 +282,7 @@ NEC の公開ページから 2026-11-14 に入手し、2026-11-20〜21 に同じ
 | DNS サーバ | `ip name-server [vrf <VRF>] <アドレス>`、IPv6 のアドレスは `ipv6 name-server <アドレス>`。VRF だけがあってサーバがないと止まります。IPv6 のサーバに VRF は付けられません（止まります） |
 | NTP | サーバは IPv4 か IPv6 のアドレスです（名前はエラー。IPv6 のサーバに VRF は付けられません）。送信元 IF が全部の行で同じなら `ntp source`、違えばサーバごとの `source` で書きます |
 | syslog | 転送先は IPv4 か IPv6 のアドレスです（IPv6 は `syslog ipv6 host <アドレス>`。VRF は付けられません）。ファシリティは機器に 1 つなので、全部の行で同じ値でなければエラーにします。送信元 IF は、その IF のアドレスで書きます（`syslog [vrf <VRF>] ip source <アドレス>`。VRF ごとに 1 つ。IF にアドレスがないと止まります。IPv6 の転送先は `syslog ipv6 source <その IF の固定の IPv6 アドレス（1 つ目）>`） |
-| SNMP | コミュニティか通知先があれば `snmp-agent ip enable` を書きます。コミュニティはアクセスリスト → `ro` / `rw` の順。通知先の版は `1` と `2c`（`version 2` と書きます）だけで、版 3 はエラーです。通知先のコミュニティは必須で、SNMP コミュニティの表にない名前はエラーにします（先に定義が要るため。CRM p.22-15）。通知の送信元 IF は機器に 1 つです（そろっていなければエラー）。連絡先は空白なしの 1 語です。IPv6 の通知先があれば、`snmp-agent ipv6 enable`、その通知先が使うコミュニティの `snmp-agent ipv6 community <名前> [ro\|rw]`、`snmp-agent ipv6 host …`、`snmp-agent ipv6 trap-source <IF>` も書きます（IPv6 の SNMP は IPv4 と別に設定が要ります。CRM p.22-17〜22-19）。そのコミュニティに「接続元の制限」（IPv4 の ACL）があれば止まります |
+| SNMP | コミュニティか通知先があれば `snmp-agent ip enable` を書きます。コミュニティはアクセスリスト → `ro` / `rw` の順。通知先の版は `1` と `2c`（`version 2` と書きます）。版 3 の通知先は、下の「SNMPv3」の節のとおり `snmpv3 … host` で書きます（M32）。通知先のコミュニティは必須で、SNMP コミュニティの表にない名前はエラーにします（先に定義が要るため。CRM p.22-15）。通知の送信元 IF は機器に 1 つです（そろっていなければエラー）。連絡先は空白なしの 1 語です。IPv6 の通知先があれば、`snmp-agent ipv6 enable`、その通知先が使うコミュニティの `snmp-agent ipv6 community <名前> [ro\|rw]`、`snmp-agent ipv6 host …`、`snmp-agent ipv6 trap-source <IF>` も書きます（IPv6 の SNMP は IPv4 と別に設定が要ります。CRM p.22-17〜22-19）。そのコミュニティに「接続元の制限」（IPv4 の ACL）があれば止まります |
 
 - **書けないもの**（理由を付けて止まります。G-601）: 別メーカーの機器が暗号化した形の秘密（OSPF の鍵・BGP のパスワード・PPPoE の接続パスワードなど。L2TP のトンネルのパスワードと IPsec の鍵の `secret <値>` だけは書けます）と、形が encrypted のユーザ
 - **書けない列**（値があれば G-602）: バナーの 3 つ（保存した文面での形を確かめていません）と、上の「書けない列」の表の devices・remote_access・ntp_servers の列
@@ -288,6 +294,8 @@ NEC の公開ページから 2026-11-14 に入手し、2026-11-20〜21 に同じ
 - 無操作切断の秒の端数は、分に切り上げます
 - 「コンソールの無操作切断」は、遠隔ログインの「無操作切断」が空ならそこへ入れ、あれば遠隔ログインの値を使います
 - ユーザの「元に戻せる形で持つ」は書きません（NEC IX のユーザはいつもハッシュです）
+- 管理の設定の残り（別紙 A 3.29。仕様の別紙 B 12.3.2）: AAA のサーバの名前はアドレスに（NEC IX のサーバに名前はありません）、サーバグループの送信元 IF は機器の「RADIUS の送信元 IF」に置き換えます。「グループの中だけのサーバ」はふつうの RADIUS ホストにします。Web の管理の無効・AAA が有効なときの認証 aaa は、行が要らないので空にします（知らせません）。CRM で当たる行を確かめていない列（AAA の記録の番号の付け方、設定とコンソールの許可、DNS で名前を引く、HTTPS と Web の認証、SCP、FTP と TFTP の送信元、コンソールと端末のログ、ログの上限と通し番号、TCP のつなぎ、ハードの時計、設定の控え、起動するソフトウェア、SNMP 通知の種類、ログと入力を分ける、SSH の時間と回数と送信元、hostname 以外の送り元の名前）は外して知らせます
+- 止めるもの（G-601）: TACACS+ のサーバと関係する列（NEC IX のサーバは RADIUS だけ）、方式 enable・line・if_authenticated・tacacs、対象 enable・commands・connection、権限の段、「全部のグループへ送る」、記録 none、VRF のあるサーバグループ、グループごとに違う送信元、NTP の制限（`ntp ip access-list` は問い合わせの種類を分けません）、Web の管理の接続元の制限（`http-server ip access-list` への置き換えを確かめていません）、夏時間（CRM に夏時間はありません）
 
 ## インタフェースとトンネル
 
@@ -318,6 +326,24 @@ NEC の公開ページから 2026-11-14 に入手し、2026-11-20〜21 に同じ
 ### 置き換え（adapt.yaml。G-614 で知らせます）
 
 - EtherIP のトンネルがあるのに「ブリッジと L3 の併用」が有効でないときは、有効にして `bridge irb enable` を書きます
+
+### インタフェースの細かい設定（別紙 A 3.30。M31）
+
+別メーカー（Cisco）の IF の細かい設定を、この機種でどう書くかです。構文は CRM で確かめました（`secretary/m0/cmdref.md`「インタフェースの細かい設定（M31）」）。試験は `tests/render/if_more`・`if_more_adapt`。
+
+| 列 | この機種での扱い |
+|---|---|
+| ICMP リダイレクトを送る | `ip redirects`・`no ip redirects`（CRM 8-13。取り込みも） |
+| ダイレクトブロードキャストを転送する | 有効は `ip directed-broadcast`（CRM 8-10。取り込みも）。無効は既定と同じなので黙って外します |
+| ローカル代理 ARP | 有効は `ip local-proxy-arp`（CRM 8-10。取り込みも。ACL 付きの形は読みません）。無効は黙って外します |
+| ICMPv6 リダイレクトを送る（ipv6_interfaces） | `ipv6 redirects`・`no ipv6 redirects`（取り込みも） |
+| GRE のチェックサム・順番の番号（tunnels） | `tunnel checksum`・`tunnel sequence-number`（CRM 12 章。取り込みも）。無効は黙って外します |
+| 自動交渉・結線の自動の有効、アプリケーションの統計の無効、経路の MTU を探るの無効 | 既定と同じなので黙って外します |
+| 遅延・負荷の集計間隔・アプリケーションの統計・IP アカウンティング | 書きません（G-614。経路計算・統計の値で、転送には影響しません。この機種に EIGRP はありません） |
+| 高速転送の 5 つ・断片の組み立て・待ち行列の長さ | 書きません（G-614。機器の中の転送のしかたです） |
+| リンク断を知らせるまでの待ち・キープアライブの間隔 | 書きません（G-614）。この機種の `keepalive TIME COUNT`（CRM 3-5）はリンクの断の判定で、意味が違うので置き換えません |
+| リンクの上下をログに残す・SNMP で知らせる | 書きません（G-614）。SNMP の通知は、機器全体の `snmp-agent ip trap <コミュニティ> link-status` に従います |
+| ICMP 到達不能・マスク応答、uRPF、フローの統計（NetFlow）、ARP の生存時間（この機種は機器全体・分）、使うコネクタ、結線の自動・自動交渉の無効、フロー制御、autostate、DHCP 中継先の VRF、DHCP で名乗る ID、ICMPv6 到達不能、トンネルの外側の ToS・TTL・経路の MTU を探る | 当たる行を確かめていないので書きません。動きが変わるので、使われなかった値（G-602）として指摘に出ます |
 
 ## VLAN とスイッチ
 
@@ -428,7 +454,7 @@ NEC の公開ページから 2026-11-14 に入手し、2026-11-20〜21 に同じ
 - 内蔵スイッチを 2 つ持つ形（上位の機種）は、スイッチ 1 つあたりのポートの数を資料で確かめられなかったので、定義していません
 - IF 名の確かめ（チェック V-111）では、ポートと上の形のほかに、内蔵スイッチの基本 IF（`GigaEthernet1.0`・`GigaEthernet2.0`）と、VLAN グループの IF とそのサブ IF（`GigaEthernet2:<番号>.<番号>`）を、その機種にあってよい名前とします（`models.yaml` の `other_names`）。ループバック・トンネル・BVI・`Null`・`USB-Serial` は、`pack.yaml` の IF の種類から論理 IF とみなします
 - IF の名前が言うこと（`models.yaml` の `names`。別紙 B 6.1）: VLAN グループの IF `<デバイス名>:<番号>.0` の番号を、そのグループに足すポートのアクセス VLAN として読みます（新旧対照表（ポート）で、VLAN 番号を持たない IF の行にポートを足したとき）。グループの番号は VLAN ID ではなく、このパックが「アクセス VLAN」の列で持つ番号です（上の「VLAN グループの番号とアクセス VLAN」）。サブ IF `GigaEthernet0.1` の親は、基本 IF `GigaEthernet0.0` です。ツールの本体は名前の形を知らないので、この 2 つはここに書いてあります
-- `ix-4ge` には内蔵スイッチがありません（UM）。この機種の機器に、スイッチポートの表の行（モードが routed でないもの）があると、エラー（G-607）にします（`models.yaml` の `unsupported`）。ほかの機種には、対応していない機能を書いていません（G-607 は「未実施」になります）
+- `ix-4ge` には内蔵スイッチがありません（UM）。この機種の機器に、スイッチポートの表の行（モードが routed でないもの）があると、エラー（G-607）にします（`models.yaml` の `unsupported`）。どの機種にも EIGRP はありません（上の「別メーカーと組むとき」）。全部の機種の `unsupported` に EIGRP の 3 つの表を書き、指摘に「OSPF かスタティックで設計し直してください」と付けます（`hint`）。ゾーンのファイアウォール・古い検査（CBAC）の 8 つの表も、全部の機種の `unsupported` に書いています（M32。上の「別メーカーと組むとき」）
 
 VLAN・内蔵スイッチ・ブリッジの「読まない行」と「確かめていないこと」は、後ろの同じ名前の節にまとめてあります。
 
@@ -476,7 +502,7 @@ VLAN・内蔵スイッチ・ブリッジの「読まない行」と「確かめ�
 | `tunnel mode 6-over-6`・`ether-ip`・`l2tp-…`・`mgre`・`ipsec-ikev2`、`tunnel v6pv url`・`tunnel v6pv user`、`tunnel outgoing-interface`、`tunnel adjust-mtu` | 入れる列がありません（L2TP と IKEv2 のトンネルは「L2TP」「IPsec」の節で読みます） |
 
 | 同じ IPv6 のグループの 2 つ目以降のリンクローカルアドレス（`vrrp <番号> ipv6 fe80::…`）、IPv6 のグループの `vrrp <番号> authentication`、`vrrp <番号> timers delay`、IPv4 のグループの `timers advertisement csec` | 入れる列がありません（表の仮想リンクローカルアドレスは 1 つです。版 3 に認証はなく、機器でも働きません（FD 2.27）。切り戻りタイマは IPv4 と同じく読みません） |
-| `syslog ipv6 host` に `port`・`match`・`unmatch` を付けた形、リンクローカルアドレスの宛先（`fe80::1%<IF>`）、`snmp-agent ipv6 community` に `view`・リストを付けた形、`snmpv3 ipv6 host` | 入れる列がありません（IPv6 の SNMP のリストは IPv6 のアクセスリストで、表の「接続元の制限」は IPv4 の ACL です） |
+| `syslog ipv6 host` に `port`・`match`・`unmatch` を付けた形、リンクローカルアドレスの宛先（`fe80::1%<IF>`）、`snmp-agent ipv6 community` に `view`・リストを付けた形 | 入れる列がありません（IPv6 の SNMP のリストは IPv6 のアクセスリストで、表の「接続元の制限」は IPv4 の ACL です） |
 
 ### 生成
 
@@ -859,6 +885,30 @@ NEC QX のパック（`nec_qx`）のデータにある列（別紙 A 3.4・3.22�
 | 機器が保存した形の値（SNMP コミュニティ・回線パスワードの `cipher …`・`hash …`）、「パスワードの形」が encrypted の特権パスワード、OSPF の認証 hmac_md5、スイッチポートのモード hybrid | エラー（G-601）で止めます |
 | 別紙 A 3.24 のほかの列（SNMP ユーザ・NTP の認証・MSTP・ポートミラーなど） | 書きません（G-602） |
 
+## ゾーンのファイアウォール（置き換え。別紙 B 12.4.1）
+
+Cisco のゾーンのファイアウォールと古い検査（CBAC）の行（別紙 A 3.33 の 8 つの表）を、置き換え（`adapt.yaml` の `zfw.*`）が、この機器のフィルタに書き直します。計画はテンプレート `templates/zfw_plan.j2` が作り、手順はその項目を読んで ACL・ACL の行・IF のフィルタ・時間を足し、最後にゾーンの表の行を外します。置き換えた中身は G-614 で知らせます。
+
+この機器のフィルタの動き（FD 2.30）: IF のその向きにフィルタが 1 つでもあれば、番号の小さいフィルタから見て、最初に当たった行で通すか捨てるかが決まり、どれにも当たらなければ捨てます。フィルタの無い向きは全部通します。動的フィルタ（CRM 24-6、FD 2.30.2 の「アクセスリストを利用したダイナミックフィルタ」）は、指す ACL に合った通信を通し、送信元と宛先（ポート）を入れ替えた戻りの通信を、同じ IF の逆の向きで通します（FTP はデータの通信も開けます）。Cisco は、ゾーンの間の通信を、ゾーンの組のポリシーが通すものだけ通します（組が無ければ捨てる）。既定が逆なので、置き換えは「通る通信が広がる所を作らない」ことを第一にします。
+
+| Cisco | この機器での書き方 | 知らせる・止める |
+|---|---|---|
+| IF のあるゾーンが 2 つ | 片方のゾーン（F）の IF にだけ、入る向きと出る向きのフィルタを当てます。F は、もとから ACL の当たった IF が無い・アドレスが全部決まっている・検査の送信元、の順で選びます | 1 つは止めます |
+| IF のあるゾーンが 3 つ以上（2026-12-03） | どのゾーンへの通信かを宛先のアドレスで見分けます（ゾーンのネットワーク = IF のネットワークと、そのゾーンの IF を出口とするスタティック経路の宛先。どれでもない宛先はデフォルト経路の出口のゾーン R へ）。ゾーン S の IF の入る向き: `zfs`（機器あて）→ `zfz<番号>`（ほかのゾーンのネットワークごとに、組のクラスを宛先で絞った行と「そこあては捨てる」、S のネットワークは通す、最後に組 S→R）。宛先のゾーン D の IF の出る向き（D への組に inspect があるとき）: `zfo<番号>`（機器のアドレスから）→ 組 S→D の inspect のクラスを送信元を S のネットワークに絞った動的フィルタ（pass のクラスは普通のリスト）→ `zfk<番号>`（R でないゾーンのネットワークから）→ 組 R→D → `zf-any`。機器を通る通信は入る向きと出る向きの両方のフィルタを通り、どちらもダイナミックフィルタを先に見ます（FD 12.1）。出る向きのフィルタは NAPT の前なので、送信元は変換前のアドレスです | 置き換えと、ゾーンを決めたネットワークを知らせます。同じゾーンの IF どうしはゾーンのネットワークあてだけ・R から R へ戻る通信は捨てる・出口の決まらないスタティック経路の宛先は捨てる、を知らせます。ネットワークの重なり・デフォルト経路の出口が 2 つのゾーン・ゾーンの IF の VRF・R でないゾーンのアドレスの決まっていない IF は止めます。経路制御で宛先を学ぶ R でないゾーンは、Cisco より広がらないと確かめられれば知らせ、確かめられなければ止めます（別紙 B 12.4.1） |
+| アドレスが決まっていない IF（dhcp・negotiated。PPPoE の Dialer など） | ACL に IF の自分のアドレスを指す語がありません（CRM 24-3）。そのアドレスあての通信は「機器のほかのアドレスでもほかのゾーンのネットワークでもない宛先」として扱います。ゾーンが 2 つで G→self の組があれば、G の入る向きを `zfs` → `zfz`（F のネットワークあては通す → ほかは G→self の組）にします。3 つ以上では、R の入る向きの「どれでもない宛先」を R→self の組で絞ります | ほかのゾーンからそのアドレスあては、外側への組で絞ることを知らせます。機器あての組のほうが狭く、広がるときは止めます |
+| F→G の組 | F の入る向き: 機器あての通信のリスト `zfs<番号>`、続けてポリシーのクラス | 検査を入る向きの動的フィルタで書いたことを知らせます（資料に入る向きの例がありません） |
+| G→F の組 | F の出る向き: ポリシーのクラス。組が無ければ `zf-deny` | — |
+| F→self・G→self の組 | `zfs<番号>`: クラスの条件の宛先を機器のアドレスに絞った行と、最後に「機器あては捨てる」。組が無ければ「機器あては全部通す」。G は入る向きに `zfs` と `zf-any`（アドレスが決まっていない IF があれば `zfz`。下の行） | アドレスの決まっていない IF は下の行 |
+| inspect・pass・drop | 動的フィルタ `zfi<番号>`（プロトコルをまとめた ACL `zfa<番号>` か条件の ACL を指す）、その ACL、行を deny にした写し `zfd<番号>` | pass・inspect の ACL の deny の行を知らせます |
+| `match protocol` | プロトコルとポートの表で ACL の行に（別紙 B 12.4.1） | 表に無いものは止めます。ほかの通信を開くもの（tftp・sip・h323 など）は知らせます |
+| 検査の時間 | `ip access-list dynamic timer` の 6 つを、使われた検査の設定と古い検査の時間（空なら Cisco の既定）のいちばん短い値で | 知らせます |
+| `ip inspect <名前> out`（古い検査） | その IF の出る向きに、規則のプロトコルの動的フィルタと `zf-any` | 知らせます。`in` は止めます |
+| self から出る組・ゾーンに入れていない IF・ゾーンの IF の IPv6・`default` のゾーン・同じゾーンの組・条件を重ねたクラス・2 段のクラス・IPv6 の ACL・オブジェクトグループ・IF にもとからある ACL | 書けません | 止めます（理由を全部並べて 1 件） |
+
+- 作る名前は `zf` で始まります（`zf-any`・`zf-deny`・`zfa`・`zfd`・`zfi`・`zfs`・`zfz`・`zfo`・`zfk` と番号）。ゾーンが 3 つ以上のとき、クラスの条件の ACL は宛先・送信元を絞った写しにするので、ほかで使っていなければ使われない ACL として残ります（V-210。知らせます）。同じ名前の ACL がもとからあり、中身が違えば止まります
+- 止まったときは、ゾーンの表の行が残り、`templates/zone_fw.j2` も止まります（理由はほかの G-601）
+- 確かめていないこと: 動的フィルタを入る向きに当てたときの戻りの通信、機器が自分で出す通信に出る向きのフィルタが効くか（どちらも、違っていれば通る通信が狭くなる側です。検証機で確かめてください）
+
 ## 読まない行（「読めなかった」として画面に出ます）
 
 対応一覧にない行は、「読めなかった」として画面に出ます（黙って落としません）。分野ごとに、分かっているものと理由を挙げます。**「機器に機能がありません」と書いたものは、この機種では生成もできません。** IPv6 の行は「IPv6」の節、ルートマップ・BGP・OSPF の細かい行は「経路制御・BGP・OSPF の残り」の節の「読まない行」にあります。
@@ -910,7 +960,7 @@ NEC QX のパック（`nec_qx`）のデータにある列（別紙 A 3.4・3.22�
 |---|---|
 | アクセスリストのアドレスをワイルドカードで書いた形（`src 192.0.2.0 0.0.0.255`）、`src-domain`・`dest-domain`、`linkmgr …` | ワイルドカードで入れた行を機器がどう表示するかを確かめていません。ドメイン名とリンクマネージャは、入れる列がありません |
 | TCP のフラグを 2 つ以上並べた行 | 入力の形（CRM p.24-3）は `[FLAGS]` を 1 つだけ示しています |
-| `ip access-list dynamic …`、`ip access-list cache …`・`option …` | ダイナミックフィルタと機器の調整の設定で、入れる表がありません |
+| `ip access-list dynamic <名前> ftp\|tftp\|http\|dns\|telnet\|sip [<ポート>] src … dest …`（プロトコルを書く形）、`ip access-list dynamic <名前> access <ACL> in\|out <ACL> …`（戻り以外の通信も開ける形）、`ip access-list dynamic cache …`、`ip access-list dynamic timer global-timeout …`・時間 0、`ip access-list cache …`・`option …` | 入れる列がありません（読むのは `access <ACL>` だけの形と 6 つの時間。2026-12-02。M32。ACL の種類 stateful、検査の設定の種類 device） |
 | `ip filter … suppress-logging` | 入れる列がありません |
 | 同じ名前の `ip nat pool` が 2 行以上（とびとびの範囲）と、それを使う `ip nat dynamic list` | 設計データのプールは、先頭と末尾の 1 組です |
 | `ip napt service` の `icmp`・`any`・ポートの範囲（`ping`・`ftp`・`any` の予約名も）、`ip napt static` のプロトコル番号・ポートの範囲・IF 名の形、`ip napt address <IF>` | 設計データのポート転送は、tcp・udp のポート 1 つです |
@@ -1083,3 +1133,282 @@ NEC QX のパック（`nec_qx`）のデータにある列（別紙 A 3.4・3.22�
 
 - 資料で確かめた「弾かれた」形は `% <語> -- Invalid command.` と、登録済みのユーザ名・ほかのユーザが設定モードにいる、の 3 つです。「受け付けた後の通知」は、再起動が要る旨・パスワードの強さ・ユーザの追加と削除・`% Warning:`・BGP の反映の案内です。ほかの `%` の返事は「パックが知らないメッセージ」として、人が確かめる指摘（L-701）になります。引数が足りない・値が範囲の外、というときのメッセージの形は、資料で確かめられていません
 - プロンプトにかっこがある行（設定のモード）で打たれたコマンドを、生成したコンフィグの行と突き合わせます
+
+## スイッチ・セキュリティ・サービスの残り（M31。別紙 A 3.32）
+
+仕様書 14.33.5。構文は CRM で確かめました（`secretary/m0/cmdref.md` の「スイッチ・セキュリティ・サービスの残り（M31）」）。
+
+| 設定 | このパックでは |
+|---|---|
+| DHCP のオプション・起動のファイルとサーバ・NetBIOS（WINS）サーバ | プロファイルの下の `option <番号> ip\|hex\|ascii …`・`bootfile`・`next-server`・`netbios-name-server` として読み書きします（サーバは 1 つ。2 つ以上は理由を付けて止まります）。NetBIOS のノードの種類は書けません（G-602） |
+| 固定で配るアドレス（Cisco の `host` のプール） | そのアドレスを含むネットワークのプールの中に `fixed-assignment <アドレス> <MAC>` として書きます。取り込みでは `<プール名>-<アドレスの点を - にしたもの>` の名前のプールになります。含むプールが無い・MAC が無い・クライアント ID がある・固定のプールにほかの値があると、理由を付けて止まります |
+| DHCP のサーバを機器全体で止める（`no service dhcp`） | プールが無ければ、機器の既定（`ip dhcp enable` が無いと動かない）と同じなので何も書きません。プールがあれば止まります |
+| NAT の変換を消すまでの時間 | 外側 IF ごとに `ip nat translation timeout`（NAT の行があるとき）と `ip napt translation tcp\|udp\|dns\|icmp\|syn\|finrst-timeout`（NAPT の行があるとき）を書き、読みます。表では機器に 1 つの値です |
+| オブジェクトグループを使う ACL の行 | 理由を付けて止まります（NEC IX の ACL にオブジェクトグループは無く、グループを外すと許可が広がるため）。グループを行に分けて書いてください |
+| 外側の静的 NAT（outside_static）、ルートマップで選ぶ NAT | NEC IX での書き方を確かめていないので、理由を付けて止まります |
+| NetFlow の監視（IF に当てたもの） | NEC IX には NetFlow がありません（sFlow はありますが、置き換えません）。理由を付けて止まります。IF に当てていない記録の形・送り先・監視は G-602 |
+| 機器あての通信の QoS ポリシー（CoPP） | 当たる設定が無いので、理由を付けて止まります |
+| スイッチポートの PoE・IP ソースガード・ARP の上限・802.1X、L2 の全体設定の残り、固定の MAC アドレス、IP サービスのその他の列 | 書きません（値があれば G-602） |
+
+## 経路・ポリシーの残り（別紙 A 3.31。仕様書 14.33.4。2026-12-02）
+
+Cisco の読める行を増やしたときに足した列のうち、CRM（ver.10.11 対応 第1.1版）で同じことが書けると確かめたものを、取り込み・生成します。見本は `tests/import/routing_rest/`・`tests/render/routing_rest/`。
+
+| 列 | この機種の行 | 出典 |
+|---|---|---|
+| OSPF「RFC 1583 と同じ経路の選び方」 | 有効なら `compatible rfc1583`。資料の既定は「なし」なので、空と無効は行を書きません（取り込みでは、行があれば有効） | CRM p.10-27 |
+| OSPF「再配布の既定のメトリック」 | `default-metric <数>` | CRM p.10-27 |
+| OSPF の IF「MTU の違いを無視」「再送の間隔（秒）」「送信の遅れ（秒）」 | `ip ospf mtu-ignore`、`ip ospf retransmit-interval <秒>`、`ip ospf transmit-delay <秒>` | CRM p.10-30〜10-32 |
+| BGP「クラスタ ID」「再配布の既定のメトリック」 | `cluster-id <値>`、`default-metric <数>`（BGP コンフィグモード。VRF ごとの値は無いので、VRF の行にあれば止まります） | CRM p.10-56 |
+| BGP のネイバー「自分からつなぎにいかない」 | `neighbor <アドレス> passive` | CRM p.10-60 |
+
+- **置き換え（adapt.yaml。G-614 で知らせます）**: 回線監視の「正常とみなす条件」ip_routing（Cisco の `track … interface … ip routing`）は、IF の監視（`interface-down`）として書きます。アドレスのある IF では同じ動きです
+- **止まるもの（G-601）**: OSPF の IF の認証 key_chain（この機種は IF に鍵を書く形だけです。md5 にして鍵番号と鍵を書いてください）
+- **書けない列（値があれば G-602）**: ほかの足した列と、4 つの新しい表（OSPF 外部経路の集約・BFD のひな形・キーチェーン・BFD のインタフェース）。CRM の本文に当たる語がありません（`max-metric`・`graceful-restart`・BFD・`local-as`・`allowas-in`・`ttl-security`・`remove-private-as`・`as-override`・`bestpath`・`always-compare-med`・`deterministic-med`・`dampening`・`table-map`・`confederation`・`fast-external-fallover`・`key chain`・`match length`・`verify-availability` を文字で探しました）。形が違って置き換えると動きが変わるものも、ここに入れました: SPF の計算の待ち（この機種の `timers delay … hold …` は秒の 2 つ。p.10-35）、等コストで使う経路の数（`multipath` は eBGP と iBGP を分けません。p.10-57）
+
+
+## 機種固有の設定（M32。別紙 A 3.35。仕様書 14.34.3）
+
+表「機種固有の設定」（platform_lines）は、旧機種の書き方のままの行（Cisco のライセンス・冗長・Call Home・スタック・機器あての通信の既定のポリシーなど）です。NEC IX に同じ行は無いので、書きません。
+
+- 行はすべて外し、機器ごとに 1 件、行の数と、いちばん上の行のはじめの 10 個を知らせます（G-614。`adapt.yaml` の `plt.adapt.tell`・`plt.adapt.drop`）。同じ働きが要るものは、NEC IX の設定を追加コンフィグに書いてください
+- 「機器あての通信の QoS ポリシー（受信）」が `system-cpp-policy`（Catalyst が初めから持つポリシー）のときは、外して知らせます（`plt.adapt.copp`。NEC IX は、ほかの名前のポリシーなら今までどおり止まります）
+- インタフェースの「MOP を使う」「MOP の識別の通知を送る」: NEC IX に MOP はありません。無効は黙って外し、有効は外して知らせます（`plt.adapt.mop`・`plt.adapt.mop.off`）
+- 取り込みは、この表に行を入れません（NEC IX の機種固有の行は、今までどおりの表と列に入ります）
+## SNMPv3（別紙 A 3.34。仕様書 14.34.2。M32）
+
+CRM（ver.10.11 第1.1版）の 22 章で、2026-12-02 に確かめました。取り込みは `import/13_snmp3.yaml`、生成は `templates/snmp3.j2`（節 `snmp3`。`services.j2` の後ろ）。見本は `tests/import/snmp3`・`tests/render/snmp3`・`tests/render/snmp3_failed`（架空の値）。
+
+| 行 | 表・列 | 書けない形（理由を付けて止めます） |
+|---|---|---|
+| `snmp-agent view <名前> <OID>` | snmp_views（見せる枝だけ） | 隠す枝（excluded）、番号でない枝（`system` などの名前） |
+| `snmp-agent message-size <バイト>` | mgmt_settings の「SNMP のパケットの最大の大きさ」 | — |
+| `snmpv3 group <名前> noauth\|auth\|priv [read <ビュー>] [notify <ビュー>] [<ACL>]` | snmp_groups（版 3） | 版 1・2c のグループ、コンテキスト・書けるビュー・IPv6 の制限、同じ名前の 2 行 |
+| `snmpv3 user <名前> <グループ> [auth md5\|sha1\|sha256\|sha384\|sha512 plain\|secret <鍵> [priv des\|aes [plain\|secret] <鍵>]]` | snmp_users（`secret` の鍵は「secret <値>」。sha1 は sha、aes は aes128） | 版 1・2c のユーザ、ユーザごとの制限・書けるビュー、des・aes128 でない暗号化、別メーカーの暗号化した鍵、段に合わない鍵 |
+| `snmpv3 [vrf <VRF>] ip host <アドレス> <ユーザ>`、`snmpv3 ipv6 host <アドレス> <ユーザ>` | snmp_hosts（版 3。コミュニティの列にユーザ名。段はユーザから写します） | ユーザの行が無い、段がユーザの段と違う（IX の通知はユーザの段で送ります）、IPv6 の通知先の VRF |
+
+- ユーザがあれば `snmp-agent ip enable` も書きます（SNMPv3 も、この行で応答します）
+- グループの行が無いユーザは、`adapt.yaml` でグループの行を作ります。ユーザの値がグループと違えば止めます（Cisco と同じ）
+- SNMP のエンジン ID は、IX の形（文字の ID）と Cisco の形（16 進）が違うので、外して知らせます（G-614。IX が自分で決めます）
+- sha224 の行は表の値に無いので「読めなかった」に残ります。`snmpv3 engine-id`・`snmpv3 trap`・`snmpv3 no-password enable`・`snmpv3 engineboots` は読みません（入れる列がありません）
+- そのほかの M32 の列と表（ログインの守り・SSH・Web の管理・ログ・NTP・TCP・service・DNS・メモリと CPU・別名・権限の段・メニュー・SSH の公開鍵・線の残り、ユーザ・NTP・syslog に足した列）は、IX の書き方を確かめていないので書きません。値があれば「使われなかった値」（G-602）。kron・EEM・証明書の置き場所は下の「kron・EEM・証明書の置き場所」
+
+## 経路の残り（2 回目。別紙 A 3.36。仕様書 14.34.4。2026-12-02）
+
+Cisco の読める行を増やしたときに足した表・列のうち、CRM（ver.10.11 対応 第1.1版）で同じことが書けると確かめたものを、取り込み・生成します。見本は `tests/import/routing_rest2/`・`tests/import/mcast/`、`tests/render/routing_rest2/`・`routing_rest2_failed/`・`mcast/`・`mcast_failed/`。
+
+| 列 | この機種の行 | 出典 |
+|---|---|---|
+| 経路の全体設定「マルチキャストを転送する」 | `ip multicast-routing` | CRM p.11-4 |
+| インタフェース「マルチキャストの経路制御（PIM）」 | `ip pim sparse-mode`（IF。IGMP も一緒に動きます） | CRM p.11-29〜11-30 |
+| マルチキャストの集合点（RP） | `ip pim rp-address <アドレス> [<グループ/長さ>]`（グループは「受け持つグループ（範囲）」）。VRF ごとの RP がありません。VRF のある行は止まります。「受け持つグループ（ACL）」「自動で知った RP より優先する」は下の「マルチキャストの 2 回目」 | CRM p.11-27 |
+| インタフェース「IGMP の版」「端末がいなくても流すグループ」 | `ip igmp version 1\|2`、`ip igmp static-group <グループ>`（IF）。`*`（全部のグループ）は止まります。版 3 と `notify` は下の「マルチキャストの 2 回目」 | CRM p.11-9〜11-10 |
+| 経路の全体設定「BSR に名乗り出る IF」とマスク長・優先度、「集合点に名乗り出る IF」と受け持つグループ（範囲）・優先度 | `ip pim bsr-candidate <IF> [priority <数>] [hashlen <数>]`、`ip pim rp-candidate <IF> [priority <数>] [group <グループ/長さ>]`。受け持つグループを ACL で書いた行は、下の「マルチキャストの 2 回目」 | CRM p.11-27〜11-29 |
+
+- **止まるもの（G-601。外すと動きが変わるため）**: 回線監視の新しい方法（tcp・udp_echo・udp_jitter・http・dns）とまとめ方（percentage・weight）、「IPv4 の経路を交換する」が無効の BGP ネイバー（書くと IPv4 の経路を交換してしまいます）、backdoor の広告経路（書くと広告してしまいます）、PIM の sparse_dense・dense（この機種の PIM はスパースモードだけ）、「加われるグループ（ACL）」（当たる行が無く、外すとどのグループにも加われます）、Auto-RP（名乗る・配る。この機種に無く、外すとほかのルータが集合点を知れません。BSR に設計し直してください）
+- **黙って外すもの**: BGP の「ネイバーは IPv4 の経路を自動で交換する」（この機種はどのネイバーも交換するので、どのネイバーも交換する限り動きは同じです。交換しないネイバーは上のとおり止まります）
+- **置き換え（G-614 で知らせます）**: プレフィックスリストの説明は外します（動きは変わりません）
+- **対応していない機能（`unsupported`。G-607）**: BGP の VPN の経路（BGP VPN ネイバー。VPNv4・VPNv6）、EIGRP メトリックの上乗せ、EIGRP 集約経路のメトリック、MSDP の相手、マルチキャストの静的な経路（この機種の `ip mroute` はグループごとに上流の IF を決める別の設定なので、置き換えません）
+- **書けない列（値があれば G-602）**: ほかの足した列と表（拡張コミュニティのリスト、BFD の直結でない相手、MPLS、OSPF・BGP・EIGRP・HSRP・VRF・経路制御の方針の残りの列）。CRM の本文に当たる語がありません（`vpnv4`・`send-label`・`unsuppress`・`backdoor`・`scan-time`・`use-bia`・`demand-circuit`・`flood-reduction`・`ttl-security`・`pacing`・`lsa arrival`・`path-mtu`・`slow-timer`・`extcommunity`・`offset-list`・`export map`・`subnet-zero`・`responder` を文字で探しました）。MPLS は、CRM に MIB の名前のほかに出てきません。マルチキャストでは「機器が自分で加わるグループ」「MSDP で名乗る IF」「マルチキャストを分散して転送する」が G-602 です（`join-group`・`autorp`・`msdp`・`dense` は CRM の 11 章にありません）
+
+### マルチキャストの 2 回目（RP の決め方を全部。2026-12-03）
+
+2026-12-03 に、NEC のマニュアルの一覧とサポートの View ページで新しい版を探しました。公開されている最新は今も ver.10.11 対応（CRM 第1.1版・FD 第1.1版・設定事例集 10.11a）です。FD 2.23 と CRM 11 章を読み直しました。**BSR による RP の冗長（`ip pim bsr-candidate`・`ip pim rp-candidate`）と `ip pim rp-override` は Ver.10.4 からの機能です**（CRM 11 章の「Version 10.4 コマンド変更情報」、FD 2.23.5）。機器の表の「生成先の OS 版」に 10.4 より前の版を書くと、チェック G-615 が止めます（下の「OS の版」）。FD 2.23.5 の制限事項 は「PIM-SM v1、PIM-SSM、PIM-DM は未サポート」「MSDP は未サポート」「RP に VRRP 仮想 IP アドレスは使用できません」と書きます。IGMP は版 2 までです（FD 2.23.3 (b)・2.23.8 の制限事項）。見本は `tests/import/mcast/`、`tests/render/mcast/`・`mcast2/`・`mcast_failed/`・`mcast2_failed/`。
+
+| 列 | この機種の行 | 出典 |
+|---|---|---|
+| マルチキャストの集合点「自動で知った RP より優先する」 | `ip pim rp-override`（グローバルに 1 行。全部の固定の RP に効くので、全部の行が有効のときだけ書きます。混ざれば止まります）。取り込みは、この行があれば RP の全部の行を有効にします | CRM p.11-28 |
+| インタフェース「新しい版の IGMP の端末にすぐ版を知らせる」 | `ip igmp version 1\|2 notify` | CRM p.11-10 |
+| インタフェース「IGMP の問い合わせの間隔（秒）」「IGMP の問い合わせへの応答を待つ時間（秒）」 | `ip igmp query-interval <2〜65535>`、`ip igmp query-max-response-time <1〜25>` | CRM p.11-9 |
+
+- **置き換え（G-614 で知らせます）**: IGMP の版 3 は、版 2 ＋ `notify` にします（版 3 の端末は版 2 で参加します。送信元を選んで受ける使い方はできなくなります）。RP・候補 RP の「受け持つグループ（ACL）」は、標準 ACL が permit 1 行なら範囲にします。その ACL がマルチキャストのグループだけを言い、RP・候補 RP からだけ使われていれば、ACL そのものは書きません（この機種に標準 ACL はありません）
+- **外して知らせるもの（G-614）**: PIM の代表ルータ（DR）の優先度（この機種はアドレスのいちばん大きいルータが DR。FD 2.23.5 の基本設定）、PIM の Hello の間隔（30 秒固定。30 なら黙って外します）、送信元の木へ移る速さ（この機種は近い道があればすぐ移ります。0 なら黙って外します）、集合点への登録の送信元 IF、集合点への登録の上限（この機種はパケット数とバーストで、Cisco と単位が違います）
+- **止まるもの（G-601）**: SSM、「Auto-RP の知らせを通す」（前は G-602 でした）、「集合点が受け付ける登録（ACL）」「参加を受け付ける集合点」、IGMP の上限（機器・IF）、「PIM の隣になれるルータ（ACL）」「BSR の知らせを通さない」「PIM を受け身にする」「マルチキャストの境目（ACL）」、permit 1 行にできないグループの ACL、VRRP の仮想アドレスの RP、「自動で知った RP より優先する」が行で混ざっているとき。どれも外すと、通るものが増えるか、集合点が分からなくなります
+- **対応していない機能（`unsupported`）は変わりません**: MSDP の相手（Anycast-RP の MSDP の形も）、マルチキャストの静的な経路
+- **読まない行**: `ip pim accept-join-prune`・`message-interval`・`register-checksum`・`register-rate-limit`、IGMP プロキシ（`ip igmp upstream`・`downstream`）、`ip mroute`（グループごとの静的な転送）。Cisco に当たる列がありません
+
+## PPP・Dialer の残り（M32。別紙 A 3.37。仕様書 14.34.5）
+
+CRM（ver.10.11 第1.1版）の 7 章「PPP」で確かめました。出典は `secretary/m0/cmdref.md`「PPP・Dialer の残り（M32）」。
+
+| 表と列（PPP の細かい設定） | NEC IX の行（PPP プロファイルの下） | 出典 |
+|---|---|---|
+| 設定の求めを送る回数 | `lcp config-retry <1〜100>` | CRM p.7-10 |
+| 設定の断りを送る回数 | `lcp nak-retry <1〜100>` | CRM p.7-11 |
+| 切断の求めを送る回数 | `lcp terminate-retry <1〜100>` | CRM p.7-12 |
+| 応答を待って送り直すまでの時間（秒） | `lcp retry-timer <ミリ秒>`（200〜30000。秒を 1000 倍して書きます） | CRM p.7-12 |
+
+- **書く所**: PPPoE の行の論理 IF と同じ IF の「PPP の細かい設定」の行を、その PPPoE の PPP プロファイルの下に書きます（`templates/ppp_profile_more.j2`。`pppoe.j2` が読み込む）。取り込みも足しました（`import/50_services.yaml` の `ppp2.profile.…`、`import/79_ppp_rest.yaml`）。`lcp retry-timer` が秒の倍数でない行は「読めなかった」です（表の列は秒）
+- **止まるもの（G-601）**: 回数が 100 を超える、時間が 1〜30 秒でない
+- **黙って外す（機器が何もしなくても同じ。adapt.yaml）**: PPPoE の IF の「DNS サーバのもらい方」request（`ipcp request-local-dns` は既定で有効。CRM p.7-9）、「つなぎっぱなしにする」（待ち・回数なし。PPPoE の IF は既定で `auto-connect`。「通信があるときだけつなぐ」の行では外しません）
+- **置き換え（adapt.yaml。G-614 で知らせます）**: PPPoE の IF の「つながったらデフォルト経路を作る」は、その IF 向きのスタティックのデフォルト経路（`ip route default <IF>`）として書きます。同じ経路がもうあれば、黙って外します
+- **書けない列・表（値があれば G-602）**: PPP の細かい設定のほかの列（認証の並びと細かい指定、CHAP・PAP を断る、WINS・マスク・相手のアドレスの扱い、MTU の自動、LCP の待ち、認証・無通信・NCP の時間、Multilink PPP、つなぎ直しの待ち・回数、かける番号、回線の見張りの番号）と、PPPoE の行の無い IF の行、表「回線の見張り」「PPPoE の受け口」。CRM に同じ働きの行を確かめていません（Multilink PPP の行〈`multilink …`〉は CRM の PPP プロファイルにありますが、PPPoE の IF で同じ働きになるかを確かめていないので書きません）
+
+### スイッチ・802.1X・携帯の回線ほか（M32。別紙 A 3.37）
+
+- 802.1X の新しい形・機器追跡・IPv6 の守り・RADIUS の細かい設定（M32。別紙 A 3.37 の 7 表と switchports の足した列）は書かない（G-602）。IX の 802.1X（CRM 5 章）は IF ごとの設定で、Cisco のスイッチのポートからどの IF に写すかと、既定（認証の単位など）の違いを確かめていない
+- スパニングツリーの値（UplinkFast の更新の上限・MST のホップ数の上限・BPDU の送信の数・ブリッジアシュアランス・ポートの VLAN ごとのコストと優先度）は、この機器にスパニングツリーがないので書かずに知らせる（G-614。`sw3.stp.global`・`sw3.stp.port`）
+- IGMP スヌーピング・DHCP スヌーピングの残り・ARP の ACL と ARP 検査の ACL・VLAN のアクセスマップ・MAC の ACL・LAG の IF の設定・リンク状態の連動・プライベート VLAN のトランク・自動の QoS・PoE の残り・ミラーの残りは、CRM で同じ働きの行を確かめていないので「使われなかった値」（G-602）。l2_settings の行を消す `sw.l2.empty` の条件に、M32 の列を足した（値があれば行を残して G-602 にする）
+- 携帯の回線のモデム・接続先、PPPoE でない回線の無通信の時間・つなぐきっかけ・`pulse-time`、古い NetFlow、DHCP のクラス（M32。別紙 A 3.37）は書かない（G-602）。IX の携帯の回線は USB のデータ通信端末（CRM 4 章 USB-WAN の `mobile cid … pdp ip apn …`・`mobile number`・`auto-connect`・`idle-time`）で、Cisco の内蔵モデムとの対応（IF・端末・PPP プロファイルの認証）を確かめていない。古い NetFlow は IX になく（sFlow）、DHCP のクラスに当たる行は CRM で確かめていない
+
+## kron・EEM・証明書の置き場所（別紙 B 12.4.2。2026-12-03）
+
+CRM（ver.10.11 第1.1版）の 13 章 PKI・17 章 ネットワークモニタ・18 章 スケジューラ・19 章 コマンドリストと、FD（ver.10.11 第1.1版）の 2.29（スケジューラ機能）・2.28.4 の 12（コマンドリストの実行）・2.38.8（デジタル署名認証）・2.43（HTTPS）・7.2.2（秘密鍵の操作）で、2026-12-03 に確かめました。取り込みは `import/14_kron.yaml`、生成は `templates/kron.j2`（節 `kron`。いちばん後ろ）、置き換えは `adapt.yaml` の `mg3.*`（計画は `templates/eem_plan.j2`・`kron_plan.j2`）。見本は `tests/import/kron`・`tests/render/kron_adapt`・`tests/render/kron_failed`（架空の値）。
+
+| 行 | 表・列 |
+|---|---|
+| `command-action list <名前>`（Ver.9.2 までの `scheduler list <名前>` も）の下の `command <番号> <コマンド>` | kron_policies（番号の順に 1・2・3…。書き方のメーカーは nec_ix） |
+| `scheduler timetable <リスト> datetime <時> <分> [<日か曜日> [<月>]]` | kron_occurrences（`at <時>:<分 2 桁>[ <月> <日> \| <日> \| <曜日>]`、recurring。名前は「リスト名-<そのリストの何番目の予定か>」） |
+| `scheduler timetable <リスト> interval [hour <時>] [minute <分>]` | kron_occurrences（`in <時>:<分 2 桁>`、recurring） |
+
+- **打つコマンド**: Cisco の行（書き方のメーカー cisco_ios）は、CRM で同じコマンドを確かめたものだけを NEC IX のコマンドにします（`write memory`・`write`・`copy running-config startup-config` → `write memory`、`show ip interface brief` → `show ip interface`、`show running-config`・`show startup-config`・`show version`・`show clock`・`show interfaces`・`show ip interface`・`show ip route`・`show tech-support`・`clear counters`・`reload` はそのまま。コマンドリストはグローバルコンフィグモードで動き、これらはそのモードで打てます）。直したものは G-614 で知らせます。ほかのコマンドと `show logging`（コマンドリストで打てない。FD 2.29.6）は、理由を付けて止めます。人が NEC IX のコマンドに書き直し、「書き方のメーカー」を nec_ix にした行はそのまま書きます
+- **予定**: `at` の予定を `datetime`、`in` の予定（24 時間まで）を `interval` で書きます。1 回だけ（oneshot。年が要る）・起動のとき（system-startup）・日と曜日の両方は止めます。予定の名前は NEC IX に無いので、2 つ以上のコマンドの名前を持つ予定は名前ごとに分けて書き（知らせない）、比べるときは中身で行を合わせます（auto_name）。動かすユーザ・「誤りが出たら止める」は外して知らせます
+- **EEM**: 時刻で動く手順（`event timer cron`・`watchdog`・`countdown`）と手で動かす手順（`event none`）を、決まった時刻に打つコマンドと予定に置き換えて書きます（手順ごとに G-614）。cron の範囲・並び・刻みは、24 件までの予定に展開します。`action … cli command` を打つコマンドに、`action … reload` を `reload` にし、`enable`・説明・syslog の知らせ・`maxrun`・名前の後ろの指定は外し、変数（`$<名前>`）は値を入れて外します。syslog・SNMP・回線監視（track）などの出来事で動く手順は止めます（ネットワークモニタのコマンドリストの実行〈`action … command-action-list`〉は、出来事が続く間くり返すので、1 回だけ打つ EEM と動きが違います。CRM 17-4）
+- **証明書の置き場所**: NEC IX は証明書と鍵を設定に持たず、操作（`pki cert import`・`pki pkcs12 import`・`pki private-key generate rsa`）で機器に入れます。行は書かずに外し、入れ方を知らせます（G-614）。失効の確かめ方が crl・ocsp・空（Cisco の既定の crl）の行は、NEC IX に確かめる設定が見当たらず、失効した証明書も受け入れることになるので止めます（自分で署名する置き場所は除きます） Web の管理（HTTPS）の証明書の置き場所は、失効の確かめ方があっても止めません（機器が見せる証明書で、相手の証明書を確かめないため。お知らせに書きます）。
+- **読まない行**: `scheduler timetable … datetime` の時か分が `*`（毎時・毎分）の行、年まで書いた行（1 回だけ）、曜日と月の行（表の予定に当たる形がありません）。`scheduler execute`・`command-action execute` などは操作で、設定ではありません
+- **確かめていないこと**: `show running-config` に出る `scheduler timetable` の位置と字下げ（FD の例ではグローバルの行）、`command` の行の字下げ（FD の例では 2 つ）。実機の出力では確かめていません
+
+## OS の版（M32。2026-12-03。仕様書 14.34.7・別紙 B 6.1）
+
+NEC IX は、OS の版で使える機能が違います。このパックが書く機能のうち、公開資料に「この版から」とあるものを、機種の定義（`models.yaml`）の `since` に並べました。機器の表の「生成先の OS 版」に版（例 `10.4`。`Ver.10.4.16` のようにも書けます）を書くと、それより新しい版で入った機能を使う行をチェック G-615（エラー）が止めます。空のままなら、版で入った機能を書いたことを G-616（情報）が機器に 1 件で知らせます。全部の機種に当たります。
+
+- 資料: CRM ver.10.11 対応 第1.1版の各章の「■ Version x.y コマンド変更情報」（追加コマンド一覧）と、FD ver.10.11 対応 第1.1版の本文の「Ver.x 以降」。版は資料の書き方そのままです
+- 資料に版の記述が無い機能は、全部の版で使えるとみなします。CRM の「変更コマンド一覧」に載るだけ（何が変わったかを書かない）のオプションも同じです。FD は「Ver9.0 以前の対応バージョンは明記しません」と書きます（1.2.1）。CRM の変更情報は Version 2.0 からあります
+- 式は、パックの置き換え（`adapt.yaml`）の前の設計データで調べます。ゾーンのファイアウォールの置き換えが使う動的フィルタ（`ip access-list dynamic`）は Version 2.0 からです
+- FD 2.42 は「Ver9.6 以降では HTTP サーバの有効化設定はインタフェースコンフィグモード」と書きますが、このパックは今までどおり全体の `http-server ip enable` を書きます
+
+| 版 | 機能 | 表 | 当たる行 |
+|---|---|---|---|
+| 10.9 | BGP の受け身のネイバー | `bgp_neighbors` | `row.passive == true` |
+| 10.9 | IKEv2 の DH グループ MODP-3072 | `ipsec_tunnels` | `row.ike_version == '2' and (row.ike_dh == 'dh15' or row.pfs == 'dh15')` |
+| 10.8 | 標準プロビジョニング方式（DS-Lite・IPIP の自動設定） | `tunnels` | `row.type in ['auto_ds_lite', 'auto_ipip']` |
+| 10.5 | IKEv2 の AES-GCM | `ipsec_tunnels` | `row.ike_version == '2' and (row.esp_encryption in ['aes128gcm', 'aes256gcm'] or row.ike_encryption in ['aes128gcm', 'aes256gcm'])` |
+| 10.5 | 2.5・5 Gbps の速度 | `interfaces` | `row.speed in ['2500', '5000']` |
+| 10.4 | BSR の候補 | `routing_settings` | 列 `pim_bsr_candidate_if` に値 |
+| 10.4 | RP の候補 | `routing_settings` | 列 `pim_rp_candidate_if` に値 |
+| 10.4 | 固定の RP を優先する（rp-override） | `pim_rps` | `row.override == true` |
+| 10.4 | SNMPv3 のグループ | `snmp_groups` | 全部の行 |
+| 10.4 | SNMPv3 のユーザ | `snmp_users` | 全部の行 |
+| 10.4 | SNMPv3 の通知先 | `snmp_hosts` | `row.version == '3'` |
+| 10.2 | MAP-E の OCN バーチャルコネクト | `tunnels` | `row.type == 'map_e' and row.provider == 'ocn'` |
+| 10.2 | PPPoE だけをブリッジする | `bridge_groups` | `row.bridge_only_pppoe == true` |
+| 10.1 | MAP-E | `tunnels` | `row.type == 'map_e'` |
+| 10.0 | ND プロキシ | `ipv6_interfaces` | 列 `nd_proxy` に値 |
+| 10.0 | RA で DNS サーバを配る | `ipv6_interfaces` | 列 `ra_dns` に値 |
+| 9.7 | L2TPv2 の LAC | `l2tp_groups` | `row.role == 'lac'` |
+| 9.6 | VRF の BGP | `bgp_processes` | 列 `vrf` に値 |
+| 9.5 | VRF | `vrfs` | 全部の行 |
+| 9.5 | IF の VRF | `interfaces` | 列 `vrf` に値 |
+| 9.4 | 10 Gbps の速度 | `interfaces` | `row.speed == '10000'` |
+| 9.4 | サブ IF の数の上限 | `interfaces` | 列 `max_subinterfaces` に値 |
+| 9.4 | ログに機器の名前を付ける | `devices` | `row.log_origin == 'hostname'` |
+| 9.3 | ポートで覚える MAC の数 | `interfaces` | 列 `bridge_table_size` に値 |
+| 9.2 | IKEv2 のトランスポートモード | `ipsec_tunnels` | `row.ike_version == '2' and row.ipsec_mode == 'transport'` |
+| 9.2 | IKEv2 の NAT 越え | `ipsec_tunnels` | `row.ike_version == '2' and row.nat_traversal == true` |
+| 9.2 | EtherIP の宛先の名前（FQDN） | `tunnels` | `row.type == 'etherip' and row.destination_fqdn != ''` |
+| 9.2 | IF の断の監視 | `tracks` | `row.type == 'interface'` |
+| 9.1 | GRE の IPv6 でのカプセル化 | `tunnels` | `row.type == 'gre' and row.destination_v6 != ''` |
+| 8.11 | BVI の数 | `l2_settings` | 列 `bvi_count` に値 |
+| 8.10 | L2TPv2 の LNS | `l2tp_groups` | `row.role == 'lns'` |
+| 8.9 | 経路制御の方針のコミュニティ（条件） | `route_policies` | 列 `match_community` に値 |
+| 8.9 | 経路制御の方針のコミュニティ（付ける） | `route_policies` | 列 `set_community` に値 |
+| 8.9 | 経路制御の方針のコミュニティ（外す） | `route_policies` | 列 `set_community_delete` に値 |
+| 8.9 | ループ検出 | `interfaces` | `row.loop_detect == true or row.loop_detect_action != ''` |
+| 8.9 | ループ検出 | `l2_settings` | `row.loop_detect_interval != '' or row.loop_detect_threshold != '' or row.loop_detect_window != ''` |
+| 8.9 | DHCPv6-PD のプレフィックスの再配布 | `ipv6_interfaces` | 列 `dhcp_pd_from` に値 |
+| 8.9 | DHCPv6-PD のプレフィックスの再配布 | `ipv6_interfaces` | 列 `dhcp_pd_pool` に値 |
+| 8.8 | IKEv2 の相手の名前（FQDN） | `ipsec_tunnels` | `row.ike_version == '2' and row.peer_address != '' and not ((row.peer_address ~ '/32') is cidr) and not ((row.peer_address ~ '/128') is cidr)` |
+| 8.8 | リンクアグリゲーション | `lags` | 全部の行 |
+| 8.8 | ローカルプロキシ ARP | `interfaces` | `row.local_proxy_arp == true` |
+| 8.8 | BVI の VRRP | `fhrp` | `row.if_name is startingwith('BVI')` |
+| 8.8 | NGN のトンネルの条件 | `qos_class_matches` | 列 `ngn_if` に値 |
+| 8.7 | つながっている間だけ有効な経路 | `static_routes` | `row.connected_only == true` |
+| 8.7 | IKEv2 | `ipsec_tunnels` | `row.ike_version == '2'` |
+| 8.7 | SSH の AAA のリスト | `remote_access` | `row.auth_list != '' and 'ssh' in row.protocols` |
+| 8.6 | HMAC-SHA2 | `ipsec_tunnels` | `row.esp_hash in ['sha256', 'sha384', 'sha512'] or row.ike_hash in ['sha256', 'sha384', 'sha512'] or row.ah_hash in ['sha256', 'sha384', 'sha512']` |
+| 8.6 | ブリッジの保護ポート | `interfaces` | `row.bridge_protected == true` |
+| 8.6 | IPv6 の VRRP | `ipv6_fhrp` | 全部の行 |
+| 8.5 | 回線監視で VRRP の優先度を変える | `fhrp` | 列 `track` に値 |
+| 8.5 | 回線監視の待ち時間（ミリ秒） | `tracks` | `row.timeout and row.timeout % 1000 != 0` |
+| 8.5 | 回線監視をまとめる | `tracks` | `row.type == 'list'` |
+| 8.5 | 監視断のとき IF を止める | `tracks` | 列 `shutdown_ifs` に値 |
+| 8.4 | PIM-SM | `interfaces` | 列 `pim_mode` に値 |
+| 8.4 | PIM-SM の RP | `pim_rps` | 全部の行 |
+| 8.4 | IGMP の静的なグループ | `interfaces` | 列 `igmp_static_groups` に値 |
+| 8.4 | MDI/MDI-X の固定 | `interfaces` | 列 `mdi` に値 |
+| 8.3 | 内蔵スイッチのスケジューラ | `interfaces` | 列 `switch_qos_scheduler` に値 |
+| 8.3 | ポートミラー | `mirror_sessions` | 全部の行 |
+| 8.1 | BGP のデフォルト経路の広告 | `bgp_neighbors` | `row.default_originate == true` |
+| 8.1 | AES-CBC 192・256 bit | `ipsec_tunnels` | `row.esp_encryption in ['aes192', 'aes256'] or row.ike_encryption in ['aes192', 'aes256']` |
+| 8.1 | RA を受けてアドレスを自動設定 | `ipv6_interfaces` | `row.autoconfig == true` |
+| 8.0 | BGP のクラスタ ID | `bgp_processes` | 列 `cluster_id` に値 |
+| 8.0 | BGP のルートリフレクタ | `bgp_neighbors` | `row.route_reflector_client == true` |
+| 7.5 | IKE の NAT 越え | `ipsec_tunnels` | `row.ike_version != '2' and row.nat_traversal == true` |
+| 7.5 | Web の管理（HTTP） | `devices` | `row.http_server == true` |
+| 7.5.50 | DHCP の起動のファイル名 | `dhcp_pools` | 列 `bootfile` に値 |
+| 7.5.50 | DHCP の起動のサーバ | `dhcp_pools` | 列 `next_servers` に値 |
+| 7.4 | SNMP のパケットの大きさ | `mgmt_settings` | 列 `snmp_packet_size` に値 |
+| 7.4 | OSPF の受信の絞り込み（プレフィックスリスト） | `ospf_processes` | 列 `filter_in_prefix_list` に値 |
+| 7.4 | OSPF の受信の絞り込み（経路制御の方針） | `ospf_processes` | 列 `filter_in_policy` に値 |
+| 7.4 | OSPF の NSSA | `ospf_areas` | `row.type in ['nssa', 'totally_nssa']` |
+| 7.3 | 優先して送る（LLQ） | `qos_policies` | `row.priority == true` |
+| 7.2 | EtherIP | `tunnels` | `row.type == 'etherip'` |
+| 7.2 | syslog の IPv6 のサーバ | `syslog_servers` | `':' in row.server` |
+| 7.1 | SNMP の IPv6 の通知先 | `snmp_hosts` | `':' in row.host` |
+| 6.3 | OSPFv3 | `ospfv3_processes` | 全部の行 |
+| 6.3 | OSPFv3 | `ospfv3_interfaces` | 全部の行 |
+| 6.3 | OSPFv3 | `ospfv3_areas` | 全部の行 |
+| 6.3 | OSPFv3 | `ospfv3_redistribute` | 全部の行 |
+| 6.2 | BGP の MD5 認証 | `bgp_neighbors` | 列 `password` に値 |
+| 6.2 | ブリッジ | `bridge_groups` | 全部の行 |
+| 6.2 | IF のブリッジグループ | `interfaces` | 列 `bridge_group` に値 |
+| 6.2 | ブリッジと L3 の併用 | `l2_settings` | `row.bridge_irb == true` |
+| 6.2 | DHCPv6-PD でプレフィックスをもらう | `ipv6_interfaces` | 列 `pd_request` に値 |
+| 6.2 | QoS グループを付ける | `qos_policies` | 列 `set_qos_group` に値 |
+| 6.2 | QoS グループの条件 | `qos_class_matches` | 列 `qos_group` に値 |
+| 6.2 | NTP サーバとして動く | `devices` | `row.ntp_serve == true` |
+| 6.2 | NTP の親として動く | `devices` | 列 `ntp_master` に値 |
+| 6.0 | AAA | `devices` | `row.aaa == true` |
+| 6.0 | AAA の方式 | `aaa_methods` | 全部の行 |
+| 6.0 | RADIUS のサーバ | `aaa_servers` | 全部の行 |
+| 6.0 | RADIUS のサーバグループ | `aaa_server_groups` | 全部の行 |
+| 6.0 | コンソールの AAA のリスト | `devices` | 列 `console_auth_list` に値 |
+| 6.0 | Telnet の AAA のリスト | `remote_access` | `row.auth_list != '' and 'telnet' in row.protocols` |
+| 6.0 | パスワードを暗号化して保存 | `devices` | 列 `password_encryption` に値 |
+| 6.0 | ネットワーク単位の静的 NAT | `nat_rules` | `row.type == 'static_network'` |
+| 5.2 | BGP のネイバーの経路制御（受信） | `bgp_neighbors` | 列 `filter_in` に値 |
+| 5.2 | BGP のネイバーの経路制御（送信） | `bgp_neighbors` | 列 `filter_out` に値 |
+| 5.2 | GRE | `tunnels` | `row.type == 'gre'` |
+| 5.2 | 802.1Q の最小フレーム長 | `interfaces` | 列 `dot1q_min_frame` に値 |
+| 5.2 | IF の帯域幅 | `interfaces` | 列 `bandwidth` に値 |
+| 5.2 | CoS を付ける | `qos_policies` | 列 `set_cos` に値 |
+| 5.2 | CoS の条件 | `qos_class_matches` | 列 `cos` に値 |
+| 5.2 | 機器内にログを溜める | `devices` | `row.log_buffer == true` |
+| 5.1 | マルチキャストの転送 | `routing_settings` | `row.multicast_routing == true` |
+| 5.1 | IGMP の版 | `interfaces` | 列 `igmp_version` に値 |
+| 5.1 | IGMP の問い合わせの間隔 | `interfaces` | 列 `igmp_query_interval` に値 |
+| 5.1 | IGMP の応答を待つ時間 | `interfaces` | 列 `igmp_query_max_response_time` に値 |
+| 5.0 | 802.1Q のサブ IF | `interfaces` | 列 `encap_vlan` に値 |
+| 5.0 | 回線監視 | `tracks` | 全部の行 |
+| 4.3 | 内蔵スイッチの VLAN グループ | `switchports` | `row.mode != 'routed'` |
+| 4.2 | 転送のキャッシュ | `devices` | `row.forward_cache == true` |
+| 4.2 | 転送のキャッシュ（IPv6） | `devices` | `row.forward_cache_ipv6 == true` |
+| 4.2 | DHCP のオプション | `dhcp_options` | 全部の行 |
+| 4.0 | 経路制御の方針の AS パスに足す AS | `route_policies` | 列 `set_as_path_prepend` に値 |
+| 4.0 | 経路制御の方針のローカルプリファレンス | `route_policies` | 列 `set_local_preference` に値 |
+| 4.0 | 経路制御の方針のオリジン | `route_policies` | 列 `set_origin` に値 |
+| 4.0 | OSPF の受動 IF | `ospf_interfaces` | `row.passive == true` |
+| 4.0 | RIP・RIPng のプロセス | `rip_processes` | 全部の行 |
+| 4.0 | IF の説明 | `interfaces` | 列 `description` に値 |
+| 4.0 | プロキシ ARP | `interfaces` | `row.proxy_arp == true` |
+| 4.0 | TCP MSS の調整 | `interfaces` | 列 `tcp_mss` に値 |
+| 4.0 | IPv6 の TCP MSS の調整 | `ipv6_interfaces` | 列 `tcp_mss` に値 |
+| 4.0 | RTP のポートの条件 | `qos_class_matches` | 列 `rtp_port_start` に値 |
+| 4.0 | IF のシェーピング | `qos_bindings` | 列 `shape_bps` に値 |
+| 3.0 | ICMP リダイレクト | `interfaces` | 列 `icmp_redirects` に値 |
+| 3.0 | IPv6 の MTU | `ipv6_interfaces` | 列 `mtu` に値 |
+| 3.0 | IPv6 の ICMP リダイレクト | `ipv6_interfaces` | 列 `icmp_redirects` に値 |
+| 3.0 | クラスごとのシェーピング | `qos_policies` | 列 `shape_bps` に値 |
+| 2.0 | DHCP サーバ | `dhcp_pools` | 全部の行 |
+| 2.0 | 動的フィルタ | `acls` | `row.type == 'stateful'` |
+| 2.0 | 動的フィルタ（ゾーンのファイアウォールの置き換え） | `fw_zone_pairs` | 全部の行 |

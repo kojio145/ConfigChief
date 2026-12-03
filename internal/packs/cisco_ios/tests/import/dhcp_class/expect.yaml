@@ -1,0 +1,12 @@
+# DHCP classes and the classes of a pool (appendix A 3.37, M32; made-up
+# values).
+tables:
+  dhcp_classes:
+    - {name: SAMPLE-CLASS-A, relay_info: ["010400010203", "0106*"]}
+    - {name: SAMPLE-CLASS-C}
+  dhcp_pool_classes:
+    - {pool: SAMPLE-POOL, seq: "10", class: SAMPLE-CLASS-A, range_start: 198.51.100.10, range_end: 198.51.100.50}
+    - {pool: SAMPLE-POOL, seq: "20", class: SAMPLE-CLASS-C}
+unknown:
+  # A pattern with a bitmask: no column.
+  - "relay-information hex 0104000a0b0c bitmask ffffff000000"

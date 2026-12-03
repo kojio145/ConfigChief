@@ -1,0 +1,69 @@
+# EIGRP, classic (appendix A 3.28; made-up values). The pack writes a network
+# line for the address of each interface that has a row, names the key chain
+# after the interface, and writes the EIGRP of a VRF as an address family
+# under the process of the global table.
+tables:
+  devices:
+    - hostname: rt-e03
+      vendor: cisco_ios
+      ipv6_routing: true
+  vrfs:
+    - {name: VRF-SAMPLE, rd: "64496:3"}
+  interfaces:
+    - {name: Loopback0, enabled: true, ipv4: 203.0.113.21/32}
+    - {name: GigabitEthernet0/0, enabled: true, ipv4: 192.0.2.9/30, ipv6: ["2001:db8:0:9::1/64"]}
+    - {name: GigabitEthernet0/1, enabled: true, ipv4: 192.0.2.65/26, ipv6: ["2001:db8:0:a::1/64"]}
+    - {name: GigabitEthernet0/2, enabled: true, vrf: VRF-SAMPLE, ipv4: 198.51.100.65/26}
+  ospf_processes:
+    - {process_id: 1, router_id: 203.0.113.21}
+  bgp_processes:
+    - {vrf: "", asn: 64496, router_id: 203.0.113.21}
+  eigrp_processes:
+    - family: ipv4
+      as_number: 64496
+      router_id: 203.0.113.21
+      auto_summary: false
+      passive_default: true
+      stub: [summary, connected]
+      default_metric_bandwidth: 10000
+      default_metric_delay: 100
+      default_metric_reliability: 255
+      default_metric_load: 1
+      default_metric_mtu: 1500
+      distance_internal: 80
+      distance_external: 160
+      variance: 2
+      maximum_paths: 8
+      active_time: 5
+      log_neighbor_changes: false
+      filter_in_prefix_list: PL-SAMPLE-IN
+      filter_out_acl: ACL-SAMPLE-OUT
+      filter_in_policy: RM-SAMPLE-IN
+    - {family: ipv4, vrf: VRF-SAMPLE, as_number: 64510, router_id: 203.0.113.22}
+    - {family: ipv6, as_number: 64497, router_id: 203.0.113.21, enabled: true, stub: [receive_only], distance_internal: 95, distance_external: 175, variance: 3, maximum_paths: 4, active_time: disabled, filter_in_prefix_list: PL6-SAMPLE-IN}
+  eigrp_interfaces:
+    - {family: ipv4, if_name: Loopback0}
+    - family: ipv4
+      if_name: GigabitEthernet0/0
+      passive: false
+      hello: 2
+      hold: 6
+      auth_mode: md5
+      auth_key: Example-Eigrp-1
+      summary: ["198.51.100.0/24"]
+      split_horizon: false
+      next_hop_self: false
+      bandwidth_percent: 30
+      filter_out_prefix_list: PL-SAMPLE-OUT
+    - {family: ipv4, if_name: GigabitEthernet0/1, filter_in_acl: "10"}
+    - {family: ipv4, if_name: GigabitEthernet0/2, passive: true, hello: 4}
+    - {family: ipv6, if_name: GigabitEthernet0/0, hello: 3, hold: 9, auth_mode: md5, auth_key: Example-Eigrp-3, auth_key_id: 3, summary: ["2001:db8:10::/48"], split_horizon: false, next_hop_self: false, bandwidth_percent: 40}
+    - {family: ipv6, if_name: GigabitEthernet0/1, passive: true}
+  eigrp_redistribute:
+    - {family: ipv4, source: static, metric_bandwidth: 10000, metric_delay: 100, metric_reliability: 255, metric_load: 1, metric_mtu: 1500, filter: RM-SAMPLE-EIGRP}
+    - {family: ipv4, source: ospf, metric_bandwidth: 100000, metric_delay: 10, metric_reliability: 255, metric_load: 1, metric_mtu: 1500}
+    - {family: ipv4, source: connected}
+    - {family: ipv4, source: bgp}
+    - {family: ipv4, source: eigrp, process_id: 64500}
+    - {family: ipv4, vrf: VRF-SAMPLE, source: static}
+    - {family: ipv6, source: static, metric_bandwidth: 10000, metric_delay: 100, metric_reliability: 255, metric_load: 1, metric_mtu: 1500}

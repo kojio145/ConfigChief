@@ -1,0 +1,9 @@
+table: menus
+title: {ja: メニュー, en: Menus}
+since: M32
+key: [device, name, seq]
+columns:
+  - {name: device, title: {ja: 機器, en: Device}, type: ref, ref: devices.hostname, required: true, note: {ja: "ホスト名。* は全機器、@グループ名 はそのグループの機器", en: "Host name. * = every device, @group = the devices of the group"}}
+  - {name: name, title: {ja: "メニュー名", en: "Menu name"}, type: string, required: true}
+  - {name: seq, title: {ja: "順番", en: "Order"}, type: int, min: 1, required: true, order_only: true}
+  - {name: statement, title: {ja: "行", en: "Statement"}, type: string, required: true, note: {ja: "メニューの 1 行（メーカーの書き方のまま。例 text 1 Show the version）", en: "A line of the menu, as the vendor writes it (e.g. text 1 Show the version)"}}

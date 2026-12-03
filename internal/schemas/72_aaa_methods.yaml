@@ -1,0 +1,13 @@
+table: aaa_methods
+title: {ja: AAA の方式, en: AAA methods}
+since: M31
+key: [device, kind, service, level, list]
+columns:
+  - {name: device, title: {ja: 機器, en: Device}, type: ref, ref: devices.hostname, required: true, note: {ja: "ホスト名。* は全機器、@グループ名 はそのグループの機器", en: "Host name. * = every device, @group = the devices of the group"}}
+  - {name: kind, title: {ja: 種類, en: Kind}, type: enum, values: [authentication, authorization, accounting], required: true, note: {ja: "authentication = 認証（だれか確かめる）、authorization = 許可（何をしてよいか）、accounting = 記録", en: "authentication = who, authorization = what is allowed, accounting = the record"}}
+  - {name: service, title: {ja: 対象, en: Service}, type: enum, values: [login, enable, ppp, dot1x, exec, commands, network, system, connection], required: true, note: {ja: "login = ログイン、enable = 特権モード、ppp = PPP の相手、dot1x = 802.1X、exec = ログインした後のシェル、commands = 打ったコマンド、network = ネットワークの利用、system = 機器の出来事、connection = 機器から外へのつなぎ", en: "login, enable (privileged mode), ppp (the PPP peer), dot1x, exec (the shell after login), commands (each command), network, system (events of the device), connection (outbound connections)"}}
+  - {name: level, title: {ja: 権限の段, en: Level}, type: int, min: 0, max: 15, note: {ja: "対象 commands の行だけ。その段のコマンドに当てる", en: "Only for the service commands: the privilege level of the commands"}}
+  - {name: list, title: {ja: リスト名, en: List}, type: string, required: true, note: {ja: "default か、名前。名前のリストは、遠隔ログイン・コンソールの「AAA のリスト」から指す", en: "default, or a name. A named list is named by the AAA list of the remote access or the console"}}
+  - {name: methods, title: {ja: 方式, en: Methods}, type: "list<string>", note: {ja: "試す順に並べる。local（機器のユーザ）・local_case（大文字小文字を区別する local）・enable（特権パスワード）・line（回線パスワード）・none（確かめない）・if_authenticated（認証済みなら許す）・tacacs（全部の TACACS+ サーバ）・radius（全部の RADIUS サーバ）・group:<名前>（AAA のサーバグループ）", en: "In the order they are tried: local, local_case, enable, line, none, if_authenticated, tacacs (every TACACS+ server), radius (every RADIUS server), group:<name> (a server group)"}}
+  - {name: record, title: {ja: 記録の時, en: Record}, type: enum, values: [start_stop, stop_only, none], note: {ja: "種類 accounting の行だけ。start_stop = 始めと終わり、stop_only = 終わりだけ、none = 記録しない", en: "Only for accounting: start_stop, stop_only, none"}}
+  - {name: broadcast, title: {ja: 全部のグループへ送る, en: Broadcast}, type: bool, note: {ja: "種類 accounting の行だけ。記録を、並べたグループのどれにも送る", en: "Only for accounting: the record goes to every group of the list"}}

@@ -33,9 +33,16 @@ router bgp {{ g.asn }}
 {% if b.default_local_preference != '' %}
   default-local-preference {{ b.default_local_preference }}
 {% endif %}
+{# appendix A 3.31; CRM p.10-56. #}
+{% if b.cluster_id %}
+  cluster-id {{ b.cluster_id }}
+{% endif %}
+{% if b.redist_default_metric != '' %}
+  default-metric {{ b.redist_default_metric }}
+{% endif %}
 {% else %}
-{% if b.keepalive != '' or b.holdtime != '' or b.default_local_preference != '' %}
-{{ fail('BGP' ~ in_vrf ~ ' の Keepalive・Hold・ローカルプリファレンスの既定値は、VRF が空の行にだけ書けます（NEC IX では、機器の BGP 全体の設定です）') }}
+{% if b.keepalive != '' or b.holdtime != '' or b.default_local_preference != '' or b.cluster_id or b.redist_default_metric != '' %}
+{{ fail('BGP' ~ in_vrf ~ ' の Keepalive・Hold・ローカルプリファレンスの既定値・クラスタ ID・再配布の既定のメトリックは、VRF が空の行にだけ書けます（NEC IX では、機器の BGP 全体の設定です）') }}
 {% endif %}
 {% if b.asn != g.asn %}
 {{ fail('BGP' ~ in_vrf ~ ' の AS 番号が、VRF が空の行と違います（NEC IX の BGP は機器に 1 つです。同じ番号にしてください）') }}
@@ -73,6 +80,9 @@ router bgp {{ g.asn }}
 {% endif %}
 {% if n.keepalive != '' or n.holdtime != '' %}
 {{ nb }} timers {{ n.keepalive | required(what ~ ' の Keepalive（Hold と組で書きます）') }} {{ n.holdtime | required(what ~ ' の Hold（Keepalive と組で書きます）') }}
+{% endif %}
+{% if n.passive == true %}
+{{ nb }} passive
 {% endif %}
 {% if n.enabled == false %}
 {{ nb }} shutdown

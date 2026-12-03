@@ -1342,11 +1342,32 @@ func isWord(c byte) bool {
 // an item).
 func (x *run) deriveItem(d *pack.Derive, src *model.Row, vars map[string]any, each bool) error {
 	if d.Each != "" && !each {
-		v, err := x.eng.Eval(d.Each, vars)
-		if err != nil {
-			return fmt.Errorf("each %s（%s）: %w", d.EachAs, d.Each, err)
+		var list []any
+		if tmpl.IsTemplate(d.Each) {
+			// A template: every line of what it writes that is not blank is
+			// an item, a text (appendix B 3.6). It may loop, which an
+			// expression cannot, and include a template of the pack.
+			out, err := x.eng.Expand(d.Each, vars)
+			if err != nil {
+				// The error of an included template says where it stands.
+				var te *tmpl.Error
+				if errors.As(err, &te) && !te.Said && te.Name != "" && te.Line > 0 {
+					return fmt.Errorf("each %s（templates/%s の %d 行目）: %w", d.EachAs, te.Name, te.Line, err)
+				}
+				return fmt.Errorf("each %s: %w", d.EachAs, err)
+			}
+			for _, l := range strings.Split(out, "\n") {
+				if l = strings.TrimSpace(l); l != "" {
+					list = append(list, l)
+				}
+			}
+		} else {
+			v, err := x.eng.Eval(d.Each, vars)
+			if err != nil {
+				return fmt.Errorf("each %s（%s）: %w", d.EachAs, d.Each, err)
+			}
+			list, _ = v.([]any)
 		}
-		list, _ := v.([]any)
 		// All the items or none: what the items before a failing one did
 		// is taken back, so no half of the rows stays in the data.
 		var undo []func()
@@ -1569,6 +1590,11 @@ func Adapt(p *pack.Pack, sc *schema.Set, ds *model.Dataset, device string) ([]No
 	x.eng.SetFunc("first", x.fnFirst)
 	x.eng.SetFunc("rows", x.fnRows)
 	x.eng.SetFunc("covering", x.fnCovering)
+	// A step may include a template of the pack (in a template "each").
+	x.eng.SetLoader(func(name string) (string, bool) {
+		s, ok := p.Templates[name]
+		return s, ok
+	})
 	for _, d := range p.Adapts {
 		t := ds.Tables[d.For]
 		if t == nil || !x.onlyIf(d) {

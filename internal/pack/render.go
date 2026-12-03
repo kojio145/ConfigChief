@@ -132,6 +132,12 @@ func (l *loader) render() {
 				break
 			}
 		}
+		// A step whose "each" is a template may include one too.
+		for _, d := range append(append([]*Derive{}, p.Derives...), p.Adapts...) {
+			if inc.MatchString(d.Each) {
+				found = true
+			}
+		}
 		if !found {
 			l.warnf("templates/%s は、render.yaml にも include にも出てきません", name)
 		}

@@ -16,6 +16,35 @@ vrf definition {{ v.name }}
  route-target import {{ x }}
 {% endfor %}
  address-family ipv4
+{% if v.import_map %}
+  import map {{ v.import_map }}
+{% endif %}
+{# The rest of a VRF (appendix A 3.36; MPLS Command Reference, "export
+   map", "maximum routes"). #}
+{% if v.export_map %}
+  export map {{ v.export_map }}
+{% endif %}
+{% if v.max_routes != '' %}
+{% if (v.max_routes_warning_only == true) == (v.max_routes_threshold != '') %}
+{{ fail('VRF ' ~ v.name ~ ': 「経路数の上限」には、「上限の警告を出す割合（%）」か「上限は警告だけ」のどちらか 1 つが要ります') }}
+{% endif %}
+  maximum routes {{ v.max_routes }} {{ 'warning-only' if v.max_routes_warning_only == true else v.max_routes_threshold }}
+{% elif v.max_routes_threshold != '' or v.max_routes_warning_only == true %}
+{{ fail('VRF ' ~ v.name ~ ': 「上限の警告を出す割合（%）」「上限は警告だけ」は、「経路数の上限」がある行にだけ書けます') }}
+{% endif %}
  exit-address-family
+{# IPv6 in the VRF, with its own route targets (appendix A 3.31). #}
+{% if v.ipv6 == true %}
+ address-family ipv6
+{% for x in v.rt6_export %}
+  route-target export {{ x }}
+{% endfor %}
+{% for x in v.rt6_import %}
+  route-target import {{ x }}
+{% endfor %}
+ exit-address-family
+{% elif v.rt6_export | length > 0 or v.rt6_import | length > 0 %}
+{{ fail('VRF ' ~ v.name ~ ': IPv6 のルートターゲットは、「IPv6 も使う」が有効の行にだけ書けます') }}
+{% endif %}
 !
 {% endfor %}

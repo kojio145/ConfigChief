@@ -6,3 +6,5 @@ columns:
   - {name: device, title: {ja: 機器, en: Device}, type: ref, ref: devices.hostname, required: true, note: {ja: "ホスト名。* は全機器、@グループ名 はそのグループの機器", en: "Host name. * = every device, @group = the devices of the group"}}
   - {name: vrf, title: {ja: VRF, en: VRF}, type: ref, ref: vrfs.name, note: {ja: "空 = VRF なし（全体の経路表）", en: "Empty = no VRF (the global table)"}}
   - {name: prefix, title: {ja: 広告する経路, en: Prefix}, type: net4, required: true}
+  - {name: filter, title: {ja: 広告するときの方針, en: Route map}, type: string, note: {ja: "広告するときに値を付ける経路制御の方針。Cisco だけ", en: "The route policy that sets values on the advertised route. Cisco only"}}
+  - {name: backdoor, title: {ja: "BGP より内側の経路を優先する（backdoor）", en: "Backdoor"}, type: bool, note: {ja: "このネットワークは広告せず、BGP で知った同じ経路の優先度を下げて、IGP の経路を使う。Cisco だけ", en: "The network is not advertised; the BGP route to it gets a worse distance, so the IGP route wins. Cisco only"}}

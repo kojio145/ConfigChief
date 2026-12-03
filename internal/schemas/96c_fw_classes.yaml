@@ -1,0 +1,9 @@
+table: fw_classes
+title: {ja: ファイアウォールの見分け方, en: Firewall classes}
+since: M32
+key: [device, name]
+columns:
+  - {name: device, title: {ja: 機器, en: Device}, type: ref, ref: devices.hostname, required: true, note: {ja: "ホスト名。* は全機器、@グループ名 はそのグループの機器", en: "Host name. * = every device, @group = the devices of the group"}}
+  - {name: name, title: {ja: クラス名, en: Name}, type: string, required: true}
+  - {name: match, title: {ja: 合わせ方, en: Match}, type: enum, values: [any, all], required: true, note: {ja: "any = どれかの条件に合えば、all = すべての条件に合えば", en: "any = one of the conditions, all = every condition"}}
+  - {name: app, title: {ja: アプリケーション, en: Application}, type: string, note: {ja: "空 = 通信の種類とアドレスで見分けるクラス（L3/L4）。http・smtp・imap・pop3・sip・h323・aol など = その通信の中身を見るクラス（アプリケーションの検査。条件は「アプリケーションの条件」）", en: "Empty = a class of the kind and the addresses of the traffic (Layer 3 and 4). http, smtp, imap, pop3, sip, h323, aol and so on = a class that looks into that traffic (the application inspection; its conditions are application conditions)"}}

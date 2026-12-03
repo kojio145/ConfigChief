@@ -1,0 +1,151 @@
+Building configuration...
+
+Current configuration : 6144 bytes
+!
+version 17.9
+no service dhcp
+hostname rt-p02
+!
+object-group network OG-NET-OTHER
+ 198.51.100.0 255.255.255.0
+!
+object-group network OG-NET-SAMPLE
+ description sample servers
+ host 192.0.2.10
+ 192.0.2.32 255.255.255.224
+ range 192.0.2.100 192.0.2.110
+ group-object OG-NET-OTHER
+!
+object-group service OG-SVC-SAMPLE
+ description sample services
+ tcp eq 443
+ tcp range 8000 8080
+ udp eq domain
+ tcp source eq 2000 eq 23
+ tcp-udp eq 53
+ icmp echo
+ esp
+!
+ip access-list extended ACL-SAMPLE-OG
+ permit tcp object-group OG-NET-SAMPLE any eq 22
+ permit object-group OG-SVC-SAMPLE any object-group OG-NET-SAMPLE
+ permit tcp any object-group OG-NET-OTHER established
+ permit udp object-group OG-NET-OTHER eq 500 host 203.0.113.2 log
+ deny ip any any log-input
+!
+ip access-list logging interval 10
+ip icmp rate-limit unreachable 500
+ip icmp rate-limit unreachable df 100
+!
+ip dhcp excluded-address 192.0.2.1 192.0.2.10
+no ip dhcp conflict logging
+ip dhcp ping packets 3
+ip dhcp ping timeout 600
+ip dhcp database flash:dhcp.db
+ip dhcp relay information option
+ip dhcp relay information trust-all
+!
+ip dhcp pool POOL-SAMPLE
+ network 192.0.2.0 255.255.255.0
+ bootfile sample.cfg
+ next-server 192.0.2.69
+ default-router 192.0.2.1
+ dns-server 192.0.2.53 198.51.100.53
+ domain-name example.com
+ netbios-name-server 192.0.2.60 192.0.2.61
+ netbios-node-type h-node
+ option 150 ip 192.0.2.150 192.0.2.151
+ option 43 hex f108.c000.02
+ option 66 ascii tftp.example.com
+ lease 0 8
+ class CLASS-SAMPLE
+  address range 192.0.2.100 192.0.2.120
+!
+ip dhcp pool HOST-SAMPLE
+ host 192.0.2.77 255.255.255.0
+ hardware-address 0000.5e00.5303
+!
+ip dhcp pool HOST-SAMPLE-2
+ host 192.0.2.78 255.255.255.0
+ client-identifier 0100.005e.0053.04
+!
+ip nat pool NAT-POOL 203.0.113.10 203.0.113.20 prefix-length 24
+ip nat inside source route-map RM-NAT pool NAT-POOL overload
+ip nat inside source route-map RM-NAT2 interface GigabitEthernet0/0/0 overload
+ip nat inside source static 192.0.2.81 203.0.113.6 route-map RM-NAT
+ip nat inside source static 192.0.2.82 203.0.113.7 extendable no-alias
+ip nat inside source static tcp 192.0.2.80 80 203.0.113.5 8080 no-alias
+ip nat outside source static 198.51.100.9 192.0.2.209
+ip nat translation timeout 3600
+ip nat translation tcp-timeout 7200
+ip nat translation udp-timeout 120
+ip nat translation dns-timeout never
+ip nat translation finrst-timeout 30
+ip nat log translations syslog
+!
+flow record FR-SAMPLE
+ description sample record
+ match ipv4 source address
+ match ipv4 destination address
+ match ipv4 protocol
+ match transport source-port
+ match transport destination-port
+ match interface input
+ collect counter bytes long
+ collect counter packets long
+ collect timestamp sys-uptime first
+!
+flow exporter FE-SAMPLE
+ description sample exporter
+ destination 192.0.2.200
+ source Loopback0
+ transport udp 2055
+ export-protocol netflow-v9
+ template data timeout 60
+!
+flow monitor FM-SAMPLE
+ description sample monitor
+ exporter FE-SAMPLE
+ cache timeout active 60
+ cache timeout inactive 15
+ record FR-SAMPLE
+!
+flow monitor FM-SAMPLE-2
+ record netflow ipv4 original-input
+!
+ip flow-export destination 192.0.2.201 9996
+!
+zone security INSIDE
+zone security OUTSIDE
+zone-pair security ZP-IN-OUT source INSIDE destination OUTSIDE
+ service-policy type inspect PM-IN-OUT
+!
+ip inspect name INSPECT-SAMPLE tcp
+!
+class-map match-all CM-COPP
+ match access-group name ACL-SAMPLE-OG
+!
+policy-map PM-COPP
+ class CM-COPP
+  police 64000 conform-action transmit exceed-action drop
+!
+control-plane
+ service-policy input PM-COPP
+!
+interface Loopback0
+ ip address 192.0.2.254 255.255.255.255
+!
+interface GigabitEthernet0/0/0
+ ip address 203.0.113.2 255.255.255.0
+ ip nat outside
+ ip flow monitor FM-SAMPLE input
+ ip flow monitor FM-SAMPLE output
+ ip flow monitor FM-SAMPLE-2 input
+ zone-member security OUTSIDE
+!
+interface GigabitEthernet0/0/1
+ ip address 192.0.2.1 255.255.255.0
+ ip nat inside
+ ip flow monitor FM-SAMPLE input
+!
+end

@@ -1,0 +1,4 @@
+hostname sw-q12
+!
+interface GigabitEthernet1/0/1
+end

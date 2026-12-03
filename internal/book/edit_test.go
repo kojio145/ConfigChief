@@ -23,8 +23,8 @@ func editBook(t *testing.T) []byte {
 		t.Fatal(err)
 	}
 	return inExcel(t, data, func(f *excelize.File) {
-		must(t, f.SetCellStr("インタフェース", "AZ1", "回線メモ"))
-		must(t, f.SetCellStr("インタフェース", "AZ2", "sample note"))
+		must(t, f.SetCellStr("インタフェース", "EZ1", "回線メモ"))
+		must(t, f.SetCellStr("インタフェース", "EZ2", "sample note"))
 		style, err := f.NewStyle(&excelize.Style{Fill: excelize.Fill{Type: "pattern", Pattern: 1, Color: []string{"FFFF00"}}})
 		must(t, err)
 		must(t, f.SetCellStyle("インタフェース", "B2", "B2", style))
@@ -139,7 +139,7 @@ func inspect(t *testing.T, data []byte) string {
 	st, err := f.GetStyle(style)
 	must(t, err)
 	memo, _ := f.GetCellValue("メモ", "A1")
-	free, _ := f.GetCellValue("インタフェース", "AZ2")
+	free, _ := f.GetCellValue("インタフェース", "EZ2")
 	comments, err := f.GetComments("インタフェース")
 	must(t, err)
 	dvs, err := f.GetDataValidations("インタフェース")

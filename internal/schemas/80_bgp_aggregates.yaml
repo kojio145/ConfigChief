@@ -8,3 +8,6 @@ columns:
   - {name: prefix, title: {ja: 集約した経路, en: Prefix}, type: net4, required: true, note: {ja: "中に入る経路が BGP の表に 1 つでもあれば、この経路を広告する", en: "Advertised while the BGP table holds a route inside it"}}
   - {name: summary_only, title: {ja: 細かい経路を広告しない, en: Summary only}, type: bool, note: {ja: "有効 = 集約した経路だけを広告する", en: "On = only the aggregate is advertised"}}
   - {name: as_set, title: {ja: 元の経路の AS を残す, en: AS set}, type: bool, note: {ja: "有効 = 集約した経路に、元の経路が通ってきた AS の集まりを付ける", en: "On = the aggregate carries the set of the AS numbers its routes came through"}}
+  - {name: suppress_map, title: {ja: 広告しない細かい経路, en: Suppress map}, type: string, note: {ja: "この方針に合う細かい経路を広告しない。Cisco だけ", en: "The more specific routes of this policy are not advertised. Cisco only"}}
+  - {name: advertise_map, title: {ja: 集約に使う経路, en: Advertise map}, type: string, note: {ja: "集約経路の属性を、この方針に合う経路だけから作る。Cisco だけ", en: "The attributes of the aggregate come from the routes of this policy only. Cisco only"}}
+  - {name: attribute_map, title: {ja: 集約経路に付ける値, en: Attribute map}, type: string, note: {ja: "集約経路に値を付ける経路制御の方針。Cisco だけ", en: "The route policy that sets values on the aggregate. Cisco only"}}

@@ -1,0 +1,9 @@
+table: object_groups
+title: {ja: オブジェクトグループ, en: Object groups}
+since: M31
+key: [device, name]
+columns:
+  - {name: device, title: {ja: 機器, en: Device}, type: ref, ref: devices.hostname, required: true, note: {ja: "ホスト名。* は全機器、@グループ名 はそのグループの機器", en: "Host name. * = every device, @group = the devices of the group"}}
+  - {name: name, title: {ja: 名前, en: Name}, type: string, required: true, note: {ja: "ACL の行の「送信元のグループ」「宛先のグループ」「サービスのグループ」から、この名前で指す", en: "The entries of the ACLs name it as their source, destination or service group"}}
+  - {name: kind, title: {ja: 種類, en: Kind}, type: enum, values: [network, service], required: true, note: {ja: "network = アドレスのまとまり。service = プロトコルとポートのまとまり", en: "network = a set of addresses. service = a set of protocols and ports"}}
+  - {name: description, title: {ja: 説明, en: Description}, type: string}

@@ -7,3 +7,5 @@ columns:
   - {name: community, title: {ja: コミュニティ, en: Community}, type: secret, required: true}
   - {name: access, title: {ja: 権限, en: Access}, type: enum, values: [ro, rw]}
   - {name: acl, title: {ja: 接続元の制限, en: Source ACL}, type: ref, ref: acls.name}
+  - {name: view, title: {ja: 見せるビュー, en: View}, type: string, note: {ja: "SNMP ビューの名前。空 = 全部", en: "The name of an SNMP view. Empty = everything"}}
+  - {name: ipv6_acl, title: {ja: 接続元の制限（IPv6）, en: Source ACL (IPv6)}, type: string}

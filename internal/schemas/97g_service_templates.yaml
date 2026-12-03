@@ -1,0 +1,17 @@
+# What an authenticated session gets (Cisco IBNS 2.0: service-template;
+# appendix A 3.37; M32).
+table: service_templates
+title: {ja: 認証のサービスのテンプレート, en: Service templates}
+since: M32
+key: [device, name]
+columns:
+  - {name: device, title: {ja: 機器, en: Device}, type: ref, ref: devices.hostname, required: true, note: {ja: "ホスト名。* は全機器、@グループ名 はそのグループの機器", en: "Host name. * = every device, @group = the devices of the group"}}
+  - {name: name, title: {ja: 名前, en: Name}, type: string, required: true}
+  - {name: description, title: {ja: 説明, en: Description}, type: string}
+  - {name: vlan, title: {ja: 入れる VLAN, en: VLAN}, type: int, min: 1, max: 4094}
+  - {name: voice_vlan, title: {ja: 音声 VLAN を許す, en: Voice VLAN}, type: bool}
+  - {name: acl, title: {ja: 掛ける ACL, en: Access list}, type: string}
+  - {name: inactivity_minutes, title: {ja: 無通信で切る時間（分）, en: Inactivity timer (min)}, type: int, min: 1, max: 65535}
+  - {name: inactivity_probe, title: {ja: 切る前に端末を確かめる, en: Inactivity probe}, type: bool, note: {ja: "「無通信で切る時間」と一緒に書く", en: "With the inactivity timer"}}
+  - {name: absolute_minutes, title: {ja: 通信を問わず切る時間（分）, en: Absolute timer (min)}, type: int, min: 1, max: 65535}
+  - {name: linksec, title: {ja: リンクの暗号化（MACsec）の方針, en: Link security policy}, type: enum, values: [must_secure, must_not_secure, should_secure]}

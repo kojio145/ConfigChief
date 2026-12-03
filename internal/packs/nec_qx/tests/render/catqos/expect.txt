@@ -1,0 +1,40 @@
+#
+ sysname sw-q22
+#
+ undo stp global enable
+#
+qos map-table dot1p-lp
+ import 0 1 export 0
+ import 2 export 1
+ import 3 4 export 2
+ import 6 7 export 3
+ import 5 export 7
+#
+qos map-table dscp-dot1p
+ import 26 28 export 3
+ import 46 export 5
+#
+interface GigabitEthernet1/0/1
+ port link-type access
+ qos trust dot1p
+ qos wrr weight
+ qos wrr 0 group sp
+ qos wrr 1 group 1 weight 4
+ qos wrr 2 group 1 weight 6
+ qos wrr 3 group 1 weight 2
+#
+interface GigabitEthernet1/0/2
+ port link-type access
+ qos trust dscp
+ qos priority 3
+#
+interface GigabitEthernet1/0/3
+ port link-type access
+ qos priority 1
+ qos wrr weight
+ qos wrr 0 group 1 weight 1
+ qos wrr 1 group 1 weight 2
+ qos wrr 2 group 1 weight 3
+ qos wrr 3 group 1 weight 15
+#
+return

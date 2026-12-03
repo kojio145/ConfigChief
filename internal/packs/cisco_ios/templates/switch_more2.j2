@@ -1,0 +1,61 @@
+{# Switches and security, the rest of the device as a whole (M31; appendix
+   A 3.32; README, "スイッチ・セキュリティ・サービスの残り（M31）"). #}
+{% set sw2 = namespace(line=false) %}
+{% for g in t.l2_settings %}
+{% if g.dhcp_snooping_allow_untrusted == true %}
+{% set sw2.line = true %}
+ip dhcp snooping information option allow-untrusted
+{% elif g.dhcp_snooping_allow_untrusted == false %}
+{% set sw2.line = true %}
+no ip dhcp snooping information option allow-untrusted
+{% endif %}
+{% if g.dhcp_snooping_database %}
+{% set sw2.line = true %}
+ip dhcp snooping database {{ g.dhcp_snooping_database }}
+{% endif %}
+{% if g.arp_inspection_validate %}
+{% set sw2.line = true %}
+ip arp inspection validate {{ ['src-mac', 'dst-mac', 'ip'] | select('in', g.arp_inspection_validate) | join(' ') }}
+{% endif %}
+{% for flag in [['mac_notification', 'mac address-table notification change', 'MAC アドレスの変化を知らせる'], ['mac_move_notification', 'mac address-table notification mac-move', 'MAC アドレスの移動を知らせる'], ['dot1x', 'dot1x system-auth-control', '802.1X を使う']] %}
+{% if g[flag[0]] == true %}
+{% set sw2.line = true %}
+{{ flag[1] }}
+{% elif g[flag[0]] == false %}
+{{ fail('「' ~ flag[2] ~ '」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）') }}
+{% endif %}
+{% endfor %}
+{% if g.mac_notification_interval != '' %}
+{% set sw2.line = true %}
+mac address-table notification change interval {{ g.mac_notification_interval }}
+{% endif %}
+{% if g.mac_notification_history != '' %}
+{% set sw2.line = true %}
+mac address-table notification change history-size {{ g.mac_notification_history }}
+{% endif %}
+{% if g.stp_etherchannel_guard == false %}
+{% set sw2.line = true %}
+no spanning-tree etherchannel guard misconfig
+{% elif g.stp_etherchannel_guard == true %}
+{% set sw2.line = true %}
+spanning-tree etherchannel guard misconfig
+{% endif %}
+{% for c in g.errdisable_detect_off %}
+{% set sw2.line = true %}
+no errdisable detect cause {{ c }}
+{% endfor %}
+{% endfor %}
+{% for m in t.mac_static %}
+{% set what = '固定の MAC アドレス ' ~ m.mac ~ '（VLAN ' ~ m.vlan ~ '）' %}
+{% set sw2.line = true %}
+{% if m.drop == true and m.if_name %}
+{{ fail(what ~ ': 「出すポート」と「捨てる」は、どちらか 1 つだけ書きます') }}
+{% elif m.drop == true %}
+mac address-table static {{ m.mac }} vlan {{ m.vlan }} drop
+{% else %}
+mac address-table static {{ m.mac }} vlan {{ m.vlan }} interface {{ m.if_name | required(what ~ ' の出すポート（か「捨てる」）') }}
+{% endif %}
+{% endfor %}
+{% if sw2.line %}
+!
+{% endif %}

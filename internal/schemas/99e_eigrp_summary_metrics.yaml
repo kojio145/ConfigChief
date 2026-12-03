@@ -1,0 +1,19 @@
+table: eigrp_summary_metrics
+title: {ja: EIGRP 集約経路のメトリック, en: EIGRP summary metrics}
+since: M32
+key: [device, family, vrf, prefix]
+columns:
+  - {name: device, title: {ja: 機器, en: Device}, type: ref, ref: devices.hostname, required: true, note: {ja: "ホスト名。* は全機器、@グループ名 はそのグループの機器", en: "Host name. * = every device, @group = the devices of the group"}}
+  - {name: family, title: {ja: 種類, en: Family}, type: enum, values: [ipv4], required: true, note: {ja: "ipv4 = EIGRP（名前付きの書き方だけ）", en: "ipv4 = EIGRP (named mode only)"}}
+  - {name: vrf, title: {ja: VRF, en: VRF}, type: ref, ref: vrfs.name, note: {ja: "空 = 全体の経路表", en: "Empty = the global table"}}
+  - {name: prefix, title: {ja: 集約経路, en: Summary}, type: net4, required: true}
+  - {name: bandwidth, title: {ja: 帯域（kbps）, en: Bandwidth (kbps)}, type: int, min: 0, max: 4294967295, note: {ja: "帯域・遅延・信頼性・負荷・MTU の 5 つは組で書く", en: "Bandwidth, delay, reliability, load and MTU are written together"}}
+  - {name: delay, title: {ja: 遅延（10 マイクロ秒）, en: Delay (10 µs)}, type: int, min: 0, max: 4294967295}
+  - {name: reliability, title: {ja: 信頼性, en: Reliability}, type: int, min: 0, max: 255}
+  - {name: load, title: {ja: 負荷, en: Load}, type: int, min: 0, max: 255}
+  - {name: mtu, title: {ja: MTU, en: MTU}, type: int, min: 0, max: 65535}
+  - {name: distance, title: {ja: 優先度（distance）, en: Distance}, type: int, min: 1, max: 255}
+checks:
+  - id: V-371
+    when: "(row.bandwidth == '' or row.delay == '' or row.reliability == '' or row.load == '' or row.mtu == '') and not (row.bandwidth == '' and row.delay == '' and row.reliability == '' and row.load == '' and row.mtu == '' and row.distance != '')"
+    message: {ja: "帯域・遅延・信頼性・負荷・MTU の 5 つを全部書くか、優先度（distance）だけを書きます", en: "Write all five of bandwidth, delay, reliability, load and MTU, or the distance alone"}

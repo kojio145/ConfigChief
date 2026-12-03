@@ -1,0 +1,49 @@
+{# The QoS of a port of an older Catalyst switch (MLS QoS; M32, appendix A
+   3.37, switch_qos_ports). Included from interfaces.j2 with the row "i".
+   Syntax: cmdref, "古い Catalyst の QoS". #}
+{% for q in t.switch_qos_ports %}
+{% if q.if_name == i.name %}
+{% set what = 'スイッチの QoS（ポート）' ~ i.name %}
+{% set sh = [q.share1, q.share2, q.share3, q.share4] %}
+{% if sh | select('ne', '') | list %}
+{% if sh | select('ne', '') | list | length != 4 %}
+{{ fail(what ~ ': 帯域の比は、待ち行列 1〜4 のすべてに書きます') }}
+{% endif %}
+ srr-queue bandwidth share {{ sh | join(' ') }}
+{% endif %}
+{% set sp = [q.shape1, q.shape2, q.shape3, q.shape4] %}
+{% if sp | select('ne', '') | list %}
+{% if sp | select('ne', '') | list | length != 4 %}
+{{ fail(what ~ ': 帯域の上限は、待ち行列 1〜4 のすべてに書きます（上限の無い待ち行列は 0）') }}
+{% endif %}
+ srr-queue bandwidth shape {{ sp | join(' ') }}
+{% endif %}
+{% if q.limit_percent != '' %}
+ srr-queue bandwidth limit {{ q.limit_percent }}
+{% endif %}
+{% if q.queue_set != '' %}
+ queue-set {{ q.queue_set }}
+{% endif %}
+{% if q.priority_queue == true %}
+ priority-queue out
+{% endif %}
+{% if q.vlan_based == true %}
+ mls qos vlan-based
+{% endif %}
+{% if q.default_cos != '' %}
+ mls qos cos {{ q.default_cos }}
+{% endif %}
+{% if q.cos_override == true %}
+ mls qos cos override
+{% endif %}
+{% if q.trust_phone == true %}
+ mls qos trust device cisco-phone
+{% endif %}
+{% if q.trust %}
+ mls qos trust {{ 'ip-precedence' if q.trust == 'precedence' else q.trust }}
+{% endif %}
+{% if q.dscp_mutation %}
+ mls qos dscp-mutation {{ q.dscp_mutation }}
+{% endif %}
+{% endif %}
+{% endfor %}

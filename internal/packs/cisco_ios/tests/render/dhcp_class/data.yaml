@@ -1,0 +1,16 @@
+# DHCP classes and the classes of a pool, appendix A 3.37 (M32; made-up
+# values).
+tables:
+  devices:
+    - hostname: rt-d02
+      vendor: cisco_ios
+  interfaces:
+    - {name: GigabitEthernet0/0/0, enabled: true, ipv4: 198.51.100.1/24}
+  dhcp_classes:
+    - {name: SAMPLE-CLASS-A, relay_info: ["010400010203", "0106*"]}
+    - {name: SAMPLE-CLASS-C}
+  dhcp_pools:
+    - {name: SAMPLE-POOL, network: 198.51.100.0/24, default_router: 198.51.100.1}
+  dhcp_pool_classes:
+    - {pool: SAMPLE-POOL, seq: 10, class: SAMPLE-CLASS-A, range_start: 198.51.100.10, range_end: 198.51.100.50}
+    - {pool: SAMPLE-POOL, seq: 20, class: SAMPLE-CLASS-C}

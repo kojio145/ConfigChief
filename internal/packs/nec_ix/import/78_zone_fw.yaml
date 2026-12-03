@@ -1,0 +1,33 @@
+# The dynamic filter (M32; appendix A 3.33 and 3.25, spec 14.34.1): what the
+# replacement of the zone-based firewall of Cisco writes (adapt.yaml,
+# "zfw.*"; README, "ゾーンのファイアウォール"). Syntax: CRM 24-6 and 24-7
+# (ver.10.11, "IPv4 ダイナミックアクセスリストの登録" and "… タイマの設定"),
+# FD 2.30.2.
+#
+# Not read (they stay unknown; README, "読まない行"): the form with a
+# protocol ("ip access-list dynamic <name> ftp|tftp|http|dns|telnet|sip
+# [<port>] src … dest …"), the form with "in" and "out" lists, the size of
+# the cache, the timer "global-timeout", a timer of 0, and the IPv6 lines.
+rules:
+  # A dynamic list on an access list: the packets of the list pass, and
+  # their replies come back (FD 2.30.2, "access lists" (a)). It is a list
+  # of the sheet of the access lists, of the type "stateful": a filter of an
+  # interface names it like any list.
+  - id: zfw.dynamic.access
+    match: '^ip access-list dynamic (?P<name>\S+) access (?P<acl>\S+)$'
+    when: "name not in ['cache', 'timer']"
+    row: {table: acls, key: {name: "{{ name }}"}}
+    set: {type: stateful, stateful_acl: "{{ acl }}"}
+  # The timers of the whole device (CRM 24-7). They are the settings of the
+  # inspection of the whole device: the kind "device" of the sheet of the
+  # inspect settings, as Cisco's inspect-global.
+  - id: zfw.dynamic.timer
+    match: '^ip access-list dynamic timer (?P<t>tcp-syn-timeout|tcp-fin-timeout|tcp-idle-time|udp-idle-time|dns-timeout|icmp-timeout) (?P<n>[1-9]\d*)$'
+    row: {table: fw_parameters, key: {kind: device, name: ""}}
+    set:
+      tcp_synwait: "{{ n if t == 'tcp-syn-timeout' else '' }}"
+      tcp_finwait: "{{ n if t == 'tcp-fin-timeout' else '' }}"
+      tcp_idle: "{{ n if t == 'tcp-idle-time' else '' }}"
+      udp_idle: "{{ n if t == 'udp-idle-time' else '' }}"
+      dns_timeout: "{{ n if t == 'dns-timeout' else '' }}"
+      icmp_idle: "{{ n if t == 'icmp-timeout' else '' }}"

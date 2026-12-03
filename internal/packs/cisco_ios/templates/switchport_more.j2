@@ -80,3 +80,116 @@
 {% elif s.arp_inspection_trust == false %}
 {{ fail(what ~ ' の「ARP 検査の信頼ポート」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）') }}
 {% endif %}
+{# ---- M31 (appendix A 3.32; README, "スイッチ・セキュリティ・サービスの残り（M31）") ---- #}
+{% for p in s.trunk_pruning_vlans %}
+{% set _ = [p] | ranges(what ~ ' の「VTP で刈り込んでよい VLAN」') if p != 'none' else '' %}
+{% endfor %}
+{% if s.trunk_pruning_vlans %}
+ switchport trunk pruning vlan {{ s.trunk_pruning_vlans | join(',') }}
+{% endif %}
+{% for kind in ['unicast', 'multicast'] %}
+{% if s['block_' ~ kind] == true %}
+ switchport block {{ kind }}
+{% elif s['block_' ~ kind] == false %}
+{{ fail(what ~ ' の「宛先の分からない' ~ ('ユニキャスト' if kind == 'unicast' else 'マルチキャスト') ~ 'を流さない」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）') }}
+{% endif %}
+{% endfor %}
+{% if s.poe == 'never' %}
+{% if s.poe_max != '' %}
+{{ fail(what ~ ': PoE が never のときは「PoE の上限」を書けません') }}
+{% endif %}
+ power inline never
+{% elif s.poe %}
+ power inline {{ s.poe }}{{ ' max ' ~ s.poe_max if s.poe_max != '' else '' }}
+{% elif s.poe_max != '' %}
+{{ fail(what ~ ': 「PoE の上限」は、「PoE の給電」（auto か static）と一緒に書きます') }}
+{% endif %}
+{% if s.poe_priority %}
+ power inline port priority {{ s.poe_priority }}
+{% endif %}
+{% if s.poe_police == true %}
+ power inline police{{ ' action log' if s.poe_police_log == true else '' }}
+{% elif s.poe_police == false %}
+{{ fail(what ~ ' の「PoE の使いすぎを止める」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）') }}
+{% endif %}
+{% if s.poe_police_log != '' and s.poe_police != true %}
+{{ fail(what ~ ': 「PoE の使いすぎを記録だけする」は、「PoE の使いすぎを止める」と一緒に書きます') }}
+{% endif %}
+{% if s.poe_consumption != '' %}
+ power inline consumption {{ s.poe_consumption }}
+{% endif %}
+{% if s.ip_source_guard == 'ip' %}
+ ip verify source{{ ' tracking' if s.ip_source_guard_tracking == true else '' }}
+{% elif s.ip_source_guard == 'ip_mac' %}
+ ip verify source mac-check{{ ' tracking' if s.ip_source_guard_tracking == true else '' }}
+{% elif s.ip_source_guard_tracking != '' %}
+{{ fail(what ~ ': 「送信元の確かめで固定のアドレスも覚える」は、「送信元の確かめ」と一緒に書きます') }}
+{% endif %}
+{% if s.ip_source_guard_tracking == false %}
+{{ fail(what ~ ' の「送信元の確かめで固定のアドレスも覚える」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）') }}
+{% endif %}
+{% if s.arp_inspection_unlimited == true %}
+{% if s.arp_inspection_rate != '' or s.arp_inspection_burst != '' %}
+{{ fail(what ~ ': 「ARP の受信の上限なし」と「ARP の受信の上限」は、どちらか 1 つだけ書きます') }}
+{% endif %}
+ ip arp inspection limit none
+{% elif s.arp_inspection_rate != '' %}
+ ip arp inspection limit rate {{ s.arp_inspection_rate }}{{ ' burst interval ' ~ s.arp_inspection_burst if s.arp_inspection_burst != '' else '' }}
+{% elif s.arp_inspection_burst != '' %}
+{{ fail(what ~ ': 「ARP の上限を見る長さ」は、「ARP の受信の上限」と一緒に書きます') }}
+{% elif s.arp_inspection_unlimited == false %}
+{{ fail(what ~ ' の「ARP の受信の上限なし」の「無効」は書けません（セルを空にしてください）') }}
+{% endif %}
+{# M32: a port with a control policy writes the new form (access-session;
+   dot1x_new_if.j2). #}
+{% set auth_word = 'access-session' if s.auth_policy else 'authentication' %}
+{% if s.auth_host_mode %}
+ {{ auth_word }} host-mode {{ s.auth_host_mode | replace('_', '-') }}
+{% endif %}
+{% if s.auth_policy and s.auth_open == false %}
+ access-session closed
+{% elif s.auth_policy %}
+{# Open before authentication is what the new form does by itself. #}
+{% elif s.auth_open == true %}
+ authentication open
+{% elif s.auth_open == false %}
+{{ fail(what ~ ' の「認証の前も通す」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）') }}
+{% endif %}
+{% if s.auth_order %}
+ authentication order {{ s.auth_order | join(' ') }}
+{% endif %}
+{% if s.auth_priority %}
+ authentication priority {{ s.auth_priority | join(' ') }}
+{% endif %}
+{% if s.auth_port_control %}
+ {{ auth_word }} port-control {{ s.auth_port_control | replace('_', '-') }}
+{% endif %}
+{% if s.auth_periodic == true %}
+ authentication periodic
+{% elif s.auth_periodic == false %}
+{{ fail(what ~ ' の「定期的に認証し直す」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）') }}
+{% endif %}
+{% if s.auth_reauth_period %}
+{% if not (s.auth_reauth_period is digits or s.auth_reauth_period == 'server') %}
+{{ fail(what ~ ' の「認証し直す間隔」「' ~ s.auth_reauth_period ~ '」は書けません（秒の数か server と書きます）') }}
+{% endif %}
+ authentication timer reauthenticate {{ s.auth_reauth_period }}
+{% endif %}
+{% if s.auth_violation %}
+ authentication violation {{ s.auth_violation }}
+{% endif %}
+{% if s.mab == 'on' %}
+ mab
+{% elif s.mab == 'eap' %}
+ mab eap
+{% endif %}
+{% if s.dot1x_pae %}
+ dot1x pae {{ s.dot1x_pae }}
+{% endif %}
+{% if s.dot1x_tx_period != '' %}
+ dot1x timeout tx-period {{ s.dot1x_tx_period }}
+{% endif %}
+{% if s.dot1x_max_reauth_req != '' %}
+ dot1x max-reauth-req {{ s.dot1x_max_reauth_req }}
+{% endif %}
+{% include 'dot1x_new_if.j2' %}

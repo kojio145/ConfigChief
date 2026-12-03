@@ -56,3 +56,42 @@ columns:
   - {name: loop_detect_threshold, title: {ja: ループとみなす回数, en: Loop detection threshold}, type: int, min: 1, max: 10000}
   - {name: loop_detect_window, title: {ja: ループ検出の窓の大きさ, en: Loop detection window size}, type: int, min: 1, max: 5}
   - {name: bvi_count, title: {ja: BVI の数, en: Number of BVIs}, type: int, min: 1, max: 64, note: {ja: "機器が持つ BVI の数を変える（対応する機器だけ）", en: "Changes how many BVIs the device has (only where it can)"}}
+  - {name: arp_inspection_validate, title: {ja: ARP 検査で確かめる項目, en: ARP inspection validation}, type: "list<enum>", values: [src-mac, dst-mac, ip], note: {ja: "src-mac・dst-mac = フレームと ARP の中の MAC が合うか。ip = あり得ない IP アドレスでないか", en: "src-mac, dst-mac = the MAC in the frame against the one in the ARP. ip = no impossible IP addresses"}}
+  - {name: dhcp_snooping_allow_untrusted, title: {ja: 信頼しないポートの option 82 を受ける, en: DHCP snooping allow untrusted option 82}, type: bool}
+  - {name: dhcp_snooping_database, title: {ja: DHCP スヌーピングの控えの置き場所, en: DHCP snooping database}, type: string, note: {ja: "覚えた組を書き出す先（flash:snoop.db など）", en: "Where the learnt bindings are kept (flash:snoop.db ...)"}}
+  - {name: mac_notification, title: {ja: MAC アドレスの変化を知らせる, en: MAC address change notification}, type: bool}
+  - {name: mac_notification_interval, title: {ja: MAC の変化を知らせる間隔（秒）, en: MAC notification interval (s)}, type: int, min: 0}
+  - {name: mac_notification_history, title: {ja: MAC の変化の控えの数, en: MAC notification history size}, type: int, min: 0}
+  - {name: mac_move_notification, title: {ja: MAC アドレスの移動を知らせる, en: MAC move notification}, type: bool}
+  - {name: dot1x, title: {ja: 802.1X を使う, en: 802.1X}, type: bool, note: {ja: "機器全体で 802.1X の認証を使う", en: "802.1X authentication on the device"}}
+  - {name: stp_etherchannel_guard, title: {ja: LAG の設定違いを見張る, en: EtherChannel guard}, type: bool, note: {ja: "空 = 機器の既定（見張る）。無効 = 見張らない", en: "Empty = the default (on). false = off"}}
+  - {name: errdisable_detect_off, title: {ja: ポートを止めない原因, en: Errdisable detection off}, type: "list<string>", note: {ja: "見つけてもポートを止めない原因（機器の語。loopback など）", en: "The causes that do not stop the port (words of the device: loopback ...)"}}
+  - {name: sdm_template, title: {ja: 資源の割り当ての型（SDM）, en: SDM template}, type: string, note: {ja: "スイッチの表の大きさの割り当て（機器の語。access など）。変えたら再起動が要る", en: "How the switch shares its tables (words of the device: access ...). A reload puts it in force"}}
+  - {name: stp_uplinkfast_rate, title: {ja: UplinkFast の更新の送信の上限（毎秒）, en: UplinkFast max update rate (pps)}, type: int, min: 0, max: 32000}
+  - {name: mst_max_hops, title: {ja: MST のホップ数の上限, en: MST max hops}, type: int, min: 1, max: 255}
+  - {name: stp_tx_hold_count, title: {ja: 1 秒に送る BPDU の数, en: STP transmit hold count}, type: int, min: 1, max: 20}
+  - {name: stp_bridge_assurance, title: {ja: ブリッジアシュアランス, en: Bridge assurance}, type: bool, note: {ja: "空 = 機器の既定（有効）。無効 = 使わない", en: "Empty = the default (on). false = off"}}
+  - {name: lag_load_balance_extended, title: {ja: LAG の振り分けに使う値（組み合わせ）, en: LAG load balancing (extended)}, type: "list<enum>", values: [dst-ip, dst-mac, dst-port, ipv6-label, l3-proto, src-ip, src-mac, src-port], note: {ja: "いくつかの値を組み合わせて振り分ける（「LAG の振り分け方」の代わり）", en: "Several values together pick the member (instead of LAG load balancing)"}}
+  - {name: link_state_tracks, title: {ja: リンク状態の連動の番号, en: Link state tracking groups}, type: "list<string>", note: {ja: "上りのポートが落ちたら下りのポートも落とす連動を使う番号（1〜10）。ポートの役はスイッチポートの表に書く", en: "The groups (1 to 10) that take the downstream ports down with the upstream ones. The role of a port stands in the switch ports"}}
+  - {name: igmp_snooping, title: {ja: IGMP スヌーピング, en: IGMP snooping}, type: bool, note: {ja: "空 = 機器の既定（有効）。無効 = 機器全体で使わない", en: "Empty = the default (on). false = off for the device"}}
+  - {name: igmp_querier, title: {ja: IGMP の問い合わせ役（全体）, en: IGMP snooping querier}, type: bool, note: {ja: "マルチキャストのルータが無い L2 で、スイッチが代わりに問い合わせる", en: "The switch sends the queries where there is no multicast router"}}
+  - {name: igmp_querier_address, title: {ja: 問い合わせの送信元アドレス, en: IGMP querier address}, type: ip4}
+  - {name: igmp_querier_version, title: {ja: 問い合わせの IGMP の版, en: IGMP querier version}, type: int, min: 1, max: 3}
+  - {name: igmp_tcn_flood_query_count, title: {ja: 構成が変わったときに流し続ける問い合わせの数, en: IGMP TCN flood query count}, type: int, min: 1, max: 10}
+  - {name: igmp_tcn_query_solicit, title: {ja: 構成が変わったら問い合わせを促す, en: IGMP TCN query solicit}, type: bool}
+  - {name: igmp_report_suppression, title: {ja: IGMP の報告をまとめる, en: IGMP report suppression}, type: bool, note: {ja: "空 = 機器の既定（有効）。無効 = 報告をすべてルータへ送る", en: "Empty = the default (on). false = every report goes to the router"}}
+  - {name: igmp_last_member_interval, title: {ja: 抜けたときの問い合わせの間隔（ミリ秒）, en: IGMP last member query interval (ms)}, type: int, min: 100, max: 32767}
+  - {name: igmp_robustness, title: {ja: IGMP の問い合わせの回数（ロバストネス）, en: IGMP robustness variable}, type: int, min: 1, max: 3}
+  - {name: dhcp_snooping_verify_mac, title: {ja: DHCP の送信元 MAC を確かめる, en: DHCP snooping verify MAC}, type: bool, note: {ja: "空 = 機器の既定（確かめる）。無効 = 確かめない", en: "Empty = the default (on). false = off"}}
+  - {name: dhcp_snooping_remote_id, title: {ja: option 82 の remote-id, en: DHCP snooping remote ID}, type: string, note: {ja: "中継情報に入れる remote-id の文字。「remote-id にホスト名を使う」と一緒には書かない", en: "The text of the remote ID in the relay information. Not with the host name"}}
+  - {name: dhcp_snooping_remote_id_hostname, title: {ja: remote-id にホスト名を使う, en: DHCP snooping remote ID is the host name}, type: bool}
+  - {name: dhcp_snooping_db_write_delay, title: {ja: 控えを書き出すまでの待ち（秒）, en: DHCP snooping database write delay (s)}, type: int, min: 15, max: 86400}
+  - {name: dhcp_snooping_db_timeout, title: {ja: 控えの書き出しをあきらめるまでの時間（秒）, en: DHCP snooping database timeout (s)}, type: int, min: 0, max: 86400}
+  - {name: dhcp_snooping_glean, title: {ja: DHCP の組を見て覚えるだけにする（glean）, en: DHCP gleaning}, type: bool, note: {ja: "DHCP スヌーピングを使わずに、やり取りから組だけを覚える", en: "Learns the bindings from the exchanges without DHCP snooping"}}
+  - {name: arp_inspection_log_entries, title: {ja: ARP 検査の記録の控えの数, en: ARP inspection log buffer entries}, type: int, min: 0, max: 1024}
+  - {name: arp_inspection_log_logs, title: {ja: ARP 検査の記録を出す数（間隔ごと）, en: ARP inspection log rate (logs)}, type: int, min: 0, max: 1024, note: {ja: "「記録を出す間隔」と組で書く", en: "With the interval"}}
+  - {name: arp_inspection_log_interval, title: {ja: ARP 検査の記録を出す間隔（秒）, en: ARP inspection log rate (interval s)}, type: int, min: 0, max: 86400}
+  - {name: vlan_dot1q_tag_native, title: {ja: ネイティブ VLAN にもタグを付ける, en: Tag the native VLAN}, type: bool, note: {ja: "すべてのトランクで、ネイティブ VLAN のフレームにもタグを付ける", en: "Frames of the native VLAN are tagged on every trunk"}}
+  - {name: qos_enabled, title: {ja: スイッチの QoS を使う, en: Switch QoS}, type: bool, note: {ja: "受けた印（CoS・DSCP）でポートの待ち行列を分ける。空 = 機器の既定（古い Catalyst は使わない）。NEC QX はいつも働く", en: "Queues by the marks received (CoS, DSCP). Empty = the default of the device (an older Catalyst does not). NEC QX always does"}}
+  - {name: qos_dscp_rewrite, title: {ja: 受けた DSCP を書き換える, en: Rewrite DSCP}, type: bool, note: {ja: "信頼の設定・ポリシーで決めた DSCP を、送るパケットに書く。無効 = 受けたままの DSCP で送る。空 = 有効（機器の既定）", en: "Writes the DSCP that trust and policies decided into the packets sent. No = the DSCP received is kept. Empty = yes (the default)"}}
+  - {name: poe_consumption_default, title: {ja: PoE の見込みの電力（既定。mW）, en: PoE consumption default (mW)}, type: int, min: 4000, max: 30000, note: {ja: "すべての PoE のポートで、つながる機器が使う電力として見込む値。空 = 機器の申告・クラスで決める", en: "The power budgeted for the device on every PoE port. Empty = by what it announces"}}

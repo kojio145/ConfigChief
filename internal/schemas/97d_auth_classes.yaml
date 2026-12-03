@@ -1,0 +1,10 @@
+# The conditions of the authentication control policies (Cisco IBNS 2.0:
+# class-map type control subscriber; appendix A 3.37; M32).
+table: auth_classes
+title: {ja: 認証の条件, en: Authentication classes}
+since: M32
+key: [device, name]
+columns:
+  - {name: device, title: {ja: 機器, en: Device}, type: ref, ref: devices.hostname, required: true, note: {ja: "ホスト名。* は全機器、@グループ名 はそのグループの機器", en: "Host name. * = every device, @group = the devices of the group"}}
+  - {name: name, title: {ja: 名前, en: Name}, type: string, required: true, note: {ja: "「認証の進め方」の「条件」が指す", en: "What Class of the authentication control policies names"}}
+  - {name: match, title: {ja: 条件の合わせ方, en: Match}, type: enum, values: [all, any, none], required: true, note: {ja: "all = 下の条件すべてに合う。any = どれか 1 つに合う。none = どれにも合わない", en: "all = every condition below, any = one of them, none = none of them"}}

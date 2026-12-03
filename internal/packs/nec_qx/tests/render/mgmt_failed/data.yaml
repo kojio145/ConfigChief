@@ -1,0 +1,16 @@
+# What NEC QX cannot write (made-up values; appendix A 3.29): TACACS+ (not
+# in its command manuals), the access list of the web management, summer
+# time without its dates. A method list of local users is written (M32).
+tables:
+  devices:
+    - hostname: sw-m02
+      vendor: nec_qx
+      aaa: true
+      http_acl: ACL-SAMPLE-HTTP
+      summer_time_zone: JDT
+      summer_time_rule: recurring
+  aaa_methods:
+    - {kind: authentication, service: login, list: default, methods: [local]}
+  aaa_servers:
+    - {protocol: tacacs, name: TAC-SAMPLE-1, address: 192.0.2.11, key: dummy-sample-tacacs}
+findings: [G-601]

@@ -1,0 +1,6 @@
+hostname ix-w21
+!
+interface GigaEthernet0.0
+  ip address 192.0.2.1/30
+  no shutdown
+!

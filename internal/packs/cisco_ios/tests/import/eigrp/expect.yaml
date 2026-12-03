@@ -1,0 +1,62 @@
+# EIGRP, classic (appendix A 3.28; made-up values). An interface runs EIGRP
+# when a network line of the EIGRP of its own VRF covers its address; what
+# the interface says of the AS number of that EIGRP is put on its row
+# (GigabitEthernet0/3 is in no network: its line stays unknown). EIGRP for
+# IPv6 takes the interfaces that name its AS number. The key of an interface
+# comes from its key chain.
+tables:
+  eigrp_processes:
+    - family: ipv4
+      vrf: ""
+      as_number: 64496
+      router_id: 203.0.113.1
+      auto_summary: true
+      passive_default: true
+      stub: [connected, summary]
+      default_metric_bandwidth: 10000
+      default_metric_delay: 100
+      default_metric_reliability: 255
+      default_metric_load: 1
+      default_metric_mtu: 1500
+      distance_internal: 80
+      distance_external: 160
+      variance: 2
+      maximum_paths: 8
+      active_time: 5
+      log_neighbor_changes: false
+      filter_in_prefix_list: PL-SAMPLE-IN
+      filter_out_acl: ACL-SAMPLE-OUT
+      filter_in_policy: RM-SAMPLE-IN
+      name: ""
+    - {family: ipv4, vrf: VRF-SAMPLE, as_number: 64510, router_id: 203.0.113.2}
+    - {family: ipv6, vrf: "", as_number: 64497, router_id: 203.0.113.1, enabled: true, stub: [receive_only], distance_internal: 95, distance_external: 175, variance: 3, maximum_paths: 4, active_time: disabled, filter_in_prefix_list: PL6-SAMPLE-IN}
+  eigrp_interfaces:
+    - {family: ipv4, if_name: Loopback0, passive: ""}
+    - family: ipv4
+      if_name: GigabitEthernet0/0
+      passive: false
+      hello: 2
+      hold: 6
+      auth_mode: md5
+      auth_key: Example-Eigrp-1
+      auth_key_id: ""
+      summary: ["198.51.100.0/24"]
+      split_horizon: false
+      next_hop_self: false
+      bandwidth_percent: 30
+      filter_out_prefix_list: PL-SAMPLE-OUT
+    - {family: ipv4, if_name: GigabitEthernet0/1, filter_in_acl: "10"}
+    - {family: ipv4, if_name: GigabitEthernet0/2, passive: true, hello: 4}
+    - {family: ipv6, if_name: GigabitEthernet0/0, hello: 3, hold: 9, auth_mode: md5, auth_key: Example-Eigrp-3, auth_key_id: 3, summary: ["2001:db8:10::/48"], split_horizon: false, next_hop_self: false, bandwidth_percent: 40}
+    - {family: ipv6, if_name: GigabitEthernet0/1, passive: true}
+  eigrp_redistribute:
+    - {family: ipv4, vrf: "", source: static, metric_bandwidth: 10000, metric_delay: 100, metric_reliability: 255, metric_load: 1, metric_mtu: 1500, filter: RM-SAMPLE-EIGRP}
+    - {family: ipv4, vrf: "", source: ospf, process_id: 1, metric_bandwidth: 100000, metric_delay: 10}
+    - {family: ipv4, vrf: "", source: connected, metric_bandwidth: ""}
+    - {family: ipv4, vrf: "", source: bgp, process_id: "", metric_bandwidth: 1000}
+    - {family: ipv4, vrf: VRF-SAMPLE, source: static}
+    - {family: ipv6, vrf: "", source: static, metric_bandwidth: 10000, metric_mtu: 1500}
+unknown:
+  - "ip hello-interval eigrp 64496 2"
+  - "ipv6 eigrp 64505"
+ignored_min: 1

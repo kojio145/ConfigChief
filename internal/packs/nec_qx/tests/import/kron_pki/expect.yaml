@@ -1,0 +1,22 @@
+# Jobs, schedules and PKI (appendix B 12.4.2, made-up values): the commands
+# in the words of the device, the schedules put the way the import of every
+# pack reads them, a PKI domain with the owner of its entity. The last day
+# of a month has no counterpart in the table: that line stays unknown.
+tables:
+  kron_policies:
+    - {name: job-sample-save, seq: 1, command: "save force", vendor: nec_qx}
+    - {name: job-sample-show, seq: 1, command: "display version", vendor: nec_qx}
+    - {name: job-sample-show, seq: 2, command: "display clock", vendor: nec_qx}
+    - {name: job-sample-show, seq: 3, command: "display interface", vendor: nec_qx}
+  kron_occurrences:
+    - {name: sch-sample-daily, schedule: "at 3:00", repeat: recurring, policies: [job-sample-save, job-sample-show]}
+    - {name: sch-sample-week, schedule: "at 18:30 fri", repeat: recurring, policies: [job-sample-show]}
+    - {name: sch-sample-month, schedule: "at 8:05 15", repeat: recurring, policies: [job-sample-show]}
+    - {name: sch-sample-every, schedule: "in 1:30", repeat: recurring, policies: [job-sample-show]}
+    - {name: sch-sample-once, schedule: "in 1:30", repeat: oneshot, policies: [job-sample-save]}
+    - {name: sch-sample-last, policies: [job-sample-save]}
+  pki_trustpoints:
+    - {name: TP-SAMPLE-CA, enrollment: url, enrollment_url: "http://192.0.2.90/certsrv/mscep/mscep.dll", subject_name: "cn=sw-k03.example.com,ou=Sample-Unit,o=Example,c=JP", ip_address: 192.0.2.3, rsakeypair: KP-SAMPLE, rsakeypair_bits: 2048, revocation_check: [crl]}
+    - {name: TP-SAMPLE-PASTE, revocation_check: ["none"]}
+unknown:
+  - "time repeating at 0:00 month-date last"

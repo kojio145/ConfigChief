@@ -1,0 +1,4 @@
+hostname rt-k41
+!
+kron policy-list cl-sample
+end

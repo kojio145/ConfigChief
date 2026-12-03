@@ -1,0 +1,9 @@
+table: command_aliases
+title: {ja: コマンドの別名, en: Command aliases}
+since: M32
+key: [device, mode, alias]
+columns:
+  - {name: device, title: {ja: 機器, en: Device}, type: ref, ref: devices.hostname, required: true, note: {ja: "ホスト名。* は全機器、@グループ名 はそのグループの機器", en: "Host name. * = every device, @group = the devices of the group"}}
+  - {name: mode, title: {ja: "モード", en: "Mode"}, type: string, required: true, note: {ja: "別名が使えるモード（機器の語。exec・configure・interface など）", en: "The mode the alias works in (a word of the device: exec, configure, interface ...)"}}
+  - {name: alias, title: {ja: "別名", en: "Alias"}, type: string, required: true}
+  - {name: command, title: {ja: "元のコマンド", en: "Command"}, type: string, required: true}

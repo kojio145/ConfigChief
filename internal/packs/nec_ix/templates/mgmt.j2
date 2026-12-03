@@ -1,0 +1,111 @@
+{# The management of the device as a whole, the rest (appendix A 3.29).
+   Syntax: CRM chapter 21 (AAA, RADIUS), 2 (terminal authentication), 26
+   (ntp master), 27 (http-server ip enable), 32 (syslog id hostname,
+   telnet-server / ssh-server authentication). What the device does not
+   have is taken away or written another way by adapt.yaml before this, or
+   stops here with the reason. #}
+{% set m = t.aaa_methods %}
+{% set servers = t.aaa_servers %}
+{% set groups = t.aaa_server_groups %}
+{% if (m or groups or servers) and device.aaa != true %}
+{{ fail('AAA の方式・サーバ・サーバグループがありますが、「AAA を使う」が有効ではありません（NEC IX は aaa enable が要ります）') }}
+{% endif %}
+{% if device.aaa == true %}
+aaa enable
+{% endif %}
+{% for s in servers %}
+{% if s.protocol != 'radius' %}
+{{ fail('AAA のサーバ ' ~ s.name ~ ': NEC IX に TACACS+ はありません（CRM 21 章のサーバは RADIUS だけです）。RADIUS のサーバで設計し直すか、行を外してください') }}
+{% elif ':' in s.address %}
+{{ fail('AAA のサーバ ' ~ s.name ~ ': IPv6 の RADIUS ホストは、このパックでは書けません（追加コンフィグに書いてください）') }}
+{% elif not s.key %}
+{{ fail('AAA のサーバ ' ~ s.name ~ ': NEC IX の RADIUS ホストには共有鍵が要ります（CRM p.21-19）') }}
+{% elif ' ' in s.key and not s.key is startingwith('1 ') %}
+{{ fail('AAA のサーバ ' ~ s.name ~ ' の共有鍵は、別メーカーの暗号化した形です（引き継げません。平文を入れ直してください）') }}
+{% else %}
+radius host ip {{ s.address }}{{ ' acct-port ' ~ s.acct_port if s.acct_port != '' else '' }}{{ ' auth-port ' ~ s.auth_port if s.auth_port != '' else '' }}{{ ' retransmit ' ~ s.retransmit if s.retransmit != '' else '' }}{{ ' source ' ~ device.radius_source_if if device.radius_source_if else '' }}{{ ' timeout ' ~ s.timeout if s.timeout != '' else '' }} key {{ s.key if s.key is startingwith('1 ') else '0 ' ~ s.key }}
+{% endif %}
+{% endfor %}
+{% for g in groups %}
+{% if g.protocol != 'radius' %}
+{{ fail('AAA のサーバグループ ' ~ g.name ~ ': NEC IX に TACACS+ はありません') }}
+{% endif %}
+{% for n in g.servers %}
+{% set hit = namespace(s=none) %}
+{% for x in servers %}
+{% if x.protocol == g.protocol and x.name == n %}
+{% set hit.s = x %}
+{% endif %}
+{% endfor %}
+{% if not hit.s %}
+{{ fail('AAA のサーバグループ ' ~ g.name ~ ': サーバ ' ~ n ~ ' が、AAA のサーバにありません') }}
+{% else %}
+aaa group server radius {{ g.name }} ip {{ hit.s.address }}
+{% endif %}
+{% endfor %}
+{% endfor %}
+{% for r in m %}
+{% set ns = namespace(s='') %}
+{% for x in r.methods %}
+{% if x == 'radius' %}
+{% set ns.s = ns.s ~ ' group radius' %}
+{% elif x is startingwith('group:') %}
+{% set ns.s = ns.s ~ ' group ' ~ (x | replace('group:', '')) %}
+{% elif x in ['local', 'local_case', 'none'] and r.kind != 'accounting' %}
+{% set ns.s = ns.s ~ ' ' ~ (x | replace('_', '-')) %}
+{% elif x == 'local' %}
+{% set ns.s = ns.s ~ ' local' %}
+{% else %}
+{{ fail('AAA の方式（' ~ r.kind ~ ' ' ~ r.service ~ ' ' ~ r.list ~ '）の「' ~ x ~ '」は NEC IX にありません（CRM 21 章の方式は group radius・group <名前>・local・local-case・none です）') }}
+{% endif %}
+{% endfor %}
+{% if r.level != '' %}
+{{ fail('AAA の方式（' ~ r.kind ~ ' ' ~ r.service ~ ' ' ~ r.list ~ '）の「権限の段」は NEC IX に書けません（コマンドごとの許可・記録がありません）') }}
+{% endif %}
+{% if not r.methods %}
+{{ fail('AAA の方式（' ~ r.kind ~ ' ' ~ r.service ~ ' ' ~ r.list ~ '）: 「方式」が要ります') }}
+{% endif %}
+{% if r.kind == 'authentication' and r.service in ['login', 'ppp', 'dot1x'] %}
+aaa authentication {{ r.service }} {{ r.list }}{{ ns.s }}
+{% elif r.kind == 'authorization' and r.service in ['exec', 'network'] %}
+aaa authorization {{ r.service }} {{ r.list }}{{ ns.s }}
+{% elif r.kind == 'accounting' and r.service in ['exec', 'network', 'system'] %}
+{% if r.record not in ['start_stop', 'stop_only'] %}
+{{ fail('AAA の方式（accounting ' ~ r.service ~ ' ' ~ r.list ~ '）: 「記録の時」は start_stop か stop_only で書きます（NEC IX に none はありません）') }}
+{% elif r.broadcast == true %}
+{{ fail('AAA の方式（accounting ' ~ r.service ~ ' ' ~ r.list ~ '）: 「全部のグループへ送る」は NEC IX にありません（最初に答えたサーバにだけ送ります。セルを空にしてよいか確かめてください）') }}
+{% elif r.service == 'system' and r.list != 'default' %}
+{{ fail('AAA の方式（accounting system ' ~ r.list ~ '）: NEC IX の system の記録は default だけです') }}
+{% endif %}
+aaa accounting {{ r.service }} {{ r.list }} {{ r.record | replace('_', '-') }}{{ ns.s }}
+{% else %}
+{{ fail('AAA の方式（' ~ r.kind ~ ' ' ~ r.service ~ ' ' ~ r.list ~ '）は NEC IX にありません（認証は login・ppp・dot1x、許可は exec・network、記録は exec・network・system だけです）。行を外すか、追加コンフィグに書いてください') }}
+{% endif %}
+{% endfor %}
+{% if device.console_auth_list %}
+terminal authentication {{ device.console_auth_list }}
+{% endif %}
+{% for ra in t.remote_access %}
+{% if ra.auth_list %}
+{% for p in ['ssh', 'telnet'] %}
+{% if p in ra.protocols %}
+{{ p }}-server authentication {{ ra.auth_list }}
+{% endif %}
+{% endfor %}
+{% endif %}
+{% endfor %}
+{% if device.aaa == true or servers or m %}
+!
+{% endif %}
+{% if device.ntp_master != '' %}
+ntp master {{ device.ntp_master }}
+{% endif %}
+{% if device.log_origin == 'hostname' %}
+syslog id hostname
+{% endif %}
+{% if device.http_server == true %}
+http-server ip enable
+{% endif %}
+{% if device.ntp_master != '' or device.log_origin == 'hostname' or device.http_server == true %}
+!
+{% endif %}

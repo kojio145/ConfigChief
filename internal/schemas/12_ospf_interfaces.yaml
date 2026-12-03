@@ -13,6 +13,16 @@ columns:
   - {name: dead, title: {ja: Dead 間隔（秒）, en: Dead interval (s)}, type: int, explicit: true}
   - {name: network_type, title: {ja: 網の種類, en: Network type}, type: enum, values: [broadcast, point_to_point, nbma, point_to_multipoint], explicit: true}
   - {name: passive, title: {ja: 受動, en: Passive}, type: bool}
-  - {name: auth_type, title: {ja: 認証, en: Authentication}, type: enum, values: [none, simple, md5, hmac_md5], explicit: true, note: {ja: "hmac_md5 は、md5 と別の語として持つ機器だけ（NEC QX の hmac-md5）", en: "hmac_md5 only for a device that keeps it apart from md5 (hmac-md5 of NEC QX)"}}
+  - {name: auth_type, title: {ja: 認証, en: Authentication}, type: enum, values: [none, simple, md5, hmac_md5, key_chain], explicit: true, note: {ja: "hmac_md5 は、md5 と別の語として持つ機器だけ（NEC QX の hmac-md5）。key_chain = 「認証のキーチェーン」の鍵で（Cisco だけ）", en: "hmac_md5 only for a device that keeps it apart from md5 (hmac-md5 of NEC QX). key_chain = by the keys of the key chain (Cisco only)"}}
   - {name: auth_key_id, title: {ja: 認証の鍵番号, en: Authentication key ID}, was: [鍵番号, Key ID], type: int}
   - {name: auth_key, title: {ja: 認証の鍵, en: Authentication key}, was: [鍵, Key], type: secret}
+  - {name: auth_key_chain, title: {ja: 認証のキーチェーン, en: Authentication key chain}, type: ref, ref: key_chains.name, note: {ja: "認証が key_chain のとき。鍵はキーチェーンの表に書く。Cisco だけ", en: "For the authentication key_chain. The keys stand in the table of key chains. Cisco only"}}
+  - {name: bfd, title: {ja: BFD, en: BFD}, type: bool, note: {ja: "有効 = この IF の隣の断を BFD で早く見つける", en: "On = BFD finds a lost neighbour on this interface fast"}}
+  - {name: mtu_ignore, title: {ja: MTU の違いを無視, en: MTU ignore}, type: bool, note: {ja: "有効 = 隣と MTU が違っても隣接になる", en: "On = the neighbour comes up even when the MTUs differ"}}
+  - {name: retransmit, title: {ja: 再送の間隔（秒）, en: Retransmit interval (s)}, type: int, min: 1, max: 65535}
+  - {name: transmit_delay, title: {ja: 送信の遅れ（秒）, en: Transmit delay (s)}, type: int, min: 1, max: 65535}
+  - {name: database_filter_out, title: {ja: LSA を送らない, en: Database filter out}, type: bool, note: {ja: "有効 = この IF から LSA を送らない（ハブ・スポークで、スポークに経路を流さないとき）。Cisco だけ", en: "On = no LSA is sent out of this interface (hub and spoke). Cisco only"}}
+  - {name: demand_circuit, title: {ja: "つなぎっぱなしにしない回線として扱う", en: "Demand circuit"}, type: bool, note: {ja: "定期の Hello と LSA の更新を止める。Cisco だけ", en: "No periodic hellos and LSA refreshes. Cisco only"}}
+  - {name: flood_reduction, title: {ja: "変わらない LSA を流し直さない", en: "Flood reduction"}, type: bool, note: {ja: "Cisco だけ", en: "Cisco only"}}
+  - {name: ttl_security, title: {ja: "TTL で隣との距離を確かめる", en: "TTL security"}, type: bool, note: {ja: "無効 = プロセスで全部の IF に有効にしたものを、この IF だけ外す。Cisco だけ", en: "false = this interface is left out of what the process turns on. Cisco only"}}
+  - {name: ttl_security_hops, title: {ja: "TTL で確かめる距離（ホップ数）", en: "TTL security hops"}, type: int, min: 1, max: 254, note: {ja: "「TTL で隣との距離を確かめる」が有効の行にだけ書ける", en: "Only with TTL security"}}

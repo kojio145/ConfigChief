@@ -1,0 +1,103 @@
+# Multicast and MPLS, the rest (appendix A 3.36, spec 14.34.4): the lines at
+# the top of the configuration. The lines under an interface are in
+# 20_interfaces.yaml. Syntax: the Catalyst 9500 command reference (17.12,
+# "ip multicast-routing", "ip pim bsr-candidate", "ip pim rp-candidate", "ip
+# pim send-rp-announce"), IP Multicast: PIM Configuration Guide (IOS XE 16:
+# "ip multicast-routing [distributed]", "ip pim autorp listener", "ip pim
+# send-rp-discovery", "ip mroute", "ip msdp …"), MPLS Command Reference
+# ("mpls ldp …", "mpls ip propagate-ttl"). cmdref "マルチキャストと MPLS の
+# 残り（M32）".
+rules:
+  # ---- multicast routing in hardware ----
+  - id: mc.multicast.distributed
+    match: '^ip multicast-routing distributed$'
+    row: {table: routing_settings, key: {}}
+    set: {multicast_routing: true, multicast_distributed: true}
+
+  # ---- the rendezvous point by Auto-RP and BSR (global table only; the
+  # form with a VRF stays unknown) ----
+  - id: mc.pim.autorp_listener
+    match: '^ip pim autorp listener$'
+    row: {table: routing_settings, key: {}}
+    set: {pim_autorp_listener: true}
+  - id: mc.pim.bsr_candidate
+    match: '^ip pim bsr-candidate (?P<ifn>[A-Za-z][\w/.:-]*)(?: (?P<h>\d+)(?: (?P<p>\d+))?)?$'
+    row: {table: routing_settings, key: {}}
+    set: {pim_bsr_candidate_if: "{{ ifn | ifname }}", pim_bsr_hash_mask: "{{ h }}", pim_bsr_priority: "{{ p }}"}
+  - id: mc.pim.rp_candidate
+    match: '^ip pim rp-candidate (?P<ifn>[A-Za-z][\w/.:-]*)(?: group-list (?P<acl>\S+))?(?: priority (?P<p>\d+))?$'
+    row: {table: routing_settings, key: {}}
+    set: {pim_rp_candidate_if: "{{ ifn | ifname }}", pim_rp_candidate_group_acl: "{{ acl }}", pim_rp_candidate_priority: "{{ p }}"}
+  - id: mc.pim.rp_announce
+    match: '^ip pim send-rp-announce (?P<ifn>[A-Za-z][\w/.:-]*) scope (?P<ttl>\d+)(?: group-list (?P<acl>\S+))?$'
+    row: {table: routing_settings, key: {}}
+    set: {pim_rp_announce_if: "{{ ifn | ifname }}", pim_rp_announce_scope: "{{ ttl }}", pim_rp_announce_group_acl: "{{ acl }}"}
+  - id: mc.pim.rp_discovery
+    match: '^ip pim send-rp-discovery (?:(?P<ifn>[A-Za-z][\w/.:-]*) )?scope (?P<ttl>\d+)$'
+    row: {table: routing_settings, key: {}}
+    set: {pim_rp_discovery_if: "{{ ifn | ifname if ifn else '' }}", pim_rp_discovery_scope: "{{ ttl }}"}
+
+  # ---- static multicast routes (the RPF neighbor by its address or the
+  # interface; the guide gives "ip mroute source-address mask tunnel number
+  # [distance]" and examples with an address) ----
+  - id: mc.mroute.addr
+    match: '^ip mroute (?P<a>\d+\.\d+\.\d+\.\d+) (?P<m>\d+\.\d+\.\d+\.\d+) (?P<r>\d+\.\d+\.\d+\.\d+)(?: (?P<d>\d+))?$'
+    row: {table: multicast_routes, key: {source: "{{ a | with_mask(m) | network }}"}}
+    set: {rpf_address: "{{ r }}", distance: "{{ d }}"}
+  - id: mc.mroute.if
+    match: '^ip mroute (?P<a>\d+\.\d+\.\d+\.\d+) (?P<m>\d+\.\d+\.\d+\.\d+) (?P<ifn>[A-Za-z][\w/.:-]*)(?: (?P<d>\d+))?$'
+    row: {table: multicast_routes, key: {source: "{{ a | with_mask(m) | network }}"}}
+    set: {rpf_if: "{{ ifn | ifname }}", distance: "{{ d }}"}
+
+  # ---- MSDP (by the address of the peer; a peer by its name stays
+  # unknown) ----
+  - id: mc.msdp.peer
+    match: '^ip msdp peer (?P<a>\d+\.\d+\.\d+\.\d+)(?: connect-source (?P<ifn>[A-Za-z][\w/.:-]*))?(?: remote-as (?P<as>\d+))?$'
+    row: {table: msdp_peers, key: {peer: "{{ a }}"}}
+    set: {connect_source: "{{ ifn | ifname if ifn else '' }}", remote_as: "{{ as }}"}
+  - id: mc.msdp.description
+    match: '^ip msdp description (?P<a>\d+\.\d+\.\d+\.\d+) (?P<d>.+)$'
+    row: {table: msdp_peers, key: {peer: "{{ a }}"}}
+    set: {description: "{{ d }}"}
+  - id: mc.msdp.mesh_group
+    match: '^ip msdp mesh-group (?P<n>\S+) (?P<a>\d+\.\d+\.\d+\.\d+)$'
+    row: {table: msdp_peers, key: {peer: "{{ a }}"}}
+    set: {mesh_group: "{{ n }}"}
+  - id: mc.msdp.sa_filter.in
+    match: '^ip msdp sa-filter in (?P<a>\d+\.\d+\.\d+\.\d+) list (?P<acl>\S+)$'
+    row: {table: msdp_peers, key: {peer: "{{ a }}"}}
+    set: {sa_filter_in: "{{ acl }}"}
+  - id: mc.msdp.sa_filter.out
+    match: '^ip msdp sa-filter out (?P<a>\d+\.\d+\.\d+\.\d+) list (?P<acl>\S+)$'
+    row: {table: msdp_peers, key: {peer: "{{ a }}"}}
+    set: {sa_filter_out: "{{ acl }}"}
+  - id: mc.msdp.originator
+    match: '^ip msdp originator-id (?P<ifn>[A-Za-z][\w/.:-]*)$'
+    row: {table: routing_settings, key: {}}
+    set: {msdp_originator_if: "{{ ifn | ifname }}"}
+
+  # ---- LDP and the TTL of labelled packets ----
+  - id: mc.ldp.explicit_null
+    match: '^mpls ldp explicit-null$'
+    row: {table: routing_settings, key: {}}
+    set: {mpls_ldp_explicit_null: true}
+  - id: mc.ldp.graceful_restart
+    match: '^mpls ldp graceful-restart$'
+    row: {table: routing_settings, key: {}}
+    set: {mpls_ldp_graceful_restart: true}
+  - id: mc.ldp.session_protection
+    match: '^mpls ldp session protection$'
+    row: {table: routing_settings, key: {}}
+    set: {mpls_ldp_session_protection: true}
+  - id: mc.ldp.igp_sync_holddown
+    match: '^mpls ldp igp sync holddown (?P<n>\d+)$'
+    row: {table: routing_settings, key: {}}
+    set: {mpls_ldp_igp_sync_holddown: "{{ n }}"}
+  - id: mc.ldp.holdtime
+    match: '^mpls ldp holdtime (?P<n>\d+)$'
+    row: {table: routing_settings, key: {}}
+    set: {mpls_ldp_holdtime: "{{ n }}"}
+  - id: mc.mpls.ttl
+    match: '^no mpls ip propagate-ttl(?: (?P<w>forwarded|local))?$'
+    row: {table: routing_settings, key: {}}
+    set: {mpls_ttl_hide: "{{ w if w else 'all' }}"}

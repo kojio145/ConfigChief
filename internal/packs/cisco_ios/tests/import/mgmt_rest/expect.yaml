@@ -1,0 +1,163 @@
+# The management of the device, what M31 left (appendix A 3.34, made-up
+# values): SNMPv3, the guards of the login, the rest of users, SSH, TCP and
+# the small services, DNS, memory and CPU, aliases, privilege levels, a
+# menu, kron, EEM applets, the HTTP server, the lines, the log, NTP and PKI
+# trustpoints. The self-signed trustpoint of the device and the certificate
+# chains are ignored.
+tables:
+  devices:
+    - {hostname: rt-g01, timezone: "JST +9", snmp_location: "Sample Room 1", snmp_contact: "noc@example.com", password_encryption: true, log_timestamp: datetime, log_timestamp_options: [msec], debug_timestamp: datetime, debug_timestamp_options: [msec], log_buffer: true, log_buffer_size: 65536, log_severity: informational, console_timeout: 15, http_server: true, https_server: true, ntp_update_calendar: true, archive_path: "flash:sample-archive", archive_max: 5, snmp_traps: ["snmp:linkdown:linkup"], console_logging_sync: true}
+  interfaces:
+    - {name: Loopback0, kind: loopback, enabled: true, ipv4: 192.0.2.1/32}
+    - {name: GigabitEthernet0/0, kind: physical, enabled: true, ipv4: 198.51.100.1/24}
+  users:
+    - {name: admin, privilege: admin, secret: dummySampleAdmin01, secret_form: plain, hash_algorithm: scrypt}
+    - {name: operator, privilege: 5, secret: $9$dummySampleSalt$dummySampleHashValueForTestsOnly3, secret_form: hashed}
+    - {name: monitor, secret: $8$dummySampleSalt$dummySampleHashValueForTestsOnly4, secret_form: hashed}
+    - {name: netops, secret: dummySampleOper03, secret_form: plain, hash_algorithm: sha256}
+    - {name: backup, privilege: 1, secret: $9$dummySampleSalt$dummySampleHashValueForTestsOnly5, secret_form: hashed, autocommand: "show ip interface brief"}
+    - {name: example-user, nopassword: true}
+    - {name: sample-user, acl: 10}
+    - {name: sample-user5, view: VIEW-SAMPLE}
+    - {name: sample-user2, secret: dummySampleOper07, secret_form: plain, one_time: true}
+    - {name: sample-user3, autocommand: "show version", nohangup: true}
+    - {name: sample-user4, noescape: true}
+    - {name: sample-user6, privilege: admin}
+  remote_access:
+    - {protocols: [ssh], ssh_version: 2, acl: ACL-SAMPLE-VTY, idle_timeout: 10, auth: local, lines: [0-4, 5-15], logging_sync: true}
+  ntp_servers:
+    - {server: 192.0.2.123, prefer: true, source_if: Loopback0, auth_key_id: 1, auth_key: "7 dummy7sample5E6F"}
+    - {server: 192.0.2.124, source_if: Loopback0, version: 3}
+    - {server: 192.0.2.125, source_if: Loopback0, minpoll: 6, maxpoll: 10}
+    - {server: 192.0.2.126, source_if: Loopback0, burst: true, iburst: true}
+    - {server: 192.0.2.127, source_if: Loopback0, vrf: VRF-SAMPLE-MGMT}
+    - {server: ntp.example.com, source_if: Loopback0}
+    - {server: "2001:db8::123", prefer: true, source_if: Loopback0}
+    - {server: 192.0.2.128, source_if: Loopback0, auth_key_id: 1, auth_key: "7 dummy7sample5E6F", peer: true}
+    - {server: 192.0.2.129, prefer: true, source_if: Loopback0, vrf: VRF-SAMPLE-MGMT, peer: true, version: 4}
+  syslog_servers:
+    - {server: 192.0.2.50, facility: local5, severity: warnings, source_if: Loopback0}
+    - {server: 192.0.2.51, facility: local5, severity: warnings, source_if: Loopback0, transport: udp, port: 5514}
+    - {server: 192.0.2.52, facility: local5, severity: warnings, source_if: Loopback0, transport: tcp, port: 1514}
+    - {server: 192.0.2.54, facility: local5, severity: warnings, source_if: Loopback0, vrf: VRF-SAMPLE-MGMT, transport: udp, port: 514}
+    - {server: 192.0.2.59, facility: local5, severity: warnings, source_if: Loopback0}
+  snmp_communities:
+    - {community: dummy-sample-ro, access: ro, acl: ACL-SAMPLE-SNMP}
+    - {community: dummy-sample-vw, access: ro, acl: ACL-SAMPLE-SNMP, view: VIEW-SAMPLE-RO}
+    - {community: dummy-sample-v6, access: ro, ipv6_acl: ACL6-SAMPLE-VTY}
+  snmp_hosts:
+    - {host: 192.0.2.60, version: 3, community: usr-sample-a, source_if: Loopback0, security_level: priv}
+    - {host: 192.0.2.61, version: 3, community: usr-sample-b, source_if: Loopback0, security_level: auth, notify_type: informs}
+    - {host: 192.0.2.62, version: 2c, community: dummy-sample-trap, source_if: Loopback0, notify_type: traps}
+    - {host: 192.0.2.63, version: 2c, community: dummy-sample-trap, source_if: Loopback0, udp_port: 1162}
+    - {host: 192.0.2.64, version: 2c, community: dummy-sample-trap, source_if: Loopback0, vrf: VRF-SAMPLE-MGMT}
+    - {host: 192.0.2.65, version: 2c, community: dummy-sample-trap, source_if: Loopback0, notify_type: informs}
+    - {host: 192.0.2.66, version: 2c, community: dummy-sample-trap, source_if: Loopback0, traps: [config, snmp]}
+    - {host: 192.0.2.67, community: dummy-sample-trap, source_if: Loopback0}
+    - {host: 192.0.2.68, version: 3, community: usr-sample-c, source_if: Loopback0, security_level: noauth}
+  vrfs:
+    - {name: VRF-SAMPLE-MGMT}
+  acls:
+    - {name: ACL-SAMPLE-QUIET, type: standard}
+    - {name: ACL-SAMPLE-SNMP, type: standard}
+    - {name: ACL-SAMPLE-VTY, type: standard}
+  acl_entries:
+    - {acl: ACL-SAMPLE-QUIET, seq: 10, action: permit, src: 192.0.2.0/24}
+    - {acl: ACL-SAMPLE-SNMP, seq: 10, action: permit, src: 192.0.2.0/24}
+    - {acl: ACL-SAMPLE-VTY, seq: 10, action: permit, src: 192.0.2.0/24}
+  ipv6_acl_entries:
+    - {acl: ACL6-SAMPLE-VTY, seq: 10, action: permit, protocol: ip, src: "2001:db8:1::/64", dst: any}
+  snmp_users:
+    - {name: usr-sample-a, group: GRP-SAMPLE-RO, security_level: priv, read_view: VIEW-SAMPLE-RO, group_acl: ACL-SAMPLE-SNMP, auth: sha, auth_key: dummySampleAuthA, priv: aes128, priv_key: dummySamplePrivA}
+    - {name: usr-sample-b, group: GRP-SAMPLE-RW, security_level: auth, read_view: VIEW-SAMPLE-RO, write_view: VIEW-SAMPLE-RW, notify_view: VIEW-SAMPLE-RO, auth: md5, auth_key: dummySampleAuthB}
+    - {name: usr-sample-c, group: GRP-SAMPLE-NA, security_level: noauth}
+    - {name: usr-sample-d, group: GRP-SAMPLE-RO, security_level: priv, read_view: VIEW-SAMPLE-RO, group_acl: ACL-SAMPLE-SNMP, auth: sha, auth_key: "encrypted 00112233445566778899AABBCCDDEEFF00112233", priv: aes256, priv_key: "encrypted 00112233445566778899AABBCCDDEEFF", acl: ACL-SAMPLE-SNMP}
+    - {name: usr-sample-e, group: GRP-SAMPLE-V2, security_level: noauth, read_view: VIEW-SAMPLE-RO, version: 2c}
+  snmp_groups:
+    - {name: GRP-SAMPLE-RO, version: 3, security_level: priv, read_view: VIEW-SAMPLE-RO, acl: ACL-SAMPLE-SNMP}
+    - {name: GRP-SAMPLE-RW, version: 3, security_level: auth, read_view: VIEW-SAMPLE-RO, write_view: VIEW-SAMPLE-RW, notify_view: VIEW-SAMPLE-RO}
+    - {name: GRP-SAMPLE-NA, version: 3, security_level: noauth}
+    - {name: GRP-SAMPLE-V2, version: 2c, read_view: VIEW-SAMPLE-RO}
+    - {name: GRP-SAMPLE-V1, version: 1}
+    - {name: GRP-SAMPLE-CTX, version: 3, security_level: priv, context: ctx-sample, read_view: VIEW-SAMPLE-RO}
+    - {name: GRP-SAMPLE-6, version: 3, security_level: priv, ipv6_acl: ACL6-SAMPLE-VTY}
+  snmp_views:
+    - {name: VIEW-SAMPLE-RO, oid: iso, mode: included}
+    - {name: VIEW-SAMPLE-RO, oid: internet.6.3.15, mode: excluded}
+    - {name: VIEW-SAMPLE-RW, oid: system, mode: included}
+  mgmt_settings:
+    - {login_block_seconds: 120, login_block_attempts: 3, login_block_within: 60, login_quiet_acl: ACL-SAMPLE-QUIET, login_delay: 2, login_log_failure: true, login_log_success: true, password_min_length: 10, auth_failure_rate: 5, enable_algorithm: sha256, local_auth_max_fail: 5, ssh_server_encryption: [aes256-ctr, aes192-ctr, aes128-ctr], ssh_server_mac: [hmac-sha2-256, hmac-sha2-512], ssh_server_kex: [diffie-hellman-group14-sha1], ssh_server_hostkey: [rsa-sha2-256, rsa-sha2-512], ssh_server_publickey: [ssh-rsa], ssh_server_authentication: [publickey, password, keyboard], ssh_client_encryption: [aes256-ctr], ssh_client_mac: [hmac-sha2-256], ssh_dh_min_size: 2048, ssh_logging: true, ssh_keypair: KP-SAMPLE, ssh_dscp: 16, ssh_line_ports: ["2022:1"], http_idle_timeout: 60, http_life_timeout: 3600, http_max_requests: 100, http_max_connections: 4, https_ciphers: [aes-256-cbc-sha], https_trustpoint: TP-SAMPLE-CA, http_client_source_if: Loopback0, http_port: 8080, https_port: 8443, http_path: "flash:", http_session_idle_timeout: 600, https_client_auth: true, http_modules: "none", https_modules: "none", snmp_engine_id: 800000090300AABBCCDDEEFF, snmp_ifindex_persist: true, snmp_packet_size: 1400, snmp_queue_length: 50, snmp_trap_timeout: 60, snmp_chassis_id: sample-chassis-01, snmp_system_shutdown: true, snmp_inform_source_if: Loopback0, snmp_trap_link_ietf: true, snmp_manager: true, snmp_tftp_acl: 10, snmp_dscp: 16, snmp_inform_retries: 5, snmp_inform_timeout: 30, snmp_contexts: [ctx-sample], log_userinfo: true, log_count: true, log_queue_limit: 200, log_history_size: 100, log_history_level: warnings, log_enabled: true, log_message_counters: [syslog], log_source_vrf_ifs: ["VRF-SAMPLE-MGMT:Loopback0"], log_esm_config: true, log_reload_level: notifications, log_reload_limit: 1000, ntp_logging: true, ntp_max_associations: 10, ntp_maxdistance: 16, ntp_panic_update: true, ntp_orphan: 10, ntp_broadcastdelay: 3000, archive_log: true, archive_log_size: 500, archive_log_notify: true, archive_log_notify_format: plaintext, archive_log_hidekeys: true, archive_write_memory: true, file_prompt: quiet, file_verify_auto: true, clock_save_interval: 8}
+  system_settings:
+    - {service_pad: false, service_config: false, service_nagle: true, service_linenumber: true, service_compress_config: true, service_udp_small_servers: false, service_tcp_small_servers: false, service_counters_max_age: 5, service_exec_wait: true, service_prompt_config: true, service_slave_log: true, service_pt_vty_logging: true, ip_source_route: false, bootp_server: false, finger: false, gratuitous_arps: false, tcp_synwait_time: 10, tcp_path_mtu_discovery: true, tcp_selective_ack: true, tcp_timestamp: true, tcp_window_size: 65535, tcp_mss: 1460, tcp_ecn: true, tcp_queuemax: 50, tcp_keepalive_interval: 10, tcp_keepalive_retries: 5, telnet_source_if: Loopback0, domain_list: [example.com, sample.example.com], dns_timeout: 2, dns_retry: 3, dns_round_robin: true, dns_server: true, memory_low_processor: 20000, memory_low_io: 10000, crashinfo_max_files: 5, crashinfo_buffersize: 64, core_file: sample-core, core_protocol: ftp, core_server: 192.0.2.69, memory_ignore_overflow: [processor, io], cpu_stats_entry_percent: 30, cpu_stats_size: 600, scheduler_interrupt_time: 20000, scheduler_process_time: 1000, scheduler_interval: 500}
+  cpu_thresholds:
+    - {type: total, rising: 80, rising_interval: 5, falling: 40, falling_interval: 5}
+  terminal_lines:
+    - {line: console, session_timeout: 30, absolute_timeout: 120, privilege_level: 15, transport_output: ["none"], transport_preferred: "none", escape_character: 3, length: 0, width: 132, history_size: 100, exec_banner: false, motd_banner: false, login_timeout: 60, auth: local, password: "7 dummy7sampleBB22", speed: 115200, stopbits: 1, databits: 8, parity: "none", flowcontrol: hardware}
+    - {line: aux, transport_output: ["none"], transport_input: ["none"], exec: false, idle_timeout: 0, idle_timeout_sec: 1}
+    - {line: vty, session_timeout: 20, absolute_timeout: 240, privilege_level: 15, transport_output: [ssh, telnet], transport_preferred: "none", escape_character: 3, length: 0, width: 132, history_size: 100, exec: false, acl_vrf_also: true, acl_out: ACL-SAMPLE-VTY, ipv6_acl_in: ACL6-SAMPLE-VTY, rotary: 1, session_limit: 3, autocommand: "show clock", lockable: true, terminal_type: vt100, international: true, netmask_format: bit-count}
+  host_names:
+    - {name: sv-a01, addresses: [192.0.2.80]}
+    - {name: sv-b01, addresses: [192.0.2.81, 192.0.2.82]}
+    - {vrf: VRF-SAMPLE-MGMT, name: sv-c01, addresses: [192.0.2.83]}
+  command_aliases:
+    - {mode: exec, alias: sib, command: "show ip interface brief"}
+    - {mode: configure, alias: sh, command: "do show"}
+  command_privileges:
+    - {mode: exec, command: "show running-config", level: 5}
+    - {mode: exec, command: show, level: 5}
+    - {mode: configure, command: interface, level: 7}
+    - {mode: interface, command: shutdown, level: 7}
+  menus:
+    - {name: MENU-SAMPLE, seq: 1, statement: "title ^C Sample Menu ^C"}
+    - {name: MENU-SAMPLE, seq: 2, statement: "text 1 Show the version"}
+    - {name: MENU-SAMPLE, seq: 3, statement: "command 1 show version"}
+    - {name: MENU-SAMPLE, seq: 4, statement: "prompt ^C Choose: ^C"}
+    - {name: MENU-SAMPLE, seq: 5, statement: clear-screen}
+    - {name: MENU-SAMPLE, seq: 6, statement: single-space}
+  kron_policies:
+    - {name: PL-SAMPLE, seq: 1, command: "write memory", vendor: cisco_ios}
+    - {name: PL-SAMPLE, seq: 2, command: "show version", vendor: cisco_ios}
+  kron_occurrences:
+    - {name: OCC-SAMPLE, schedule: "at 3:00", repeat: recurring, policies: [PL-SAMPLE]}
+    - {name: OCC-SAMPLE2, schedule: "in 1:0:0", repeat: oneshot, policies: [PL-SAMPLE]}
+  event_applets:
+    - {name: APPLET-SAMPLE, seq: 1, statement: "description sample applet", vendor: cisco_ios}
+    - {name: APPLET-SAMPLE, seq: 2, statement: "event syslog pattern \"SAMPLE-5-UPDOWN\"", vendor: cisco_ios}
+    - {name: APPLET-SAMPLE, seq: 3, statement: "action 1.0 cli command \"enable\"", vendor: cisco_ios}
+    - {name: APPLET-SAMPLE, seq: 4, statement: "action 2.0 cli command \"show ip interface brief\"", vendor: cisco_ios}
+    - {name: APPLET-SAMPLE, seq: 5, statement: "action 3.0 syslog msg \"sample applet ran\"", vendor: cisco_ios}
+    - {name: APPLET-SAMPLE2, seq: 1, statement: "event timer cron cron-entry \"0 3 * * *\"", options: "authorization bypass", vendor: cisco_ios}
+    - {name: APPLET-SAMPLE2, seq: 2, statement: "action 1.0 cli command \"enable\"", vendor: cisco_ios}
+  event_variables:
+    - {name: _sample_var, value: sample-value}
+  ssh_public_keys:
+    - {user: admin, key_type: ssh-rsa, key_hash: 0123456789ABCDEF0123456789ABCDEF, comment: "sample@example.com"}
+  pki_trustpoints:
+    - {name: TP-SAMPLE-CA, enrollment: url, enrollment_url: "http://192.0.2.90:80", subject_name: "cn=rt-g01.example.com,o=Example", serial_number: false, ip_address: "none", revocation_check: [crl, "none"], rsakeypair: KP-SAMPLE, rsakeypair_bits: 2048, source_if: Loopback0, vrf: VRF-SAMPLE-MGMT, auto_enroll: 80, auto_enroll_regenerate: true, hash: sha256}
+    - {name: TP-SAMPLE-PASTE, enrollment: terminal, enrollment_pem: true, revocation_check: ["none"]}
+unknown:
+  # filters of the log by a discriminator
+  - "logging discriminator DSC-SAMPLE severity drops 7 facility drops SYS mnemonics drops CONFIG_I"
+  - "logging buffered discriminator DSC-SAMPLE 32768"
+  - "logging host 192.0.2.55 discriminator DSC-SAMPLE"
+  # no limit at all on the log: the column of the limit has no "off"
+  - "no logging rate-limit"
+  # forms the command references do not give
+  - "enable algorithm-type scrypt secret dummySampleEnable01"
+  - "login on-failure log every 3"
+  - "login on-success log every 2"
+  - "exec prompt timestamp"
+  - "exec prompt timestamp"
+  - "exec prompt timestamp"
+  # the password of another privilege level: no column (the device has one)
+  - "enable secret level 5 9 $9$dummySampleSalt$dummySampleHashValueForTestsOnly2"
+  # a name looked up as IPv4 only: no column for the family of the lookup
+  - "ntp server ip ntp2.example.com"
+  # a key typed in full: the device keeps its hash
+  - "key-string"
+  - "AAAAB3NzaC1yc2EAAAADAQABAAABAQDdummySampleValueForTestsOnly00000000"
+  - "exit"
+  # a remote engine and its user
+  - "snmp-server engineID remote 192.0.2.60 800000090300112233445566"
+  - "snmp-server user usr-sample-f GRP-SAMPLE-RO remote 192.0.2.60 v3 auth sha dummySampleAuthF"
+ignored_min: 14

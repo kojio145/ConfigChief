@@ -1,0 +1,39 @@
+# The limits of the ports of an older Catalyst written to NEC QX as rates
+# (made-up values; M32 catqos2, 2026-12-03; spec 14.34.5): the speed of a
+# port from its fixed speed, from the most it advertises, from the speed the
+# old port ran at most, from its kind, and none (a LAG); rates cut down to
+# steps of 8 kbps; a limit not under the speed of the port; a smaller shape
+# of the whole interface; the limit of queue 1 served first; and PoE that QX
+# has no line for (G-614). Nothing stops; the speeds advertised are not
+# written by QX (G-602).
+tables:
+  devices:
+    - {hostname: sw-q29, vendor: nec_qx}
+  interfaces:
+    - {name: GigabitEthernet1/0/1, enabled: true, speed: "100"}
+    - {name: GigabitEthernet1/0/2, enabled: true, speed: auto, speed_advertise: ["10", "100"]}
+    - {name: GigabitEthernet1/0/3, enabled: true}
+    - {name: GigabitEthernet1/0/4, enabled: true}
+    - {name: GigabitEthernet1/0/5, enabled: true}
+    - {name: Ten-GigabitEthernet1/0/25, enabled: true}
+    - {name: Bridge-Aggregation1, enabled: true}
+  l2_settings:
+    - {stp_enabled: false, poe_consumption_default: 7000}
+  switch_qos_ports:
+    - {if_name: GigabitEthernet1/0/1, shape1: 0, shape2: 3, shape3: 0, shape4: 0, limit_percent: 50, speed_basis: 1000}
+    - {if_name: GigabitEthernet1/0/2, limit_percent: 15}
+    - {if_name: GigabitEthernet1/0/3, shape1: 25, shape2: 8, shape3: 0, shape4: 0, priority_queue: true, limit_percent: 50, speed_basis: 100}
+    - {if_name: GigabitEthernet1/0/4, limit_percent: 80, speed_basis: 10000}
+    - {if_name: GigabitEthernet1/0/5, shape1: 1, shape2: 0, shape3: 0, shape4: 7, limit_percent: 40}
+    - {if_name: Ten-GigabitEthernet1/0/25, limit_percent: 90}
+    - {if_name: Bridge-Aggregation1, limit_percent: 50}
+  qos_bindings:
+    - {if_name: GigabitEthernet1/0/5, direction: output, shape_bps: 300000000}
+  switchports:
+    - {if_name: GigabitEthernet1/0/1, mode: access, poe: auto, poe_consumption: 6300, poe_police: true, poe_police_log: true}
+    - {if_name: GigabitEthernet1/0/2, mode: access, poe: auto, poe_police: true, poe_perpetual: true, poe_ha: true}
+    - {if_name: GigabitEthernet1/0/3, mode: access, poe_perpetual: true}
+    - {if_name: GigabitEthernet1/0/4, mode: access}
+    - {if_name: GigabitEthernet1/0/5, mode: access}
+    - {if_name: Ten-GigabitEthernet1/0/25, mode: access}
+findings: [G-614, G-602]

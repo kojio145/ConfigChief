@@ -1,0 +1,51 @@
+# The old inspection, CBAC (appendix A 3.33, M32; made-up values): the
+# global settings (one row of the kind "classic"), the protocols of the sets
+# of inspection rules (with the Java list of HTTP and the maximum of
+# sessions), the interfaces they are applied on, and the settings of a VRF
+# (a classic row named by it). The redundancy of an interface stays unknown.
+tables:
+  fw_parameters:
+    - kind: classic
+      name: ""
+      audit_trail: true
+      alert: false
+      log_dropped: true
+      dns_timeout: 7
+      max_incomplete_low: 300
+      max_incomplete_high: 400
+      one_minute_low: 500
+      one_minute_high: 600
+      udp_idle: 45
+      tcp_idle: 2400
+      tcp_finwait: 8
+      tcp_synwait: 25
+      tcp_host_max_incomplete: 60
+      tcp_host_block_time: 2
+      tcp_window_scale_loose: true
+      tcp_block_non_session: true
+    - {kind: classic, name: VRF-SAMPLE, udp_idle: 30, tcp_block_non_session: ""}
+  fw_inspect_rules:
+    - {name: FW-SAMPLE, protocol: tcp, alert: "", audit_trail: "", router_traffic: "", timeout: ""}
+    - {name: FW-SAMPLE, protocol: udp, timeout: 60}
+    - {name: FW-SAMPLE, protocol: icmp, alert: false, audit_trail: true}
+    - {name: FW-SAMPLE, protocol: ftp, alert: "", audit_trail: true, timeout: 3600}
+    - {name: FW-SELF, protocol: tcp, alert: true, router_traffic: true, timeout: 900, max_sessions: 500}
+    - {name: FW-SELF, protocol: http, java_list: "10"}
+    - {name: FW-SELF, protocol: udp, router_traffic: true}
+    - {name: FW-SELF, protocol: h323, router_traffic: true}
+    - {name: FW-DMZ, protocol: smtp, audit_trail: true}
+    - {name: FW-DMZ, protocol: dns}
+    - {name: FW-DMZ, protocol: ntp, timeout: 30}
+  fw_inspect_bindings:
+    - {if_name: GigabitEthernet0/0, direction: out, name: FW-SAMPLE}
+    - {if_name: GigabitEthernet0/0, direction: in, name: FW-SELF}
+    - {if_name: GigabitEthernet0/1, direction: in, name: FW-SAMPLE}
+    - {if_name: GigabitEthernet0/2, direction: in, name: FW-DMZ}
+    - {if_name: GigabitEthernet0/2, direction: out, name: FW-DMZ}
+    - {if_name: GigabitEthernet0/3, direction: in, name: FW-SAMPLE}
+  interfaces:
+    - {name: GigabitEthernet0/0, ipv4: 192.0.2.5/30, acl_in: ACL-WAN-IN-SAMPLE}
+unknown:
+  # The redundancy of an interface.
+  - "ip inspect FW-SAMPLE in redundancy stateful HSRP-SAMPLE"
+ignored_min: 1

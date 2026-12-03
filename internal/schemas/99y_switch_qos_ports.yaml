@@ -1,0 +1,29 @@
+table: switch_qos_ports
+title: {ja: スイッチの QoS（ポート）, en: Switch QoS ports}
+since: M32
+key: [device, if_name]
+columns:
+  - {name: device, title: {ja: 機器, en: Device}, type: ref, ref: devices.hostname, required: true, note: {ja: "ホスト名。* は全機器、@グループ名 はそのグループの機器", en: "Host name. * = every device, @group = the devices of the group"}}
+  - {name: if_name, title: {ja: IF 名, en: Interface}, type: ifname, required: true, note: {ja: "スイッチのポート（L2・L3）", en: "A port of the switch (Layer 2 or 3)"}}
+  - {name: trust, title: {ja: 信頼する印, en: Trust}, type: enum, values: [cos, dscp, precedence], note: {ja: "受けたフレーム・パケットのどの印をそのまま使うか。空 = 信頼しない（既定の CoS にする）", en: "The mark of what is received that is used as it is. Empty = none (the default CoS is used)"}}
+  - {name: trust_phone, title: {ja: 電話がつながっているときだけ信頼する, en: Trust only a phone}, type: bool, note: {ja: "CDP で IP 電話が見えるときだけ「信頼する印」を使う", en: "The trust holds only while an IP phone is seen by CDP"}}
+  - {name: default_cos, title: {ja: 印の無いフレームの CoS, en: Default CoS}, type: int, min: 0, max: 7, note: {ja: "タグの無いフレームと、信頼しないポートで使う CoS。空 = 0", en: "The CoS of untagged frames and of an untrusted port. Empty = 0"}}
+  - {name: cos_override, title: {ja: すべてのフレームを既定の CoS にする, en: Override CoS}, type: bool, note: {ja: "信頼の設定より優先して、受けたすべてのフレームを「印の無いフレームの CoS」にする", en: "Every frame gets the default CoS, whatever the trust says"}}
+  - {name: vlan_based, title: {ja: VLAN の IF の QoS を使う, en: VLAN-based QoS}, type: bool, note: {ja: "このポートの通信に、VLAN の IF に当てた QoS のポリシーを使う（ポートのポリシーは外れる）", en: "The QoS policy of the VLAN interface applies to this port (the policy of the port is dropped)"}}
+  - {name: dscp_mutation, title: {ja: DSCP の付け替えの表, en: DSCP mutation map}, type: string, note: {ja: "「スイッチの QoS の対応表」の dscp_mutation の表の名前。DSCP を信頼するポートで使う", en: "The name of a dscp_mutation map in the switch QoS maps; for a port that trusts DSCP"}}
+  - {name: queue_set, title: {ja: 出力の待ち行列の組, en: Queue set}, type: int, min: 1, max: 2, note: {ja: "空 = 1", en: "Empty = 1"}}
+  - {name: share1, title: {ja: 帯域の比（待ち行列 1）, en: Share weight 1}, type: int, min: 1, max: 255, note: {ja: "出力の待ち行列で帯域を分け合う比。4 つそろえて書く。空 = 機器の既定", en: "The ratio the egress queues share the bandwidth by; written for all four. Empty = the default"}}
+  - {name: share2, title: {ja: 帯域の比（待ち行列 2）, en: Share weight 2}, type: int, min: 1, max: 255}
+  - {name: share3, title: {ja: 帯域の比（待ち行列 3）, en: Share weight 3}, type: int, min: 1, max: 255}
+  - {name: share4, title: {ja: 帯域の比（待ち行列 4）, en: Share weight 4}, type: int, min: 1, max: 255}
+  - {name: shape1, title: {ja: 帯域の上限（待ち行列 1。1/値）, en: Shape weight 1}, type: int, min: 0, max: 65535, note: {ja: "ポートの速さの 1/値 を上限にする。0 = 上限なし（比で分け合う）。4 つそろえて書く", en: "The queue gets at most 1/value of the port speed. 0 = no limit (shared). Written for all four"}}
+  - {name: shape2, title: {ja: 帯域の上限（待ち行列 2。1/値）, en: Shape weight 2}, type: int, min: 0, max: 65535}
+  - {name: shape3, title: {ja: 帯域の上限（待ち行列 3。1/値）, en: Shape weight 3}, type: int, min: 0, max: 65535}
+  - {name: shape4, title: {ja: 帯域の上限（待ち行列 4。1/値）, en: Shape weight 4}, type: int, min: 0, max: 65535}
+  - {name: priority_queue, title: {ja: 待ち行列 1 を優先して送る, en: Priority queue}, type: bool, note: {ja: "出力の待ち行列 1 を、空になるまでほかより先に送る（待ち行列 1 の比・上限は使われない）", en: "Egress queue 1 is served before the others until it is empty (its share and shape weights are not used)"}}
+  - {name: limit_percent, title: {ja: 出力の上限（ポートの速さの %）, en: Limit (%)}, type: int, min: 10, max: 90, note: {ja: "空 = 上限なし（100 %）", en: "Empty = no limit (100 %)"}}
+  - {name: shape_bps1, title: {ja: 帯域の上限（待ち行列 1。bps）, en: Shape rate 1 (bps)}, type: int, min: 8000, note: {ja: "待ち行列ごとの上限を速さで持つ（NEC QX の qos gts）。空 = 上限なし", en: "The most a queue sends, as a rate (qos gts of NEC QX). Empty = no limit"}}
+  - {name: shape_bps2, title: {ja: 帯域の上限（待ち行列 2。bps）, en: Shape rate 2 (bps)}, type: int, min: 8000}
+  - {name: shape_bps3, title: {ja: 帯域の上限（待ち行列 3。bps）, en: Shape rate 3 (bps)}, type: int, min: 8000}
+  - {name: shape_bps4, title: {ja: 帯域の上限（待ち行列 4。bps）, en: Shape rate 4 (bps)}, type: int, min: 8000}
+  - {name: speed_basis, title: {ja: 上限の元になる速さ（Mbps）, en: Speed basis (Mbps)}, type: int, min: 1, generate: false, compare: false, note: {ja: "出力の上限（%）・帯域の上限（1/値）を別のメーカーで速さにするときのポートの速さ。取り込みが元の IF の種類から入れる。生成には使わない", en: "The port speed the limits in % and 1/value are of, when they become rates for another vendor. Filled by the import from the kind of the interface. Not written"}}

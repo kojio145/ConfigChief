@@ -1,0 +1,56 @@
+{# EIGRP, the lines under an interface in the classic mode (appendix A 3.28).
+   Included from ipv6_if.j2: the interface is i. The lines name the AS
+   number of the EIGRP of the VRF of the interface; in the named mode the
+   interface is set in eigrp.j2 (af-interface). #}
+{% for r in t.eigrp_interfaces %}
+{% if r.if_name == i.name %}
+{% set n = namespace(asn='', named=false) %}
+{% for p in t.eigrp_processes %}
+{% if p.family == r.family and p.vrf == i.vrf %}
+{% set n.asn = p.as_number %}
+{% set n.named = p.name != '' %}
+{% endif %}
+{% endfor %}
+{% if n.asn != '' and not n.named %}
+{% set f = 'ip' if r.family == 'ipv4' else 'ipv6' %}
+{% set what = i.name ~ ' の EIGRP' ~ ('' if r.family == 'ipv4' else ' for IPv6') %}
+{% if r.family == 'ipv6' %}
+ ipv6 eigrp {{ n.asn }}
+{% endif %}
+{% if r.hello != '' %}
+ {{ f }} hello-interval eigrp {{ n.asn }} {{ r.hello }}
+{% endif %}
+{% if r.hold != '' %}
+ {{ f }} hold-time eigrp {{ n.asn }} {{ r.hold }}
+{% endif %}
+{% if r.auth_key %}
+ {{ f }} authentication mode eigrp {{ n.asn }} {{ r.auth_mode | required(what ~ ' の「認証」') }}
+ {{ f }} authentication key-chain eigrp {{ n.asn }} EIGRP{{ '6' if r.family == 'ipv6' else '' }}-{{ i.name | ifshort | replace('/', '-') | replace('.', '-') }}
+{% elif r.auth_mode or r.auth_key_id != '' %}
+{{ fail(what ~ ': 「認証」「認証の鍵番号」は、「認証の鍵」を書いた行にだけ書けます') }}
+{% endif %}
+{% for s in r.summary %}
+{% if (':' in s) != (r.family == 'ipv6') %}
+{{ fail(what ~ ': 「集約して送る経路」' ~ s ~ ' が、行の種類（' ~ r.family ~ '）と違います') }}
+{% elif r.family == 'ipv6' %}
+ ipv6 summary-address eigrp {{ n.asn }} {{ s }}
+{% else %}
+ ip summary-address eigrp {{ n.asn }} {{ s | ip }} {{ s | mask }}
+{% endif %}
+{% endfor %}
+{% if r.split_horizon == false %}
+ no {{ f }} split-horizon eigrp {{ n.asn }}
+{% elif r.split_horizon == true %}
+ {{ f }} split-horizon eigrp {{ n.asn }}
+{% endif %}
+{% if r.next_hop_self == false %}
+ no {{ f }} next-hop-self eigrp {{ n.asn }}
+{% elif r.next_hop_self == true %}
+ {{ f }} next-hop-self eigrp {{ n.asn }}
+{% endif %}
+{% if r.bandwidth_percent != '' %}
+ {{ f }} bandwidth-percent eigrp {{ n.asn }} {{ r.bandwidth_percent }}
+{% endif %}
+{% endif %}
+{% endif %}
+{% endfor %}

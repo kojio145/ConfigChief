@@ -1,6 +1,7 @@
 package packs
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/kojio145/configchief/internal/pack"
@@ -58,10 +59,46 @@ func TestFitsModel(t *testing.T) {
 			}
 		}
 	}
-	// ix-4ge is the one model that says what it does not have (G-607).
+	// ix-4ge has no built-in switch; no model of NEC IX and NEC QX has
+	// EIGRP, and the finding says what to do instead (G-607).
 	p := loaded["nec_ix"]
-	if u := p.Model("ix-4ge").Unsupported; len(u) != 1 || u[0].Table != "switchports" {
+	if u := p.Model("ix-4ge").Unsupported; len(u) != 9 || u[0].Table != "switchports" || u[6].Table != "bgp_vpn_neighbors" || u[8].Table != "multicast_routes" {
 		t.Errorf("ix-4ge unsupported = %+v", u)
+	}
+	for _, id := range []string{"nec_ix", "nec_qx"} {
+		for _, m := range loaded[id].Models {
+			tables := map[string]bool{}
+			for _, u := range m.Unsupported {
+				if u.Name == "EIGRP" && strings.Contains(u.Hint, "OSPF かスタティック") {
+					tables[u.Table] = true
+				}
+			}
+			if len(tables) != 5 || !tables["eigrp_processes"] || !tables["eigrp_interfaces"] || !tables["eigrp_redistribute"] || !tables["eigrp_offsets"] || !tables["eigrp_summary_metrics"] {
+				t.Errorf("%s %s: EIGRP is not said to be missing: %+v", id, m.ID, m.Unsupported)
+			}
+			// Neither has the zone-based firewall nor the old inspection
+			// of Cisco (appendix A 3.33): NEC QX says so of the eight
+			// tables, with what to do; NEC IX turns them into its filters
+			// (adapt.yaml) and says nothing here.
+			fw := map[string]bool{}
+			for _, u := range m.Unsupported {
+				if strings.HasPrefix(u.Table, "fw_") && (u.Name == "ゾーンのファイアウォール" || u.Name == "古い検査（CBAC）") &&
+					u.When == "" && strings.Contains(u.Hint, "設計し直") && strings.Contains(u.Hint, "ツールは書き換えません") {
+					fw[u.Table] = true
+				}
+			}
+			if id == "nec_ix" {
+				if len(fw) > 0 {
+					t.Errorf("%s %s: the firewall is said to be missing: %v", id, m.ID, fw)
+				}
+				continue
+			}
+			for _, tb := range []string{"fw_zones", "fw_zone_pairs", "fw_classes", "fw_class_matches", "fw_policies", "fw_parameters", "fw_inspect_rules", "fw_inspect_bindings", "fw_regex"} {
+				if !fw[tb] {
+					t.Errorf("%s %s: the firewall table %s is not said to be missing", id, m.ID, tb)
+				}
+			}
+		}
 	}
 }
 

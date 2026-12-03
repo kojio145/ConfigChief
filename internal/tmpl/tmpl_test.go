@@ -145,3 +145,15 @@ func TestEval(t *testing.T) {
 		t.Error("Truth of a record or an empty list")
 	}
 }
+
+// The "each" of a step may be a template (appendix B 3.6): it starts with
+// "{{" or "{%"; an expression never does.
+func TestIsTemplate(t *testing.T) {
+	for text, want := range map[string]bool{
+		"{% include 'plan.j2' %}": true, " {{ x }}": true, "rows('acls')": false, "{'a': 1}['a']": false, "": false,
+	} {
+		if got := IsTemplate(text); got != want {
+			t.Errorf("IsTemplate(%q) = %v", text, got)
+		}
+	}
+}

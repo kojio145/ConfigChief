@@ -1,0 +1,22 @@
+#
+ sysname sw-q28
+#
+ undo stp global enable
+#
+interface GigabitEthernet1/0/1
+ port link-type access
+ qos lr outbound cir 500000
+ qos wrr weight
+ qos wrr 0 group sp
+ qos wrr 1 group 1 weight 4
+ qos wrr 2 group 1 weight 6
+ qos wrr 3 group 1 weight 2
+ qos gts queue 1 cir 125000
+ qos gts queue 3 cir 6400
+#
+interface Ten-GigabitEthernet1/0/25
+ port link-type access
+ qos gts queue 0 cir 1000000
+ qos gts queue 2 cir 2500000
+#
+return

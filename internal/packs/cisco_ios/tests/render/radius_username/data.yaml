@@ -1,0 +1,15 @@
+# The form of the user name sent to a RADIUS server, from a device that
+# can put "@<domain>" behind it (made-up values; spec 14.34.6, the addition
+# of 2026-12-03): this device sends the name as it was typed. as_entered
+# says so and goes without a word; the other forms are told.
+tables:
+  devices:
+    - {hostname: sw-u01, vendor: cisco_ios, aaa: true}
+  aaa_methods:
+    - {kind: authentication, service: login, list: default, methods: ["group:RAD-SAMPLE-A", "group:RAD-SAMPLE-B", local]}
+  aaa_server_groups:
+    - {protocol: radius, name: RAD-SAMPLE-A, servers: [RAD-SAMPLE-1], user_name_format: as_entered}
+    - {protocol: radius, name: RAD-SAMPLE-B, servers: [RAD-SAMPLE-1], user_name_format: with_domain}
+  aaa_servers:
+    - {protocol: radius, name: RAD-SAMPLE-1, address: 192.0.2.21, key: dummy-sample-radius-1}
+findings: [G-614]

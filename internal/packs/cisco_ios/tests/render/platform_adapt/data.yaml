@@ -1,0 +1,11 @@
+# A line of a platform in the syntax of another vendor is left out and told,
+# once (made-up values): this pack writes only its own lines.
+tables:
+  devices:
+    - {hostname: sw-p13, vendor: cisco_ios}
+  platform_lines:
+    - {line: "diagnostic bootup level minimal", vendor: cisco_ios, seq: 1}
+    - {line: "sample-feature enable", vendor: sample_vendor, seq: 2}
+    - {line: "sample-block", vendor: sample_vendor, seq: 3}
+    - {section: "sample-block", line: "sample-value 5", vendor: sample_vendor, seq: 4}
+findings: [G-614]

@@ -1,0 +1,9 @@
+table: host_names
+title: {ja: 名前とアドレスの対応, en: Host names}
+since: M32
+key: [device, vrf, name]
+columns:
+  - {name: device, title: {ja: 機器, en: Device}, type: ref, ref: devices.hostname, required: true, note: {ja: "ホスト名。* は全機器、@グループ名 はそのグループの機器", en: "Host name. * = every device, @group = the devices of the group"}}
+  - {name: vrf, title: {ja: "VRF", en: "VRF"}, type: ref, ref: vrfs.name, note: {ja: "空 = VRF なし", en: "Empty = no VRF"}}
+  - {name: name, title: {ja: "名前", en: "Name"}, type: string, required: true}
+  - {name: addresses, title: {ja: "アドレス", en: "Addresses"}, type: "list<ip>", required: true, note: {ja: "その名前で引けるアドレス（8 個まで）", en: "The addresses of the name (eight at most)"}}

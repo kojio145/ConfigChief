@@ -1,0 +1,14 @@
+# A line of a platform that cannot be placed stops the generation (made-up
+# values): its block has no first line in the table; its interface is not in
+# the table of interfaces.
+tables:
+  devices:
+    - {hostname: sw-p12, vendor: cisco_ios}
+  interfaces:
+    - {name: GigabitEthernet1/0/1, enabled: true}
+  platform_lines:
+    - {line: "redundancy", vendor: cisco_ios, seq: 1}
+    - {section: "redundancy", line: "mode sso", vendor: cisco_ios, seq: 2}
+    - {section: "call-home", line: "contact-email-addr sch-smart-licensing@cisco.com", vendor: cisco_ios, seq: 3}
+    - {if_name: GigabitEthernet1/0/9, line: "priority-queue out", vendor: cisco_ios, seq: 4}
+findings: [G-601]

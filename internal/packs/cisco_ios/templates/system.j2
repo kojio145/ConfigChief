@@ -73,15 +73,20 @@ ip name-server {{ 'vrf ' ~ device.name_servers_vrf ~ ' ' if device.name_servers_
 {% if priv and priv is not digits %}
 {{ fail('ユーザ ' ~ u.name ~ ' の権限は admin か、0〜15 の数で書きます') }}
 {% endif %}
+{# appendix A 3.34: a user that works once is written with "one-time"
+   before its secret, and its privilege on a line of its own. #}
+{% set ot = (u.one_time == true) %}
+{% set pv = (' privilege ' ~ priv) if priv and not ot else '' %}
+{% set otw = ' one-time' if ot else '' %}
 {% if u.secret_form == 'hashed' and u.reversible == true %}
 {{ fail('ユーザ ' ~ u.name ~ ' は「元に戻せる形で持つ」が有効ですが、パスワードがハッシュです（ハッシュは元に戻せません。平文を入れ直してください）') }}
 {% elif u.secret_form == 'hashed' %}
 {% if u.secret is startingwith('$1$') %}
-username {{ u.name }}{{ ' privilege ' ~ priv if priv else '' }} secret 5 {{ u.secret }}
+username {{ u.name }}{{ pv }}{{ otw }} secret 5 {{ u.secret }}
 {% elif u.secret is startingwith('$8$') %}
-username {{ u.name }}{{ ' privilege ' ~ priv if priv else '' }} secret 8 {{ u.secret }}
+username {{ u.name }}{{ pv }}{{ otw }} secret 8 {{ u.secret }}
 {% elif u.secret is startingwith('$9$') or u.secret is startingwith('$14$') %}
-username {{ u.name }}{{ ' privilege ' ~ priv if priv else '' }} secret 9 {{ u.secret }}
+username {{ u.name }}{{ pv }}{{ otw }} secret 9 {{ u.secret }}
 {% else %}
 {{ fail('ユーザ ' ~ u.name ~ ' のパスワードのハッシュの種類が分かりません（$1$・$8$・$9$ で始まる値を書けます。別メーカーのハッシュは引き継げません）') }}
 {% endif %}
@@ -90,8 +95,44 @@ username {{ u.name }}{{ ' privilege ' ~ priv if priv else '' }} secret 9 {{ u.se
 username {{ u.name }}{{ ' privilege ' ~ priv if priv else '' }} password {{ '7' if u.secret_form == 'encrypted' else '0' }} {{ u.secret | required('パスワード') }}
 {% elif u.secret_form == 'encrypted' %}
 {{ fail('ユーザ ' ~ u.name ~ ' のパスワードは暗号化した形（encrypted）ですが、「元に戻せる形で持つ」が有効ではありません（Cisco の暗号化した形は username … password 7 だけです。有効にするか、平文を入れ直してください）') }}
+{# appendix A 3.34: a user without a password, a one-time user, a password
+   the device hashes in the way named; then what goes on lines of its own. #}
+{% elif u.nopassword == true %}
+{% if u.secret %}
+{{ fail('ユーザ ' ~ u.name ~ ': 「パスワードなしで入れる」が有効のユーザに、パスワードは書けません') }}
+{% endif %}
+username {{ u.name }}{{ ' privilege ' ~ priv if priv else '' }} nopassword
+{% elif not u.secret and (priv or u.autocommand or u.nohangup == true or u.noescape == true or u.acl or u.view) %}
+{% if priv %}
+username {{ u.name }} privilege {{ priv }}
+{% endif %}
+{% elif u.hash_algorithm and not ot %}
+username {{ u.name }}{{ pv }} algorithm-type {{ u.hash_algorithm }} secret {{ u.secret | required('パスワード') }}
 {% else %}
-username {{ u.name }}{{ ' privilege ' ~ priv if priv else '' }} secret 0 {{ u.secret | required('パスワード') }}
+username {{ u.name }}{{ pv }}{{ otw }} secret 0 {{ u.secret | required('パスワード') }}
+{% endif %}
+{% if u.hash_algorithm and (u.secret_form in ['hashed', 'encrypted'] or u.reversible == true or ot or u.nopassword == true) %}
+{{ fail('ユーザ ' ~ u.name ~ ': 「ハッシュの方式」は、平文のパスワードを機器がハッシュにするユーザだけに書けます') }}
+{% endif %}
+{% if ot and (u.reversible == true or u.secret_form == 'encrypted' or u.nopassword == true) %}
+{{ fail('ユーザ ' ~ u.name ~ ': 「1 回だけ使える」は、「元に戻せる形で持つ」・暗号化した形・「パスワードなしで入れる」と一緒には書けません') }}
+{% endif %}
+{% if ot and priv and u.secret %}
+username {{ u.name }} privilege {{ priv }}
+{% endif %}
+{% if u.autocommand %}
+username {{ u.name }}{{ ' nohangup' if u.nohangup == true else '' }} autocommand {{ u.autocommand }}
+{% elif u.nohangup == true %}
+username {{ u.name }} nohangup
+{% endif %}
+{% if u.noescape == true %}
+username {{ u.name }} noescape
+{% endif %}
+{% if u.acl %}
+username {{ u.name }} access-class {{ u.acl }}
+{% endif %}
+{% if u.view %}
+username {{ u.name }} view {{ u.view }}
 {% endif %}
 {% endfor %}
 {% if t.users %}

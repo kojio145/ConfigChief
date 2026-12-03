@@ -1,0 +1,30 @@
+# What NEC IX cannot write of the rest of the security and services
+# (appendix A 3.32, M31; made-up values): each is told with its reason, and
+# no file is written.
+tables:
+  devices:
+    - hostname: ix-p06
+      vendor: nec_ix
+  interfaces:
+    - {name: GigaEthernet0.0, enabled: true, ipv4: 203.0.113.2/24}
+    - {name: GigaEthernet1.0, enabled: true, ipv4: 192.0.2.1/24}
+  object_groups:
+    - {name: og-p-net, kind: network}
+  object_group_entries:
+    - {group: og-p-net, seq: 10, address: 192.0.2.0/25}
+  acls:
+    - {name: acl-p-og, type: extended}
+  acl_entries:
+    - {acl: acl-p-og, seq: 10, action: permit, protocol: ip, src_group: og-p-net, dst: any}
+  nat_rules:
+    - {name: nat1, type: outside_static, global_ip: 198.51.100.9, local_ip: 192.0.2.209, outside_if: GigaEthernet0.0}
+  flow_monitors:
+    - {name: fm-p, record: netflow ipv4 original-input, if_input: [GigaEthernet0.0]}
+  ip_services:
+    - {copp_input: pm-p}
+  dhcp_pools:
+    # A fixed assignment by a client identifier, and outside of every pool.
+    - {name: pool-p, network: 192.0.2.0/24}
+    - {name: host-p1, host: 192.0.2.78/24, client_id: 0100.005e.0053.04}
+    - {name: host-p2, host: 198.51.100.78/24, hardware_address: 0000.5e00.5305}
+findings: [G-601, G-601, G-601, G-601, G-601, G-601, G-601, G-606]

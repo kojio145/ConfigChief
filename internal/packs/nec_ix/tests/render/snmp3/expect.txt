@@ -1,0 +1,22 @@
+hostname rt-s02
+!
+ip access-list acl-sample-snmp permit ip src 192.0.2.0/24 dest any
+!
+snmp-agent ip enable
+snmp-agent ip trap-source GigaEthernet0.0
+!
+snmp-agent message-size 1400
+snmp-agent view view-sample-nt 1.3.6.1.6.3
+snmp-agent view view-sample-ro 1.3.6.1.2.1
+snmpv3 group grp-sample-ro priv read view-sample-ro notify view-sample-nt acl-sample-snmp
+snmpv3 group grp-sample-na noauth read view-sample-ro
+snmpv3 user usr-sample-a grp-sample-ro auth sha1 plain dummySampleAuthA priv aes plain dummySamplePrivA
+snmpv3 user usr-sample-b grp-sample-ro auth sha256 secret dummySampleSavedB priv des secret dummySampleSavedC
+snmpv3 user usr-sample-c grp-sample-na
+snmpv3 ip host 192.0.2.60 usr-sample-a
+snmpv3 ip host 192.0.2.61 usr-sample-c
+!
+interface GigaEthernet0.0
+  ip address 192.0.2.1/24
+  no shutdown
+!

@@ -1,0 +1,11 @@
+#
+ sysname qx-r13
+#
+bgp 64496
+ peer 203.0.113.3 as-number 64496
+ #
+ address-family ipv4 unicast
+  network 198.18.9.0 255.255.255.0
+  peer 203.0.113.3 enable
+#
+return

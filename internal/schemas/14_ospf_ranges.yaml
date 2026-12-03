@@ -8,3 +8,4 @@ columns:
   - {name: area, title: {ja: エリア, en: Area}, type: string, required: true}
   - {name: prefix, title: {ja: 集約する範囲, en: Prefix}, type: net4, required: true}
   - {name: advertise, title: {ja: 広告する, en: Advertise}, type: bool}
+  - {name: cost, title: {ja: 集約経路のコスト, en: Cost}, type: int, min: 0, max: 16777215, note: {ja: "空 = 中の経路から決める", en: "Empty = taken from the routes inside"}}

@@ -1,0 +1,12 @@
+table: eigrp_offsets
+title: {ja: EIGRP メトリックの上乗せ, en: EIGRP offset lists}
+since: M32
+key: [device, family, vrf, direction, if_name]
+columns:
+  - {name: device, title: {ja: 機器, en: Device}, type: ref, ref: devices.hostname, required: true, note: {ja: "ホスト名。* は全機器、@グループ名 はそのグループの機器", en: "Host name. * = every device, @group = the devices of the group"}}
+  - {name: family, title: {ja: 種類, en: Family}, type: enum, values: [ipv4, ipv6], required: true, note: {ja: "ipv4 = EIGRP、ipv6 = EIGRP for IPv6", en: "ipv4 = EIGRP, ipv6 = EIGRP for IPv6"}}
+  - {name: vrf, title: {ja: VRF, en: VRF}, type: ref, ref: vrfs.name, note: {ja: "空 = 全体の経路表", en: "Empty = the global table"}}
+  - {name: direction, title: {ja: 向き, en: Direction}, type: enum, values: [in, out], required: true, note: {ja: "in = 受けた経路、out = 送る経路", en: "in = routes received, out = routes sent"}}
+  - {name: if_name, title: {ja: IF 名, en: Interface}, type: ifname, note: {ja: "空 = 全部の IF", en: "Empty = every interface"}}
+  - {name: acl, title: {ja: 対象の経路（ACL）, en: Access list}, type: string, required: true, note: {ja: "標準 ACL の番号か名前。0 = 全部の経路", en: "The number or the name of a standard ACL. 0 = every route"}}
+  - {name: offset, title: {ja: 足すメトリック, en: Offset}, type: int, required: true, min: 0, max: 2147483647}

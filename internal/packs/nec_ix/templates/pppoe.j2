@@ -46,5 +46,6 @@ ppp profile {{ p.name }}
 {% if p.keepalive != '' %}
   lcp echo-interval {{ p.keepalive }}
 {% endif %}
+{% include 'ppp_profile_more.j2' %}
 !
 {% endfor %}

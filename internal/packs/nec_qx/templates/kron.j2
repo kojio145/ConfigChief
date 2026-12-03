@@ -1,0 +1,83 @@
+{# Scheduled commands (appendix A 3.34, appendix B 12.4.2): a list of
+   commands is a job ("scheduler job <name>", "command <id> <command>"), an
+   occurrence is a schedule ("scheduler schedule <name>", "job <name>" for
+   every list, and one "time …"). Syntax: the command manual, 10 章
+   (command, job, scheduler job, scheduler schedule, time at, time once,
+   time repeating). A job starts in the user view. adapt.yaml has put the
+   commands of Cisco into the words of this device and the schedules the way
+   the import reads them; what stays in another way stops here. #}
+{% set names = namespace(v=[]) %}
+{% for k in t.kron_policies | natural(attribute='name') %}
+{% if k.name not in names.v %}
+{% set names.v = names.v + [k.name] %}
+{% endif %}
+{% endfor %}
+{% for n in names.v %}
+{% if n | length > 47 %}
+{{ fail('決まった時刻に打つコマンド ' ~ n ~ ': 名前は 47 文字までです（NEC QX のジョブの名前）') }}
+{% endif %}
+scheduler job {{ n }}
+{% set seq = namespace(v=0) %}
+{% for k in t.kron_policies | natural(attribute='seq') %}
+{% if k.name == n %}
+{% set seq.v = seq.v + 1 %}
+{% if k.vendor != 'nec_qx' %}
+{{ fail('決まった時刻に打つコマンド ' ~ n ~ ' の「' ~ k.command ~ '」は、書き方のメーカーが ' ~ k.vendor ~ ' です（NEC QX のコマンドに書き直し、「書き方のメーカー」を nec_qx にしてください）') }}
+{% endif %}
+{% if k.conditional == true %}
+{{ fail('決まった時刻に打つコマンド ' ~ n ~ ': 「誤りが出たら止める」は書けません（NEC QX のジョブに当たる指定がありません）') }}
+{% endif %}
+ command {{ seq.v }} {{ k.command }}
+{% endif %}
+{% endfor %}
+#
+{% endfor %}
+{% set months = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'] %}
+{% set wdays = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'] %}
+{% for o in t.kron_occurrences | natural(attribute='name') %}
+{% set what = 'コマンドを打つ予定 ' ~ o.name %}
+{% if o.name | length > 47 %}
+{{ fail(what ~ ': 名前は 47 文字までです（NEC QX のスケジュールの名前）') }}
+{% endif %}
+{% if o.user %}
+{{ fail(what ~ ': 「動かすユーザ」は書けません（NEC QX のスケジュールが持つのはユーザの役割〈user-role〉で、ユーザではありません）') }}
+{% endif %}
+{% set w = o.schedule | required('時刻の決まり') | string | split %}
+{% set line = namespace(v='') %}
+{% if o.repeat == 'system-startup' %}
+{{ fail(what ~ ': 起動のときに動かす予定は書けません（NEC QX のスケジュールに当たる指定がありません）') }}
+{% elif w[0] == 'at' %}
+{% set rest = w[2:] %}
+{% set when = 'time repeating at ' if o.repeat == 'recurring' else 'time once at ' %}
+{% if rest | length == 0 %}
+{% set line.v = when ~ w[1] %}
+{% elif rest | length == 1 and rest[0] is digits %}
+{% set line.v = when ~ w[1] ~ ' month-date ' ~ rest[0] %}
+{% elif rest | length == 1 and rest[0] in wdays %}
+{% set line.v = when ~ w[1] ~ ' week-day ' ~ rest[0] %}
+{% elif rest | length >= 2 and rest[0] in months %}
+{{ fail(what ~ ': 時刻の決まり「' ~ o.schedule ~ '」は書けません（NEC QX のスケジュールは、月の日か曜日を決めます。年に 1 回の決まりは書けません）') }}
+{% else %}
+{{ fail(what ~ ': 時刻の決まり「' ~ o.schedule ~ '」は書けません（NEC QX のスケジュールは、月の日か曜日のどちらか 1 つを決めます）') }}
+{% endif %}
+{% elif w[0] == 'in' %}
+{% set ps = w[1] | split(':') %}
+{% set mins = (ps[0] | int) * 60 + (ps[1] | int) %}
+{% set iv = (mins | string) if mins < 60 else ((mins // 60) ~ ':' ~ ('0' if mins % 60 < 10 else '') ~ (mins % 60)) %}
+{% if iv | length > 6 %}
+{{ fail(what ~ ': 間隔「' ~ o.schedule ~ '」は長すぎます（NEC QX の時間は 6 文字までの「時:分」です）') }}
+{% elif o.repeat == 'recurring' %}
+{% set line.v = 'time repeating interval ' ~ iv %}
+{% else %}
+{% set line.v = 'time once delay ' ~ iv %}
+{% endif %}
+{% else %}
+{{ fail(what ~ ': 時刻の決まり「' ~ o.schedule ~ '」が読めません') }}
+{% endif %}
+scheduler schedule {{ o.name }}
+{% for p in o.policies %}
+ job {{ p }}
+{% endfor %}
+ {{ line.v }}
+#
+{% endfor %}

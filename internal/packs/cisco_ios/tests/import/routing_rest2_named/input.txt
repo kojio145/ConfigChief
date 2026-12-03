@@ -1,0 +1,99 @@
+hostname rt-r12
+!
+vrf definition VRF-E
+ rd 64496:50
+ !
+ address-family ipv4
+  maximum routes 200 75 reinstall 60
+ exit-address-family
+!
+track 1 interface GigabitEthernet0/0 line-protocol
+track 2 interface GigabitEthernet0/1 line-protocol
+track 3 list threshold weight
+ object 1
+ object 2 weight 30
+ threshold weight down 10
+track 4 list threshold percentage
+ object 1
+ object 2
+ threshold percentage up 60
+!
+interface Loopback0
+ ip address 192.0.2.12 255.255.255.255
+!
+interface GigabitEthernet0/0
+ ip address 198.18.30.1 255.255.255.0
+ ip pim sparse-dense-mode
+ mpls ip
+ no shutdown
+!
+interface GigabitEthernet0/1
+ ip address 198.18.31.1 255.255.255.0
+ no shutdown
+!
+router eigrp SAMPLE-NAMED
+ !
+ address-family ipv4 unicast autonomous-system 64501
+  !
+  af-interface GigabitEthernet0/0
+   hello-interval 10
+  exit-af-interface
+  !
+  topology base
+   offset-list 31 in 10 GigabitEthernet0/0
+   offset-list 0 out 5
+   summary-metric 198.18.0.0 255.255.0.0 10000 10 255 1 1500 distance 20
+   summary-metric 198.19.0.0 255.255.0.0 distance 30
+   metric maximum-hops 50
+   eigrp event-log-size 2000
+   redistribute connected
+   distribute-list 32 out connected
+  exit-af-topology
+  neighbor 198.18.30.2 GigabitEthernet0/0
+  neighbor 198.18.99.2 GigabitEthernet0/9
+  metric weights 0 1 0 1 0 0 0
+  metric rib-scale 100
+  eigrp log-neighbor-warnings
+  network 198.18.30.0 0.0.0.255
+  network 198.18.31.0 0.0.0.255
+ exit-address-family
+!
+router bgp 64496
+ bgp router-id 192.0.2.12
+ neighbor PG-SAMPLE peer-group
+ neighbor PG-SAMPLE remote-as 64496
+ neighbor PG-SAMPLE update-source Loopback0
+ neighbor PG-SAMPLE send-label
+ neighbor 192.0.2.21 peer-group PG-SAMPLE
+ neighbor 192.0.2.22 remote-as 64496
+ neighbor 192.0.2.23 remote-as 64497
+ neighbor 192.0.2.23 send-label explicit-null
+ !
+ address-family ipv4
+  no neighbor 192.0.2.22 activate
+  neighbor PG-SAMPLE activate
+  neighbor 192.0.2.23 capability orf prefix-list send
+  network 198.18.30.0 mask 255.255.255.0
+ exit-address-family
+ !
+ address-family vpnv4 unicast
+  neighbor 192.0.2.22 activate
+  neighbor 192.0.2.22 send-community
+  neighbor 192.0.2.22 route-map RM-SAMPLE-V out
+ exit-address-family
+!
+ip pim ssm range 33
+no mpls ip
+ip multicast-routing distributed
+!
+ip extcommunity-list standard ECL-SAMPLE-S deny soo 64496:97
+!
+access-list 31 permit 198.18.0.0 0.0.255.255
+access-list 32 permit any
+access-list 33 permit 233.252.0.128 0.0.0.127
+!
+route-map RM-SAMPLE-V permit 10
+ match ip route-source prefix-list PL-SAMPLE-A
+ set ip next-hop 203.0.113.9 peer-address
+!
+end

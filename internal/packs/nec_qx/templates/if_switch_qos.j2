@@ -1,0 +1,44 @@
+{# The QoS of a port (M32, appendix A 3.37, switch_qos_ports). Included from
+   interfaces.j2 with the row "i". Syntax: QX-S5600G Command References, ACL
+   and QoS, "3. Priority mapping commands" (qos trust, qos priority) and "5.
+   Congestion management commands" (qos wrr). The output queues 1 to 4 of
+   the dataset are queues 0 to 3; queue 1 served first is queue 0 in the SP
+   group. What QX has no line for is left out by adapt.yaml (cq.adapt.*).
+   The most a queue sends (M32 catqos2): "4. GTS and rate limit commands",
+   qos gts queue <0-7> cir <kbps>; the limits in % and 1/value become rates
+   in adapt.yaml (cq2.adapt.*). #}
+{% for q in t.switch_qos_ports %}
+{% if q.if_name == i.name %}
+{% set what = 'スイッチの QoS（ポート）' ~ i.name %}
+{% if q.trust == 'precedence' %}
+{{ fail(what ~ ': QX は precedence を信頼できません（cos か dscp です）') }}
+{% elif q.trust %}
+ qos trust {{ 'dot1p' if q.trust == 'cos' else 'dscp' }}
+{% endif %}
+{% if q.default_cos != '' %}
+ qos priority {{ q.default_cos }}
+{% endif %}
+{% set sh = [q.share1, q.share2, q.share3, q.share4] %}
+{% if q.priority_queue == true or sh | select('ne', '') | list %}
+ qos wrr weight
+{% for w in sh %}
+{% if loop.index0 == 0 and q.priority_queue == true %}
+ qos wrr 0 group sp
+{% elif w != '' %}
+{% if w > 15 %}
+{{ fail(what ~ ': 帯域の比は、QX では 1〜15 です（待ち行列 ' ~ loop.index ~ ' の ' ~ w ~ '）') }}
+{% endif %}
+ qos wrr {{ loop.index0 }} group 1 weight {{ w }}
+{% endif %}
+{% endfor %}
+{% endif %}
+{% for r in [q.shape_bps1, q.shape_bps2, q.shape_bps3, q.shape_bps4] %}
+{% if r != '' %}
+{% if r % 1000 != 0 %}
+{{ fail(what ~ ': 帯域の上限（待ち行列 ' ~ loop.index ~ '）は、QX では kbps で書きます（1000 の倍数の bps にしてください）') }}
+{% endif %}
+ qos gts queue {{ loop.index0 }} cir {{ r // 1000 }}
+{% endif %}
+{% endfor %}
+{% endif %}
+{% endfor %}

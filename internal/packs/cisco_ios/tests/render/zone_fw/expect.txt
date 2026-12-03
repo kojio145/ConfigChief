@@ -1,0 +1,123 @@
+hostname rt-z02
+!
+parameter-map type inspect-global
+ log dropped-packets
+ alert on
+parameter-map type inspect PMAP-AGING
+ tcp idle-time 600 ageout-time 60
+ sessions rate high 2000 time 30
+ sessions rate low 1500 time 30
+parameter-map type inspect PMAP-SAMPLE
+ audit-trail on
+ alert off
+ max-incomplete low 2000
+ max-incomplete high 3000
+ one-minute low 5000
+ one-minute high 8000
+ udp idle-time 75
+ icmp idle-time 15
+ dns-timeout 10
+ tcp idle-time 1800
+ tcp finwait-time 10
+ tcp synwait-time 20
+ tcp max-incomplete host 100 block-time 5
+ sessions maximum 10000
+ tcp window-scale-enforcement loose
+ zone-mismatch drop
+parameter-map type inspect global
+ log dropped-packets enable
+ max-incomplete low 18000
+ max-incomplete high 20000
+ log summary flows 40 time-interval 120
+!
+class-map type inspect match-any CM-BASIC
+ match protocol tcp
+ match protocol udp
+ match protocol icmp
+class-map type inspect match-all CM-MGMT
+ match access-group 110
+ match protocol ssh
+class-map type inspect match-any CM-WEB
+ match protocol http
+ match protocol https
+class-map type inspect match-all CM-A-WEB-FROM-LAN
+ match class-map CM-WEB
+ match access-group name ACL-LAN-SAMPLE
+!
+policy-map type inspect PM-IN-OUT
+ class type inspect CM-A-WEB-FROM-LAN
+  inspect PMAP-SAMPLE
+  police rate 8000000 burst 16000
+ class type inspect CM-BASIC
+  inspect
+ class class-default
+  drop log
+policy-map type inspect PM-OUT-SELF
+ class type inspect CM-MGMT
+  pass log
+ class class-default
+!
+zone security DMZ
+ description sample servers
+zone security INSIDE
+ description sample lan side
+zone security OUTSIDE
+zone-pair security ZP-DMZ-OUT source DMZ destination OUTSIDE
+zone-pair security ZP-IN-OUT source INSIDE destination OUTSIDE
+ description sample lan to wan
+ service-policy type inspect PM-IN-OUT
+zone-pair security ZP-OUT-SELF source OUTSIDE destination self
+ service-policy type inspect PM-OUT-SELF
+!
+ip inspect audit-trail
+ip inspect alert-off
+ip inspect log drop-pkt
+ip inspect dns-timeout 7
+ip inspect max-incomplete low 300
+ip inspect max-incomplete high 400
+ip inspect one-minute low 500
+ip inspect one-minute high 600
+ip inspect udp idle-time 45
+ip inspect tcp idle-time 2400
+ip inspect tcp finwait-time 8
+ip inspect tcp synwait-time 25
+ip inspect tcp max-incomplete host 60 block-time 2
+ip inspect tcp block-non-session
+ip inspect tcp window-scale-enforcement loose
+ip inspect udp idle-time 30 vrf VRF-SAMPLE
+ip inspect tcp block-non-session vrf VRF-SAMPLE
+ip inspect name FW-SAMPLE ftp audit-trail on timeout 3600
+ip inspect name FW-SAMPLE icmp alert off audit-trail on
+ip inspect name FW-SAMPLE tcp
+ip inspect name FW-SAMPLE udp timeout 60
+ip inspect name FW-SELF http java-list 10
+ip inspect name FW-SELF parameter max-sessions 500 tcp alert on router-traffic timeout 900
+!
+interface GigabitEthernet0/0
+ ip address 192.0.2.9 255.255.255.252
+ zone-member security OUTSIDE
+ no shutdown
+!
+interface GigabitEthernet0/1
+ ip address 198.51.100.1 255.255.255.128
+ zone-member security INSIDE
+ no shutdown
+!
+interface GigabitEthernet0/2
+ ip address 203.0.113.1 255.255.255.0
+ zone-member security DMZ
+ no shutdown
+!
+interface GigabitEthernet0/3
+ ip address 192.0.2.13 255.255.255.252
+ ip inspect FW-SELF in
+ ip inspect FW-SAMPLE out
+ no shutdown
+!
+ip access-list extended 110
+ permit tcp 203.0.113.0 0.0.0.255 any eq 22
+!
+ip access-list extended ACL-LAN-SAMPLE
+ permit ip 198.51.100.0 0.0.0.127 any
+!
+end

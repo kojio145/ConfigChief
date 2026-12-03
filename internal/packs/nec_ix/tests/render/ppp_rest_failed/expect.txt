@@ -1,0 +1,14 @@
+hostname ix-p04
+!
+ppp profile ppp-sample-a
+  authentication myname example-user-a@example.com
+  authentication password example-user-a@example.com dummy-ppp-sample-a
+  authentication accept chap
+interface GigaEthernet0.0
+  no shutdown
+!
+interface GigaEthernet0.1
+  ip address ipcp
+  ppp binding ppp-sample-a
+  no shutdown
+!

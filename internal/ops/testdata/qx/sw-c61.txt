@@ -1,0 +1,93 @@
+version 17.9
+hostname sw-c61
+!
+aaa new-model
+!
+aaa group server radius RAD-SAMPLE
+ server name RAD-SAMPLE-1
+!
+aaa authentication login default group RAD-SAMPLE local
+aaa authentication login LIST-SAMPLE-CON local
+aaa authentication enable default enable
+aaa authentication dot1x default group RAD-SAMPLE
+aaa authorization exec default group RAD-SAMPLE local if-authenticated
+aaa authorization network default group RAD-SAMPLE
+aaa accounting exec default start-stop group RAD-SAMPLE
+!
+aaa session-id common
+clock timezone JST 9 0
+clock summer-time JDT recurring last Sun Mar 2:00 last Sun Oct 3:00 60
+!
+username admin privilege 15 secret 0 Example-Secret-1
+!
+ip dhcp snooping vlan 10
+ip dhcp snooping
+ip arp inspection vlan 10
+ip arp inspection validate src-mac dst-mac ip
+!
+mac address-table static 0000.5e00.5302 vlan 10 interface GigabitEthernet1/0/2
+mac address-table aging-time 600
+mac address-table notification mac-move
+!
+dot1x system-auth-control
+!
+lldp run
+!
+spanning-tree mode rapid-pvst
+spanning-tree pathcost method long
+!
+vlan 10
+ name sample-office
+!
+interface GigabitEthernet1/0/1
+ switchport access vlan 10
+ switchport mode access
+ switchport protected
+ ip verify source
+ ip arp inspection limit rate 100 burst interval 2
+ authentication host-mode multi-auth
+ authentication order dot1x mab
+ authentication port-control auto
+ authentication periodic
+ authentication timer reauthenticate 7200
+ mab
+ dot1x pae authenticator
+ dot1x timeout tx-period 10
+ dot1x max-reauth-req 3
+ spanning-tree link-type point-to-point
+!
+interface GigabitEthernet1/0/2
+ switchport access vlan 10
+ switchport mode access
+ ip dhcp snooping trust
+ ip arp inspection trust
+!
+interface Vlan10
+ ip address 192.0.2.11 255.255.255.128
+!
+ip scp server enable
+ip ssh time-out 60
+ip ssh authentication-retries 2
+ip ssh version 2
+ip radius source-interface Vlan10
+!
+ip access-list standard 10
+ permit 192.0.2.0 0.0.0.127
+!
+radius server RAD-SAMPLE-1
+ address ipv4 192.0.2.21 auth-port 1812 acct-port 1813
+ key 0 dummy-sample-radius-1
+ timeout 3
+!
+line con 0
+ logging synchronous
+ login authentication LIST-SAMPLE-CON
+line vty 0 4
+ access-class 10 in
+ logging synchronous
+ transport input ssh
+!
+ntp master 6
+ntp server 192.0.2.123
+!
+end

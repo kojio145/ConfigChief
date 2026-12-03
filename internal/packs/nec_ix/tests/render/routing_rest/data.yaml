@@ -1,0 +1,20 @@
+# The rest of OSPF and BGP (appendix A 3.31) that this device writes; the
+# columns of Cisco only are told by G-602. A watch of an interface "while it
+# can route IPv4" is written as the watch of the interface (G-614). Made-up
+# values.
+tables:
+  devices:
+    - {hostname: ix-r02, vendor: nec_ix}
+  interfaces:
+    - {name: GigaEthernet0.0, enabled: true, ipv4: 203.0.113.1/24}
+  ospf_processes:
+    - {process_id: 1, router_id: 192.0.2.1, rfc1583_compatible: true, redist_default_metric: 25, spf_start: 50, spf_hold: 200, spf_max: 5000}
+  ospf_interfaces:
+    - {process_id: 1, if_name: GigaEthernet0.0, area: "0", hello: 10, dead: 40, mtu_ignore: true, retransmit: 7, transmit_delay: 2}
+  bgp_processes:
+    - {vrf: "", asn: 64496, router_id: 192.0.2.1, cluster_id: 192.0.2.100, redist_default_metric: 100, graceful_restart: true}
+  bgp_neighbors:
+    - {neighbor: 203.0.113.2, remote_as: 64497, passive: true, local_as: 64510}
+  tracks:
+    - {id: "3", type: interface, target: GigaEthernet0.0, up_when: ip_routing}
+findings: [G-602, G-614]

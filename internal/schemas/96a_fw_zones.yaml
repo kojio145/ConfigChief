@@ -1,0 +1,9 @@
+table: fw_zones
+title: {ja: ファイアウォールのゾーン, en: Firewall zones}
+since: M32
+key: [device, name]
+columns:
+  - {name: device, title: {ja: 機器, en: Device}, type: ref, ref: devices.hostname, required: true, note: {ja: "ホスト名。* は全機器、@グループ名 はそのグループの機器", en: "Host name. * = every device, @group = the devices of the group"}}
+  - {name: name, title: {ja: ゾーン名, en: Name}, type: string, required: true, note: {ja: "default = どのゾーンにも入れていない IF のゾーン。self（機器自身）は初めからあるので、行を作らない", en: "default = the zone of the interfaces put in no zone. self (the device itself) is always there: no row for it"}}
+  - {name: description, title: {ja: 説明, en: Description}, type: string}
+  - {name: interfaces, title: {ja: 属する IF, en: Interfaces}, type: "list<ifname>", note: {ja: "このゾーンに入れる IF。1 つの IF は 1 つのゾーンだけ（V-345）", en: "The interfaces of the zone. An interface is in one zone only (V-345)"}}

@@ -127,6 +127,30 @@
 {% set any.line = true %}
 {% endif %}
 {% endfor %}
+{# The isolation group of the protected ports (M32): it has to be there
+   before a port joins it. #}
+{% set iso = namespace(any=false) %}
+{% for s in t.switchports %}
+{% if s.protected == true %}
+{% set iso.any = true %}
+{% endif %}
+{% endfor %}
+{% if iso.any %}
+ port-isolate group 1
+{% set any.line = true %}
+{% endif %}
+{# PoE: share the power out by the priority of the ports when a port has
+   a priority (2026-12-03): without this line it does nothing. #}
+{% set pd = namespace(any=false) %}
+{% for s in t.switchports %}
+{% if s.poe == 'static' or s.poe_priority %}
+{% set pd.any = true %}
+{% endif %}
+{% endfor %}
+{% if pd.any %}
+ poe pd-policy priority
+{% set any.line = true %}
+{% endif %}
 {% if any.line %}
 #
 {% endif %}
@@ -171,5 +195,11 @@ vlan {{ v.vlan_id }}
 {% if v.description %}
  description {{ v.description }}
 {% endif %}
+{# ARP attack detection is switched on in the VLAN (M32). #}
+{% for g in t.l2_settings %}
+{% if g.arp_inspection_vlans and v.vlan_id in (g.arp_inspection_vlans | ranges('「ARP 検査の VLAN」')) %}
+ arp detection enable
+{% endif %}
+{% endfor %}
 #
 {% endfor %}

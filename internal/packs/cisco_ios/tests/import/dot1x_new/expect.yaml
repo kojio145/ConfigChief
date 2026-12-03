@@ -1,0 +1,59 @@
+# 802.1X in the new form (IBNS 2.0), device tracking, the guards of IPv6
+# hosts and the RADIUS settings (appendix A 3.37, M32; made-up values).
+tables:
+  auth_settings:
+    - {mac_move: deny, accounting_filter_list: SAMPLE-ATTR, dot1x_critical_eapol: "true", dot1x_critical_recovery_delay: "1500", dot1x_test_timeout: "30", ip_device_tracking: "true", device_tracking_polling: "true", device_tracking_auto_source: "true", radius_service_type: on_for_login_auth, radius_framed_ip: "true", radius_class: "true", radius_mac_format: ietf_upper, radius_nas_port_detail: mac_only, radius_dead_time: "10", radius_dead_seconds: "5", radius_dead_tries: "3", radius_vsa_send: [accounting, authentication]}
+  service_templates:
+    - {name: SAMPLE-CRITICAL, description: sample critical access, vlan: "30", acl: ACL-SAMPLE-CRIT, inactivity_minutes: "60", inactivity_probe: "true", absolute_minutes: "120"}
+    - {name: SAMPLE-VOICE, voice_vlan: "true"}
+    - {name: SAMPLE-SECURE, linksec: must_secure}
+    - {name: SAMPLE-EMPTY}
+  fhs_policies:
+    - {kind: device_tracking, name: SAMPLE-DT, security_level: glean, protocols_off: [ndp, dhcp6], tracking: enable, trusted_port: "true", device_role: switch, limit_address_count: "10"}
+    - {kind: ra_guard, name: SAMPLE-RA-HOST, device_role: host}
+    - {kind: ra_guard, name: SAMPLE-RA-ROUTER, device_role: router, managed_flag: "on", other_flag: "off", router_preference_max: high, hop_limit_max: "64", hop_limit_min: "2", trusted_port: "true", ra_prefix_list: PL6-SAMPLE, ra_acl: ACL6-SAMPLE}
+    - {kind: ipv6_snooping, name: SAMPLE-SNOOP, security_level: guard, device_role: node, tracking: disable, limit_address_count: "5", protocols_off: [ndp], trusted_port: "true"}
+    - {kind: dhcpv6_guard, name: SAMPLE-DG-CLIENT, device_role: client}
+    - {kind: dhcpv6_guard, name: SAMPLE-DG-SERVER, device_role: server, trusted_port: "true", server_acl: ACL6-SAMPLE, reply_prefix_list: PL6-SAMPLE, preference_min: "0", preference_max: "255"}
+  vlan_fhs:
+    - {vlans: "10", ra_guard_policy: SAMPLE-RA-HOST, dhcpv6_guard_policy: SAMPLE-DG-CLIENT, device_tracking_policy: SAMPLE-DT}
+    - {vlans: "20-30", ipv6_snooping_policy: SAMPLE-SNOOP}
+  auth_classes:
+    - {name: SAMPLE-DOT1X, match: all}
+    - {name: SAMPLE-AAA-DOWN, match: any}
+    - {name: SAMPLE-NOT-CRIT, match: none}
+  auth_class_conditions:
+    - {class: SAMPLE-DOT1X-FAILED, seq: "10", kind: method, method: dot1x}
+    - {class: SAMPLE-DOT1X-FAILED, seq: "20", kind: result_type, method: dot1x, value: authoritative}
+    - {class: SAMPLE-AAA-DOWN, seq: "10", kind: result_type, method: "", value: aaa-timeout}
+    - {class: SAMPLE-AAA-DOWN, seq: "20", kind: authorization_status, value: unauthorized}
+    - {class: SAMPLE-NOT-CRIT, seq: "10", kind: activated_template, value: SAMPLE-CRITICAL}
+    - {class: SAMPLE-PRI, seq: "10", negate: "true", kind: current_method_priority, value: gt 20}
+  auth_policy_rules:
+    - {policy: SAMPLE-PORT-POLICY, event: session-started, event_match: all, class_seq: "10", class: always, class_run: until_failure, action_seq: "10", action: authenticate, method: dot1x, priority: "10"}
+    - {policy: SAMPLE-PORT-POLICY, event: authentication-failure, event_match: first, class_seq: "5", class: SAMPLE-AAA-DOWN, action_seq: "10", action: activate_template, template: SAMPLE-CRITICAL}
+    - {policy: SAMPLE-PORT-POLICY, event: authentication-failure, class_seq: "5", action_seq: "30", action: pause_reauth}
+    - {policy: SAMPLE-PORT-POLICY, event: authentication-failure, class_seq: "10", action_seq: "20", action: authenticate, method: mab, priority: "20"}
+    - {policy: SAMPLE-PORT-POLICY, event: authentication-failure, class_seq: "40", action_seq: "30", action: restart, seconds: "60"}
+    - {policy: SAMPLE-PORT-POLICY, event: aaa-available, class_seq: "10", action_seq: "10", action: clear_session}
+    - {policy: SAMPLE-PORT-POLICY, event: aaa-available, class_seq: "20", class: SAMPLE-PRI, class_run: all, action_seq: "10", action: resume_reauth}
+    - {policy: SAMPLE-PORT-POLICY, event: aaa-available, class_seq: "20", action_seq: "20", action: deactivate_template, template: SAMPLE-CRITICAL}
+    - {policy: SAMPLE-PORT-POLICY, event: violation, class_seq: "10", action_seq: "10", action: restrict}
+  switchports:
+    - {if_name: GigabitEthernet1/0/1, auth_policy: SAMPLE-PORT-POLICY, auth_host_mode: multi_domain, auth_open: "false", auth_control_direction: in, auth_port_control: auto, auth_template_sticky: "true", auth_autoconf_off: "true", mab: "on", dot1x_supp_timeout: "5", dot1x_quiet_period: "30", dot1x_server_timeout: "20", dot1x_held_period: "30", dot1x_ratelimit_period: "10", dot1x_start_period: "5", dot1x_auth_period: "25", dot1x_max_req: "3", fhs_device_tracking_policy: SAMPLE-DT, fhs_ra_guard_policy: SAMPLE-RA-HOST, fhs_ipv6_snooping_policy: SAMPLE-SNOOP, fhs_dhcpv6_guard_policy: SAMPLE-DG-CLIENT}
+    - {if_name: GigabitEthernet1/0/2, ip_device_tracking_max: "8", auth_control_direction: in, auth_fail_retry: "2", auth_fail_vlan: "40", auth_dead_vlan: "30", auth_dead_voice: "true", auth_alive_reinit: "true", auth_noresponse_vlan: "50", auth_webauth_fallback: SAMPLE-WEBAUTH, auth_host_mode: multi_auth, auth_restart: "60", auth_inactivity: server, auth_linksec: should_secure}
+    - {if_name: GigabitEthernet1/0/3, auth_fail_next_method: "true", auth_dead_reinit_vlan: "30", dot1x_pae: both, dot1x_credentials: SAMPLE-CRED}
+    - {if_name: GigabitEthernet1/0/4, auth_port_control: ""}
+unknown:
+  # Not in the public references (cmdref): the form without "accounting",
+  # the probes of the old device tracking, the retries written before the
+  # priority, the attachment of RA guard to VLANs from the global
+  # configuration, the timer of a sticky template.
+  - "access-session attributes filter-list list SAMPLE-ATTR2"
+  - "ip device tracking probe delay 10"
+  - "20 authenticate using dot1x retries 2 retry-time 0 priority 10"
+  - "ipv6 nd raguard attach-policy SAMPLE-RA-HOST vlan 10"
+  - "access-session interface-template sticky timer 30"
+  # The new form on a port without a control policy (it would be written
+  # back in the old form).
+  - "access-session port-control auto"

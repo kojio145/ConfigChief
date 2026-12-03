@@ -1,0 +1,31 @@
+# The application (Layer 7) inspection of the zone-based firewall (made-up
+# values; appendix A 3.33): the classes of an application and their
+# conditions as the device writes them, the policies of an application
+# (allow, reset, log), the policy put on an inspect class, and the regular
+# expressions a condition names.
+tables:
+  fw_classes:
+    - {name: CM-HTTP-BAD, match: any, app: http}
+    - {name: CM-HTTP-LONG, match: all, app: http}
+    - {name: CM-SMTP-BIG, match: any, app: smtp}
+    - {name: CM-WEB, match: any, app: ""}
+  fw_class_matches:
+    - {class: CM-HTTP-BAD, seq: 10, app_match: request method connect}
+    - {class: CM-HTTP-BAD, seq: 20, app_match: request uri regex RE-SAMPLE-URI}
+    - {class: CM-HTTP-BAD, seq: 30, app_match: req-resp protocol violation}
+    - {class: CM-HTTP-LONG, seq: 10, app_match: request uri length gt 500}
+    - {class: CM-SMTP-BIG, seq: 10, app_match: data-length gt 5000000}
+    - {class: CM-WEB, seq: 10, protocol: http, app_match: ""}
+  fw_policies:
+    - {policy: PM-HTTP, class: CM-HTTP-BAD, seq: 10, app: http, action: reset, log: true}
+    - {policy: PM-HTTP, class: CM-HTTP-LONG, seq: 20, app: http, action: allow, log: true}
+    - {policy: PM-HTTP, class: default, seq: 30, app: http, action: allow}
+    - {policy: PM-SMTP, class: CM-SMTP-BIG, seq: 10, app: smtp, action: reset}
+    - {policy: PM-IN-OUT, class: CM-WEB, seq: 10, app: "", action: inspect, app_policy: PM-HTTP}
+    - {policy: PM-IN-OUT, class: CM-MAIL, seq: 20, action: inspect, app_policy: PM-SMTP}
+    - {policy: PM-IN-OUT, class: default, seq: 30, action: drop, app_policy: ""}
+  fw_regex:
+    - {name: RE-SAMPLE-URI, seq: 10, pattern: '".*sample-admin"'}
+    - {name: RE-SAMPLE-URI, seq: 20, pattern: '".*\.example\.com/cgi"'}
+    - {name: RE-SAMPLE-HDR, seq: 10, pattern: '"sample-agent"'}
+unknown: []

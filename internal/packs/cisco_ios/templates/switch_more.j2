@@ -139,6 +139,6 @@ monitor session {{ m.session }} source interface {{ x }} rx
 monitor session {{ m.session }} source interface {{ x }} tx
 {% endfor %}
 {% if m.destination_if %}
-monitor session {{ m.session }} destination interface {{ m.destination_if }}
+monitor session {{ m.session }} destination interface {{ m.destination_if }}{{ ' encapsulation ' ~ m.destination_encap if m.destination_encap else '' }}{{ (' ingress' ~ (' ' ~ m.destination_ingress if m.destination_ingress else '') ~ ' vlan ' ~ m.destination_ingress_vlan) if m.destination_ingress_vlan != '' else '' }}
 {% endif %}
 {% endfor %}

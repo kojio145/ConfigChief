@@ -1,0 +1,11 @@
+table: bfd_templates
+title: {ja: BFD のひな形, en: BFD templates}
+since: M31
+key: [device, name]
+columns:
+  - {name: device, title: {ja: 機器, en: Device}, type: ref, ref: devices.hostname, required: true, note: {ja: "ホスト名。* は全機器、@グループ名 はそのグループの機器", en: "Host name. * = every device, @group = the devices of the group"}}
+  - {name: name, title: {ja: 名前, en: Name}, type: string, required: true, note: {ja: "IF の BFD の設定（BFD のインタフェースの表）から、この名前で指す", en: "The BFD settings of an interface name it"}}
+  - {name: multihop, title: {ja: 直結でない相手, en: Multihop}, type: bool, note: {ja: "有効 = 直結でない相手（マルチホップ）用。空 = 直結の相手（シングルホップ）用", en: "On = for a peer not on a connected network (multihop). Empty = for a connected peer (single hop)"}}
+  - {name: min_tx, title: {ja: 送る間隔（ミリ秒）, en: Min TX (ms)}, type: int, min: 1, max: 9999}
+  - {name: min_rx, title: {ja: 受ける間隔（ミリ秒）, en: Min RX (ms)}, type: int, min: 1, max: 9999}
+  - {name: multiplier, title: {ja: 断とみなす回数, en: Multiplier}, type: int, min: 3, max: 50, note: {ja: "この回数だけ続けて届かなければ断", en: "Down after this many intervals without a packet"}}

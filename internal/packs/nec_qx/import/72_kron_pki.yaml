@@ -1,0 +1,99 @@
+# Scheduled commands and PKI (appendix A 3.34, appendix B 12.4.2). Syntax:
+# the command manual, 10 章 (scheduler job, command, scheduler schedule,
+# job, time once, time repeating) and Security 8 章 (pki domain,
+# certificate request url, certificate request entity, public-key rsa,
+# crl check enable, pki entity and its attributes). The commands are kept
+# in the words of this device (vendor nec_qx). The schedules are put the
+# way adapt.yaml puts those of another vendor: "at <h>:<mm>[ <day> |
+# <weekday>]", "in <h>:<mm>". A schedule of several week days, of the last
+# day of a month, of a date ("time at"), and an interval from a time stay
+# unknown: the table has no such schedule.
+rules:
+  - id: mg3.kron.job
+    match: '^scheduler job (?P<n>\S+)$'
+    children:
+      - id: mg3.kron.job.command
+        match: '^command (?P<id>\d+) (?P<cmd>.+)$'
+        row: {table: kron_policies, key: {name: "{{ n }}", seq: "{{ rows('kron_policies', name=n) | length + 1 }}"}}
+        set: {command: "{{ cmd }}", vendor: nec_qx}
+  - id: mg3.kron.schedule
+    match: '^scheduler schedule (?P<n>\S+)$'
+    row: {table: kron_occurrences, key: {name: "{{ n }}"}}
+    children:
+      - id: mg3.kron.schedule.job
+        match: '^job (?P<j>\S+)$'
+        append: {policies: "{{ j }}"}
+      - id: mg3.kron.schedule.at
+        match: '^time (?P<rep>repeating|once) at (?P<h>\d{1,2}):(?P<m>\d{1,2})(?: month-date (?P<d>\d{1,2})| week-day (?P<wd>(?i:sun|mon|tue|wed|thu|fri|sat)))?$'
+        when: "h | int <= 23 and m | int <= 59 and (not d or (d | int >= 1 and d | int <= 31))"
+        set:
+          schedule: "at {{ h | int }}:{{ ('0' if m | int < 10 else '') ~ (m | int) }}{{ (' ' ~ (d | int)) if d else ((' ' ~ (wd | lower)) if wd else '') }}"
+          repeat: "{{ 'recurring' if rep == 'repeating' else 'oneshot' }}"
+      - id: mg3.kron.schedule.interval
+        match: '^time (?P<rep>repeating interval|once delay) (?:(?P<h>\d+):)?(?P<m>\d+)$'
+        when: "(h | int if h else 0) * 60 + (m | int) > 0"
+        set:
+          schedule: "in {{ ((h | int if h else 0) * 60 + (m | int)) // 60 }}:{{ ('0' if ((h | int if h else 0) * 60 + (m | int)) % 60 < 10 else '') ~ (((h | int if h else 0) * 60 + (m | int)) % 60) }}"
+          repeat: "{{ 'recurring' if rep == 'repeating interval' else 'oneshot' }}"
+
+  # A PKI entity is read where a domain names it (the derive below).
+  - id: mg3.pki.entity
+    match: '^pki entity (?P<e>\S+)$'
+    row: {table: x_pki_entity, key: {name: "{{ e }}"}}
+    children:
+      - id: mg3.pki.entity.cn
+        match: '^common-name (?P<v>.+)$'
+        set: {cn: "{{ v }}"}
+      - id: mg3.pki.entity.ou
+        match: '^organization-unit (?P<v>.+)$'
+        set: {ou: "{{ v }}"}
+      - id: mg3.pki.entity.o
+        match: '^organization (?P<v>.+)$'
+        set: {o: "{{ v }}"}
+      - id: mg3.pki.entity.l
+        match: '^locality (?P<v>.+)$'
+        set: {l: "{{ v }}"}
+      - id: mg3.pki.entity.st
+        match: '^state (?P<v>.+)$'
+        set: {st: "{{ v }}"}
+      - id: mg3.pki.entity.c
+        match: '^country (?P<v>\S{2})$'
+        set: {c: "{{ v }}"}
+      - id: mg3.pki.entity.ip
+        match: '^ip (?P<a>\d+\.\d+\.\d+\.\d+)$'
+        set: {ip: "{{ a }}"}
+  # "crl check enable" is the default (defaults.yaml puts crl in).
+  - id: mg3.pki.domain
+    match: '^pki domain (?P<n>\S+)$'
+    row: {table: pki_trustpoints, key: {name: "{{ n }}"}}
+    children:
+      - id: mg3.pki.domain.url
+        match: '^certificate request url (?P<u>\S+)$'
+        set: {enrollment: url, enrollment_url: "{{ u }}"}
+      - id: mg3.pki.domain.entity
+        match: '^certificate request entity (?P<e>\S+)$'
+        emit:
+          - table: x_pki_use
+            key: {domain: "{{ n }}"}
+            set: {entity: "{{ e }}"}
+      - id: mg3.pki.domain.key
+        match: '^public-key rsa general name (?P<k>\S+)(?: length (?P<b>\d+))?$'
+        set: {rsakeypair: "{{ k }}", rsakeypair_bits: "{{ b }}"}
+      - id: mg3.pki.domain.crl_off
+        match: '^undo crl check enable$'
+        append: {revocation_check: none}
+      - id: mg3.pki.domain.crl_on
+        match: '^crl check enable$'
+        append: {revocation_check: crl}
+
+derive:
+  - id: mg3.pki.entity.use
+    for: x_pki_use
+    as: u
+    let:
+      e: "lookup('x_pki_entity', name=u.entity)"
+    when: "e"
+    row: {table: pki_trustpoints, key: {name: "{{ u.domain }}"}}
+    set:
+      subject_name: "{{ [('cn=' ~ e.cn) if e.cn else '', ('ou=' ~ e.ou) if e.ou else '', ('o=' ~ e.o) if e.o else '', ('l=' ~ e.l) if e.l else '', ('st=' ~ e.st) if e.st else '', ('c=' ~ e.c) if e.c else ''] | reject('eq', '') | join(',') }}"
+      ip_address: "{{ e.ip }}"

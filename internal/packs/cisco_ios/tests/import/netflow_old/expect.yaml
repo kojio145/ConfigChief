@@ -1,0 +1,10 @@
+# NetFlow, the older form (appendix A 3.37, M32; made-up values).
+tables:
+  netflow_settings:
+    - {source_if: Loopback0, version: "9", version_as: origin-as, template_refresh: "20", template_timeout: "30", active_timeout: "1", inactive_timeout: "15", cache_entries: "8192", top_talkers: "10", top_talkers_sort: bytes, top_talkers_timeout: "5000"}
+  netflow_destinations:
+    - {address: 192.0.2.50, port: "2055"}
+    - {address: 192.0.2.51, port: "9996", vrf: SAMPLE-A}
+  interfaces:
+    - {name: GigabitEthernet0/0/0, flow_collect: [ingress, egress]}
+unknown: []

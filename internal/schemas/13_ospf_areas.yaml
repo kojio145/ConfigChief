@@ -8,3 +8,10 @@ columns:
   - {name: area, title: {ja: エリア, en: Area}, type: string, required: true}
   - {name: type, title: {ja: 種類, en: Type}, type: enum, values: [normal, stub, totally_stub, nssa, totally_nssa], explicit: true}
   - {name: default_cost, title: {ja: 既定経路のコスト, en: Default cost}, type: int}
+  - {name: auth, title: {ja: エリアの認証, en: Area authentication}, type: enum, values: [simple, md5], note: {ja: "エリアの全部の IF で使う認証。IF の行に認証があれば、そちらが先。鍵は IF の行に書く", en: "The authentication of every interface of the area. The one of an interface row goes first. The keys stand in the interface rows"}}
+  - {name: nssa_no_redistribution, title: {ja: NSSA に再配布の経路を入れない, en: NSSA no redistribution}, type: bool, note: {ja: "有効 = エリア境界のルータで、再配布した経路をほかのエリアにだけ入れる", en: "On = on an area border router, the redistributed routes go into the other areas only"}}
+  - {name: nssa_default_originate, title: {ja: NSSA にデフォルト経路を入れる, en: NSSA default originate}, type: bool, note: {ja: "有効 = NSSA にデフォルト経路（タイプ 7）を広告する", en: "On = a default route (type 7) is advertised into the NSSA"}}
+  - {name: nssa_default_metric, title: {ja: NSSA のデフォルト経路のメトリック, en: NSSA default metric}, type: int}
+  - {name: nssa_default_metric_type, title: {ja: NSSA のデフォルト経路のメトリックの種類, en: NSSA default metric type}, type: enum, values: ["1", "2"]}
+  - {name: filter_in, title: {ja: エリアに入れる集約経路の絞り込み, en: Area filter in}, type: ref, ref: prefix_lists.name, note: {ja: "エリア境界のルータが、このエリアに入れる経路（タイプ 3）をプレフィックスリストで絞る", en: "The routes (type 3) an area border router sends into this area, by a prefix list"}}
+  - {name: filter_out, title: {ja: エリアから出す集約経路の絞り込み, en: Area filter out}, type: ref, ref: prefix_lists.name, note: {ja: "このエリアからほかのエリアへ出す経路（タイプ 3）を絞る", en: "The routes (type 3) sent from this area into the others"}}

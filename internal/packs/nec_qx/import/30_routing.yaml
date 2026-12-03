@@ -76,6 +76,72 @@ rules:
               table: ospf_ranges
               key: {process_id: "{{ pid if pid else '1' }}", area: "{{ area }}", prefix: "{{ ((ip | with_mask(mask)) if mask else (ip ~ '/' ~ len)) | network }}"}
             set: {advertise: "{{ 'true' if adv == 'advertise' else ('false' if adv == 'not-advertise' else '') }}"}
+          # ==== M32: the rest of an area ====
+          # An NSSA with its options, in any order (the plain forms are
+          # read above). The other options stay unknown.
+          - id: ospf.area.m32.nssa
+            match: '^nssa(?P<opts>(?: (?:default-route-advertise|no-import-route|no-summary))+)$'
+            row: {table: ospf_areas, key: {process_id: "{{ pid if pid else '1' }}", area: "{{ area }}"}}
+            set:
+              type: "{{ 'totally_nssa' if 'no-summary' in opts else 'nssa' }}"
+              nssa_default_originate: "{{ 'true' if 'default-route-advertise' in opts else '' }}"
+              nssa_no_redistribution: "{{ 'true' if 'no-import-route' in opts else '' }}"
+          - id: ospf.area.m32.default_cost
+            match: '^default-cost (?P<n>\d+)$'
+            row: {table: ospf_areas, key: {process_id: "{{ pid if pid else '1' }}", area: "{{ area }}"}}
+            set: {default_cost: "{{ n }}"}
+          - id: ospf.area.m32.filter
+            match: '^filter prefix-list (?P<list>\S+) (?P<dir>import|export)$'
+            row: {table: ospf_areas, key: {process_id: "{{ pid if pid else '1' }}", area: "{{ area }}"}}
+            set: {"filter_{{ 'in' if dir == 'import' else 'out' }}": "{{ list }}"}
+          - id: ospf.area.m32.summary.cost
+            match: '^abr-summary (?P<ip>\d+\.\d+\.\d+\.\d+) (?:(?P<mask>\d+\.\d+\.\d+\.\d+)|(?P<len>\d+))(?: (?P<adv>advertise|not-advertise))? cost (?P<cost>\d+)$'
+            row:
+              table: ospf_ranges
+              key: {process_id: "{{ pid if pid else '1' }}", area: "{{ area }}", prefix: "{{ ((ip | with_mask(mask)) if mask else (ip ~ '/' ~ len)) | network }}"}
+            set: {advertise: "{{ 'true' if adv == 'advertise' else ('false' if adv == 'not-advertise' else '') }}", cost: "{{ cost }}"}
+      # ==== M32: the rest of a process (OSPF commands; spec 14.34.6) ====
+      - id: ospf.m32.default_cost
+        match: '^default cost (?P<n>\d+)$'
+        set: {redist_default_metric: "{{ n }}"}
+      - id: ospf.m32.rfc1583
+        match: '^(?P<no>undo )?rfc1583 compatible$'
+        set: {rfc1583_compatible: "{{ 'false' if no else 'true' }}"}
+      - id: ospf.m32.stub_router
+        match: '^stub-router$'
+        set: {max_metric: true}
+      # "nonstandard", "global" and "planned-only" have no word in the dataset.
+      - id: ospf.m32.gr
+        match: '^graceful-restart ietf$'
+        set: {graceful_restart: ietf}
+      - id: ospf.m32.gr_helper
+        match: '^(?P<no>undo )?graceful-restart helper enable$'
+        set: {gr_helper: "{{ 'false' if no else 'true' }}"}
+      - id: ospf.m32.vrf_lite
+        match: '^vpn-instance-capability simple$'
+        set: {vrf_lite: true}
+      # The maximum is in seconds, the other two in milliseconds; the dataset
+      # has the three in milliseconds. A line without all three stays unknown.
+      - id: ospf.m32.spf
+        match: '^spf-schedule-interval (?P<mx>\d+) (?P<mn>\d+) (?P<inc>\d+)$'
+        set: {spf_start: "{{ mn }}", spf_hold: "{{ inc }}", spf_max: "{{ mx | int * 1000 }}"}
+      - id: ospf.m32.lsa
+        match: '^lsa-generation-interval (?P<mx>\d+) (?P<mn>\d+) (?P<inc>\d+)$'
+        set: {lsa_start: "{{ mn }}", lsa_hold: "{{ inc }}", lsa_max: "{{ mx | int * 1000 }}"}
+      # One preference for the routes inside the AS, one for the external ones.
+      - id: ospf.m32.preference
+        match: '^preference (?P<n>\d+)$'
+        set: {distance_intra: "{{ n }}", distance_inter: "{{ n }}"}
+      - id: ospf.m32.preference.ase
+        match: '^preference ase (?P<n>\d+)$'
+        set: {distance_external: "{{ n }}"}
+      # "cost" and "nssa-only" have no column: such a line stays unknown.
+      - id: ospf.m32.asbr_summary
+        match: '^asbr-summary (?P<ip>\d+\.\d+\.\d+\.\d+) (?:(?P<mask>\d+\.\d+\.\d+\.\d+)|(?P<len>\d+))(?:(?P<hide> not-advertise)| tag (?P<tag>\d+))*$'
+        row:
+          table: ospf_summaries
+          key: {process_id: "{{ pid if pid else '1' }}", prefix: "{{ ((ip | with_mask(mask)) if mask else (ip ~ '/' ~ len)) | network }}"}
+        set: {advertise: "{{ 'false' if hide else '' }}", tag: "{{ tag }}"}
 
 derive:
   # An interface runs OSPF when a "network" line of an area has its address
@@ -110,3 +176,18 @@ derive:
     when: "v.version and f.protocol == 'vrrp'"
     row: {table: fhrp, key: {if_name: "{{ f.if_name }}", group: "{{ f.group }}"}}
     set: {version: "{{ v.version }}"}
+
+  # ==== M32 (spec 14.34.6): what an interface says about OSPF beside the
+  # lines above joins the row of the interface. ====
+  - id: m32.ospf.interface
+    for: ospf_interfaces
+    as: o
+    let:
+      x: "lookup('x_ospf_if_more', if_name=o.if_name)"
+    when: "x.if_name"
+    row: {table: ospf_interfaces, key: {process_id: "{{ o.process_id }}", if_name: "{{ o.if_name }}"}}
+    set:
+      bfd: "{{ x.bfd }}"
+      mtu_ignore: "{{ x.mtu_ignore }}"
+      retransmit: "{{ x.retransmit }}"
+      transmit_delay: "{{ x.transmit_delay }}"

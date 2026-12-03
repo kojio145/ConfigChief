@@ -1,0 +1,26 @@
+# Rows of the rest of PPP the pack cannot write (M32; made-up values): each
+# tells why.
+tables:
+  devices:
+    - hostname: rt-p03
+      vendor: cisco_ios
+  interfaces:
+    - {name: GigabitEthernet0/0/0, enabled: true}
+    - {name: Dialer1, enabled: true, ipv4: negotiated}
+    - {name: Virtual-Template1, enabled: true}
+  pppoe:
+    - {name: Dialer1, physical_if: GigabitEthernet0/0/0, logical_if: Dialer1, username: example-user-a@example.com, password: dummy-ppp-sample-a, auth: chap}
+  ppp_options:
+    # The method stands on the sheet of PPPoE too; two forms of a dialer
+    # that stays connected.
+    - {if_name: Dialer1, auth_methods: [pap, chap], auth_callin: true, persistent: true, persistent_delay: 10, persistent_max_attempts: 5}
+    # Two options of the authentication; parts of the LCP delay without it.
+    - {if_name: Virtual-Template1, auth_methods: [eap], auth_optional: true, auth_list: sample-list, lcp_delay_ms: 250, multilink_endpoint: sample}
+    # The interface is not on the sheet of the interfaces.
+    - {if_name: Dialer9, persistent: true}
+  pppoe_servers:
+    # The name of the profile of every port; the interface of the callers is
+    # not a Virtual-Template.
+    - {name: global, virtual_template: Virtual-Template1}
+    - {name: bba-sample-c, virtual_template: GigabitEthernet0/0/0, sessions_max_threshold: 10, pool_start: 198.51.100.96}
+findings: [G-601, G-606]

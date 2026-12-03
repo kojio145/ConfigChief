@@ -1,0 +1,72 @@
+# The management of the device as a whole, appendix A 3.29 (made-up values):
+# AAA with its methods, server groups and servers in both forms, DNS, HTTP,
+# SSH, the log, SNMP notifications, NTP with a key, the clock, the services,
+# the archive and the boot software.
+tables:
+  devices:
+    - hostname: rt-m01
+      aaa: true
+      aaa_session_id: common
+      aaa_authz_config: true
+      aaa_authz_console: true
+      tacacs_source_if: Loopback0
+      radius_source_if: Loopback0
+      tacacs_key: dummy-sample-key-all
+      dns_lookup: false
+      dns_lookup_source_if: Loopback0
+      http_server: true
+      https_server: true
+      http_auth: local
+      http_acl: ACL-SAMPLE-HTTP
+      scp_server: true
+      ftp_source_if: Loopback0
+      tftp_source_if: Loopback0
+      log_console: warnings
+      log_monitor: "off"
+      log_origin: hostname
+      log_rate_limit: 100
+      log_rate_limit_except: errors
+      log_sequence: true
+      tcp_keepalives_in: true
+      tcp_keepalives_out: true
+      ntp_master: 6
+      ntp_update_calendar: true
+      ntp_acl_peer: ACL-SAMPLE-NTP
+      ntp_acl_serve_only: ACL-SAMPLE-NTP2
+      summer_time_zone: JDT
+      summer_time_rule: recurring last Sun Mar 2:00 last Sun Oct 3:00 60
+      calendar_valid: true
+      archive_path: flash:sample-archive
+      archive_max: 5
+      archive_period: 1440
+      boot_system: [flash:sample-image-a.bin, flash:sample-image-b.bin]
+      snmp_traps: ["snmp:linkdown:linkup", config]
+      console_timeout: 15
+      console_logging_sync: true
+      console_auth_list: LIST-SAMPLE-CON
+  remote_access:
+    - {protocols: [ssh], auth: aaa, auth_list: "", lines: [0-4, 5-15], acl: ACL-SAMPLE-VTY, logging_sync: true, ssh_version: 2, ssh_timeout: 60, ssh_retries: 2, ssh_source_if: Loopback0}
+  aaa_methods:
+    - {kind: authentication, service: login, list: default, methods: ["group:TAC-SAMPLE", local]}
+    - {kind: authentication, service: login, list: LIST-SAMPLE-CON, methods: [local]}
+    - {kind: authentication, service: enable, list: default, methods: ["group:TAC-SAMPLE", enable]}
+    - {kind: authentication, service: dot1x, list: default, methods: ["group:RAD-SAMPLE"]}
+    - {kind: authorization, service: exec, list: default, methods: ["group:TAC-SAMPLE", local, if_authenticated]}
+    - {kind: authorization, service: commands, level: 15, list: default, methods: ["group:TAC-SAMPLE", local, if_authenticated]}
+    - {kind: accounting, service: exec, list: default, record: start_stop, methods: ["group:TAC-SAMPLE"]}
+    - {kind: accounting, service: commands, level: 15, list: default, record: start_stop, methods: ["group:TAC-SAMPLE"]}
+    - {kind: accounting, service: network, list: default, record: start_stop, broadcast: true, methods: ["group:RAD-SAMPLE"]}
+    - {kind: accounting, service: system, list: default, record: start_stop, methods: [tacacs]}
+  aaa_server_groups:
+    - {protocol: tacacs, name: TAC-SAMPLE, servers: [TAC-SAMPLE-1, TAC-SAMPLE-2, 192.0.2.13], vrf: VRF-SAMPLE-MGMT, source_if: Loopback0}
+    - {protocol: radius, name: RAD-SAMPLE, servers: [RAD-SAMPLE-1]}
+  aaa_servers:
+    - {protocol: tacacs, name: 192.0.2.13, address: 192.0.2.13, group_only: true, timeout: 7, key: "7 dummy7sample1A2B"}
+    - {protocol: tacacs, name: TAC-SAMPLE-1, address: 192.0.2.11, key: "7 dummy7sample3C4D", timeout: 5}
+    - {protocol: tacacs, name: TAC-SAMPLE-2, address: 192.0.2.12, key: dummy-sample-key-2, port: 4949, single_connection: true}
+    - {protocol: tacacs, name: 192.0.2.14, address: 192.0.2.14, key: dummy-sample-key-4}
+    - {protocol: radius, name: RAD-SAMPLE-1, address: 192.0.2.21, key: dummy-sample-radius-key, auth_port: 1812, acct_port: 1813, timeout: 3, retransmit: 2}
+  ntp_servers:
+    - {server: 192.0.2.123, prefer: true, source_if: Loopback0, auth_key_id: 1, auth_key: "7 dummy7sample5E6F"}
+unknown: []
+ignored_min: 3

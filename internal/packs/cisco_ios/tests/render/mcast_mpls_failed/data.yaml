@@ -1,0 +1,20 @@
+# Multicast and MPLS, the rest (appendix A 3.36, spec 14.34.4): what the
+# Cisco pack cannot write, each with its reason (the groups of an RP as both
+# an access list and a prefix). Made-up values.
+tables:
+  devices:
+    - {hostname: rt-m23, vendor: cisco_ios}
+  interfaces:
+    - {name: Loopback0, enabled: true, ipv4: 192.0.2.23/32, pim_mode: sparse}
+  routing_settings:
+    - {multicast_distributed: true, pim_bsr_candidate_if: Loopback0, pim_bsr_priority: 10, pim_rp_candidate_if: Loopback0, pim_rp_candidate_group_acl: "23", pim_rp_candidate_group_prefix: 233.252.0.0/24, pim_rp_discovery_if: Loopback0}
+  pim_rps:
+    - {vrf: "", address: 192.0.2.23, group_acl: "23", group_prefix: 233.252.0.0/24}
+  acls:
+    - {name: "23", type: standard}
+  acl_entries:
+    - {acl: "23", seq: 10, action: permit, src: 233.252.0.0/24}
+  multicast_routes:
+    - {source: 198.18.40.0/24, rpf_address: 203.0.113.22, rpf_if: Loopback0}
+    - {source: 198.18.41.0/24}
+findings: [G-601]

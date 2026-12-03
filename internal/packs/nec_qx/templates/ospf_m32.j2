@@ -1,0 +1,59 @@
+{# The rest of an OSPF process (M32; README, "M32 で書くようにした行";
+   appendix B 12.4.6). "p" is the process. adapt.yaml has made the timers
+   fit and put "BFD on every interface" on the interfaces. #}
+{% if p.redist_default_metric != '' %}
+ default cost {{ p.redist_default_metric }}
+{% endif %}
+{% if p.rfc1583_compatible == true %}
+ rfc1583 compatible
+{% elif p.rfc1583_compatible == false %}
+ undo rfc1583 compatible
+{% endif %}
+{% if p.max_metric == true %}
+ stub-router
+{% elif p.max_metric == false %}
+{{ fail('OSPF ' ~ p.process_id ~ ': 「通過させない」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）') }}
+{% endif %}
+{% if p.graceful_restart == 'ietf' %}
+ graceful-restart ietf
+{% elif p.graceful_restart %}
+{{ fail('OSPF ' ~ p.process_id ~ ': グレースフルリスタートの ' ~ p.graceful_restart ~ ' は、このパックでは書けません（ietf にするか、セルを空にしてください）') }}
+{% endif %}
+{% if p.gr_helper == true %}
+ graceful-restart helper enable
+{% elif p.gr_helper == false %}
+ undo graceful-restart helper enable
+{% endif %}
+{% if p.vrf_lite == true %}
+{% if not p.vrf %}
+{{ fail('OSPF ' ~ p.process_id ~ ': 「VRF-Lite で使う」は、VRF の OSPF にだけ書けます（vpn-instance-capability simple）') }}
+{% endif %}
+ vpn-instance-capability simple
+{% elif p.vrf_lite == false %}
+{{ fail('OSPF ' ~ p.process_id ~ ': 「VRF-Lite で使う」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）') }}
+{% endif %}
+{% for tm in [['spf-schedule-interval', p.spf_start, p.spf_hold, p.spf_max, 'SPF の計算'], ['lsa-generation-interval', p.lsa_start, p.lsa_hold, p.lsa_max, 'LSA を作る']] %}
+{% if tm[1] != '' or tm[2] != '' or tm[3] != '' %}
+{% if tm[1] == '' or tm[2] == '' or tm[3] == '' %}
+{{ fail('OSPF ' ~ p.process_id ~ ': 「' ~ tm[4] ~ '」の待ち・間隔・間隔の上限は、3 つを組で書きます') }}
+{% elif tm[3] % 1000 != 0 or tm[3] > 60000 or tm[1] < 10 or tm[2] < 10 or tm[1] > tm[3] or tm[2] > tm[3] %}
+{{ fail('OSPF ' ~ p.process_id ~ ': 「' ~ tm[4] ~ '」の値（' ~ tm[1] ~ '・' ~ tm[2] ~ '・' ~ tm[3] ~ ' ミリ秒）は、QX では書けません（上限は 1〜60 秒の整数の秒、待ちと間隔は 10 ミリ秒から上限まで）') }}
+{% else %}
+ {{ tm[0] }} {{ tm[3] // 1000 }} {{ tm[1] }} {{ tm[2] }}
+{% endif %}
+{% endif %}
+{% endfor %}
+{% if p.distance_intra != '' or p.distance_inter != '' %}
+{% if p.distance_intra != p.distance_inter %}
+{{ fail('OSPF ' ~ p.process_id ~ ': 優先度（エリア内の経路）と（エリア間の経路）は、QX では 1 つの値です（preference）。同じ値にしてください') }}
+{% endif %}
+ preference {{ p.distance_intra }}
+{% endif %}
+{% if p.distance_external != '' %}
+ preference ase {{ p.distance_external }}
+{% endif %}
+{% for x in t.ospf_summaries %}
+{% if x.process_id == p.process_id %}
+ asbr-summary {{ x.prefix | ip }} {{ x.prefix | prefixlen }}{{ ' not-advertise' if x.advertise == false else '' }}{{ ' tag ' ~ x.tag if x.tag != '' else '' }}
+{% endif %}
+{% endfor %}

@@ -4,10 +4,20 @@
    and the network comes from the two; without one it comes from the address
    of the interface. #}
 {% set pools = t.dhcp_pools %}
+{# The server switched off for the whole device (Cisco "no service dhcp"):
+   NEC IX has its server off unless "ip dhcp enable" is there. #}
+{% for v in t.ip_services %}
+{% if v.dhcp_service == false and pools %}
+{{ fail('「DHCP のサーバと中継を使う」が無効ですが、DHCP のプールがあります（どちらかを直してください）') }}
+{% endif %}
+{% endfor %}
 {% if pools %}
 ip dhcp enable
 {% for p in pools %}
 {% set what = 'DHCP ' ~ p.name %}
+{% if p.host and p.excluded %}
+{{ fail(what ~ ' の配らないアドレスは、「ネットワーク」を書いたプールにだけ書けます') }}
+{% endif %}
 {% for x in p.excluded %}
 {% set ends = x | split('-') %}
 {% if ends | length != 2 or not ((ends[0] ~ '/32') is cidr) or not ((ends[1] ~ '/32') is cidr) %}
@@ -20,7 +30,38 @@ ip dhcp excluded-address {{ ends[0] }} {{ ends[1] }}
 {% endfor %}
 {% endfor %}
 !
+{# A pool of one host (Cisco "host") is a fixed assignment in the profile of
+   its network (CRM 8-47, "fixed-assignment"). #}
+{% for h in pools %}
+{% if h.host %}
+{% set at = 'DHCP ' ~ h.name %}
+{% set in_pool = namespace(n=0) %}
 {% for p in pools %}
+{% if p.network and not p.host and (h.host | ip) | in_net(p.network) %}
+{% set in_pool.n = in_pool.n + 1 %}
+{% endif %}
+{% endfor %}
+{% if in_pool.n == 0 %}
+{{ fail(at ~ ': 固定で配るアドレス ' ~ h.host ~ ' を含むネットワークのプールがありません（NEC IX は、固定の割り当てを、そのネットワークのプールに書きます。プールを足してください）') }}
+{% elif not h.hardware_address %}
+{{ fail(at ~ ': NEC IX の固定の割り当ては MAC アドレスで書きます（クライアント ID では書けません。「固定で配る相手の MAC アドレス」を書いてください）') }}
+{% elif h.client_id %}
+{{ fail(at ~ ': NEC IX の固定の割り当ては MAC アドレスだけで書きます（「固定で配る相手のクライアント ID」を空にしてください）') }}
+{% endif %}
+{% for k in ['default_router', 'dns_servers', 'domain', 'lease', 'bootfile', 'next_servers', 'netbios_servers', 'netbios_node_type', 'range_start', 'range_end', 'default_routers_more'] %}
+{% if h[k] %}
+{{ fail(at ~ ': 固定で配るプールの「' ~ k ~ '」は、NEC IX ではネットワークのプールの値が使われます（固定のプールには書けません。セルを空にしてください）') }}
+{% endif %}
+{% endfor %}
+{% for o in t.dhcp_options %}
+{% if o.pool == h.name %}
+{{ fail(at ~ ': 固定で配るプールのオプション ' ~ o.code ~ ' は、NEC IX では書けません（ネットワークのプールに書いてください）') }}
+{% endif %}
+{% endfor %}
+{% endif %}
+{% endfor %}
+{% for p in pools %}
+{% if not p.host %}
 {% set what = 'DHCP ' ~ p.name %}
 {% if ' ' in p.name %}
 {{ fail(what ~ ' の名前に空白があります') }}
@@ -77,6 +118,33 @@ ip dhcp profile {{ p.name }}
 {% endif %}
 {% endif %}
 {% endif %}
+{% if p.bootfile %}
+  bootfile {{ p.bootfile }}
+{% endif %}
+{% if p.next_servers %}
+{% if p.next_servers | length > 1 %}
+{{ fail(what ~ ' の起動のサーバが ' ~ (p.next_servers | length) ~ ' つあります（NEC IX は 1 つです）') }}
+{% endif %}
+  next-server {{ p.next_servers[0] }}
+{% endif %}
+{% if p.netbios_servers %}
+{% if p.netbios_servers | length > 1 %}
+{{ fail(what ~ ' の NetBIOS（WINS）サーバが ' ~ (p.netbios_servers | length) ~ ' つあります（NEC IX は 1 つです）') }}
+{% endif %}
+  netbios-name-server {{ p.netbios_servers[0] }}
+{% endif %}
+{% for o in t.dhcp_options %}
+{% if o.pool == p.name %}
+  option {{ o.code }} {{ o.kind | required(what ~ ' のオプション ' ~ o.code ~ ' の値の形') }} {{ (o.value | replace(',', ' ')) if o.kind == 'ip' else ((o.value | replace('.', '') | lower) if o.kind == 'hex' else o.value) }}
+{% endif %}
+{% endfor %}
+{% for h in pools %}
+{% if h.host and h.hardware_address and (h.host | ip) | in_net(p.network) %}
+{% set hw = h.hardware_address | replace('.', '') | replace(':', '') | lower %}
+  fixed-assignment {{ h.host | ip }} {{ hw[0:2] }}:{{ hw[2:4] }}:{{ hw[4:6] }}:{{ hw[6:8] }}:{{ hw[8:10] }}:{{ hw[10:12] }}
+{% endif %}
+{% endfor %}
 !
+{% endif %}
 {% endfor %}
 {% endif %}

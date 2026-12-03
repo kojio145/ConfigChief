@@ -1,0 +1,47 @@
+hostname rt-z42
+!
+parameter-map type regex RE-SAMPLE-URI
+ pattern ".*sample-admin"
+ pattern ".*\.example\.com/cgi"
+!
+class-map type inspect http match-any CM-HTTP-BAD
+ match request method connect
+ match request uri regex RE-SAMPLE-URI
+class-map type inspect smtp match-all CM-SMTP-BIG
+ match data-length gt 5000000
+class-map type inspect match-any CM-WEB
+ match protocol http
+ match protocol smtp
+!
+policy-map type inspect http PM-HTTP
+ class type inspect http CM-HTTP-BAD
+  reset
+  log
+ class class-default
+  allow
+policy-map type inspect smtp PM-SMTP
+ class type inspect smtp CM-SMTP-BIG
+  reset
+policy-map type inspect PM-IN-OUT
+ class type inspect CM-WEB
+  inspect
+  service-policy http PM-HTTP
+ class class-default
+  drop
+!
+zone security INSIDE
+zone security OUTSIDE
+zone-pair security ZP-IN-OUT source INSIDE destination OUTSIDE
+ service-policy type inspect PM-IN-OUT
+!
+interface GigabitEthernet0/0
+ ip address 203.0.113.26 255.255.255.252
+ zone-member security OUTSIDE
+ no shutdown
+!
+interface GigabitEthernet0/1
+ ip address 198.51.100.193 255.255.255.192
+ zone-member security INSIDE
+ no shutdown
+!
+end

@@ -1,0 +1,23 @@
+# The lines only the old platform has are left out and told, once a device
+# (appendix A 3.35; made-up values): the license, the redundancy, the classes
+# the old switch has on its control plane, its policy named on the control
+# plane, a line under a port. MOP on is told; MOP off is what the device
+# does anyway and says nothing. The spanning tree is set off, as the device
+# has it by default, so that nothing is read back that the data lacks.
+tables:
+  devices:
+    - {hostname: sample-p21, vendor: nec_qx}
+  interfaces:
+    - {name: GigabitEthernet1/0/1, enabled: true, mop_enabled: true}
+    - {name: GigabitEthernet1/0/2, enabled: true, mop_enabled: false, mop_sysid: false}
+  l2_settings:
+    - {stp_enabled: false}
+  ip_services:
+    - {copp_input: system-cpp-policy}
+  platform_lines:
+    - {line: "license boot level network-advantage addon dna-advantage", vendor: cisco_ios, seq: 1}
+    - {line: "redundancy", vendor: cisco_ios, seq: 2}
+    - {section: "redundancy", line: "mode sso", vendor: cisco_ios, seq: 3}
+    - {line: "class-map match-any system-cpp-police-data", vendor: cisco_ios, seq: 4}
+    - {section: "class-map match-any system-cpp-police-data", line: "description ICMP redirect, ICMP_GEN and BROADCAST", vendor: cisco_ios, seq: 5}
+findings: [G-614]

@@ -37,6 +37,7 @@ ospf {{ p.process_id }}{{ ' router-id ' ~ p.router_id if p.router_id else '' }}{
 {% elif p.passive_default == false %}
 {{ fail('OSPF ' ~ p.process_id ~ ': 「既定を受動にする」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）') }}
 {% endif %}
+{% include 'ospf_m32.j2' %}
 {% set areas = namespace(ids=[]) %}
 {% for o in t.ospf_interfaces %}
 {% if o.process_id == p.process_id %}
@@ -82,13 +83,14 @@ ospf {{ p.process_id }}{{ ' router-id ' ~ p.router_id if p.router_id else '' }}{
 {% if x.type in ['stub', 'totally_stub'] %}
   stub{{ ' no-summary' if x.type == 'totally_stub' else '' }}
 {% elif x.type in ['nssa', 'totally_nssa'] %}
-  nssa{{ ' no-summary' if x.type == 'totally_nssa' else '' }}
+  nssa{{ ' default-route-advertise' if x.nssa_default_originate == true else '' }}{{ ' no-import-route' if x.nssa_no_redistribution == true else '' }}{{ ' no-summary' if x.type == 'totally_nssa' else '' }}
 {% endif %}
+{% include 'ospf_area_m32.j2' %}
 {% endif %}
 {% endfor %}
 {% for x in t.ospf_ranges %}
 {% if x.process_id == p.process_id and x.area | string == a %}
-  abr-summary {{ x.prefix | ip }} {{ x.prefix | prefixlen }}{{ ' not-advertise' if x.advertise == false else '' }}
+  abr-summary {{ x.prefix | ip }} {{ x.prefix | prefixlen }}{{ ' not-advertise' if x.advertise == false else '' }}{{ ' cost ' ~ x.cost if x.cost != '' else '' }}
 {% endif %}
 {% endfor %}
 {% endfor %}
@@ -102,7 +104,7 @@ ospf {{ p.process_id }}{{ ' router-id ' ~ p.router_id if p.router_id else '' }}{
 {% if not r.next_hop and not r.out_if %}
 {{ fail('IPv6 の経路 ' ~ r.prefix ~ ': ネクストホップか出力 IF が要ります') }}
 {% endif %}
- ipv6 route-static {{ 'vpn-instance ' ~ r.vrf ~ ' ' if r.vrf else '' }}{{ r.prefix | ip }} {{ r.prefix | prefixlen }}{{ ' ' ~ ('NULL0' if r.out_if | lower == 'null0' else r.out_if) if r.out_if else '' }}{{ ' ' ~ r.next_hop if r.next_hop else '' }}{{ ' preference ' ~ r.distance if r.distance != '' else '' }}{{ ' description ' ~ r.description if r.description else '' }}
+ ipv6 route-static {{ 'vpn-instance ' ~ r.vrf ~ ' ' if r.vrf else '' }}{{ r.prefix | ip }} {{ r.prefix | prefixlen }}{{ ' ' ~ ('NULL0' if r.out_if | lower == 'null0' else r.out_if) if r.out_if else '' }}{{ ' ' ~ r.next_hop if r.next_hop else '' }}{{ ' preference ' ~ r.distance if r.distance != '' else '' }}{{ ' tag ' ~ r.tag if r.tag != '' else '' }}{{ ' description ' ~ r.description if r.description else '' }}
 {% endfor %}
 {% if t.ipv6_routes %}
 #
@@ -188,7 +190,8 @@ bgp {{ p.asn | required('BGP の AS 番号') }}
 {% endif %}
 {% endfor %}
 {% endfor %}
-{% if t.bgp_neighbors or t.bgp_networks or t.bgp_redistribute %}
+{% include 'bgp_m32.j2' %}
+{% if t.bgp_neighbors or t.bgp_networks or t.bgp_redistribute or t.bgp_aggregates %}
  #
  address-family ipv4 unicast
 {% for x in t.bgp_networks %}
@@ -236,6 +239,7 @@ bgp {{ p.asn | required('BGP の AS 番号') }}
   peer {{ n.neighbor }} route-policy {{ n.filter_out }} export
 {% endif %}
 {% endfor %}
+{% include 'bgp_af_m32.j2' %}
 {% endif %}
 {% if t.bgp_ipv6_neighbors or p.ipv6_networks or p.ipv6_redistribute %}
  #

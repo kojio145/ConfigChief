@@ -1,0 +1,24 @@
+# The zone-based firewall and the old inspection (appendix A 3.33; made-up
+# values): the series has neither. Without the model of the device the
+# generation stops and says what to do.
+tables:
+  devices:
+    - hostname: qx-z21
+      vendor: nec_qx
+  interfaces:
+    - {name: Vlan-interface10, enabled: true, ipv4: 192.0.2.1/30}
+  fw_zones:
+    - {name: OUTSIDE, interfaces: [Vlan-interface10]}
+  fw_zone_pairs:
+    - {name: ZP-SELF-OUT, source: self, destination: OUTSIDE, policy: PM-SAMPLE}
+  fw_classes:
+    - {name: CM-SAMPLE, match: any}
+  fw_class_matches:
+    - {class: CM-SAMPLE, seq: 10, protocol: icmp}
+  fw_policies:
+    - {policy: PM-SAMPLE, class: CM-SAMPLE, seq: 10, action: inspect}
+  fw_inspect_rules:
+    - {name: FW-SAMPLE, protocol: tcp}
+  fw_inspect_bindings:
+    - {if_name: Vlan-interface10, direction: out, name: FW-SAMPLE}
+findings: [G-601]

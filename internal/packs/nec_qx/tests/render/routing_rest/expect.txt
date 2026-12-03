@@ -1,0 +1,15 @@
+#
+ sysname sw-q31
+#
+vlan 10
+ name sample-office
+#
+ track 3 interface Vlan-interface10
+#
+interface Vlan-interface10
+ ip address 198.51.100.1 255.255.255.0
+ bfd min-transmit-interval 300
+ bfd min-receive-interval 300
+ bfd detect-multiplier 3
+#
+return

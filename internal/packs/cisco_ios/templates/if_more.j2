@@ -1,0 +1,90 @@
+{# The rest of the settings of an interface (appendix A 3.30, spec
+   14.33.3). Included by interfaces.j2 with the row "i". A switch that is
+   "on" or "off" by its own line writes both forms (the device shows the one
+   that is not its default). Syntax: cmdref "インタフェースの細かい設定（M31）". #}
+{% if i.delay != '' %}
+ delay {{ i.delay }}
+{% endif %}
+{% if i.load_interval != '' %}
+{% if i.load_interval | int < 30 or i.load_interval | int > 600 or i.load_interval | int % 30 != 0 %}
+{{ fail(i.name ~ ' の負荷の集計間隔 ' ~ i.load_interval ~ ' 秒は書けません（Cisco は 30〜600 秒の 30 の倍数です）') }}
+{% endif %}
+ load-interval {{ i.load_interval }}
+{% endif %}
+{% if i.carrier_delay_ms != '' %}
+{% set cd = i.carrier_delay_ms | int %}
+{% if cd % 1000 == 0 and cd <= 60000 %}
+ carrier-delay {{ cd // 1000 }}
+{% elif cd <= 1000 %}
+ carrier-delay msec {{ cd }}
+{% else %}
+{{ fail(i.name ~ ' のリンク断を知らせるまでの待ち ' ~ cd ~ ' ミリ秒は書けません（Cisco は 0〜1000 ミリ秒か、0〜60 秒です）') }}
+{% endif %}
+{% endif %}
+{% if i.keepalive != '' %}
+{% if i.name is startingwith('Tunnel') %}
+{{ fail(i.name ~ ' のキープアライブは、シート「トンネル」の監視間隔に書いてください') }}
+{% elif i.keepalive == 'off' %}
+ no keepalive
+{% else %}
+ keepalive {{ i.keepalive }}
+{% endif %}
+{% endif %}
+{% for w in [['icmp_redirects', 'ip redirects'], ['icmp_unreachables', 'ip unreachables'], ['icmp_mask_reply', 'ip mask-reply'], ['directed_broadcast', 'ip directed-broadcast'], ['local_proxy_arp', 'ip local-proxy-arp'], ['route_cache', 'ip route-cache'], ['route_cache_cef', 'ip route-cache cef'], ['route_cache_same_if', 'ip route-cache same-interface'], ['route_cache_policy', 'ip route-cache policy'], ['mroute_cache', 'ip mroute-cache'], ['log_link_status', 'logging event link-status'], ['snmp_link_trap', 'snmp trap link-status'], ['negotiation', 'negotiation auto'], ['mdix_auto', 'mdix auto'], ['autostate', 'autostate']] %}
+{% set v = i[w[0]] %}
+{% if v == true %}
+ {{ w[1] }}
+{% elif v == false %}
+ no {{ w[1] }}
+{% endif %}
+{% endfor %}
+{% if i.urpf %}
+{% if i.urpf_acl and not i.urpf_acl is digits %}
+{{ fail(i.name ~ ' の「uRPF で落ちたときに見る ACL」は、番号の ACL で書きます（Cisco）') }}
+{% endif %}
+ ip verify unicast source reachable-via {{ 'rx' if i.urpf == 'strict' else 'any' }}{{ ' allow-default' if i.urpf_allow_default == true else '' }}{{ ' allow-self-ping' if i.urpf_allow_self_ping == true else '' }}{{ ' ' ~ i.urpf_acl if i.urpf_acl else '' }}
+{% elif i.urpf_allow_default == true or i.urpf_allow_self_ping == true or i.urpf_acl %}
+{{ fail(i.name ~ ': uRPF の「デフォルト経路も認める」「自分あての ping を認める」「落ちたときに見る ACL」は、「送信元の確かめ（uRPF）」を書いたときだけ書けます') }}
+{% endif %}
+{% for d in i.virtual_reassembly %}
+ ip virtual-reassembly {{ d }}
+{% endfor %}
+{% for d in i.flow_collect %}
+ ip flow {{ d }}
+{% endfor %}
+{% if i.nbar_discovery == true %}
+ ip nbar protocol-discovery
+{% endif %}
+{% for a in i.ip_accounting %}
+ ip accounting {{ a | replace('_', '-') }}
+{% endfor %}
+{% if i.arp_timeout != '' %}
+ arp timeout {{ i.arp_timeout }}
+{% endif %}
+{% if i.hold_queue_in != '' %}
+ hold-queue {{ i.hold_queue_in }} in
+{% endif %}
+{% if i.hold_queue_out != '' %}
+ hold-queue {{ i.hold_queue_out }} out
+{% endif %}
+{% if i.media_type %}
+ media-type {{ i.media_type | replace('_', '-') }}
+{% endif %}
+{% if i.flow_control_receive %}
+ flowcontrol receive {{ i.flow_control_receive }}
+{% endif %}
+{% if i.flow_control_send %}
+ flowcontrol send {{ i.flow_control_send }}
+{% endif %}
+{% for v6 in t.ipv6_interfaces %}
+{% if v6.if_name == i.name %}
+{% for w in [['icmp_redirects', 'ipv6 redirects'], ['icmp_unreachables', 'ipv6 unreachables']] %}
+{% set v = v6[w[0]] %}
+{% if v == true %}
+ {{ w[1] }}
+{% elif v == false %}
+ no {{ w[1] }}
+{% endif %}
+{% endfor %}
+{% endif %}
+{% endfor %}

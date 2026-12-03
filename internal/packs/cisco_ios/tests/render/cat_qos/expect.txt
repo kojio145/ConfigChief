@@ -1,0 +1,59 @@
+hostname sw-q11
+!
+mls qos map policed-dscp 24 26 46 to 0
+mls qos map cos-dscp 0 8 16 24 32 46 48 56
+mls qos map ip-prec-dscp 0 8 16 24 32 40 48 56
+mls qos map dscp-cos 10 12 14 to 1
+mls qos map dscp-mutation sample-mut 1 2 to 0
+mls qos map dscp-mutation sample-mut 10 11 12 13 to 30
+mls qos srr-queue input bandwidth 70 30
+mls qos srr-queue input threshold 1 80 90
+mls qos srr-queue input priority-queue 2 bandwidth 20
+mls qos srr-queue input buffers 67 33
+mls qos srr-queue input cos-map queue 1 threshold 2 1
+mls qos srr-queue input cos-map queue 2 threshold 3 5
+mls qos srr-queue input dscp-map queue 2 threshold 3 46
+mls qos srr-queue output cos-map queue 1 threshold 3 5
+mls qos srr-queue output cos-map queue 2 threshold 3 3 6 7
+mls qos srr-queue output cos-map queue 3 threshold 3 2 4
+mls qos srr-queue output cos-map queue 4 threshold 2 1
+mls qos srr-queue output cos-map queue 4 threshold 3 0
+mls qos srr-queue output dscp-map queue 1 threshold 3 40 41 42 43 44 45 46 47
+mls qos srr-queue output dscp-map queue 2 16 17
+mls qos queue-set output 1 threshold 1 138 138 92 138
+mls qos queue-set output 1 threshold 2 138 138 92 400
+mls qos queue-set output 2 threshold 3 36 77 100 318
+mls qos queue-set output 1 buffers 10 10 26 54
+no mls qos rewrite ip dscp
+mls qos
+!
+interface GigabitEthernet1/0/1
+ srr-queue bandwidth share 1 30 35 5
+ srr-queue bandwidth shape 10 0 0 0
+ queue-set 2
+ priority-queue out
+ mls qos trust device cisco-phone
+ mls qos trust cos
+ no shutdown
+!
+interface GigabitEthernet1/0/2
+ srr-queue bandwidth limit 80
+ mls qos cos 3
+ mls qos cos override
+ no shutdown
+!
+interface GigabitEthernet1/0/3
+ mls qos vlan-based
+ mls qos trust ip-precedence
+ no shutdown
+!
+interface GigabitEthernet1/0/4
+ mls qos trust dscp
+ mls qos dscp-mutation sample-mut
+ no shutdown
+!
+interface GigabitEthernet1/0/5
+ mls qos trust dscp
+ no shutdown
+!
+end

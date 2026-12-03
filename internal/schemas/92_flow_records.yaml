@@ -1,0 +1,10 @@
+table: flow_records
+title: {ja: フローの記録の形, en: Flow records}
+since: M31
+key: [device, name]
+columns:
+  - {name: device, title: {ja: 機器, en: Device}, type: ref, ref: devices.hostname, required: true, note: {ja: "ホスト名。* は全機器、@グループ名 はそのグループの機器", en: "Host name. * = every device, @group = the devices of the group"}}
+  - {name: name, title: {ja: 名前, en: Name}, type: string, required: true}
+  - {name: description, title: {ja: 説明, en: Description}, type: string}
+  - {name: matches, title: {ja: フローを分ける項目, en: Match fields}, type: "list<string>", note: {ja: "この項目が同じ通信を 1 つのフローにする。機器の語を _ でつなぐ（ipv4_source_address、transport_destination-port）", en: "Packets alike in these make one flow. The words of the device joined by _ (ipv4_source_address, transport_destination-port)"}}
+  - {name: collects, title: {ja: 集める項目, en: Collect fields}, type: "list<string>", note: {ja: "フローごとに数える・控える項目。書き方は上と同じ（counter_bytes_long）", en: "What is counted or kept for each flow. Written as above (counter_bytes_long)"}}

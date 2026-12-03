@@ -1,0 +1,12 @@
+table: bfd_interfaces
+title: {ja: BFD のインタフェース, en: BFD interfaces}
+since: M31
+key: [device, if_name]
+columns:
+  - {name: device, title: {ja: 機器, en: Device}, type: ref, ref: devices.hostname, required: true, note: {ja: "ホスト名。* は全機器、@グループ名 はそのグループの機器", en: "Host name. * = every device, @group = the devices of the group"}}
+  - {name: if_name, title: {ja: IF 名, en: Interface}, type: ifname, required: true}
+  - {name: interval, title: {ja: 送る間隔（ミリ秒）, en: Interval (ms)}, type: int, min: 1, max: 9999, note: {ja: "3 つの数は組で書く。ひな形とどちらか 1 つ", en: "The three numbers go together. Either these or a template"}}
+  - {name: min_rx, title: {ja: 受ける間隔（ミリ秒）, en: Min RX (ms)}, type: int, min: 1, max: 9999}
+  - {name: multiplier, title: {ja: 断とみなす回数, en: Multiplier}, type: int, min: 3, max: 50}
+  - {name: template, title: {ja: ひな形, en: Template}, type: ref, ref: bfd_templates.name}
+  - {name: echo, title: {ja: エコーで確かめる, en: Echo}, type: bool, note: {ja: "無効 = エコーを使わない。空 = 機器の既定（Cisco は使う）", en: "Off = no echo. Empty = the default of the device (on for Cisco)"}}

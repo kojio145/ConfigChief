@@ -1,0 +1,173 @@
+# The rest of routing, second round (appendix A 3.36, spec 14.34.4): the
+# lines that stand at the top of the configuration. The lines under "router
+# bgp", "router ospf", "router eigrp", an interface, a route map and "ip sla"
+# are with their parents (30_routing.yaml, 20_interfaces.yaml,
+# 35_route_policy.yaml, 50_services.yaml, 74_eigrp.yaml). Syntax: the Cisco
+# command references of the README ("参照した資料", M32), cmdref "経路の残りの
+# 構文（M32）".
+rules:
+  # On by default since IOS 12.0 (IP Addressing Services Command Reference,
+  # "ip subnet-zero": Command Default "Enabled"): the line says what the
+  # device does anyway and sets no value. The "no" form stays unknown.
+  - id: rt3.subnet_zero
+    match: '^ip subnet-zero$'
+
+  # ---- multicast (Catalyst command reference: "ip multicast-routing [vrf
+  # vrf-name]", "ip pim [vrf vrf-name] rp-address rp-address [access-list]
+  # [override] [bidir]", "ip pim [vrf vrf-name] ssm {default | range
+  # access-list}"). "distributed", "bidir", the SSM range of a VRF, a
+  # candidate RP or BSR and MSDP stay unknown. ----
+  - id: rt3.multicast
+    match: '^ip multicast-routing$'
+    row: {table: routing_settings, key: {}}
+    set: {multicast_routing: true}
+  - id: rt3.multicast.vrf
+    match: '^ip multicast-routing vrf (?P<vrf>\S+)$'
+    when: "vrf != 'distributed'"
+    row: {table: vrfs, key: {name: "{{ vrf }}"}}
+    set: {multicast_routing: true}
+  - id: rt3.pim.rp.override
+    match: '^ip pim(?: vrf (?P<vrf>\S+))? rp-address (?P<a>\d+\.\d+\.\d+\.\d+) override$'
+    row: {table: pim_rps, key: {vrf: "{{ vrf }}", address: "{{ a }}"}}
+    set: {override: true}
+  - id: rt3.pim.rp
+    match: '^ip pim(?: vrf (?P<vrf>\S+))? rp-address (?P<a>\d+\.\d+\.\d+\.\d+)(?: (?P<acl>\S+))?(?P<ov> override)?$'
+    when: "acl != 'bidir'"
+    row: {table: pim_rps, key: {vrf: "{{ vrf }}", address: "{{ a }}"}}
+    set: {group_acl: "{{ acl }}", override: "{{ 'true' if ov else '' }}"}
+  - id: rt3.pim.ssm
+    match: '^ip pim ssm (?:(?P<d>default)|range (?P<acl>\S+))$'
+    row: {table: routing_settings, key: {}}
+    set: {pim_ssm: "{{ d if d else acl }}"}
+
+  # ---- BFD (Protocol-Independent Command Reference: "bfd slow-timers
+  # [milliseconds]", "bfd map {ipv4 | ipv6} destination [vrf vrf-name]
+  # [source] template-name"; the example gives the addresses with a
+  # length). An IPv6 map and a map without a source stay unknown. ----
+  - id: rt3.bfd.slow_timers
+    match: '^bfd slow-timers (?P<ms>\d+)$'
+    row: {table: routing_settings, key: {}}
+    set: {bfd_slow_timers: "{{ ms }}"}
+  - id: rt3.bfd.map
+    match: '^bfd map ipv4 (?P<dst>\d+\.\d+\.\d+\.\d+/\d+)(?: vrf (?P<vrf>\S+))? (?P<src>\d+\.\d+\.\d+\.\d+/\d+) (?P<tpl>\S+)$'
+    row: {table: bfd_maps, key: {vrf: "{{ vrf }}", destination: "{{ dst | network }}", source: "{{ src | network }}"}}
+    set: {template: "{{ tpl }}"}
+
+  # ---- IP SLA (IP SLAs Command Reference, "ip sla responder") ----
+  - id: rt3.sla.responder
+    match: '^ip sla responder$'
+    row: {table: routing_settings, key: {}}
+    set: {sla_responder: true}
+
+  # ---- MPLS for the whole device (MPLS Command Reference: "mpls ip
+  # (global configuration)", "mpls label protocol {ldp | tdp}", "mpls ldp
+  # router-id [vrf vrf-name] interface [force]"). The router ID of a VRF
+  # stays unknown. ----
+  - id: rt3.mpls.ip
+    match: '^(?P<no>no )?mpls ip$'
+    row: {table: routing_settings, key: {}}
+    set: {mpls_ip: "{{ 'false' if no else 'true' }}"}
+  - id: rt3.mpls.label_protocol
+    match: '^mpls label protocol (?P<p>ldp|tdp)$'
+    row: {table: routing_settings, key: {}}
+    set: {mpls_label_protocol: "{{ p }}"}
+  - id: rt3.mpls.ldp.router_id
+    match: '^mpls ldp router-id (?P<ifn>[A-Za-z][\w/.:-]*)(?P<f> force)?$'
+    when: "ifn != 'vrf'"
+    row: {table: routing_settings, key: {}}
+    set: {mpls_ldp_router_id_if: "{{ ifn | ifname }}", mpls_ldp_router_id_force: "{{ 'true' if f else '' }}"}
+
+  # ---- the description of a prefix list (BGP Command Reference, "ip
+  # prefix-list list-name description text"): kept aside, and put on the
+  # first row of the list (rt3.prefix_list.description.put). ----
+  - id: rt3.prefix_list.description
+    match: '^ip prefix-list (?P<name>\S+) description (?P<text>.+)$'
+    emit:
+      - table: x_pl_desc
+        key: {name: "{{ name }}"}
+        set: {text: "{{ text }}"}
+
+  # ---- extended community lists (BGP Command Reference, "ip
+  # extcommunity-list {expanded-list [permit | deny] [regular-expression] |
+  # expanded list-name ... | standard-list [permit | deny] [rt value] [soo
+  # value] | standard list-name ...}"): standard 1 to 99, expanded 100 to
+  # 500. The entries are numbered by tens in the written order, like those
+  # of a community list. The mode with its own lines stays unknown. ----
+  - id: rt3.extcommunity.standard
+    match: '^ip extcommunity-list (?:(?P<num>[1-9]\d?)|standard (?P<name>\S+)) (?P<action>permit|deny)(?: rt (?P<rt>[\w:.]+(?: rt [\w:.]+)*))?(?: soo (?P<soo>[\w:.]+(?: soo [\w:.]+)*))?$'
+    when: "rt or soo"
+    row: {table: extcommunity_lists, key: {name: "{{ num }}{{ name }}", seq: "{{ (rows('extcommunity_lists', name=(num ~ name)) | length + 1) * 10 }}"}}
+    set: {action: "{{ action }}", type: standard}
+    append: {rt: "{{ rt | replace(' rt ', ' ') }}", soo: "{{ soo | replace(' soo ', ' ') }}"}
+  - id: rt3.extcommunity.expanded
+    match: '^ip extcommunity-list (?:(?P<num>[1-5]\d\d)|expanded (?P<name>\S+)) (?P<action>permit|deny) (?P<re>\S.*)$'
+    row: {table: extcommunity_lists, key: {name: "{{ num }}{{ name }}", seq: "{{ (rows('extcommunity_lists', name=(num ~ name)) | length + 1) * 10 }}"}}
+    set: {action: "{{ action }}", type: expanded, regex: "{{ re }}"}
+
+  # ---- a list of tracks by a threshold (IP Application Services Command
+  # Reference: "track object-number list {boolean {and | or} | threshold
+  # {weight | percentage}}", "object object-number [not] [weight
+  # weight-number]", "threshold percentage | weight {up number [down
+  # number] | down number [up number]}"). A member keeps its weight as
+  # "<member>:<weight>"; a member without one weighs 10 (the default of the
+  # device) and is not listed. ----
+  - id: rt3.track.threshold
+    match: '^track (?P<id>\d+) list threshold (?P<kind>percentage|weight)$'
+    row: {table: tracks, key: {id: "{{ id }}"}}
+    set: {type: list, list_rule: "{{ kind }}"}
+    children:
+      - id: rt3.track.threshold.object
+        match: '^object (?P<n>\d+)(?P<neg> not)?(?: weight (?P<w>\d+))?$'
+        when: "not w or kind == 'weight'"
+        append: {members: "{{ n }}", members_not: "{{ n if neg else '' }}", member_weights: "{{ n ~ ':' ~ w if w else '' }}"}
+      - id: rt3.track.threshold.value
+        match: '^threshold (?P<k2>percentage|weight)(?: up (?P<up>\d+)| down (?P<down>\d+)){1,2}$'
+        when: "k2 == kind"
+        set: {threshold_up: "{{ up }}", threshold_down: "{{ down }}"}
+      - id: rt3.track.threshold.delay
+        match: '^delay(?: up (?P<up>\d+))?(?: down (?P<down>\d+))?$'
+        when: "up or down"
+        set: {up_delay: "{{ up }}", down_delay: "{{ down }}"}
+
+derive:
+  # The description of a prefix list stands on the first row of the list.
+  - id: rt3.prefix_list.description.put
+    for: x_pl_desc
+    as: d
+    let:
+      f: "first('prefix_lists', name=d.name, sort='seq')"
+    when: "d.text and f.seq"
+    row: {table: prefix_lists, key: {name: "{{ d.name }}", seq: "{{ f.seq }}"}}
+    set: {description: "{{ d.text }}"}
+
+  # ---- which neighbors exchange IPv4 routes (appendix A 3.36). An
+  # "activate" line is spent on the row of its neighbor; so is that of a
+  # peer group on the rows of its members. With "no bgp default
+  # ipv4-unicast", a neighbor of the global table without such a line does
+  # not exchange IPv4 routes. ----
+  - id: rt3.bgp.activate
+    for: x_bgp_act
+    as: a
+    let:
+      n: "rows('bgp_neighbors', neighbor=a.neighbor) | selectattr('vrf', 'equalto', a.vrf | replace('@', '')) | first"
+    when: "a.seen and n"
+    row: {table: bgp_neighbors, key: {vrf: "{{ a.vrf | replace('@', '') }}", neighbor: "{{ a.neighbor }}"}}
+  - id: rt3.bgp.pg.activate
+    for: x_bgp_pg_member
+    as: m
+    let:
+      g: "lookup('x_bgp_pg', name=m.group)"
+    when: "m.group and g.made"
+    row: {table: bgp_neighbors, key: {vrf: "{{ m.vrf }}", neighbor: "{{ m.neighbor }}"}}
+    set: {ipv4_unicast: "{{ '' if g.activate else '' }}"}
+  - id: rt3.bgp.inactive
+    for: bgp_neighbors
+    as: n
+    let:
+      p: "rows('bgp_processes') | selectattr('vrf', 'equalto', '') | first"
+      a: "lookup('x_bgp_act', vrf='@', neighbor=n.neighbor)"
+      m: "rows('x_bgp_pg_member', neighbor=n.neighbor) | selectattr('vrf', 'equalto', '') | first"
+      g: "lookup('x_bgp_pg', name=(m.group if m and m.group else 'no group'))"
+    when: "not n.vrf and p and (p.default_ipv4_unicast | string | lower) == 'false' and not a.seen and not g.activate and (n.ipv4_unicast | string) == ''"
+    row: {table: bgp_neighbors, key: {vrf: "", neighbor: "{{ n.neighbor }}"}}
+    set: {ipv4_unicast: false}

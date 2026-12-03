@@ -1,0 +1,14 @@
+table: object_group_entries
+title: {ja: オブジェクトグループの中身, en: Object group entries}
+since: M31
+key: [device, group, seq]
+columns:
+  - {name: device, title: {ja: 機器, en: Device}, type: ref, ref: devices.hostname, required: true, note: {ja: "ホスト名。* は全機器、@グループ名 はそのグループの機器", en: "Host name. * = every device, @group = the devices of the group"}}
+  - {name: group, title: {ja: グループ名, en: Group}, type: ref, ref: object_groups.name, required: true}
+  - {name: seq, title: {ja: 順番, en: Sequence}, type: int, required: true, order_only: true, note: {ja: "グループの中で書く順。取り込みでは 10 刻みで振る", en: "The order in the group. Counted in steps of 10 on import"}}
+  - {name: address, title: {ja: アドレス, en: Address}, type: string, note: {ja: "network のグループだけ。192.0.2.10（ホスト）、192.0.2.32/27（ネットワーク）、192.0.2.100-192.0.2.110（範囲）", en: "Network groups only: 192.0.2.10 (a host), 192.0.2.32/27 (a network), 192.0.2.100-192.0.2.110 (a range)"}}
+  - {name: protocol, title: {ja: プロトコル, en: Protocol}, type: string, note: {ja: "service のグループだけ。tcp、udp、tcp-udp（両方）、icmp、ip、esp など、か番号", en: "Service groups only: tcp, udp, tcp-udp (both), icmp, ip, esp ..., or a number"}}
+  - {name: src_port, title: {ja: 送信元ポート, en: Source port}, type: string, note: {ja: "tcp・udp・tcp-udp だけ。80、1000-2000、>1023、<1024", en: "tcp, udp and tcp-udp only: 80, 1000-2000, >1023, <1024"}}
+  - {name: dst_port, title: {ja: 宛先ポート, en: Destination port}, type: string, note: {ja: "送信元ポートと同じ書き方", en: "Written like the source port"}}
+  - {name: icmp_type, title: {ja: ICMP の種類, en: ICMP type}, type: string, note: {ja: "icmp だけ。番号か、メーカーの語（echo など）", en: "icmp only: a number, or the word of the vendor (echo ...)"}}
+  - {name: nested, title: {ja: 中に入れるグループ, en: Nested group}, type: ref, ref: object_groups.name, note: {ja: "同じ種類のグループを、この行に入れる（1 行に 1 つ）", en: "A group of the same kind put in here (one on a row)"}}

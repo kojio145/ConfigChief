@@ -316,7 +316,20 @@ interface {{ i.name }}
 <li>機種が空か、定義にない機器は、情報（V-114）を出すだけです。定義の ID に似た打ち間違い（英字と数字だけで 2 字以内の違い）は警告（V-116）にします</li>
 <li>ID の重なり、空の <code>ports</code>、<code>range</code> の形、知らない <code>role</code>・<code>logical</code> の名前、<code>other_names</code> の知らない印、<code>unsupported</code> の空の <code>name</code>・<code>table</code> は、パックの検査で誤りになります。<code>unsupported</code> の知らない表と読めない <code>when</code> は、パックの試験（<code>ConfigChief pack test &lt;フォルダ&gt;</code>）で誤りになります</li>
 <li>同梱のパックの機種は、それぞれの README の「機種の定義」の節にあります。案件フォルダのパックに <code>models.yaml</code> を置けば、機種を足せます</li>
+<li><code>since</code>（<code>models:</code> と同じ段に書く。パックに 1 つで、全部の機種に当たります）: パックが書く機能のうち、メーカーの OS のある版から入ったものの並び。<code>name</code>（指摘に出す名前）・<code>version</code>（入った版。例 <code>&#34;10.4&#34;</code>）・<code>table</code>・<code>column</code>（省けます。その列に値がある行が使う）・<code>when</code>（省けます。<code>unsupported</code> と同じ行ごとの式）。機器の表の「生成先の OS 版」が書いてあり、それより新しい版の機能を使う行があればエラー（G-615）、空なら機器に 1 件の情報（G-616）にします。版は、文字の中の数を左から比べます（<code>Ver.10.4.16</code> は 10・4・16。無い桁は 0）。資料に「この版から」とある機能だけを書き、根拠を README に書きます（同梱では NEC IX の README「OS の版」）</li>
 </ul>
+<pre><code>  since:
+    - {name: BSR の候補, version: &#34;10.4&#34;, table: routing_settings, column: pim_bsr_candidate_if}
+    - {name: IKEv2, version: &#34;8.7&#34;, table: ipsec_tunnels, when: &#34;row.ike_version == &#39;2&#39;&#34;}</code></pre>
+<ul>
+<li><code>series</code>（<code>models:</code> と同じ段に書く。パックに 1 つ）: ポートの形の機種とは別の、シリーズの並び。<code>id</code>（機器の表の「生成先のシリーズ」に書く名前）・<code>title</code>（言語ごと。<code>id</code> と同じく名前として当たります）・<code>unsupported</code>（機種の <code>unsupported</code> と同じ書き方）。機器の「生成先のシリーズ」が <code>id</code> か <code>title</code> に当たれば（大文字小文字は見ません）、そのシリーズの <code>unsupported</code> を使う行をエラー（G-607）にします。どれにも当たらない名前もエラー（G-607）、空なら、どれかのシリーズに無い機能を書いた機器に 1 件の情報（G-617）を出します。資料で「そのシリーズに無い」と確かめた機能だけを書き、根拠を README に書きます（同梱では NEC QX の README「シリーズ」）。シリーズに順は無いので、<code>since</code> とは別にしています</li>
+</ul>
+<pre><code>  series:
+    - id: SAMPLE-L2
+      title: {ja: 見本の L2 シリーズ, en: Sample L2 series}
+      unsupported:
+        - {name: OSPF, table: ospf_processes, hint: &#34;スタティック経路で設計し直してください&#34;}
+        - {name: L3 のポート, table: switchports, when: &#34;row.mode == &#39;routed&#39;&#34;}</code></pre>
 <p>案の作り方:</p>
 <ol>
 <li>物理ポート: 旧機器の使っているポート（「有効」が無効でないもの）を名前の順に並べ、新しい機種の <code>ports</code> の順に割り当てます。旧機器のポートは「内蔵スイッチのポート」と「L3 のポート」に分け、スイッチのポートは <code>role: switch</code> のポートへ、L3 のポートはそれ以外へ割り当てます。新しい機種に同じ名前のポートがあれば、その名前のままにします。無効のポートは <code>-</code>（持っていかない）です。新しい機種に <code>role: switch</code> のポートしかないとき（スイッチ本体）は、分けずに全部を名前の順に割り当てます</li>

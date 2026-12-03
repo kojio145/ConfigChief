@@ -1,0 +1,86 @@
+# The rest of routing (appendix A 3.31, spec 14.33.4): key chains, BFD
+# templates, the BFD of static routes and the lines that say what the device
+# does by default. Syntax: Cisco IOS IP Routing: Protocol-Independent Command
+# Reference ("key chain", "key", "key-string (authentication)",
+# "accept-lifetime", "send-lifetime", "cryptographic-algorithm",
+# "bfd-template", "ip route static bfd"), cmdref 4.15.
+rules:
+  # Switched on by default: the lines say what the device does anyway and
+  # set no value ("ip cef" stands in the examples of the Protocol-Independent
+  # Command Reference; "no ip classless" is named in the IP Application
+  # Services Command Reference as the form that changes the default). The
+  # "no" forms stay unknown.
+  - id: global.cef
+    match: '^ip cef$'
+  - id: global.cef6
+    match: '^ipv6 cef$'
+  - id: global.classless
+    match: '^ip classless$'
+
+  # ---- key chains: the chain only holds its keys ----
+  - id: keychain
+    match: '^key chain (?P<kc>\S+)$'
+    children:
+      - id: keychain.key
+        match: '^key (?P<id>\d+)$'
+        row: {table: key_chains, key: {name: "{{ kc }}", key_id: "{{ id }}"}}
+        children:
+          # The type-7 form is kept as "7 <value>" (appendix A 3.26).
+          - id: keychain.key.string.encrypted
+            match: '^key-string 7 (?P<key>\S+)$'
+            set: {key_string: "7 {{ key }}"}
+          # The key is also kept aside for the RIP authentication of an
+          # interface (72_rip.yaml).
+          - id: keychain.key.string
+            match: '^key-string (?:0 )?(?P<key>\S+)$'
+            when: "key != '7'"
+            set: {key_string: "{{ key }}"}
+            emit:
+              - table: x_keychain
+                key: {name: "{{ kc }}", id: "{{ id }}"}
+                set: {key: "{{ key }}"}
+          - id: keychain.key.lifetime
+            match: '^(?P<what>accept|send)-lifetime (?P<v>\d\d?:\d\d:\d\d \S+ \d+ \d+ (?:infinite|duration \d+|\d\d?:\d\d:\d\d \S+ \d+ \d+))$'
+            set: {"{{ what }}_lifetime": "{{ v }}"}
+          - id: keychain.key.algorithm
+            match: '^cryptographic-algorithm (?P<a>hmac-sha-1|hmac-sha-256|aes-128-cmac)$'
+            set: {algorithm: "{{ a | replace('-', '_') }}"}
+
+  # ---- BFD templates ("bfd-template single-hop | multi-hop <name>") ----
+  - id: bfd.template
+    match: '^bfd-template (?P<hop>single-hop|multi-hop) (?P<name>\S+)$'
+    row: {table: bfd_templates, key: {name: "{{ name }}"}}
+    set: {multihop: "{{ 'true' if hop == 'multi-hop' else '' }}"}
+    children:
+      - id: bfd.template.interval
+        match: '^interval min-tx (?P<tx>\d+) min-rx (?P<rx>\d+) multiplier (?P<m>\d+)$'
+        set: {min_tx: "{{ tx }}", min_rx: "{{ rx }}", multiplier: "{{ m }}"}
+
+  # ---- the BFD of static routes: the gateway of the routes of the global
+  # table ("ip route static bfd {interface-type interface-number
+  # ip-address}"). The routes over it get the mark (static.bfd below); a
+  # gateway no route uses stays unknown. The forms with "vrf", "group",
+  # "passive" or "unassociate" stay unknown. ----
+  - id: static.bfd
+    match: '^ip route static bfd (?P<ifn>[A-Za-z][\w/.:-]*) (?P<nh>\d+\.\d+\.\d+\.\d+)$'
+    emit:
+      - table: x_static_bfd
+        key: {if_name: "{{ ifn | ifname }}", next_hop: "{{ nh }}"}
+        set: {on: "true"}
+
+derive:
+  # The keys kept aside for RIP are read by rip.interface; a key no RIP
+  # interface names is in the table of key chains already.
+  - id: keychain.seen
+    for: x_keychain
+    as: x
+    row: {table: key_chains, key: {name: "{{ x.name }}", key_id: "{{ x.id }}"}}
+    set: {key_string: "{{ '' if x.key else '' }}"}
+  - id: static.bfd.route
+    for: static_routes
+    as: r
+    let:
+      b: "lookup('x_static_bfd', if_name=r.out_if, next_hop=r.next_hop)"
+    when: "b.on and not r.vrf"
+    row: {table: static_routes, key: {vrf: "", prefix: "{{ r.prefix }}", next_hop: "{{ r.next_hop }}", out_if: "{{ r.out_if }}"}}
+    set: {bfd: "{{ b.on }}"}

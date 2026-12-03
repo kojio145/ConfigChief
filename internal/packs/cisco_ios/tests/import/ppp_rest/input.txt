@@ -1,0 +1,164 @@
+!
+hostname rt-p01
+!
+chat-script lte-sample "" "AT!CALL" TIMEOUT 20 "OK"
+!
+bba-group pppoe global
+ virtual-template 2
+!
+bba-group pppoe bba-sample-b
+ virtual-template 3
+ ac name ac-sample-01
+ sessions max limit 200 threshold 150
+ sessions per-mac limit 2
+ sessions per-vlan limit 50 inner 10
+ tag ppp-max-payload minimum 1492 maximum 1500
+!
+controller Cellular 0/2/0
+!
+interface Loopback0
+ ip address 192.0.2.1 255.255.255.255
+!
+interface GigabitEthernet0/0/0
+ no ip address
+ pppoe enable group global
+ pppoe-client dial-pool-number 1
+!
+interface GigabitEthernet0/0/1
+ no ip address
+ pppoe enable group global
+ pppoe-client dial-pool-number 2 dial-on-demand service-name sample-svc
+!
+interface GigabitEthernet0/0/2
+ no ip address
+ pppoe enable group global
+ pppoe-client dial-pool-number 3
+!
+interface GigabitEthernet0/0/3
+ no ip address
+ pppoe enable group bba-sample-b
+!
+interface Serial0/1/0
+ no ip address
+ encapsulation ppp
+ ppp multilink
+ ppp multilink group 1
+!
+interface Multilink1
+ ip address 198.51.100.1 255.255.255.252
+ ppp multilink
+ ppp multilink group 1
+ ppp multilink links minimum 1
+ ppp multilink links maximum 2
+ ppp multilink fragment delay 20
+ ppp multilink interleave
+ ppp multilink endpoint hostname
+ ppp multilink mrru local 1524
+ ppp multilink mrru remote 1500
+ ppp timeout multilink link add 30
+ ppp timeout multilink link remove 60
+!
+interface Cellular0/2/0
+ ip address negotiated
+ encapsulation slip
+ dialer in-band
+ dialer string lte-sample
+ dialer watch-group 1
+ dialer persistent max-attempts 5
+ dialer-group 3
+!
+interface Virtual-Template2
+ mtu 1492
+ ip unnumbered Loopback0
+ ppp authentication ms-chap chap sample-list
+ ppp mtu adaptive proxy
+ ppp timeout aaa inbound
+ ppp timeout authentication 15
+ ppp timeout idle 600
+ ppp max-bad-auth 3
+ ppp lcp delay 3 250 random 5 discard
+ ppp lcp predictive
+ no ppp lcp fast-start
+ ppp ipcp address required
+ ppp ipcp address unique
+!
+interface Virtual-Template3
+ mtu 1492
+ ip unnumbered Loopback0
+ peer default ip address pool pool-sample-b
+ ppp authentication chap
+ ppp ipcp dns 192.0.2.53 192.0.2.54
+ ppp mtu adaptive
+!
+interface Dialer1
+ mtu 1454
+ ip address negotiated
+ ip mtu 1454
+ ip tcp adjust-mss 1414
+ encapsulation ppp
+ dialer pool 1
+ dialer-group 1
+ dialer persistent
+ ppp authentication pap chap callin
+ ppp chap hostname example-user-a@example.com
+ ppp chap password 0 dummy-ppp-sample-a
+ ppp pap sent-username example-user-a@example.com password 0 dummy-ppp-sample-a
+ ppp ipcp dns request accept
+ ppp ipcp mask request
+ ppp ipcp route default
+ ppp ipcp address accept
+ ppp mtu adaptive
+ ppp lcp delay 2
+ ppp timeout retry 3
+ ppp timeout ncp 30
+ ppp max-configure 20
+ ppp max-failure 10
+ ppp max-terminate 3
+!
+interface Dialer2
+ ip address negotiated
+ encapsulation ppp
+ dialer pool 2
+ dialer idle-timeout 300 either
+ dialer persistent delay initial 20
+ dialer watch-group 2
+ dialer-group 2
+ ppp authentication chap optional
+ ppp chap hostname example-user-b@example.com
+ ppp chap password 0 dummy-ppp-sample-b
+ ppp chap refuse callin
+ ppp pap refuse
+ ppp ipcp dns request
+ ppp ipcp wins reject
+ ppp ipcp default route
+ ppp ipcp accept-address
+!
+interface Dialer3
+ ip address negotiated
+ encapsulation ppp
+ dialer pool 3
+ dialer string 5550100 class sample-class
+ dialer persistent delay 10
+ ppp authentication pap callin
+ ppp pap sent-username example-user-c@example.com password 0 dummy-ppp-sample-c
+ ppp ipcp dns accept
+ ppp chap refuse
+!
+ip local pool pool-sample-b 198.51.100.96 198.51.100.127
+!
+access-list 110 permit ip 198.51.100.0 0.0.0.255 any
+dialer watch-list 1 ip 203.0.113.0 255.255.255.0
+dialer watch-list 1 ip 203.0.113.128 255.255.255.128
+dialer watch-list 1 delay route-check initial 60
+dialer watch-list 1 delay connect 10
+dialer watch-list 1 delay disconnect 30
+dialer watch-list 2 ip 198.51.100.128 255.255.255.128 vrf vrf-sample
+dialer watch-list 2 ip 198.51.100.192 255.255.255.192
+dialer-list 1 protocol ip permit
+dialer-list 2 protocol ip list 110
+dialer-list 3 protocol ip deny
+!
+line 0/2/0
+ script dialer lte-sample
+!
+end

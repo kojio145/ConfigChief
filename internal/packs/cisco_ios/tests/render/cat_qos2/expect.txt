@@ -1,0 +1,34 @@
+hostname sw-q12
+!
+vlan 10
+!
+power inline consumption default 7000
+!
+mls qos
+!
+interface FastEthernet0/1
+ switchport access vlan 10
+ switchport mode access
+ power inline police action log
+ power inline consumption 6300
+ srr-queue bandwidth share 10 10 60 20
+ srr-queue bandwidth shape 0 0 3 0
+ srr-queue bandwidth limit 50
+ no shutdown
+!
+interface FastEthernet0/2
+ switchport access vlan 10
+ switchport mode access
+ power inline police
+ power inline port poe-ha
+ power inline port perpetual-poe-ha
+ no shutdown
+!
+interface GigabitEthernet0/1
+ switchport mode trunk
+ speed 100
+ srr-queue bandwidth shape 25 8 0 0
+ priority-queue out
+ no shutdown
+!
+end

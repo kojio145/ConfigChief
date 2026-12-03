@@ -1,0 +1,15 @@
+table: flow_monitors
+title: {ja: フローの監視, en: Flow monitors}
+since: M31
+key: [device, name]
+columns:
+  - {name: device, title: {ja: 機器, en: Device}, type: ref, ref: devices.hostname, required: true, note: {ja: "ホスト名。* は全機器、@グループ名 はそのグループの機器", en: "Host name. * = every device, @group = the devices of the group"}}
+  - {name: name, title: {ja: 名前, en: Name}, type: string, required: true}
+  - {name: description, title: {ja: 説明, en: Description}, type: string}
+  - {name: record, title: {ja: 記録の形, en: Record}, type: ref, ref: flow_records.name, also: ["netflow*"], note: {ja: "シート「フローの記録の形」の名前か、機器が用意した形（netflow ipv4 original-input など）", en: "A name of the sheet of flow records, or a record of the device (netflow ipv4 original-input ...)"}}
+  - {name: exporters, title: {ja: 送り先, en: Exporters}, type: "list<ref>", ref: flow_exporters.name}
+  - {name: active_timeout, title: {ja: 続くフローを送る間隔（秒）, en: Active timeout (s)}, type: int, min: 1, note: {ja: "空 = 機器の既定（1800）", en: "Empty = the default (1800)"}}
+  - {name: inactive_timeout, title: {ja: 止まったフローを送るまで（秒）, en: Inactive timeout (s)}, type: int, min: 1, note: {ja: "空 = 機器の既定（15）", en: "Empty = the default (15)"}}
+  - {name: cache_entries, title: {ja: 覚えるフローの数, en: Cache entries}, type: int, min: 1}
+  - {name: if_input, title: {ja: 受信を見る IF, en: Interfaces (input)}, type: "list<ifname>", note: {ja: "この監視を受信の向きに当てる IF", en: "The interfaces with this monitor on what comes in"}}
+  - {name: if_output, title: {ja: 送信を見る IF, en: Interfaces (output)}, type: "list<ifname>"}

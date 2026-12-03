@@ -1,0 +1,25 @@
+# What NEC IX writes of the rest of the services (appendix A 3.32, M31;
+# made-up values): DHCP options, the boot server, WINS and a fixed
+# assignment, and how long NAT keeps the translations.
+tables:
+  devices:
+    - hostname: ix-p05
+      vendor: nec_ix
+  interfaces:
+    - {name: GigaEthernet0.0, enabled: true, ipv4: 203.0.113.2/24}
+    - {name: GigaEthernet1.0, enabled: true, ipv4: 192.0.2.1/24}
+  acls:
+    - {name: acl-p-nat, type: extended}
+  acl_entries:
+    - {acl: acl-p-nat, seq: 10, action: permit, protocol: ip, src: 192.0.2.0/24, dst: any}
+  nat_rules:
+    - {name: nat1, type: pat_interface, match_acl: acl-p-nat, outside_if: GigaEthernet0.0}
+  ip_services:
+    - {nat_tcp_timeout: "7200", nat_udp_timeout: "120", nat_dns_timeout: never, nat_finrst_timeout: "30"}
+  dhcp_pools:
+    - {name: pool-p, network: 192.0.2.0/24, default_router: 192.0.2.1, bootfile: sample.cfg, next_servers: [192.0.2.69], netbios_servers: [192.0.2.60]}
+    - {name: pool-p-192-0-2-77, host: 192.0.2.77/24, hardware_address: 0000.5e00.5303}
+  dhcp_options:
+    - {pool: pool-p, code: 150, kind: ip, value: "192.0.2.150,192.0.2.151"}
+    - {pool: pool-p, code: 43, kind: hex, value: f104c0000201}
+    - {pool: pool-p, code: 66, kind: ascii, value: tftp.example.com}

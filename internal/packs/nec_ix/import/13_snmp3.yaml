@@ -1,0 +1,85 @@
+# SNMPv3 and the size of an SNMP message (appendix A 3.34, spec 14.34.2).
+# Syntax: CRM 22 章 (snmp-agent view, snmp-agent message-size, snmpv3 group,
+# snmpv3 user, snmpv3 ip host, snmpv3 ipv6 host).
+rules:
+  # A view has the subtrees it shows only (no "excluded").
+  - id: mg2.snmp.view
+    match: '^snmp-agent view (?P<v>\S+) (?P<oid>[0-9.]+)$'
+    row: {table: snmp_views, key: {name: "{{ v }}", oid: "{{ oid }}"}}
+    set: {mode: included}
+  - id: mg2.snmp.message_size
+    match: '^snmp-agent message-size (?P<n>\d+)$'
+    row: {table: mgmt_settings, key: {}}
+    set: {snmp_packet_size: "{{ n }}"}
+  # A group: its level, the views to read and to notify, and a list.
+  - id: mg2.snmp.group
+    match: '^snmpv3 group (?P<g>\S+) (?P<lvl>noauth|auth|priv)(?: read (?P<rv>\S+))?(?: notify (?P<nv>\S+))?(?: (?P<acl>\S+))?$'
+    when: "acl not in ['read', 'notify']"
+    row: {table: snmp_groups, key: {name: "{{ g }}", version: "3", security_level: "{{ lvl }}", context: ""}}
+    set: {read_view: "{{ rv }}", notify_view: "{{ nv }}", acl: "{{ acl }}"}
+  # A user: a password the device saved is kept as "secret <value>"
+  # (appendix A 3.26). sha224 is not in the table: such a line stays unknown.
+  - id: mg2.snmp.user
+    match: '^snmpv3 user (?P<u>\S+) (?P<g>\S+)(?: auth (?P<am>md5|sha1|sha256|sha384|sha512) (?P<af>plain|secret) (?P<ak>\S+)(?: priv (?P<pm>des|aes)(?: (?P<pf>plain|secret))? (?P<pk>\S+))?)?$'
+    row: {table: snmp_users, key: {name: "{{ u }}"}}
+    set:
+      group: "{{ g }}"
+      security_level: "{{ 'priv' if pm else ('auth' if am else 'noauth') }}"
+      auth: "{{ 'sha' if am == 'sha1' else am }}"
+      auth_key: "{{ ('secret ' ~ ak) if af == 'secret' else ak }}"
+      priv: "{{ 'aes128' if pm == 'aes' else pm }}"
+      priv_key: "{{ ('secret ' ~ pk) if pf == 'secret' else pk }}"
+  # A destination of version 3: the user stands where the community is.
+  - id: mg2.snmp.host3
+    match: '^snmpv3(?: vrf (?P<vrf>\S+))? ip host (?P<host>\d+\.\d+\.\d+\.\d+) (?P<u>\S+)$'
+    row: {table: snmp_hosts, key: {host: "{{ host }}"}}
+    set: {version: "3", community: "{{ u }}", vrf: "{{ vrf }}"}
+  - id: mg2.snmp.host3.v6
+    match: '^snmpv3 ipv6 host (?P<host>[0-9A-Fa-f]*:[0-9A-Fa-f:]+) (?P<u>\S+)$'
+    row: {table: snmp_hosts, key: {host: "{{ host | lower }}"}}
+    set: {version: "3", community: "{{ u }}"}
+
+derive:
+  # The views and the list of the group of a user (appendix A 3.24).
+  - id: mg2.snmp.user.group
+    for: snmp_users
+    as: u
+    let:
+      g: "rows('snmp_groups', name=u.group, version='3') | selectattr('security_level', 'equalto', u.security_level) | first"
+    when: "g"
+    row: {table: snmp_users, key: {name: "{{ u.name }}"}}
+    set: {read_view: "{{ g.read_view }}", notify_view: "{{ g.notify_view }}", group_acl: "{{ g.acl }}"}
+  # The level of a destination of version 3 is the level of its user, and
+  # its source is the one trap source of the device.
+  - id: mg2.snmp.host3.level
+    for: snmp_hosts
+    as: h
+    let:
+      u: "lookup('snmp_users', name=h.community)"
+    when: "(h.version | string) == '3' and u"
+    row: {table: snmp_hosts, key: {host: "{{ h.host }}"}}
+    set: {security_level: "{{ u.security_level }}"}
+  - id: mg2.snmp.host3.source
+    for: snmp_hosts
+    as: h
+    let:
+      g: "lookup('x_snmp6') if ':' in h.host else lookup('x_snmp')"
+    when: "(h.version | string) == '3' and g.source_if"
+    row: {table: snmp_hosts, key: {host: "{{ h.host }}"}}
+    set: {source_if: "{{ g.source_if }}"}
+  # The switch of the agent ("snmp-agent ip enable") is what lets SNMPv3
+  # answer too: a user (or an IPv6 destination of version 3) reads it.
+  - id: mg2.snmp.user.on
+    for: snmp_users
+    as: u
+    let:
+      en: "lookup('x_enable')"
+    when: "en.snmp"
+    row: {table: snmp_users, key: {name: "{{ u.name }}"}}
+  - id: mg2.snmp.host3.on6
+    for: snmp_hosts
+    as: h
+    let:
+      en: "lookup('x_enable')"
+    when: "(h.version | string) == '3' and ':' in h.host and en.snmp6"
+    row: {table: snmp_hosts, key: {host: "{{ h.host }}"}}

@@ -1,0 +1,18 @@
+# Data of a Catalyst switch on NEC QX (made-up values; appendix A 3.29):
+# what the device has no line for (or none confirmed), taken away and told;
+# what it has a line for is written (M32).
+tables:
+  devices:
+    - hostname: sw-m01
+      vendor: nec_qx
+      aaa: false
+      dns_lookup: false
+      http_server: false
+      log_console: warnings
+      log_origin: hostname
+      ntp_master: 8
+      archive_path: flash:sample-archive
+      console_logging_sync: true
+  remote_access:
+    - {protocols: [ssh], ssh_timeout: 60, logging_sync: true}
+findings: [G-614]

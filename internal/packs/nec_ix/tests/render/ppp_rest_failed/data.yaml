@@ -1,0 +1,14 @@
+# Values of the rest of PPP this device cannot take (M32; made-up values):
+# a retry count over 100, a retry timer over 30 seconds. Each tells why.
+tables:
+  devices:
+    - hostname: ix-p04
+      vendor: nec_ix
+  interfaces:
+    - {name: GigaEthernet0.0, enabled: true}
+    - {name: GigaEthernet0.1, enabled: true, ipv4: negotiated}
+  pppoe:
+    - {name: ppp-sample-a, physical_if: GigaEthernet0.0, logical_if: GigaEthernet0.1, username: example-user-a@example.com, password: dummy-ppp-sample-a, auth: chap}
+  ppp_options:
+    - {if_name: GigaEthernet0.1, max_configure: 200, timeout_retry: 60}
+findings: [G-601]

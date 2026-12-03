@@ -1,0 +1,101 @@
+# The zone-based firewall and the old inspection (appendix A 3.33; made-up
+# values). Parameter maps, classes (one names another: it is written after
+# it), policies (class-default last), zones, zone pairs, the interfaces put
+# into the zones; then the global settings, the rules and the interfaces of
+# CBAC.
+tables:
+  devices:
+    - hostname: rt-z02
+      vendor: cisco_ios
+  interfaces:
+    - {name: GigabitEthernet0/0, enabled: true, ipv4: 192.0.2.9/30}
+    - {name: GigabitEthernet0/1, enabled: true, ipv4: 198.51.100.1/25}
+    - {name: GigabitEthernet0/2, enabled: true, ipv4: 203.0.113.1/24}
+    - {name: GigabitEthernet0/3, enabled: true, ipv4: 192.0.2.13/30}
+  acls:
+    - {name: ACL-LAN-SAMPLE, type: extended}
+    - {name: "110", type: extended}
+  acl_entries:
+    - {acl: ACL-LAN-SAMPLE, seq: 10, action: permit, protocol: ip, src: 198.51.100.0/25, dst: any}
+    - {acl: "110", seq: 10, action: permit, protocol: tcp, src: 203.0.113.0/24, dst: any, dst_port: "22"}
+  fw_zones:
+    - {name: DMZ, description: sample servers, interfaces: [GigabitEthernet0/2]}
+    - {name: INSIDE, description: sample lan side, interfaces: [GigabitEthernet0/1]}
+    - {name: OUTSIDE, interfaces: [GigabitEthernet0/0]}
+  fw_zone_pairs:
+    - {name: ZP-DMZ-OUT, source: DMZ, destination: OUTSIDE}
+    - {name: ZP-IN-OUT, source: INSIDE, destination: OUTSIDE, description: sample lan to wan, policy: PM-IN-OUT}
+    - {name: ZP-OUT-SELF, source: OUTSIDE, destination: self, policy: PM-OUT-SELF}
+  fw_classes:
+    - {name: CM-A-WEB-FROM-LAN, match: all}
+    - {name: CM-BASIC, match: any}
+    - {name: CM-MGMT, match: all}
+    - {name: CM-WEB, match: any}
+  fw_class_matches:
+    - {class: CM-A-WEB-FROM-LAN, seq: 10, class_ref: CM-WEB}
+    - {class: CM-A-WEB-FROM-LAN, seq: 20, acl: ACL-LAN-SAMPLE}
+    - {class: CM-BASIC, seq: 10, protocol: tcp}
+    - {class: CM-BASIC, seq: 20, protocol: udp}
+    - {class: CM-BASIC, seq: 30, protocol: icmp}
+    - {class: CM-MGMT, seq: 10, acl: "110"}
+    - {class: CM-MGMT, seq: 20, protocol: ssh}
+    - {class: CM-WEB, seq: 10, protocol: http}
+    - {class: CM-WEB, seq: 20, protocol: https}
+  fw_policies:
+    - {policy: PM-IN-OUT, class: default, seq: 30, action: drop, log: true}
+    - {policy: PM-IN-OUT, class: CM-A-WEB-FROM-LAN, seq: 10, action: inspect, parameter: PMAP-SAMPLE, police_rate: 8000000, police_burst: 16000}
+    - {policy: PM-IN-OUT, class: CM-BASIC, seq: 20, action: inspect}
+    - {policy: PM-OUT-SELF, class: CM-MGMT, seq: 10, action: pass, log: true}
+    - {policy: PM-OUT-SELF, class: default, seq: 20}
+  fw_parameters:
+    - {kind: map, name: global, log_dropped: true, max_incomplete_low: 18000, max_incomplete_high: 20000, log_summary: true, log_summary_flows: 40, log_summary_interval: 120}
+    - {kind: map, name: PMAP-AGING, tcp_idle: 600, tcp_idle_ageout: 60, sessions_rate_high: 2000, sessions_rate_low: 1500, sessions_rate_time: 30}
+    - kind: map
+      name: PMAP-SAMPLE
+      audit_trail: true
+      alert: false
+      max_incomplete_low: 2000
+      max_incomplete_high: 3000
+      one_minute_low: 5000
+      one_minute_high: 8000
+      udp_idle: 75
+      icmp_idle: 15
+      dns_timeout: 10
+      tcp_idle: 1800
+      tcp_finwait: 10
+      tcp_synwait: 20
+      tcp_host_max_incomplete: 100
+      tcp_host_block_time: 5
+      sessions_max: 10000
+      tcp_window_scale_loose: true
+      zone_mismatch_drop: true
+    - {kind: device, name: "", log_dropped: true, alert: true}
+    - kind: classic
+      name: ""
+      audit_trail: true
+      alert: false
+      log_dropped: true
+      dns_timeout: 7
+      max_incomplete_low: 300
+      max_incomplete_high: 400
+      one_minute_low: 500
+      one_minute_high: 600
+      udp_idle: 45
+      tcp_idle: 2400
+      tcp_finwait: 8
+      tcp_synwait: 25
+      tcp_host_max_incomplete: 60
+      tcp_host_block_time: 2
+      tcp_window_scale_loose: true
+      tcp_block_non_session: true
+    - {kind: classic, name: VRF-SAMPLE, udp_idle: 30, tcp_block_non_session: true}
+  fw_inspect_rules:
+    - {name: FW-SAMPLE, protocol: ftp, audit_trail: true, timeout: 3600}
+    - {name: FW-SAMPLE, protocol: icmp, alert: false, audit_trail: true}
+    - {name: FW-SAMPLE, protocol: tcp}
+    - {name: FW-SAMPLE, protocol: udp, timeout: 60}
+    - {name: FW-SELF, protocol: tcp, alert: true, router_traffic: true, timeout: 900, max_sessions: 500}
+    - {name: FW-SELF, protocol: http, java_list: "10"}
+  fw_inspect_bindings:
+    - {if_name: GigabitEthernet0/3, direction: in, name: FW-SELF}
+    - {if_name: GigabitEthernet0/3, direction: out, name: FW-SAMPLE}

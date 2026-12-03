@@ -1,0 +1,108 @@
+{# Key chains and BFD templates (appendix A 3.31). Syntax: Cisco IOS IP
+   Routing: Protocol-Independent Command Reference ("key chain", "key",
+   "key-string (authentication)", "accept-lifetime", "send-lifetime",
+   "cryptographic-algorithm", "bfd-template"). They stand before the
+   interfaces and the routing processes that name them. The rows come in the
+   order of their keys: the keys of a chain follow each other. #}
+{% set chain = namespace(name=none) %}
+{% for k in t.key_chains %}
+{% set what = 'キーチェーン ' ~ k.name ~ ' の鍵 ' ~ k.key_id %}
+{% if k.name != chain.name %}
+{% if chain.name is not none %}
+!
+{% endif %}
+key chain {{ k.name }}
+{% set chain.name = k.name %}
+{% endif %}
+ key {{ k.key_id }}
+  key-string {{ k.key_string | required(what ~ ' の鍵') }}
+{% for d in ['accept', 'send'] %}
+{% set life = k[d ~ '_lifetime'] %}
+{% if life %}
+{% set w = life | split(' ') %}
+{% if not ((w | length == 5 and w[4] == 'infinite') or (w | length == 6 and w[4] == 'duration' and w[5] is digits) or w | length == 8) %}
+{{ fail(what ~ ' の期間「' ~ life ~ '」は、「00:00:00 Jan 1 2026 infinite」のように、始めの時刻と、終わりの時刻か infinite か duration 秒で書きます') }}
+{% endif %}
+  {{ d }}-lifetime {{ life }}
+{% endif %}
+{% endfor %}
+{% if k.algorithm %}
+  cryptographic-algorithm {{ k.algorithm | replace('_', '-') }}
+{% endif %}
+{% endfor %}
+{% if chain.name is not none %}
+!
+{% endif %}
+{% for b in t.bfd_templates %}
+{% set what = 'BFD のひな形 ' ~ b.name %}
+bfd-template {{ 'multi-hop' if b.multihop == true else 'single-hop' }} {{ b.name }}
+{% if b.min_tx != '' or b.min_rx != '' or b.multiplier != '' %}
+ interval min-tx {{ b.min_tx | required(what ~ ' の送る間隔（3 つは組で書きます）') }} min-rx {{ b.min_rx | required(what ~ ' の受ける間隔（3 つは組で書きます）') }} multiplier {{ b.multiplier | required(what ~ ' の断とみなす回数（3 つは組で書きます）') }}
+{% endif %}
+!
+{% endfor %}
+{# The rest of routing for the whole device (appendix A 3.36): the BFD maps
+   after the templates they name (Protocol-Independent Command Reference,
+   "bfd map", "bfd slow-timers"), multicast routing (Catalyst command
+   reference, "ip multicast-routing [vrf vrf-name]") and MPLS (MPLS Command
+   Reference, "mpls ip", "mpls label protocol", "mpls ldp router-id"). #}
+{% for m in t.bfd_maps %}
+bfd map ipv4 {{ m.destination }}{{ ' vrf ' ~ m.vrf if m.vrf else '' }} {{ m.source }} {{ m.template }}
+{% endfor %}
+{% for g in t.routing_settings %}
+{% if g.bfd_slow_timers != '' %}
+bfd slow-timers {{ g.bfd_slow_timers }}
+{% endif %}
+{% if g.multicast_routing == true %}
+ip multicast-routing{{ ' distributed' if g.multicast_distributed == true else '' }}
+{% elif g.multicast_distributed == true %}
+{{ fail('経路の全体設定: 「マルチキャストを分散して転送する」は、「マルチキャストを転送する」が有効の行にだけ書けます') }}
+{% endif %}
+{% endfor %}
+{% for v in t.vrfs %}
+{% if v.multicast_routing == true %}
+ip multicast-routing vrf {{ v.name }}
+{% endif %}
+{% endfor %}
+{% for g in t.routing_settings %}
+{% if g.mpls_ip == false %}
+no mpls ip
+{% elif g.mpls_ip == true %}
+mpls ip
+{% endif %}
+{% if g.mpls_label_protocol %}
+mpls label protocol {{ g.mpls_label_protocol }}
+{% endif %}
+{% if g.mpls_ldp_router_id_if %}
+mpls ldp router-id {{ g.mpls_ldp_router_id_if }}{{ ' force' if g.mpls_ldp_router_id_force == true else '' }}
+{% elif g.mpls_ldp_router_id_force == true %}
+{{ fail('経路の全体設定: 「LDP のルータ ID をすぐ切り替える」は、「LDP のルータ ID にする IF」がある行にだけ書けます') }}
+{% endif %}
+{# The rest of LDP and the TTL of labelled packets (MPLS Command Reference,
+   "mpls ldp explicit-null", "mpls ldp graceful-restart", "mpls ldp session
+   protection", "mpls ldp igp sync holddown", "mpls ldp holdtime", "no mpls
+   ip propagate-ttl [forwarded | local]"). #}
+{% if g.mpls_ldp_explicit_null == true %}
+mpls ldp explicit-null
+{% endif %}
+{% if g.mpls_ldp_graceful_restart == true %}
+mpls ldp graceful-restart
+{% endif %}
+{% if g.mpls_ldp_session_protection == true %}
+mpls ldp session protection
+{% endif %}
+{% if g.mpls_ldp_igp_sync_holddown != '' %}
+mpls ldp igp sync holddown {{ g.mpls_ldp_igp_sync_holddown }}
+{% endif %}
+{% if g.mpls_ldp_holdtime != '' %}
+mpls ldp holdtime {{ g.mpls_ldp_holdtime }}
+{% endif %}
+{% if g.mpls_ttl_hide == 'all' %}
+no mpls ip propagate-ttl
+{% elif g.mpls_ttl_hide %}
+no mpls ip propagate-ttl {{ g.mpls_ttl_hide }}
+{% endif %}
+{% endfor %}
+{% if t.bfd_maps or t.routing_settings %}
+!
+{% endif %}

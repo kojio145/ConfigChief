@@ -1,0 +1,16 @@
+# The rest of the settings of an interface as another vendor has them
+# (appendix A 3.30, M31; made-up values). What NEC IX does anyway goes
+# without a word; counters, the inner ways of forwarding, the link timers
+# and the link notices go with a word (G-614); what changes how the device
+# works is told as a value not written (G-602): ICMP unreachables and uRPF.
+tables:
+  devices:
+    - hostname: ix-i02
+      vendor: nec_ix
+  interfaces:
+    - {name: GigaEthernet0.0, enabled: true, ipv4: 203.0.113.57/30, delay: 100, load_interval: 30, hold_queue_in: 1024, route_cache: false, virtual_reassembly: [in], carrier_delay_ms: 500, keepalive: "off", log_link_status: false, snmp_link_trap: false, negotiation: true, mdix_auto: true, directed_broadcast: false, local_proxy_arp: false}
+    - {name: GigaEthernet1.0, enabled: true, ipv4: 198.51.100.1/24, icmp_unreachables: false, urpf: strict}
+    - {name: Tunnel1.0, enabled: true, ipv4: 192.0.2.209/30}
+  tunnels:
+    - {if_name: Tunnel1.0, type: gre, source: GigaEthernet0.0, destination: 203.0.113.61, checksum: false, sequence: false, path_mtu_discovery: false}
+findings: [G-614, G-602]

@@ -1,0 +1,25 @@
+hostname ix-m41
+!
+ip multicast-routing
+ip pim rp-address 192.0.2.40
+ip pim rp-address 192.0.2.42 233.252.0.0/25
+ip pim rp-override
+ip pim rp-candidate Loopback0.0 priority 5 group 233.252.0.0/24
+!
+interface GigaEthernet0.0
+  ip address 203.0.113.41/24
+  ip pim sparse-mode
+  no shutdown
+!
+interface GigaEthernet1.0
+  ip address 198.51.100.41/24
+  ip pim sparse-mode
+  ip igmp version 2 notify
+  ip igmp query-interval 30
+  ip igmp query-max-response-time 5
+  no shutdown
+!
+interface Loopback0.0
+  ip address 192.0.2.41/32
+  ip pim sparse-mode
+!

@@ -1,0 +1,26 @@
+# What NEC IX cannot write of multicast, second round (appendix A 3.36, spec
+# 14.34.4): SSM, the Auto-RP listener, the filters of the registers and of
+# the joins by their RP, the limits of IGMP, the filter of PIM neighbors,
+# the border of BSR, passive PIM, the multicast boundary, an access list of
+# more than one line for the groups of an RP, "override" on some RPs only,
+# and an RP on the virtual address of VRRP. Made-up values.
+tables:
+  devices:
+    - {hostname: ix-m42, vendor: nec_ix}
+  routing_settings:
+    - {multicast_routing: true, pim_ssm: default, pim_autorp_listener: true, pim_accept_register_acl: "140", pim_accept_rps: ["192.0.2.40:44", auto-rp], igmp_limit: 1000}
+  pim_rps:
+    - {vrf: "", address: 192.0.2.40, override: true}
+    - {vrf: "", address: 192.0.2.42, group_acl: "42"}
+    - {vrf: "", address: 203.0.113.254}
+  acls:
+    - {name: "42", type: standard}
+  acl_entries:
+    - {acl: "42", seq: 10, action: deny, src: 233.252.0.128/25}
+    - {acl: "42", seq: 20, action: permit, src: any}
+  fhrp:
+    - {if_name: GigaEthernet0.0, protocol: vrrp, group: 1, virtual_ip: 203.0.113.254, priority: 100, preempt: true}
+  interfaces:
+    - {name: GigaEthernet0.0, enabled: true, ipv4: 203.0.113.42/24, pim_mode: sparse, pim_neighbor_filter: "41", pim_bsr_border: true, multicast_boundary: "42", multicast_boundary_option: filter_autorp}
+    - {name: GigaEthernet1.0, enabled: true, ipv4: 198.51.100.42/24, pim_mode: sparse, pim_passive: true, igmp_limit: 100, igmp_limit_except_acl: "43"}
+findings: [G-601, G-606]

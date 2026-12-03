@@ -1,0 +1,17 @@
+#
+ sysname sw-q09
+#
+ stp global enable
+#
+vlan 10
+#
+acl advanced 3001
+ rule 10 permit ip
+#
+interface GigabitEthernet1/0/1
+ port link-type access
+ port access vlan 10
+ ip verify source ip-address
+ poe enable
+#
+return

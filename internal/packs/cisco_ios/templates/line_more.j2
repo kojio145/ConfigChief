@@ -1,0 +1,119 @@
+{# The rest of a line (appendix A 3.34, spec 14.34.2). Included by lines.j2
+   with the row "x" of terminal_lines, under "line con 0", "line aux 0" and
+   each "line vty". What the devices and remote_access tables hold for the
+   console and the virtual lines is written by lines.j2. #}
+{% if x.line == 'vty' and (x.idle_timeout != '' or x.idle_timeout_sec != '' or x.auth or x.password or x.transport_input or x.acl_in) %}
+{{ fail('端末の線の設定（vty）: 無操作切断・認証・回線パスワード・受ける方式・接続元の制限は、「遠隔ログイン」の表に書きます') }}
+{% endif %}
+{% if x.line == 'console' and (x.idle_timeout != '' or x.idle_timeout_sec != '') %}
+{{ fail('端末の線の設定（console）: コンソールの無操作切断は、「機器」の表に書きます') }}
+{% endif %}
+{% if x.line == 'aux' and x.idle_timeout != '' %}
+ exec-timeout {{ x.idle_timeout }} {{ x.idle_timeout_sec if x.idle_timeout_sec != '' else '0' }}
+{% elif x.line == 'aux' and x.idle_timeout_sec != '' %}
+{{ fail('端末の線の設定（aux）: 無操作切断は、分を書いたときだけ秒の端数を書けます（分がなければ 0 と書きます）') }}
+{% endif %}
+{% if x.session_timeout != '' %}
+ session-timeout {{ x.session_timeout }}{{ ' output' if x.session_timeout_output == true else '' }}
+{% elif x.session_timeout_output == true %}
+{{ fail('端末の線の設定（' ~ x.line ~ '）: 「出力も通信として数える」は、「通信が無いと切る時間」と一緒に書きます') }}
+{% endif %}
+{% if x.absolute_timeout != '' %}
+ absolute-timeout {{ x.absolute_timeout }}
+{% endif %}
+{% if x.line != 'vty' %}
+{% if x.acl_in %}
+ access-class {{ x.acl_in }} in{{ ' vrf-also' if x.acl_vrf_also == true else '' }}
+{% elif x.acl_vrf_also == true %}
+{{ fail('端末の線の設定（' ~ x.line ~ '）: 「接続元の制限を VRF からの接続にも当てる」は、接続元の制限と一緒に書きます') }}
+{% endif %}
+{% endif %}
+{% if x.acl_out %}
+ access-class {{ x.acl_out }} out
+{% endif %}
+{% if x.ipv6_acl_in %}
+ ipv6 access-class {{ x.ipv6_acl_in }} in
+{% endif %}
+{% if x.ipv6_acl_out %}
+ ipv6 access-class {{ x.ipv6_acl_out }} out
+{% endif %}
+{% if x.privilege_level != '' %}
+ privilege level {{ x.privilege_level }}
+{% endif %}
+{% if x.line != 'vty' %}
+{% if x.password %}
+{% if ' ' in x.password and not x.password is startingwith('7 ') %}
+{{ fail('端末の線の設定（' ~ x.line ~ '）: 回線パスワードは、別メーカーの暗号化した形です（引き継げません。平文を入れ直してください）') }}
+{% endif %}
+ password {{ '' if ' ' in x.password else '0 ' }}{{ x.password }}
+{% endif %}
+{% if x.auth == 'local' %}
+ login local
+{% elif x.auth == 'password' %}
+{% if not x.password %}
+{{ fail('端末の線の設定（' ~ x.line ~ '）: 認証が password のときは、回線パスワードが要ります') }}
+{% endif %}
+ login
+{% endif %}
+{% endif %}
+{% for w in [['exec', 'exec'], ['exec_banner', 'exec-banner'], ['motd_banner', 'motd-banner'], ['lockable', 'lockable'], ['international', 'international']] %}
+{% if x[w[0]] == true %}
+ {{ w[1] }}
+{% elif x[w[0]] == false %}
+ no {{ w[1] }}
+{% endif %}
+{% endfor %}
+{% if x.login_timeout != '' %}
+ timeout login response {{ x.login_timeout }}
+{% endif %}
+{% if x.rotary != '' %}
+ rotary {{ x.rotary }}
+{% endif %}
+{% if x.session_limit != '' %}
+ session-limit {{ x.session_limit }}
+{% endif %}
+{% if x.autocommand %}
+ autocommand {{ x.autocommand }}
+{% endif %}
+{% if x.terminal_type %}
+ terminal-type {{ x.terminal_type }}
+{% endif %}
+{% if x.netmask_format %}
+ ip netmask-format {{ x.netmask_format }}
+{% endif %}
+{% if x.escape_character %}
+ escape-character {{ x.escape_character }}
+{% endif %}
+{% if x.length != '' %}
+ length {{ x.length }}
+{% endif %}
+{% if x.width != '' %}
+ width {{ x.width }}
+{% endif %}
+{% if x.history_size != '' %}
+ history size {{ x.history_size }}
+{% endif %}
+{% if x.transport_preferred %}
+ transport preferred {{ x.transport_preferred }}
+{% endif %}
+{% if x.line != 'vty' and x.transport_input %}
+ transport input {{ x.transport_input | join(' ') }}
+{% endif %}
+{% if x.transport_output %}
+ transport output {{ x.transport_output | join(' ') }}
+{% endif %}
+{% if x.speed != '' %}
+ speed {{ x.speed }}
+{% endif %}
+{% if x.databits %}
+ databits {{ x.databits }}
+{% endif %}
+{% if x.parity %}
+ parity {{ x.parity }}
+{% endif %}
+{% if x.stopbits %}
+ stopbits {{ x.stopbits }}
+{% endif %}
+{% if x.flowcontrol %}
+ flowcontrol {{ x.flowcontrol }}
+{% endif %}

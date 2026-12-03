@@ -1,0 +1,79 @@
+#
+ sysname sw-q24
+#
+ stp global enable
+ dhcp snooping enable
+#
+vlan 10
+ arp detection enable
+#
+vlan 11
+ arp detection enable
+#
+acl basic 2010
+ rule 10 permit source 192.0.2.123 0
+#
+interface GigabitEthernet1/0/1
+ port link-type access
+ port access vlan 10
+ arp rate-limit 15
+ dot1x
+ dot1x port-method macbased
+ dot1x re-authenticate
+ mac-authentication
+ lldp admin-status rx
+#
+interface Vlan-interface10
+ ip address 192.0.2.1 255.255.255.128
+ vrrp version 3
+ vrrp vrid 1 virtual-ip 192.0.2.126
+ vrrp vrid 1 priority 100
+ vrrp vrid 1 preempt-mode
+ vrrp vrid 1 timer advertise 300
+ ospf authentication-mode md5 1 plain Example-Ospf-1
+ ospf bfd enable
+ bfd min-transmit-interval 300
+ bfd min-receive-interval 300
+ bfd detect-multiplier 3
+#
+ dot1x
+ mac-authentication
+#
+ospf 1 router-id 192.0.2.1
+ spf-schedule-interval 6 10 200
+ lsa-generation-interval 5 10 5000
+ area 0
+  network 192.0.2.1 0.0.0.0
+#
+bgp 64496
+ peer 192.0.2.2 as-number 64497
+ #
+ address-family ipv4 unicast
+  peer 192.0.2.2 enable
+  dampening
+#
+ clock summer-time JDT 2:00 March first Sunday 3:00 October last Sunday 1
+ info-center source default console level critical
+ info-center synchronous
+ ssh server authentication-timeout 60
+ ntp-service peer acl 2010
+#
+radius scheme RADIUS-ALL
+ primary authentication 192.0.2.21 1645 key simple dummy-sample-radius-1
+ primary accounting 192.0.2.21 1646 key simple dummy-sample-radius-1
+ secondary authentication 192.0.2.22 1645 key simple dummy-sample-radius-1
+ secondary accounting 192.0.2.22 1646 key simple dummy-sample-radius-1
+ timer response-timeout 5
+ user-name-format keep-original
+#
+domain system
+ authentication login radius-scheme RADIUS-ALL local
+ authorization login radius-scheme RADIUS-ALL local
+#
+ ssh server enable
+#
+line vty 0 63
+ authentication-mode scheme
+ protocol inbound ssh
+#
+return

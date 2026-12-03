@@ -1,0 +1,66 @@
+table: system_settings
+title: {ja: 機器の動きの全体設定, en: System settings}
+since: M32
+key: [device]
+columns:
+  - {name: device, title: {ja: 機器, en: Device}, type: ref, ref: devices.hostname, required: true, note: {ja: "ホスト名。* は全機器、@グループ名 はそのグループの機器", en: "Host name. * = every device, @group = the devices of the group"}}
+  - {name: service_pad, title: {ja: "X.25 の PAD のサービス", en: "PAD service"}, type: bool, note: {ja: "無効 = 止める。空 = 機器の既定", en: "false = off. Empty = the default of the device"}}
+  - {name: service_config, title: {ja: "設定をネットワークから自動で読む", en: "Service config"}, type: bool}
+  - {name: service_nagle, title: {ja: "TCP の小さいパケットをまとめる（Nagle）", en: "Service nagle"}, type: bool}
+  - {name: service_linenumber, title: {ja: "ログインのときに線の番号を出す", en: "Service linenumber"}, type: bool}
+  - {name: service_compress_config, title: {ja: "保存する設定を圧縮する", en: "Service compress-config"}, type: bool}
+  - {name: service_udp_small_servers, title: {ja: "UDP の小さいサーバ（echo など）", en: "UDP small servers"}, type: bool}
+  - {name: service_tcp_small_servers, title: {ja: "TCP の小さいサーバ（echo など）", en: "TCP small servers"}, type: bool}
+  - {name: service_counters_max_age, title: {ja: "統計を読み直す間隔（秒）", en: "Counters max age (s)"}, type: int, min: 0, max: 60}
+  - {name: service_exec_wait, title: {ja: "雑音のある線でシェルの始まりを待つ", en: "Service exec-wait"}, type: bool}
+  - {name: service_prompt_config, title: {ja: "設定モードのプロンプトを出す", en: "Service prompt config"}, type: bool}
+  - {name: service_slave_log, title: {ja: "下位のカードのログを出す", en: "Service slave-log"}, type: bool}
+  - {name: service_pt_vty_logging, title: {ja: "プロトコル変換のつなぎを記録する", en: "Service pt-vty-logging"}, type: bool}
+  - {name: service_telnet_zeroidle, title: {ja: "使っていない Telnet の受信を止める", en: "Service telnet-zeroidle"}, type: bool}
+  - {name: service_password_recovery, title: {ja: "パスワードを忘れたときの復旧を許す", en: "Password recovery"}, type: bool}
+  - {name: ip_source_route, title: {ja: "経路を指定した通信（ソースルート）を通す", en: "IP source route"}, type: bool, note: {ja: "無効 = 捨てる。空 = 機器の既定（通す）", en: "false = dropped. Empty = the default (handled)"}}
+  - {name: bootp_server, title: {ja: "BOOTP のサーバ", en: "BOOTP server"}, type: bool}
+  - {name: finger, title: {ja: "Finger のサービス", en: "Finger"}, type: bool}
+  - {name: gratuitous_arps, title: {ja: "PPP の相手の ARP を広告する", en: "Gratuitous ARPs"}, type: bool}
+  - {name: tcp_synwait_time, title: {ja: "TCP のつなぎを待つ時間（秒）", en: "TCP SYN wait time (s)"}, type: int, min: 5, max: 300}
+  - {name: tcp_path_mtu_discovery, title: {ja: "TCP で経路の MTU を探る", en: "TCP path MTU discovery"}, type: bool}
+  - {name: tcp_path_mtu_age, title: {ja: "経路の MTU を探り直す間隔（分）", en: "TCP path MTU age timer (min)"}, type: string, note: {ja: "分か infinite（探り直さない）", en: "Minutes, or infinite"}}
+  - {name: tcp_selective_ack, title: {ja: "TCP の選択的な確認応答（SACK）", en: "TCP selective ACK"}, type: bool}
+  - {name: tcp_timestamp, title: {ja: "TCP のタイムスタンプ", en: "TCP timestamp"}, type: bool}
+  - {name: tcp_window_size, title: {ja: "TCP のウィンドウの大きさ（バイト）", en: "TCP window size"}, type: int, min: 0}
+  - {name: tcp_mss, title: {ja: "機器自身の TCP の MSS（バイト）", en: "TCP MSS"}, type: int, min: 68, max: 10000}
+  - {name: tcp_ecn, title: {ja: "TCP の混雑の通知（ECN）", en: "TCP ECN"}, type: bool}
+  - {name: tcp_queuemax, title: {ja: "TCP の送信待ちの上限（パケット）", en: "TCP queue max"}, type: int, min: 1}
+  - {name: tcp_keepalive_interval, title: {ja: "TCP のつなぎを確かめる間隔（秒）", en: "TCP keepalive interval (s)"}, type: int, min: 1}
+  - {name: tcp_keepalive_retries, title: {ja: "TCP のつなぎを確かめる回数", en: "TCP keepalive retries"}, type: int, min: 1}
+  - {name: tcp_chunk_size, title: {ja: "Telnet で 1 度に読む文字数", en: "TCP chunk size"}, type: int, min: 0}
+  - {name: telnet_source_if, title: {ja: "Telnet の送信元 IF", en: "Telnet source interface"}, type: ifname}
+  - {name: domain_list, title: {ja: "名前を補うドメインの一覧", en: "Domain list"}, type: "list<string>", note: {ja: "ドメインの無い名前に、順に付けて引く", en: "Tried in turn to complete a name without a domain"}}
+  - {name: dns_timeout, title: {ja: "DNS の返事を待つ時間（秒）", en: "DNS timeout (s)"}, type: int, min: 1}
+  - {name: dns_retry, title: {ja: "DNS を聞き直す回数", en: "DNS retries"}, type: int, min: 0}
+  - {name: dns_round_robin, title: {ja: "DNS サーバを順番に使う", en: "DNS round robin"}, type: bool}
+  - {name: dns_server, title: {ja: "DNS サーバとして動く", en: "DNS server"}, type: bool}
+  - {name: memory_low_processor, title: {ja: "空きメモリの下限（プロセッサ。KB）", en: "Low memory watermark, processor (KB)"}, type: int, min: 1, note: {ja: "空きがこれを下回ると知らせる", en: "A message when the free memory falls below it"}}
+  - {name: memory_low_io, title: {ja: "空きメモリの下限（入出力。KB）", en: "Low memory watermark, I/O (KB)"}, type: int, min: 1}
+  - {name: crashinfo_max_files, title: {ja: "異常終了の記録を残す数", en: "Crashinfo maximum files"}, type: int, min: 1, max: 32}
+  - {name: crashinfo_buffersize, title: {ja: "異常終了の記録の大きさ（KB）", en: "Crashinfo buffer size (KB)"}, type: int, min: 32, max: 100}
+  - {name: core_file, title: {ja: "メモリの写し（コア）のファイル名", en: "Core file name"}, type: string}
+  - {name: core_protocol, title: {ja: "コアを送る方式", en: "Core dump protocol"}, type: enum, values: [ftp, rcp, tftp]}
+  - {name: core_server, title: {ja: "コアを送る先", en: "Core dump server"}, type: ip4}
+  - {name: memory_ignore_overflow, title: {ja: "メモリのあふれを直して続ける対象", en: "Memory overflow correction"}, type: "list<enum>", values: [processor, io], note: {ja: "processor・io。あふれを見つけても止まらずに直す", en: "processor, io: an overflow is corrected and the device goes on"}}
+  - {name: cpu_stats_entry_percent, title: {ja: "CPU の履歴に残す使用率の下限（%）", en: "CPU statistics entry percentage"}, type: int, min: 1, max: 100}
+  - {name: cpu_stats_size, title: {ja: "CPU の履歴の長さ（秒）", en: "CPU statistics size (s)"}, type: int, min: 5, max: 86400}
+  - {name: scheduler_interrupt_time, title: {ja: "割り込みの処理に続けて使う時間（マイクロ秒）", en: "Scheduler allocate: interrupt time (us)"}, type: int, min: 400, max: 60000, note: {ja: "次の列と一緒に書く", en: "Written with the next column"}}
+  - {name: scheduler_process_time, title: {ja: "その後プロセスに渡す時間（マイクロ秒）", en: "Scheduler allocate: process time (us)"}, type: int, min: 100, max: 4000}
+  - {name: scheduler_interval, title: {ja: "プロセスを動かさずにいられる最長の時間（ミリ秒）", en: "Scheduler interval (ms)"}, type: int, min: 500}
+  - {name: scheduler_watchdog, title: {ja: "止まったプロセスの扱い", en: "Scheduler process watchdog"}, type: enum, values: [hang, normal, reload, terminate]}
+checks:
+  - id: V-352
+    when: "(row.scheduler_interrupt_time != '') != (row.scheduler_process_time != '')"
+    message: {ja: "「割り込みの処理に続けて使う時間」と「その後プロセスに渡す時間」は、一緒に書きます", en: "The interrupt time and the process time of the scheduler go together"}
+  - id: V-352
+    when: "row.tcp_path_mtu_age and not row.tcp_path_mtu_discovery in [true, 'true']"
+    message: {ja: "「経路の MTU を探り直す間隔」は、「TCP で経路の MTU を探る」が有効のときだけ書けます", en: "The age timer needs TCP path MTU discovery"}
+  - id: V-352
+    when: "row.cpu_stats_size != '' and row.cpu_stats_entry_percent == ''"
+    message: {ja: "「CPU の履歴の長さ」は、「CPU の履歴に残す使用率の下限」と一緒に書きます", en: "The size of the CPU statistics needs the entry percentage"}

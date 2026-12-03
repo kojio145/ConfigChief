@@ -1,0 +1,25 @@
+# Multicast on NEC IX, second round (appendix A 3.36, spec 14.34.4): what
+# Cisco writes in its own way. An access list of one "permit" becomes the
+# groups as a prefix, IGMP version 3 becomes version 2 with "notify", the
+# static RPs win over BSR ("rp-override", Ver.10.4 and later), and the DR
+# priority, the hello interval, the SPT threshold and the source and rate of
+# the registers are left out (told). Made-up values.
+tables:
+  devices:
+    - {hostname: ix-m41, vendor: nec_ix}
+  routing_settings:
+    - {multicast_routing: true, pim_rp_candidate_if: Loopback0.0, pim_rp_candidate_group_acl: "45", pim_rp_candidate_priority: 5, pim_spt_threshold: infinity, pim_register_source_if: Loopback0.0, pim_register_rate_limit: 64000}
+  pim_rps:
+    - {vrf: "", address: 192.0.2.40, override: true}
+    - {vrf: "", address: 192.0.2.42, group_acl: "44", override: true}
+  acls:
+    - {name: "44", type: standard}
+    - {name: "45", type: standard}
+  acl_entries:
+    - {acl: "44", seq: 10, action: permit, src: 233.252.0.0/25}
+    - {acl: "45", seq: 10, action: permit, src: 233.252.0.0/24}
+  interfaces:
+    - {name: GigaEthernet0.0, enabled: true, ipv4: 203.0.113.41/24, pim_mode: sparse, pim_dr_priority: 200, pim_query_interval: 10}
+    - {name: GigaEthernet1.0, enabled: true, ipv4: 198.51.100.41/24, pim_mode: sparse, igmp_version: "3", igmp_query_interval: 30, igmp_query_max_response_time: 5}
+    - {name: Loopback0.0, enabled: true, ipv4: 192.0.2.41/32, pim_mode: sparse}
+findings: [G-614]

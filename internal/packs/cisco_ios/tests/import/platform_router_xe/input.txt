@@ -1,0 +1,126 @@
+Building configuration...
+
+Current configuration : 3120 bytes
+!
+! Last configuration change at 10:02:11 JST Tue Dec 1 2026 by admin
+! NVRAM config last updated at 10:02:40 JST Tue Dec 1 2026 by admin
+!
+version 17.9
+service timestamps debug datetime msec
+service timestamps log datetime msec
+service internal
+service call-home
+platform qfp utilization monitor load 80
+platform punt-keepalive disable-kernel-core
+platform hardware throughput level 300000
+platform hardware throughput crypto 1G
+!
+hostname rt-p02
+!
+boot-start-marker
+boot-end-marker
+!
+!
+vrf definition Mgmt-intf
+ !
+ address-family ipv4
+ exit-address-family
+ !
+ address-family ipv6
+ exit-address-family
+!
+!
+subscriber templating
+!
+multilink bundle-name authenticated
+!
+call-home
+ ! If contact email address in call-home is configured as sch-smart-licensing@cisco.com
+ ! the email address configured in Cisco Smart License Portal will be used as contact email address to send SCH notifications.
+ contact-email-addr sch-smart-licensing@cisco.com
+ profile "CiscoTAC-1"
+  active
+  destination transport-method http
+  no destination transport-method email
+!
+license udi pid SAMPLE-RTX/K9 sn DUMMY00002B
+license accept end user agreement
+license boot level appxk9
+license boot level securityk9
+license smart transport off
+license feature hseck9
+!
+diagnostic bootup level minimal
+!
+spanning-tree extend system-id
+!
+redundancy
+ mode none
+ main-cpu
+  auto-sync standard
+!
+transceiver type all
+ monitoring
+!
+interface GigabitEthernet0/0/0
+ description sample WAN
+ ip address 203.0.113.6 255.255.255.252
+ negotiation auto
+!
+interface GigabitEthernet0/0/1
+ no ip address
+ shutdown
+ negotiation auto
+!
+interface GigabitEthernet0
+ vrf forwarding Mgmt-intf
+ no ip address
+ shutdown
+ negotiation auto
+!
+interface BDI10
+ ip address 198.51.100.1 255.255.255.0
+!
+interface Cellular0/2/0
+ no ip address
+ shutdown
+!
+interface VirtualPortGroup0
+ ip address 198.51.100.129 255.255.255.252
+!
+ip forward-protocol nd
+ip tftp blocksize 8192
+!
+control-plane
+!
+mgcp behavior rsip-range tgcp-only
+mgcp behavior comedia-role none
+mgcp behavior comedia-check-media-src disable
+mgcp behavior comedia-sdp-force disable
+!
+mgcp profile default
+!
+iox
+netconf-yang
+netconf-yang feature candidate-datastore
+restconf
+!
+app-hosting appid sample-app
+ app-vnic gateway1 virtualportgroup 0 guest-interface 0
+  guest-ipaddress 198.51.100.130 netmask 255.255.255.252
+ app-default-gateway 198.51.100.129 guest-interface 0
+ app-resource profile custom
+  cpu 1500
+  memory 512
+!
+telemetry ietf subscription 101
+ encoding encode-kvgpb
+ filter xpath /memory-ios-xe-oper:memory-statistics/memory-statistic
+ stream yang-push
+ update-policy periodic 6000
+ source-vrf Mgmt-intf
+ receiver ip address 192.0.2.45 57555 protocol grpc-tcp
+!
+config-register 0x2102
+!
+end

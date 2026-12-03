@@ -1,0 +1,87 @@
+# The zone-based policy firewall (appendix A 3.33, M32; made-up values).
+# Zones with their interfaces, zone pairs, the classes and policies of Layer
+# 3 and 4, the inspect parameter maps (named, global, and the global one of
+# IOS XE; with the aggressive aging, the session rate and the summary log),
+# and the application (Layer 7) classes and policies (more of them
+# in tests/import/zone_fw_app). The parameter maps of other types stay
+# unknown. The old
+# inspection (CBAC) is in tests/import/zone_fw_cbac.
+tables:
+  fw_zones:
+    - {name: INSIDE, description: sample lan side, interfaces: [GigabitEthernet0/1, GigabitEthernet0/1.20]}
+    - {name: OUTSIDE, description: "", interfaces: [GigabitEthernet0/0, Tunnel10]}
+    - {name: DMZ, description: sample servers, interfaces: [GigabitEthernet0/2]}
+    - {name: default, interfaces: []}
+  fw_zone_pairs:
+    - {name: ZP-IN-OUT, source: INSIDE, destination: OUTSIDE, description: sample lan to wan, policy: PM-IN-OUT}
+    - {name: ZP-OUT-SELF, source: OUTSIDE, destination: self, policy: PM-OUT-SELF}
+    - {name: ZP-SELF-OUT, source: self, destination: OUTSIDE, description: sample router to wan, policy: PM-SELF-OUT}
+    - {name: ZP-DMZ-OUT, source: DMZ, destination: OUTSIDE, policy: ""}
+    - {name: ZP-DEF-OUT, source: default, destination: OUTSIDE, policy: PM-IN-OUT}
+  fw_classes:
+    - {name: CM-WEB, match: any}
+    - {name: CM-BASIC, match: any}
+    - {name: CM-WEB-FROM-LAN, match: all}
+    - {name: CM-MGMT, match: all}
+    - {name: CM-V6, match: any}
+    - {name: CM-ROUTER, match: any}
+    - {name: CM-P2P, match: any}
+  fw_class_matches:
+    - {class: CM-WEB, seq: 10, protocol: http}
+    - {class: CM-WEB, seq: 20, protocol: https}
+    - {class: CM-WEB, seq: 30, protocol: dns}
+    - {class: CM-BASIC, seq: 10, protocol: tcp}
+    - {class: CM-BASIC, seq: 20, protocol: udp}
+    - {class: CM-BASIC, seq: 30, protocol: icmp}
+    - {class: CM-WEB-FROM-LAN, seq: 10, class_ref: CM-WEB, acl: ""}
+    - {class: CM-WEB-FROM-LAN, seq: 20, acl: ACL-LAN-SAMPLE}
+    - {class: CM-MGMT, seq: 10, acl: "110"}
+    - {class: CM-MGMT, seq: 20, protocol: ssh}
+    - {class: CM-V6, seq: 10, acl: ACL6-SAMPLE}
+    - {class: CM-ROUTER, seq: 10, protocol: icmp}
+    - {class: CM-ROUTER, seq: 20, protocol: ntp}
+    - {class: CM-ROUTER, seq: 30, acl: ACL-LAN-SAMPLE}
+  fw_policies:
+    - {policy: PM-IN-OUT, class: CM-WEB-FROM-LAN, seq: 10, action: inspect, parameter: PMAP-SAMPLE, police_rate: 8000000, police_burst: 16000, log: ""}
+    - {policy: PM-IN-OUT, class: CM-BASIC, seq: 20, action: inspect, parameter: ""}
+    - {policy: PM-IN-OUT, class: CM-V6, seq: 30, action: pass, log: true}
+    - {policy: PM-IN-OUT, class: CM-P2P, seq: 40, action: drop, log: ""}
+    - {policy: PM-IN-OUT, class: default, seq: 50, action: drop, log: true}
+    - {policy: PM-OUT-SELF, class: CM-MGMT, seq: 10, action: pass, log: ""}
+    - {policy: PM-OUT-SELF, class: default, seq: 20, action: ""}
+    - {policy: PM-SELF-OUT, class: CM-ROUTER, seq: 10, action: inspect}
+    - {policy: PM-SELF-OUT, class: default, seq: 20, action: pass, log: ""}
+    - {policy: PM-L7-SAMPLE, class: CM-WEB, seq: 10, action: inspect}
+  fw_parameters:
+    - {kind: map, name: global, log_dropped: true, max_incomplete_low: 18000, max_incomplete_high: 20000, alert: true, zone_mismatch_drop: "", log_summary: true, log_summary_flows: 40, log_summary_interval: 120}
+    - kind: map
+      name: PMAP-SAMPLE
+      audit_trail: true
+      alert: false
+      log_dropped: ""
+      max_incomplete_low: 2000
+      max_incomplete_high: 3000
+      one_minute_low: 5000
+      one_minute_high: 8000
+      udp_idle: 75
+      icmp_idle: 15
+      dns_timeout: 10
+      tcp_idle: 1800
+      tcp_finwait: 10
+      tcp_synwait: 20
+      tcp_host_max_incomplete: 100
+      tcp_host_block_time: 5
+      sessions_max: 10000
+      tcp_window_scale_loose: true
+      zone_mismatch_drop: ""
+    - {kind: map, name: PMAP-AGING, udp_idle: 60, udp_idle_ageout: 20, icmp_idle: 12, tcp_host_max_incomplete: 300, tcp_host_block_time: "", sessions_rate_high: 2000, sessions_rate_time: 30}
+    - {kind: device, name: "", log_dropped: true, alert: true, zone_mismatch_drop: true}
+  interfaces:
+    - {name: GigabitEthernet0/0, ipv4: 192.0.2.1/30}
+unknown:
+  # A parameter map of another type.
+  - "parameter-map type inspect-zone PMAP-ZONE-SAMPLE"
+  - "tcp syn-flood rate per-destination 400"
+  # A condition with one more word.
+  - "match protocol edonkey signature"
+ignored_min: 1

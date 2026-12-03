@@ -7,11 +7,18 @@ sections:
   - {id: policy,     template: policy.j2}       # the access lists, before the interfaces that name them
   - {id: track,      template: track.j2}        # NQA operations and track entries
   - {id: qos,        template: qos.j2}
+  - {id: switch_qos, template: switch_qos.j2}  # the priority maps (M32, appendix A 3.37)
   - {id: dhcp,       template: dhcp.j2}
   - {id: interfaces, template: interfaces.j2}   # the aggregate interfaces first
   - {id: mirror,     template: mirror.j2}       # the mirroring groups name ports
+  - {id: l2_more,    template: l2_more.j2}      # static MAC addresses name ports; the rest of layer 2 (M32)
   - {id: routing,    template: routing.j2}      # static routes and OSPF
+  - {id: eigrp,      template: eigrp.j2}        # EIGRP: none in the series (appendix A 3.28), stops without a model
+  - {id: zone_fw,    template: zone_fw.j2}      # the zone-based firewall and CBAC: none in the series (appendix A 3.33), stops without a model
   - {id: services,   template: services.j2}
+  - {id: mgmt_m32,   template: mgmt_m32.j2}     # the rest of the management: the clock, the log, SSH, NTP, AAA with RADIUS (M32)
+  - {id: kron,       template: kron.j2}         # scheduled commands: jobs and schedules (appendix B 12.4.2)
+  - {id: pki,        template: pki.j2}          # PKI domains and entities (appendix B 12.4.2)
   - {id: extra,      slot: extra}
   - {id: lines,      template: lines.j2}
   - {id: footer,     template: footer.j2}

@@ -1,0 +1,63 @@
+# The rest of the switches (appendix A 3.37, M32; made-up values).
+# expect.txt is the configuration the tables must turn into.
+tables:
+  devices:
+    - {hostname: sw-r01, vendor: cisco_ios}
+  l2_settings:
+    - {stp_mode: rapid_pvst, stp_uplinkfast: true, sdm_template: advanced, stp_uplinkfast_rate: 200, mst_max_hops: 20, stp_tx_hold_count: 6, stp_bridge_assurance: false, lag_load_balance_extended: [src-ip, dst-ip, src-port], link_state_tracks: ["1"], igmp_snooping: true, igmp_querier: true, igmp_querier_address: 192.0.2.1, igmp_querier_version: 2, igmp_tcn_flood_query_count: 3, igmp_tcn_query_solicit: true, igmp_report_suppression: false, igmp_last_member_interval: 2000, igmp_robustness: 3, dhcp_snooping: true, dhcp_snooping_vlans: [10-20], dhcp_snooping_verify_mac: false, dhcp_snooping_remote_id: sample-sw, dhcp_snooping_db_write_delay: 60, dhcp_snooping_db_timeout: 300, dhcp_snooping_glean: true, arp_inspection_vlans: [10-20], arp_inspection_log_entries: 64, arp_inspection_log_logs: 10, arp_inspection_log_interval: 60, vlan_dot1q_tag_native: true}
+  igmp_snooping_vlans:
+    - {vlan: 10, querier: true, querier_address: 192.0.2.1, immediate_leave: true, mrouter_ifs: [GigabitEthernet1/0/48]}
+    - {vlan: 20, enabled: false}
+  igmp_snooping_static:
+    - {vlan: 10, group: 233.252.0.10, if_name: GigabitEthernet1/0/3}
+  arp_acl_entries:
+    - {acl: SAMPLE-ARP, seq: 10, action: permit, sender_ip: 192.0.2.10, sender_mac: 0000.5e00.5310}
+    - {acl: SAMPLE-ARP, seq: 20, action: permit, packets: request, sender_ip: 192.0.2.0 0.0.0.255, sender_mac: any}
+    - {acl: SAMPLE-ARP, seq: 30, action: deny, sender_ip: any, sender_mac: any, log: true}
+  arp_inspection_filters:
+    - {vlans: 10-20, acl: SAMPLE-ARP}
+    - {vlans: "30", acl: SAMPLE-ARP, static: true}
+  mac_acl_entries:
+    - {acl: ACL-SAMPLE-MAC, seq: 10, action: permit, src: 0000.5e00.5320, dst: any, protocol: aarp}
+    - {acl: ACL-SAMPLE-MAC, seq: 20, action: deny, src: 0000.5e00.5300 0000.0000.0000, dst: any, cos: 3}
+  vlan_map_entries:
+    - {map: SAMPLE-VMAP, seq: 10, match_ip_acls: [ACL-SAMPLE-V1], action: drop}
+    - {map: SAMPLE-VMAP, seq: 20, match_mac_acls: [ACL-SAMPLE-MAC], action: forward}
+    - {map: SAMPLE-VMAP, seq: 30, action: forward}
+  vlan_filters:
+    - {map: SAMPLE-VMAP, vlans: [10-20]}
+  mirror_sessions:
+    - {session: 1, sources_both: [GigabitEthernet1/0/1], filter_vlans: ["10", "20"], destination_if: GigabitEthernet1/0/24, destination_encap: replicate}
+    - {session: 2, source_vlans_rx: [10-12], destination_remote_vlan: 200}
+    - {session: 3, source_remote_vlan: 200, destination_if: GigabitEthernet1/0/23, destination_encap: dot1q, destination_ingress: dot1q, destination_ingress_vlan: 10}
+  vlans:
+    - {vlan_id: 10}
+    - {vlan_id: 100, private_vlan: primary, private_vlan_secondaries: [101-102], svi_pvlan_secondaries: [101-102]}
+    - {vlan_id: 101, private_vlan: isolated}
+    - {vlan_id: 102, private_vlan: community}
+  interfaces:
+    - {name: Port-channel1, enabled: true}
+    - {name: GigabitEthernet1/0/1, enabled: true}
+    - {name: GigabitEthernet1/0/2, enabled: true}
+    - {name: GigabitEthernet1/0/3, enabled: true}
+    - {name: GigabitEthernet1/0/5, enabled: true}
+    - {name: GigabitEthernet1/0/6, enabled: true}
+    - {name: GigabitEthernet1/0/7, enabled: true}
+    - {name: GigabitEthernet1/0/8, enabled: true}
+    - {name: GigabitEthernet1/0/48, enabled: true}
+    - {name: Vlan100, enabled: true, ipv4: 203.0.113.1/24}
+  lag_interfaces:
+    - {if_name: Port-channel1, min_links: 2, max_bundle: 4, fast_switchover: true, fast_switchover_dampening: 60}
+  stp_port_vlans:
+    - {if_name: GigabitEthernet1/0/1, kind: vlan, ids: "10", cost: 4, port_priority: 64}
+    - {if_name: GigabitEthernet1/0/2, kind: mst, ids: "1", cost: 2000}
+  switchports:
+    - {if_name: Port-channel1, mode: trunk}
+    - {if_name: GigabitEthernet1/0/1, mode: access, access_vlan: 10, port_security: true, port_security_max_access: 2, port_security_max_voice: 1, voice_vlan: 20, igmp_tcn_flood: false, link_state_group: 1, link_state_role: upstream, poe_ha: true, poe_perpetual: true, poe_four_pair: true}
+    - {if_name: GigabitEthernet1/0/2, mode: access, access_vlan: 10, auto_qos: [voip_cisco_phone, trust_dscp], ip_source_guard: ip_mac, ip_source_guard_tracking: true}
+    - {if_name: GigabitEthernet1/0/3, mode: pvlan_trunk_promiscuous, pvlan_trunk_allowed: ["10"], pvlan_trunk_native: 10, pvlan_trunk_pairs: ["100:101", "100:102"]}
+    - {if_name: GigabitEthernet1/0/5, mode: pvlan_trunk_secondary, pvlan_trunk_pairs: ["100:101"]}
+    - {if_name: GigabitEthernet1/0/6, mode: dot1q_tunnel, access_vlan: 50}
+    - {if_name: GigabitEthernet1/0/7, mode: access, access_vlan: 10, priority_extend_trust: true, auto_qos: [video_ip_camera]}
+    - {if_name: GigabitEthernet1/0/8, mode: access, access_vlan: 10, priority_extend_cos: 3, autostate_exclude: true, backup_if: GigabitEthernet1/0/48}
+    - {if_name: GigabitEthernet1/0/48, mode: trunk, link_state_group: 1, link_state_role: downstream}

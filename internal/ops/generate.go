@@ -14,6 +14,7 @@ import (
 	"github.com/kojio145/configchief/internal/check"
 	"github.com/kojio145/configchief/internal/fsx"
 	"github.com/kojio145/configchief/internal/model"
+	"github.com/kojio145/configchief/internal/pack"
 	"github.com/kojio145/configchief/internal/project"
 	"github.com/kojio145/configchief/internal/render"
 	"github.com/kojio145/configchief/internal/tmpl"
@@ -247,7 +248,7 @@ func (e *Env) projectVars() map[string]any {
 }
 
 // The checks of the generated text, in the order they are told about.
-var genRules = []string{"G-601", "G-602", "G-603", "G-604", "G-605", "G-606", "G-607", "G-608", "G-609", "G-610", "G-611", "G-612", "G-613", "G-614"}
+var genRules = []string{"G-601", "G-602", "G-603", "G-604", "G-605", "G-606", "G-607", "G-608", "G-609", "G-610", "G-611", "G-612", "G-613", "G-614", "G-615", "G-616", "G-617"}
 
 const (
 	notWhole    = "コンフィグを最後まで作れなかったため、行っていません"
@@ -424,6 +425,8 @@ func (e *Env) Generate(opt GenOptions, now time.Time) (*GenerateOutcome, error) 
 			}
 			tally.Look("V-113", h, explicitCells(e, o.Data))
 			fs = append(fs, check.ModelFunctions(in, h, tally)...)
+			fs = append(fs, check.VersionFunctions(in, h, tally)...)
+			fs = append(fs, check.SeriesFunctions(in, h, tally)...)
 
 			name, err := e.fileName(p.Engine(), devRows[h])
 			if err == nil {
@@ -554,11 +557,12 @@ func (e *Env) packModels(id string) *check.PackModels {
 		IfKind:                    p.IfKind,
 		LocalAccessVLAN:           p.LocalAccessVLAN,
 		ACLConditionIgnoresAction: p.Traits.ACLConditionIgnoresAction,
+		Compare:                   pack.CompareVersions,
 		Unsupported: func(m string) []check.Unsupported {
 			var out []check.Unsupported
 			if md := p.Model(m); md != nil {
 				for _, u := range md.Unsupported {
-					out = append(out, check.Unsupported{Name: u.Name, Table: u.Table, When: u.When})
+					out = append(out, check.Unsupported{Name: u.Name, Table: u.Table, When: u.When, Hint: u.Hint})
 				}
 			}
 			return out
@@ -566,6 +570,21 @@ func (e *Env) packModels(id string) *check.PackModels {
 	}
 	for _, m := range p.Models {
 		pm.IDs = append(pm.IDs, m.ID)
+	}
+	for _, sr := range p.Series {
+		cs := check.Series{ID: sr.ID}
+		for _, lang := range []string{"ja", "en"} {
+			if t := sr.Title[lang]; t != "" {
+				cs.Titles = append(cs.Titles, t)
+			}
+		}
+		for _, u := range sr.Unsupported {
+			cs.Unsupported = append(cs.Unsupported, check.Unsupported{Name: u.Name, Table: u.Table, When: u.When, Hint: u.Hint})
+		}
+		pm.Series = append(pm.Series, cs)
+	}
+	for _, v := range p.Since {
+		pm.Since = append(pm.Since, check.Since{Name: v.Name, Version: v.Version, Table: v.Table, Column: v.Column, When: v.When})
 	}
 	return pm
 }

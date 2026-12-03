@@ -1,0 +1,37 @@
+# Multicast, second round (appendix A 3.36, spec 14.34.4): the lines of the
+# rendezvous point and of PIM at the top of the configuration that the first
+# round left unknown. The lines under an interface are in 20_interfaces.yaml
+# (IDs "mc2.if."). Syntax: Cisco IOS IP Multicast Command Reference ("ip pim
+# [vrf vrf-name] spt-threshold {kbps | infinity} [group-list access-list]",
+# "ip pim [vrf vrf-name] register-source interface-type interface-number",
+# "ip pim [vrf vrf-name] register-rate-limit {packets-per-second |
+# bits-per-second}", "ip pim [vrf vrf-name] accept-register {list
+# access-list | route-map map-name}", "ip pim [vrf vrf-name] accept-rp
+# {rp-address | auto-rp} [access-list]", "ip igmp limit number" (global)).
+# cmdref "マルチキャストの残り（2 回目。M32）". The forms with a VRF and
+# "accept-register route-map" stay unknown.
+rules:
+  - id: mc2.pim.spt_threshold
+    match: '^ip pim spt-threshold (?P<v>\d+|infinity)(?: group-list (?P<acl>\S+))?$'
+    row: {table: routing_settings, key: {}}
+    set: {pim_spt_threshold: "{{ v }}", pim_spt_group_acl: "{{ acl }}"}
+  - id: mc2.pim.register_source
+    match: '^ip pim register-source (?P<ifn>[A-Za-z][\w/.:-]*)$'
+    row: {table: routing_settings, key: {}}
+    set: {pim_register_source_if: "{{ ifn | ifname }}"}
+  - id: mc2.pim.register_rate_limit
+    match: '^ip pim register-rate-limit (?P<n>\d+)$'
+    row: {table: routing_settings, key: {}}
+    set: {pim_register_rate_limit: "{{ n }}"}
+  - id: mc2.pim.accept_register
+    match: '^ip pim accept-register list (?P<acl>\S+)$'
+    row: {table: routing_settings, key: {}}
+    set: {pim_accept_register_acl: "{{ acl }}"}
+  - id: mc2.pim.accept_rp
+    match: '^ip pim accept-rp (?P<rp>\d+\.\d+\.\d+\.\d+|auto-rp)(?: (?P<acl>\S+))?$'
+    row: {table: routing_settings, key: {}}
+    append: {pim_accept_rps: "{{ rp }}{{ ':' ~ acl if acl else '' }}"}
+  - id: mc2.igmp.limit
+    match: '^ip igmp limit (?P<n>\d+)$'
+    row: {table: routing_settings, key: {}}
+    set: {igmp_limit: "{{ n }}"}

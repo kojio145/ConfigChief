@@ -167,6 +167,7 @@ func bulkRun(t *testing.T, e *Env, n int) bulkTimes {
 	if err != nil {
 		t.Fatal(err)
 	}
+	setTargetVersions(t, e, "nec_ix", testTargetVersion)
 	if len(b.Problems) != 0 {
 		t.Fatalf("the book: %v", b.Problems)
 	}

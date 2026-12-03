@@ -1,0 +1,17 @@
+hostname rt-r13
+!
+vrf definition VRF-F
+ rd 64496:60
+ address-family ipv4
+interface GigabitEthernet0/0
+ ip address 203.0.113.1 255.255.255.0
+ ip ospf 1 area 0
+track 1 interface GigabitEthernet0/0 line-protocol
+!
+ip sla 3
+router ospf 1
+ router-id 192.0.2.13
+router eigrp 64500
+ network 203.0.113.1 0.0.0.0
+ip prefix-list PL-SAMPLE-A seq 5 permit 198.51.100.0/24
+end

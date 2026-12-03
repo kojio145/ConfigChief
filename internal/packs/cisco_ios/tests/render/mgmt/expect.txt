@@ -1,0 +1,116 @@
+hostname rt-m02
+!
+vrf definition VRF-SAMPLE-MGMT
+ address-family ipv4
+ exit-address-family
+!
+interface Loopback0
+ ip address 192.0.2.1 255.255.255.255
+ no shutdown
+!
+ip access-list standard ACL-SAMPLE-HTTP
+ permit 192.0.2.0 0.0.0.255
+!
+ntp source Loopback0
+ntp authenticate
+ntp authentication-key 1 md5 dummy7sample5E6F 7
+ntp trusted-key 1
+ntp authentication-key 2 md5 dummy-sample-ntp-key
+ntp trusted-key 2
+ntp server 192.0.2.123 key 1 prefer
+ntp server 192.0.2.124 key 2
+!
+service tcp-keepalives-in
+service tcp-keepalives-out
+service sequence-numbers
+boot system flash:sample-image-a.bin
+!
+aaa new-model
+radius server RAD-SAMPLE-1
+ address ipv4 192.0.2.21 auth-port 1812 acct-port 1813
+ key 0 dummy-sample-radius-key
+ timeout 3
+ retransmit 2
+!
+tacacs server TAC-SAMPLE-1
+ address ipv4 192.0.2.11
+ key 7 dummy7sample3C4D
+ timeout 5
+ port 4949
+ single-connection
+!
+radius-server host 192.0.2.22 auth-port 1645 acct-port 1646 key 7 dummy7sample7A8B
+tacacs-server host 192.0.2.14 key 0 dummy-sample-key-4
+tacacs-server key 0 dummy-sample-key-all
+ip tacacs source-interface Loopback0
+ip radius source-interface Loopback0
+!
+aaa group server radius RAD-SAMPLE
+ server name RAD-SAMPLE-1
+!
+aaa group server tacacs+ TAC-SAMPLE
+ server name TAC-SAMPLE-1
+ server-private 192.0.2.13 timeout 7 key 0 dummy-sample-key-3
+ server 192.0.2.14
+ ip vrf forwarding VRF-SAMPLE-MGMT
+ ip tacacs source-interface Loopback0
+!
+aaa accounting exec default start-stop group TAC-SAMPLE
+aaa accounting network default stop-only broadcast group RAD-SAMPLE
+aaa authentication enable default group TAC-SAMPLE enable
+aaa authentication login LIST-SAMPLE-CON local
+aaa authentication login LIST-SAMPLE-VTY group tacacs+ local-case
+aaa authentication login default group TAC-SAMPLE local
+aaa authorization commands 15 default group TAC-SAMPLE none
+aaa authorization exec default group TAC-SAMPLE local if-authenticated
+aaa authorization console
+aaa authorization config-commands
+aaa session-id common
+!
+no ip domain lookup
+ip domain lookup source-interface Loopback0
+no ip http server
+ip http authentication local
+ip http secure-server
+ip http access-class ipv4 ACL-SAMPLE-HTTP
+ip scp server enable
+ip ftp source-interface Loopback0
+ip tftp source-interface Loopback0
+!
+logging console warnings
+no logging monitor
+logging origin-id string sample-origin
+logging rate-limit 100 except errors
+!
+snmp-server enable traps snmp linkdown linkup
+snmp-server enable traps config
+snmp-server enable traps
+!
+ntp master 6
+ntp update-calendar
+ntp access-group peer ACL-SAMPLE-NTP
+ntp access-group serve-only ACL-SAMPLE-NTP2
+!
+clock summer-time JDT recurring last Sun Mar 2:00 last Sun Oct 3:00 60
+clock calendar-valid
+!
+archive
+ path flash:sample-archive
+ maximum 5
+ time-period 1440
+!
+line con 0
+ exec-timeout 15 0
+ logging synchronous
+ login authentication LIST-SAMPLE-CON
+ip ssh version 2
+ip ssh time-out 60
+ip ssh authentication-retries 2
+ip ssh source-interface Loopback0
+!
+line vty 0 4
+ login authentication LIST-SAMPLE-VTY
+ logging synchronous
+ transport input ssh
+!
+end

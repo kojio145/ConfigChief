@@ -1,0 +1,46 @@
+hostname sw-p11
+!
+vrf definition Mgmt-vrf
+ address-family ipv4
+ exit-address-family
+!
+interface GigabitEthernet0/0
+ vrf forwarding Mgmt-vrf
+ no mop enabled
+ no mop sysid
+ shutdown
+!
+interface GigabitEthernet1/0/1
+ no shutdown
+!
+interface TenGigabitEthernet1/1/1
+ mop enabled
+ stackwise-virtual link 1
+ no shutdown
+!
+control-plane
+ service-policy input system-cpp-policy
+!
+service call-home
+no platform punt-keepalive disable-kernel-core
+call-home
+ contact-email-addr sch-smart-licensing@cisco.com
+ profile "CiscoTAC-1"
+  active
+  destination transport-method http
+license boot level network-advantage addon dna-advantage
+diagnostic bootup level minimal
+redundancy
+ mode sso
+ main-cpu
+  auto-sync standard
+class-map match-any system-cpp-police-data
+ description ICMP redirect, ICMP_GEN and BROADCAST
+policy-map system-cpp-policy
+ class system-cpp-police-data
+  police rate 200 pps
+app-hosting appid sample-app
+ app-resource profile custom
+  cpu 1500
+!
+end

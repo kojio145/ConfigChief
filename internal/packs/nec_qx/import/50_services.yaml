@@ -40,6 +40,37 @@ rules:
       - id: dhcp.pool.expired.unlimited
         match: '^expired unlimited$'
         set: {lease: infinite}
+      # ---- M32: the rest of a pool (DHCP server commands) ----
+      # One address for one client: the pool of the dataset that has "host".
+      # Only one binding in a pool, and none beside a network (the row has
+      # one of the two). The addresses are H-H-H on the device and written
+      # with dots in the dataset.
+      - id: dhcp.pool.m32.bind
+        match: '^static-bind ip-address (?P<addr>\d+\.\d+\.\d+\.\d+) (?:mask (?P<mask>\d+\.\d+\.\d+\.\d+)|(?P<len>\d+)) (?P<kind>hardware-address|client-identifier) (?P<id>[0-9a-f]{4}(?:-[0-9a-f]{4})*(?:-[0-9a-f]{2})?)$'
+        set:
+          host: "{{ ((addr | with_mask(mask)) if mask else (addr ~ '/' ~ len)) if not (row.host or row.network) else fail('この表のプールは、ネットワークか、固定で配るアドレス 1 つの、どちらかです（2 つ目の static-bind と、network のあるプールの static-bind は持てません。追加コンフィグに書いてください）') }}"
+          hardware_address: "{{ (id | replace('-', '.')) if kind == 'hardware-address' else '' }}"
+          client_id: "{{ (id | replace('-', '.')) if kind == 'client-identifier' else '' }}"
+      - id: dhcp.pool.m32.nbns
+        match: '^nbns-list (?P<list>\d+\.\d+\.\d+\.\d+(?: \d+\.\d+\.\d+\.\d+)*)$'
+        append: {netbios_servers: "{{ list }}"}
+      - id: dhcp.pool.m32.netbios_type
+        match: '^netbios-type (?P<kind>b-node|h-node|m-node|p-node)$'
+        set: {netbios_node_type: "{{ kind }}"}
+      - id: dhcp.pool.m32.next_server
+        match: '^next-server (?P<addr>\d+\.\d+\.\d+\.\d+)$'
+        append: {next_servers: "{{ addr }}"}
+      - id: dhcp.pool.m32.bootfile
+        match: '^bootfile-name (?P<file>\S+)$'
+        set: {bootfile: "{{ file }}"}
+      - id: dhcp.pool.m32.option.ip
+        match: '^option (?P<code>\d+) ip-address (?P<list>\d+\.\d+\.\d+\.\d+(?: \d+\.\d+\.\d+\.\d+)*)$'
+        row: {table: dhcp_options, key: {pool: "{{ parent.name }}", code: "{{ code }}"}}
+        set: {kind: ip, value: "{{ list | replace(' ', ',') }}"}
+      - id: dhcp.pool.m32.option
+        match: '^option (?P<code>\d+) (?P<kind>ascii|hex) (?P<text>\S+)$'
+        row: {table: dhcp_options, key: {pool: "{{ parent.name }}", code: "{{ code }}"}}
+        set: {kind: "{{ kind }}", value: "{{ text }}"}
 
   # Addresses kept back for the whole device: they go to the pool whose
   # network holds them. "forbidden-ip" inside a pool stays unknown.
@@ -49,6 +80,16 @@ rules:
       - table: x_dhcp_forbidden
         key: {start: "{{ start }}"}
         set: {end: "{{ end }}"}
+
+  # ---- M32: the ping before an address is given out (DHCP server commands) ----
+  - id: dhcp.m32.ping.packets
+    match: '^dhcp server ping packets (?P<n>\d+)$'
+    row: {table: ip_services, key: {}}
+    set: {dhcp_ping_packets: "{{ n }}"}
+  - id: dhcp.m32.ping.timeout
+    match: '^dhcp server ping timeout (?P<n>\d+)$'
+    row: {table: ip_services, key: {}}
+    set: {dhcp_ping_timeout: "{{ n }}"}
 
 derive:
   - id: dhcp.enabled.pool

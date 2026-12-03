@@ -1,0 +1,106 @@
+hostname rt-e03
+!
+vrf definition VRF-SAMPLE
+ rd 64496:3
+ address-family ipv4
+ exit-address-family
+!
+ipv6 unicast-routing
+!
+interface GigabitEthernet0/0
+ ip address 192.0.2.9 255.255.255.252
+ ipv6 address 2001:db8:0:9::1/64
+ ip hello-interval eigrp 64496 2
+ ip hold-time eigrp 64496 6
+ ip authentication mode eigrp 64496 md5
+ ip authentication key-chain eigrp 64496 EIGRP-Gi0-0
+ ip summary-address eigrp 64496 198.51.100.0 255.255.255.0
+ no ip split-horizon eigrp 64496
+ no ip next-hop-self eigrp 64496
+ ip bandwidth-percent eigrp 64496 30
+ ipv6 eigrp 64497
+ ipv6 hello-interval eigrp 64497 3
+ ipv6 hold-time eigrp 64497 9
+ ipv6 authentication mode eigrp 64497 md5
+ ipv6 authentication key-chain eigrp 64497 EIGRP6-Gi0-0
+ ipv6 summary-address eigrp 64497 2001:db8:10::/48
+ no ipv6 split-horizon eigrp 64497
+ no ipv6 next-hop-self eigrp 64497
+ ipv6 bandwidth-percent eigrp 64497 40
+ no shutdown
+!
+interface GigabitEthernet0/1
+ ip address 192.0.2.65 255.255.255.192
+ ipv6 address 2001:db8:0:a::1/64
+ ipv6 eigrp 64497
+ no shutdown
+!
+interface GigabitEthernet0/2
+ vrf forwarding VRF-SAMPLE
+ ip address 198.51.100.65 255.255.255.192
+ ip hello-interval eigrp 64510 4
+ no shutdown
+!
+interface Loopback0
+ ip address 203.0.113.21 255.255.255.255
+ no shutdown
+!
+router ospf 1
+ router-id 203.0.113.21
+!
+router bgp 64496
+ bgp router-id 203.0.113.21
+!
+key chain EIGRP-Gi0-0
+ key 1
+  key-string Example-Eigrp-1
+!
+key chain EIGRP6-Gi0-0
+ key 3
+  key-string Example-Eigrp-3
+!
+router eigrp 64496
+ address-family ipv4 vrf VRF-SAMPLE autonomous-system 64510
+  passive-interface GigabitEthernet0/2
+  network 198.51.100.65 0.0.0.0
+  eigrp router-id 203.0.113.22
+  redistribute static
+ exit-address-family
+ passive-interface default
+ no passive-interface GigabitEthernet0/0
+ network 192.0.2.9 0.0.0.0
+ network 192.0.2.65 0.0.0.0
+ network 203.0.113.21 0.0.0.0
+ eigrp router-id 203.0.113.21
+ eigrp stub summary connected
+ no eigrp log-neighbor-changes
+ no auto-summary
+ default-metric 10000 100 255 1 1500
+ distance eigrp 80 160
+ variance 2
+ maximum-paths 8
+ timers active-time 5
+ redistribute bgp 64496
+ redistribute connected
+ redistribute eigrp 64500
+ redistribute ospf 1 metric 100000 10 255 1 1500
+ redistribute static metric 10000 100 255 1 1500 route-map RM-SAMPLE-EIGRP
+ distribute-list prefix PL-SAMPLE-IN in
+ distribute-list ACL-SAMPLE-OUT out
+ distribute-list route-map RM-SAMPLE-IN in
+ distribute-list prefix PL-SAMPLE-OUT out GigabitEthernet0/0
+ distribute-list 10 in GigabitEthernet0/1
+!
+ipv6 router eigrp 64497
+ no shutdown
+ passive-interface GigabitEthernet0/1
+ eigrp router-id 203.0.113.21
+ eigrp stub receive-only
+ distance 95 175
+ variance 3
+ maximum-paths 4
+ timers active-time disabled
+ redistribute static metric 10000 100 255 1 1500
+ distribute-list prefix-list PL6-SAMPLE-IN in
+!
+end

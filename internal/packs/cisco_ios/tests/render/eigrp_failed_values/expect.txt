@@ -1,0 +1,13 @@
+hostname rt-e06
+!
+interface GigabitEthernet0/0
+ ip address dhcp
+ no shutdown
+!
+interface GigabitEthernet0/1
+ ip address 192.0.2.225 255.255.255.224
+ no shutdown
+!
+router eigrp 64496
+ passive-interface default
+end

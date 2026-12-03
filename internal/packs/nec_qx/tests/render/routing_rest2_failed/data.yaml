@@ -1,0 +1,16 @@
+# What NEC QX cannot write of the rest of routing (appendix A 3.36, spec
+# 14.34.4): each stops with its reason. Made-up values.
+tables:
+  devices:
+    - {hostname: qx-r13, vendor: nec_qx}
+  tracks:
+    - {id: "1", type: tcp, target: 203.0.113.11, port: 443}
+    - {id: "2", type: interface, target: GigabitEthernet1/0/1}
+    - {id: "3", type: list, list_rule: percentage, members: ["2"], threshold_up: 51}
+  bgp_processes:
+    - {vrf: "", asn: 64496}
+  bgp_neighbors:
+    - {vrf: "", neighbor: 203.0.113.3, remote_as: 64496, ipv4_unicast: false}
+  bgp_networks:
+    - {vrf: "", prefix: 198.18.9.0/24, backdoor: true}
+findings: [G-601]

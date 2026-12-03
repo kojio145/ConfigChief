@@ -1,0 +1,112 @@
+Building configuration...
+
+Current configuration : 4096 bytes
+!
+version 17.9
+!
+hostname rt-i01
+!
+interface Loopback0
+ ip address 192.0.2.1 255.255.255.255
+!
+interface GigabitEthernet0/0/0
+ description sample-wan
+ bandwidth 100000
+ delay 100
+ load-interval 30
+ carrier-delay msec 500
+ no keepalive
+ ip address 198.51.100.1 255.255.255.252
+ no ip redirects
+ no ip unreachables
+ no ip proxy-arp
+ ip verify unicast source reachable-via any allow-default
+ ip mtu 1454
+ ip tcp adjust-mss 1414
+ ip nat outside
+ ip virtual-reassembly in
+ ip flow ingress
+ ip flow egress
+ ip nbar protocol-discovery
+ ip accounting output-packets
+ ip accounting access-violations
+ hold-queue 1024 in
+ hold-queue 2048 out
+ no logging event link-status
+ no snmp trap link-status
+ negotiation auto
+ media-type sfp
+ ipv6 address 2001:db8:0:1::1/64
+ no ipv6 redirects
+ no ipv6 unreachables
+!
+interface GigabitEthernet0/0/1
+ description sample-lan
+ ip address 203.0.113.1 255.255.255.0
+ ip address 203.0.113.129 255.255.255.128 secondary
+ ip helper-address vrf SAMPLE-A 192.0.2.10
+ ip helper-address vrf SAMPLE-A 192.0.2.11
+ ip mask-reply
+ ip directed-broadcast
+ ip local-proxy-arp
+ ip nat inside
+ ip verify unicast source reachable-via rx allow-self-ping 101
+ no ip route-cache
+ ip route-cache same-interface
+ ip route-cache policy
+ no ip mroute-cache
+ arp timeout 600
+ keepalive 20
+ carrier-delay 2
+ no negotiation auto
+ duplex full
+ speed 100
+!
+interface GigabitEthernet0/0/2
+ ip address dhcp client-id GigabitEthernet0/0/2
+ ip helper-address global 192.0.2.12
+ no ip route-cache cef
+ ip verify unicast reverse-path
+ shutdown
+!
+interface GigabitEthernet1/0/1
+ flowcontrol receive on
+ flowcontrol send off
+ no mdix auto
+ media-type rj45
+ snmp trap link-status
+ logging event link-status
+ ip virtual-reassembly
+ ip virtual-reassembly out
+!
+interface Vlan10
+ ip address 198.51.100.65 255.255.255.192
+ no autostate
+!
+interface GigabitEthernet0/0/3
+ no ip address
+ pppoe enable group global
+ pppoe-client dial-pool-number 1
+!
+interface Dialer1
+ ip address negotiated
+ ip mtu 1454
+ encapsulation ppp
+ dialer pool 1
+ dialer idle-timeout 300
+ keepalive 30
+ ppp authentication chap callin
+ ppp chap hostname user01@example.com
+ ppp chap password Example-Pass-1
+!
+interface Tunnel1
+ ip address 192.0.2.5 255.255.255.252
+ tunnel source GigabitEthernet0/0/0
+ tunnel destination 203.0.113.9
+ tunnel path-mtu-discovery
+ tunnel tos 32
+ tunnel ttl 64
+ tunnel checksum
+ tunnel sequence-datagrams
+!
+end

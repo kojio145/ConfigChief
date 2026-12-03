@@ -103,6 +103,30 @@ ip community-list standard {{ cl }} permit {{ v }}
 {% if t.community_lists or made.v %}
 !
 {% endif %}
+{# Extended community lists (appendix A 3.36; BGP Command Reference, "ip
+   extcommunity-list"): a number is written as it is (standard 1 to 99,
+   expanded 100 to 500), a name with its kind. #}
+{% for c in t.extcommunity_lists %}
+{% set what = '拡張コミュニティのリスト ' ~ c.name ~ ' の ' ~ c.seq ~ ' 番' %}
+{% if c.name is digits and not ((c.type == 'standard' and (c.name | int) >= 1 and (c.name | int) <= 99) or (c.type == 'expanded' and (c.name | int) >= 100 and (c.name | int) <= 500)) %}
+{{ fail(what ~ ': 番号のリストは、standard が 1〜99、expanded が 100〜500 です（名前にするか、番号を直してください）') }}
+{% endif %}
+{% set head = 'ip extcommunity-list ' ~ (c.name if c.name is digits else c.type ~ ' ' ~ c.name) ~ ' ' ~ c.action %}
+{% if c.type == 'standard' %}
+{% if c.regex or (c.rt | length == 0 and c.soo | length == 0) %}
+{{ fail(what ~ ': standard の行には、ルートターゲットか Site of Origin を書きます（正規表現は expanded の行に書きます）') }}
+{% endif %}
+{{ head }}{{ ' rt ' ~ (c.rt | join(' rt ')) if c.rt | length > 0 else '' }}{{ ' soo ' ~ (c.soo | join(' soo ')) if c.soo | length > 0 else '' }}
+{% else %}
+{% if c.rt | length > 0 or c.soo | length > 0 %}
+{{ fail(what ~ ': expanded の行には、正規表現だけを書きます') }}
+{% endif %}
+{{ head }} {{ c.regex | required(what ~ ' の正規表現') }}
+{% endif %}
+{% endfor %}
+{% if t.extcommunity_lists %}
+!
+{% endif %}
 {% for p in t.route_policies %}
 {% set what = '方針 ' ~ p.name ~ ' の ' ~ p.seq ~ ' 番' %}
 route-map {{ p.name }} {{ p.action }} {{ p.seq }}
@@ -161,6 +185,17 @@ route-map {{ p.name }} {{ p.action }} {{ p.seq }}
 {% if p.match_tag | length > 0 %}
  match tag {{ p.match_tag | join(' ') }}
 {% endif %}
+{# The rest (appendix A 3.31). #}
+{% if p.match_length_min != '' or p.match_length_max != '' %}
+ match length {{ p.match_length_min | required(what ~ ' のパケットの長さ（下限。上限と組で書きます）') }} {{ p.match_length_max | required(what ~ ' のパケットの長さ（上限。下限と組で書きます）') }}
+{% endif %}
+{% for x in p.match_source_protocol %}
+{% set w = x | split(':') %}
+{% if w | length > 2 or w[0] not in ['connected', 'static', 'rip', 'ospf', 'bgp', 'eigrp'] or (w | length == 2) != (w[0] in ['ospf', 'bgp', 'eigrp']) or (w | length == 2 and w[1] is not digits) %}
+{{ fail(what ~ ': 「条件: 経路を作ったプロトコル」の「' ~ x ~ '」は書けません（connected・static・rip、または ospf:<番号>・bgp:<AS 番号>・eigrp:<AS 番号> で書きます）') }}
+{% endif %}
+ match source-protocol {{ x | replace(':', ' ') }}
+{% endfor %}
 {% if p.set_local_preference != '' %}
  set local-preference {{ p.set_local_preference }}
 {% endif %}
@@ -228,6 +263,52 @@ route-map {{ p.name }} {{ p.action }} {{ p.seq }}
 {% endif %}
 {% if p.set_default_interface | length > 0 %}
  set default interface {{ p.set_default_interface | join(' ') }}
+{% endif %}
+{% for x in p.set_next_hop_tracked %}
+{% set w = x | split(':') %}
+{% if w | length != 2 or not ((w[0] ~ '/32') is cidr) or w[1] is not digits %}
+{{ fail(what ~ ': 「付ける値: 監視つきのネクストホップ」の「' ~ x ~ '」は、203.0.113.9:1 のように「アドレス:回線監視の番号」で書きます') }}
+{% endif %}
+ set ip next-hop verify-availability {{ w[0] }} {{ loop.index * 10 }} track {{ w[1] }}
+{% endfor %}
+{% if p.set_next_hop_recursive %}
+ set ip next-hop recursive {{ p.set_next_hop_recursive }}
+{% endif %}
+{# The rest (appendix A 3.36; BGP Command Reference, "match extcommunity",
+   "match local-preference", "set ip next-hop peer-address";
+   Protocol-Independent Command Reference, "match ip route-source"; EIGRP
+   Command Reference, "set metric (EIGRP)"; MPLS Command Reference, "set
+   vrf"; Quality of Service Solutions Command Reference, "set ip
+   precedence", "set ip tos"). #}
+{% if p.match_extcommunity_list | length > 0 %}
+ match extcommunity {{ p.match_extcommunity_list | join(' ') }}
+{% endif %}
+{% if p.match_local_preference != '' %}
+ match local-preference {{ p.match_local_preference }}
+{% endif %}
+{% if p.match_route_source_acl | length > 0 %}
+ match ip route-source {{ p.match_route_source_acl | join(' ') }}
+{% endif %}
+{% if p.set_vrf %}
+ set vrf {{ p.set_vrf }}
+{% endif %}
+{% if p.set_next_hop_peer_address == true %}
+{% if p.set_next_hop | length > 0 %}
+{{ fail(what ~ ': 「ネクストホップを相手のアドレスにする」と「付ける値: ネクストホップ」は、どちらか 1 つだけ書けます') }}
+{% endif %}
+ set ip next-hop peer-address
+{% endif %}
+{% if p.set_metric_eigrp | length > 0 %}
+{% if p.set_metric_eigrp | length != 5 or p.set_metric != '' %}
+{{ fail(what ~ ': 「付ける値: EIGRP のメトリック」は、帯域・遅延・信頼性・負荷・MTU の 5 つを並べます（「付ける値: メトリック」とは一緒に書けません）') }}
+{% endif %}
+ set metric {{ p.set_metric_eigrp | join(' ') }}
+{% endif %}
+{% if p.set_ip_precedence %}
+ set ip precedence {{ p.set_ip_precedence }}
+{% endif %}
+{% if p.set_ip_tos %}
+ set ip tos {{ p.set_ip_tos }}
 {% endif %}
 {% if p.continue_to %}
 {% if p.continue_to != 'next' and p.continue_to is not digits %}

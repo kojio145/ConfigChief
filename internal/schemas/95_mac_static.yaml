@@ -1,0 +1,14 @@
+table: mac_static
+title: {ja: 固定の MAC アドレス, en: Static MAC addresses}
+since: M31
+key: [device, mac, vlan]
+columns:
+  - {name: device, title: {ja: 機器, en: Device}, type: ref, ref: devices.hostname, required: true, note: {ja: "ホスト名。* は全機器、@グループ名 はそのグループの機器", en: "Host name. * = every device, @group = the devices of the group"}}
+  - {name: mac, title: {ja: MAC アドレス, en: MAC address}, type: string, required: true, note: {ja: "0000.5e00.5301 の形", en: "Like 0000.5e00.5301"}}
+  - {name: vlan, title: {ja: VLAN, en: VLAN}, type: int, min: 1, max: 4094, required: true}
+  - {name: if_name, title: {ja: 出すポート, en: Interface}, type: ifname, note: {ja: "この MAC あてのフレームを出すポート", en: "The port the frames to this address go out on"}}
+  - {name: drop, title: {ja: 捨てる, en: Drop}, type: bool, note: {ja: "有効 = この MAC の通信を捨てる（ポートは書かない）", en: "true = frames of this address are dropped (no port)"}}
+checks:
+  - id: V-332
+    when: "(row.drop in [true, 'true'] and row.if_name) or (not row.drop in [true, 'true'] and not row.if_name)"
+    message: {ja: "「出すポート」か「捨てる」の、どちらか 1 つを書きます", en: "Write either the port or drop"}

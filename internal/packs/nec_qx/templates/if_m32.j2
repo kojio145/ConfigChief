@@ -1,0 +1,71 @@
+{# The rest of the lines of an interface (M32; README, "M32 で書くように
+   した行"; appendix B 12.4.6). "i" is the interface, "port" says that it is
+   an Ethernet port. #}
+{% if i.lldp_transmit != '' or i.lldp_receive != '' %}
+{% if not port %}
+{{ fail(i.name ~ ': 「LLDP を送る」「LLDP を受ける」は、QX ではポートにだけ書けます（lldp admin-status）') }}
+{% endif %}
+ lldp admin-status {{ 'txrx' if (i.lldp_transmit != false and i.lldp_receive != false) else ('tx' if i.lldp_transmit != false else ('rx' if i.lldp_receive != false else 'disable')) }}
+{% endif %}
+{% for lag in t.lags %}
+{% if lag.if_name == i.name and lag.lacp_port_priority != '' %}
+ link-aggregation port-priority {{ lag.lacp_port_priority }}
+{% endif %}
+{% endfor %}
+{# OSPF on the interface: BFD, the MTU in DD packets, two timers. #}
+{% for o in t.ospf_interfaces %}
+{% if o.if_name == i.name %}
+{% if o.bfd == true %}
+ ospf bfd enable
+{% elif o.bfd == false %}
+{{ fail(i.name ~ ' の OSPF: 「BFD」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）') }}
+{% endif %}
+{% if o.mtu_ignore == false %}
+ ospf mtu-enable
+{% endif %}
+{% if o.retransmit != '' %}
+ ospf timer retransmit {{ o.retransmit }}
+{% endif %}
+{% if o.transmit_delay != '' %}
+ ospf trans-delay {{ o.transmit_delay }}
+{% endif %}
+{% endif %}
+{% endfor %}
+{# BFD on the interface: the intervals of the control packets, the echo mode. #}
+{% for b in t.bfd_interfaces %}
+{% if b.if_name == i.name %}
+{% if b.template %}
+{{ fail(i.name ~ ' の BFD: ひな形（' ~ b.template ~ '）は、QX では書けません（QX は、IF に間隔をじかに書きます。送る間隔・受ける間隔・断とみなす回数を、この行に書いてください）') }}
+{% endif %}
+{% if b.interval != '' %}
+ bfd min-transmit-interval {{ b.interval }}
+{% endif %}
+{% if b.min_rx != '' %}
+ bfd min-receive-interval {{ b.min_rx }}
+{% endif %}
+{% if b.multiplier != '' %}
+ bfd detect-multiplier {{ b.multiplier }}
+{% endif %}
+{% if b.echo == true %}
+ bfd echo enable
+{% endif %}
+{% endif %}
+{% endfor %}
+{# VRRP: the virtual addresses behind the first one, and an interval that
+   is no whole second (centiseconds on the device). #}
+{% for f in t.fhrp %}
+{% if f.if_name == i.name %}
+{% for a in f.virtual_ip_secondary %}
+ vrrp vrid {{ f.group }} virtual-ip {{ a }}
+{% endfor %}
+{% if f.advert_interval_ms != '' %}
+{% if f.advert_interval != '' %}
+{{ fail(i.name ~ ' のグループ ' ~ f.group ~ ': 広告間隔は、秒かミリ秒の、どちらか 1 つを書きます') }}
+{% endif %}
+{% if f.advert_interval_ms % 10 != 0 or f.advert_interval_ms < 100 or f.advert_interval_ms > 40950 or f.version | string == '2' %}
+{{ fail(i.name ~ ' のグループ ' ~ f.group ~ ': 広告間隔 ' ~ f.advert_interval_ms ~ ' ミリ秒は、QX では書けません（10 ミリ秒きざみの 100〜40950 ミリ秒。版 2 は秒だけです）') }}
+{% endif %}
+ vrrp vrid {{ f.group }} timer advertise {{ f.advert_interval_ms // 10 }}
+{% endif %}
+{% endif %}
+{% endfor %}

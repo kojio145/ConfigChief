@@ -93,15 +93,23 @@ rules:
     row: {table: devices, key: {}}
     set: {log_buffer: false}
 
-  # The console: only the timeout has a column; the other lines under it
-  # stay unknown.
+  # The console: the timeout, and (appendix A 3.29) the log while typing and
+  # the list of AAA logins; the other lines under it stay unknown.
   - id: con
-    match: '^line con 0$'
+    match: '^line (?P<ln>con) 0$'
     row: {table: devices, key: {}}
+    children_from: mg2.line   # the rest of a line (13_mgmt_rest.yaml)
     children:
       - id: con.timeout
         match: '^exec-timeout (?P<min>\d+)(?: (?P<sec>\d+))?$'
         set: {console_timeout: "{{ min }}", console_timeout_sec: "{{ sec if sec and sec | int != 0 else '' }}"}
+      # appendix A 3.29
+      - id: con.logging_sync
+        match: '^logging synchronous$'
+        set: {console_logging_sync: true}
+      - id: con.login_auth
+        match: '^login authentication (?P<list>\S+)$'
+        set: {console_auth_list: "{{ list }}"}
 
   # ---- users ----
   # Level 15 is the neutral word "admin" (lexicon.yaml); other levels stay numbers.
@@ -143,8 +151,9 @@ rules:
   # same; if not, it stays unknown. "lines" keeps the ranges that have the
   # setting of the row, so that they are written again.
   - id: vty
-    match: '^line vty 0(?: (?P<last>\d+))?$'
+    match: '^line (?P<ln>vty) 0(?: (?P<last>\d+))?$'
     row: {table: remote_access, key: {}}
+    children_from: mg2.line   # the rest of a line (13_mgmt_rest.yaml)
     append: {lines: "0{{ ('-' ~ last) if last and last != '0' else '' }}"}
     children:
       - id: vty.transport.all
@@ -159,6 +168,14 @@ rules:
       - id: vty.login
         match: '^login$'
         set: {auth: password}
+      # appendix A 3.29: a list of AAA logins; with AAA on and no "login"
+      # line, the default list (derive in 12_mgmt_more.yaml).
+      - id: vty.login_auth
+        match: '^login authentication (?P<list>\S+)$'
+        set: {auth: aaa, auth_list: "{{ list }}"}
+      - id: vty.logging_sync
+        match: '^logging synchronous$'
+        set: {logging_sync: true}
       - id: vty.acl
         match: '^access-class (?P<acl>\S+) in$'
         set: {acl: "{{ acl }}"}
@@ -188,12 +205,13 @@ rules:
 
   # ---- NTP ----
   - id: ntp.server
-    match: '^ntp server(?: vrf (?P<vrf>\S+))? (?P<server>\d+\.\d+\.\d+\.\d+|[0-9A-Fa-f]*:[0-9A-Fa-f:]+)(?:(?P<prefer> prefer)| source (?P<src>[A-Za-z]\S*))*$'
+    match: '^ntp server(?: vrf (?P<vrf>\S+))? (?P<server>\d+\.\d+\.\d+\.\d+|[0-9A-Fa-f]*:[0-9A-Fa-f:]+)(?:(?P<prefer> prefer)| source (?P<src>[A-Za-z]\S*)| key (?P<key>\d+))*$'
     row: {table: ntp_servers, key: {server: "{{ server | lower }}"}}
     set:
       vrf: "{{ vrf }}"
       prefer: "{{ 'true' if prefer else '' }}"
       source_if: "{{ src | ifname }}"
+      auth_key_id: "{{ key }}"
 
   # One line for the whole device: it is kept aside and put on each server.
   - id: ntp.source

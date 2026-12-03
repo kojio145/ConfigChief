@@ -1,0 +1,13 @@
+table: msdp_peers
+title: {ja: MSDP の相手, en: MSDP peers}
+since: M32
+key: [device, peer]
+columns:
+  - {name: device, title: {ja: 機器, en: Device}, type: ref, ref: devices.hostname, required: true, note: {ja: "ホスト名。* は全機器、@グループ名 はそのグループの機器", en: "Host name. * = every device, @group = the devices of the group"}}
+  - {name: peer, title: {ja: 相手のアドレス, en: Peer}, type: ip4, required: true, note: {ja: "ほかのドメインの集合点と、マルチキャストの送信元を知らせ合う（MSDP）。Cisco だけ", en: "Exchanges the multicast sources with the RP of another domain (MSDP). Cisco only"}}
+  - {name: connect_source, title: {ja: 接続の送信元 IF, en: Connect source}, type: ifname, note: {ja: "TCP の接続に使う自分のアドレスの IF", en: "The interface whose address the TCP connection uses"}}
+  - {name: remote_as, title: {ja: 相手の AS 番号, en: Remote AS}, type: int, min: 1, max: 4294967295}
+  - {name: description, title: {ja: 説明, en: Description}, type: string}
+  - {name: mesh_group, title: {ja: メッシュグループ, en: Mesh group}, type: string, note: {ja: "同じ名前の相手どうしは、知らせを互いに送り直さない", en: "Peers of the same mesh group do not pass on what they get from each other"}}
+  - {name: sa_filter_in, title: {ja: 受ける知らせのフィルタ（ACL）, en: SA filter in}, type: ref, ref: acls.name, note: {ja: "この相手から受ける送信元の知らせ（SA）を ACL で絞る", en: "The extended ACL for the source-active messages from this peer"}}
+  - {name: sa_filter_out, title: {ja: 送る知らせのフィルタ（ACL）, en: SA filter out}, type: ref, ref: acls.name, note: {ja: "この相手へ送る送信元の知らせ（SA）を ACL で絞る", en: "The extended ACL for the source-active messages to this peer"}}

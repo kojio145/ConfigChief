@@ -127,6 +127,25 @@ rules:
           tos: "{{ (tos if tos is digits else tos | unlex('tos')) if tos else '' }}"
           time_range: "{{ tr }}"
         append: {flags: "{{ 'fragments' if frag else '' }} {{ 'log_input' if login else '' }} {{ 'log' if log else '' }}"}
+      # An entry with an object group (M31, appendix A 3.32): a service group
+      # in the place of the protocol, a network group in the place of an
+      # address. Ports only after tcp and udp.
+      - id: acl.extended.og
+        match: '^(?:(?P<seq>\d+) )?(?P<action>permit|deny) (?:object-group (?P<svc>\S+)|(?P<proto>ip|tcp|udp|icmp|gre|esp|ahp|ospf|\d+)) (?:(?P<sany>any)|host (?P<shost>\d+\.\d+\.\d+\.\d+)|(?P<snet>\d+\.\d+\.\d+\.\d+) (?P<swc>\d+\.\d+\.\d+\.\d+)|object-group (?P<sg>\S+))(?: (?P<sop>eq|gt|lt|neq) (?P<sp>[\w-]+)| range (?P<sp1>[\w-]+) (?P<sp2>[\w-]+))? (?:(?P<dany>any)|host (?P<dhost>\d+\.\d+\.\d+\.\d+)|(?P<dnet>\d+\.\d+\.\d+\.\d+) (?P<dwc>\d+\.\d+\.\d+\.\d+)|object-group (?P<dg>\S+))(?: (?P<dop>eq|gt|lt|neq) (?P<dp>[\w-]+)| range (?P<dp1>[\w-]+) (?P<dp2>[\w-]+))?(?:(?P<est> established)|(?P<login> log-input)|(?P<log> log)| time-range (?P<tr>\S+))*$'
+        when: "(svc or sg or dg) and (proto in ['tcp', 'udp'] or not (sp or sp1 or dp or dp1)) and (proto == 'tcp' or not est)"
+        row: {table: acl_entries, key: {acl: "{{ parent.name }}", seq: "{{ seq if seq else (rows('acl_entries', acl=parent.name) | length + rows('x_acl_remark', acl=parent.name) | length + 1) * 10 }}"}}
+        set:
+          action: "{{ action }}"
+          protocol: "{{ ('ah' if proto == 'ahp' else proto) if proto else '' }}"
+          service_group: "{{ svc }}"
+          src: "{{ '' if sg else ('any' if sany else (shost if shost else (snet | with_wildcard(swc) | network))) }}"
+          src_group: "{{ sg }}"
+          src_port: "{{ ((sop | replace('neq', '!') | replace('eq', '') | replace('gt', '>') | replace('lt', '<')) ~ (sp if sp is digits else sp | unlex(proto ~ '_port'))) if sp else '' }}{{ ((sp1 if sp1 is digits else sp1 | unlex(proto ~ '_port')) ~ '-' ~ (sp2 if sp2 is digits else sp2 | unlex(proto ~ '_port'))) if sp1 else '' }}"
+          dst: "{{ '' if dg else ('any' if dany else (dhost if dhost else (dnet | with_wildcard(dwc) | network))) }}"
+          dst_group: "{{ dg }}"
+          dst_port: "{{ ((dop | replace('neq', '!') | replace('eq', '') | replace('gt', '>') | replace('lt', '<')) ~ (dp if dp is digits else dp | unlex(proto ~ '_port'))) if dp else '' }}{{ ((dp1 if dp1 is digits else dp1 | unlex(proto ~ '_port')) ~ '-' ~ (dp2 if dp2 is digits else dp2 | unlex(proto ~ '_port'))) if dp1 else '' }}"
+          time_range: "{{ tr }}"
+        append: {flags: "{{ 'established' if est else '' }} {{ 'log_input' if login else '' }} {{ 'log' if log else '' }}"}
 
   # ---- numbered lists (1-99 and 1300-1999 standard, 100-199 and 2000-2699 extended) ----
   - id: acl.numbered.remark

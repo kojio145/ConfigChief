@@ -1,0 +1,8 @@
+hostname sample-p21
+!
+interface GigaEthernet0.0
+  no shutdown
+!
+interface GigaEthernet1.0
+  no shutdown
+!

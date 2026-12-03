@@ -1,0 +1,213 @@
+{# The rest of the management of the device (M32; README, "M32 で書く
+   ようにした行"; appendix B 12.4.6): summer time, what the console and the
+   terminals show of the log, SSH, the sources of FTP and TFTP, NTP as a
+   reference clock and who may ask it, and AAA with RADIUS (the schemes and
+   the methods of the ISP domain "system"). adapt.yaml has put the values of
+   another vendor the way this device takes them. #}
+{% set any = namespace(line=false) %}
+{% if device.summer_time_zone or device.summer_time_rule %}
+{# The dataset keeps the rule as "recurring <week> <day> <month> <hh:mm>
+   <week> <day> <month> <hh:mm> [<minutes>]"; the device takes "<time>
+   <month> <week> <day>" twice and the time to add. #}
+{% set zone = device.summer_time_zone | required('夏時間の名前') %}
+{% set w = device.summer_time_rule | required('夏時間の決まり') | split(' ') %}
+{% set weeks = {'1': 'first', '2': 'second', '3': 'third', '4': 'fourth', '5': 'fifth', 'first': 'first', 'last': 'last'} %}
+{% set days = {'sun': 'Sunday', 'mon': 'Monday', 'tue': 'Tuesday', 'wed': 'Wednesday', 'thu': 'Thursday', 'fri': 'Friday', 'sat': 'Saturday'} %}
+{% set months = {'jan': 'January', 'feb': 'February', 'mar': 'March', 'apr': 'April', 'may': 'May', 'jun': 'June', 'jul': 'July', 'aug': 'August', 'sep': 'September', 'oct': 'October', 'nov': 'November', 'dec': 'December'} %}
+{% set ok = w | length in [9, 10] and w[0] == 'recurring' %}
+{% if ok %}
+{% set k = [w[1] | lower, (w[2] | lower)[:3], (w[3] | lower)[:3], w[5] | lower, (w[6] | lower)[:3], (w[7] | lower)[:3]] %}
+{% set ok = k[0] in weeks and k[1] in days and k[2] in months and k[3] in weeks and k[4] in days and k[5] in months and (w | length == 9 or w[9] is digits) %}
+{% endif %}
+{% if not ok %}
+{{ fail('夏時間の決まり「' ~ device.summer_time_rule ~ '」は、QX では書けません（毎年の決まりを「recurring 週 曜日 月 時:分 週 曜日 月 時:分 [足す分]」の形で書きます。例 recurring last Sun Mar 2:00 last Sun Oct 3:00。その年だけの date の形と、日付を省いた recurring は書けません）') }}
+{% else %}
+{% set add = (w[9] | int) if w | length == 10 else 60 %}
+ clock summer-time {{ zone }} {{ w[4] }} {{ months[k[2]] }} {{ weeks[k[0]] }} {{ days[k[1]] }} {{ w[8] }} {{ months[k[5]] }} {{ weeks[k[3]] }} {{ days[k[4]] }} {{ add // 60 }}{{ (':' ~ ('0' if add % 60 < 10 else '') ~ (add % 60)) if add % 60 != 0 else '' }}
+{% set any.line = true %}
+{% endif %}
+{% endif %}
+{% for d in [['console', device.log_console], ['monitor', device.log_monitor]] %}
+{% if d[1] == 'off' %}
+ info-center source default {{ d[0] }} deny
+{% set any.line = true %}
+{% elif d[1] %}
+ info-center source default {{ d[0] }} level {{ d[1] | lex('severity') }}
+{% set any.line = true %}
+{% endif %}
+{% endfor %}
+{% if device.console_logging_sync == true %}
+ info-center synchronous
+{% set any.line = true %}
+{% endif %}
+{% for ra in t.remote_access %}
+{% if ra.ssh_timeout != '' %}
+ ssh server authentication-timeout {{ ra.ssh_timeout }}
+{% set any.line = true %}
+{% endif %}
+{% if ra.ssh_retries != '' %}
+{% if ra.ssh_retries < 1 %}
+{{ fail('「SSH の認証をやり直せる回数」の 0 は、QX では書けません（1〜5 回です）') }}
+{% endif %}
+ ssh server authentication-retries {{ ra.ssh_retries }}
+{% set any.line = true %}
+{% endif %}
+{% endfor %}
+{% if device.scp_server == true %}
+ scp server enable
+{% set any.line = true %}
+{% endif %}
+{% if device.ftp_source_if %}
+ ftp client source interface {{ device.ftp_source_if }}
+{% set any.line = true %}
+{% endif %}
+{% if device.tftp_source_if %}
+ tftp client source interface {{ device.tftp_source_if }}
+{% set any.line = true %}
+{% endif %}
+{% if device.ntp_master != '' %}
+ ntp-service refclock-master {{ device.ntp_master }}
+{% set any.line = true %}
+{% endif %}
+{% for a in [['peer', device.ntp_acl_peer, '全部を許す'], ['server', device.ntp_acl_serve, '時刻を答える'], ['synchronization', device.ntp_acl_serve_only, '時刻だけを答える'], ['query', device.ntp_acl_query_only, '問い合わせだけに答える']] %}
+{% if a[1] %}
+{% if a[1] is not digits %}
+{{ fail('NTP の制限（' ~ a[2] ~ '）の ACL「' ~ a[1] ~ '」は、QX では番号（2000〜3999）の ACL で書きます（ntp-service ' ~ a[0] ~ ' acl <番号>）') }}
+{% endif %}
+ ntp-service {{ a[0] }} acl {{ a[1] }}
+{% set any.line = true %}
+{% endif %}
+{% endfor %}
+{% if any.line %}
+#
+{% endif %}
+{# ---- AAA with RADIUS. A scheme is what the dataset calls a group of
+   servers: the first server is the primary one. ---- #}
+{% if device.radius_source_if %}
+{% set src = namespace(ip='') %}
+{% for i in t.interfaces %}
+{% if i.name == device.radius_source_if and i.ipv4 is cidr %}
+{% set src.ip = i.ipv4 | ip %}
+{% endif %}
+{% endfor %}
+{% if not src.ip %}
+{{ fail('RADIUS の送信元 IF ' ~ device.radius_source_if ~ ' に、固定の IPv4 アドレスがありません（QX は、送信元をアドレスで書きます。radius nas-ip）') }}
+{% endif %}
+ radius nas-ip {{ src.ip }}
+#
+{% endif %}
+{% for g in t.aaa_server_groups %}
+{% set what = 'AAA のサーバグループ ' ~ g.name %}
+{% if g.protocol != 'radius' %}
+{{ fail(what ~ ': 方式 ' ~ g.protocol ~ ' は、QX では書けません（radius だけです）') }}
+{% endif %}
+radius scheme {{ g.name }}
+{% set sch = namespace(n=0, timeout='', set=false) %}
+{% for name in g.servers %}
+{% set hit = namespace(found=false) %}
+{% for s in t.aaa_servers %}
+{% if s.protocol == 'radius' and s.name == name %}
+{% set hit.found = true %}
+{% set role = 'primary' if sch.n == 0 else 'secondary' %}
+{% set sch.n = sch.n + 1 %}
+{% set key = '' %}
+{% if s.key %}
+{% set key = ' key ' ~ (s.key if s.key is startingwith('cipher ') else 'simple ' ~ s.key) %}
+{% endif %}
+{% set vpn = (' vpn-instance ' ~ g.vrf) if g.vrf else '' %}
+{% if s.auth_port != 0 %}
+ {{ role }} authentication {{ s.address | required(what ~ ' のサーバ ' ~ name ~ ' のアドレス') }}{{ ' ' ~ s.auth_port if s.auth_port != '' else '' }}{{ key }}{{ vpn }}
+{% endif %}
+{% if s.acct_port != 0 %}
+ {{ role }} accounting {{ s.address }}{{ ' ' ~ s.acct_port if s.acct_port != '' else '' }}{{ key }}{{ vpn }}
+{% endif %}
+{% if sch.set and sch.timeout != s.timeout %}
+{{ fail(what ~ ': 「応答を待つ時間（秒）」は、QX ではグループ（スキーム）に 1 つです（timer response-timeout）。グループの中のサーバで同じ値にしてください') }}
+{% endif %}
+{% set sch.timeout = s.timeout %}
+{% set sch.set = true %}
+{% if s.port != '' or s.single_connection != '' %}
+{{ fail(what ~ ' のサーバ ' ~ name ~ ': 「ポート（TACACS+）」「1 本の接続を使い続ける」は、RADIUS のサーバには書けません') }}
+{% endif %}
+{# "Only inside the group" is how every server of this device stands. #}
+{% set seen = s.group_only %}
+{% endif %}
+{% endfor %}
+{% if not hit.found %}
+{{ fail(what ~ ': サーバ「' ~ name ~ '」が、AAA のサーバの表（方式 radius）にありません') }}
+{% endif %}
+{% endfor %}
+{% if sch.timeout != '' %}
+ timer response-timeout {{ sch.timeout }}
+{% endif %}
+{% if g.source_if %}
+{% set src = namespace(ip='') %}
+{% for i in t.interfaces %}
+{% if i.name == g.source_if and i.ipv4 is cidr %}
+{% set src.ip = i.ipv4 | ip %}
+{% endif %}
+{% endfor %}
+{% if not src.ip %}
+{{ fail(what ~ ': 送信元 IF ' ~ g.source_if ~ ' に、固定の IPv4 アドレスがありません（QX は、送信元をアドレスで書きます。nas-ip）') }}
+{% endif %}
+ nas-ip {{ src.ip }}
+{% endif %}
+{# The user name sent to the server (2026-12-03). with_domain is the
+   default of the device: no line. #}
+{% if g.user_name_format == 'as_entered' %}
+ user-name-format keep-original
+{% elif g.user_name_format == 'without_domain' %}
+ user-name-format without-domain
+{% endif %}
+#
+{% endfor %}
+{# The methods: the ISP domain "system" (the default one of the device). #}
+{# AAA is always on here: "AAA を使う" says nothing more (the switch of
+   another vendor; adapt.yaml takes the "off" away). #}
+{% set aaa_on = device.aaa %}
+{% if t.aaa_methods %}
+domain system
+{% for m in t.aaa_methods %}
+{% set what = 'AAA の方式（' ~ m.kind ~ '・' ~ m.service ~ '・' ~ m.list ~ '）' %}
+{% set word = {'authentication:login': 'authentication login', 'authorization:exec': 'authorization login', 'accounting:exec': 'accounting login', 'authentication:dot1x': 'authentication lan-access', 'authorization:network': 'authorization lan-access', 'accounting:dot1x': 'accounting lan-access'} %}
+{% set k = m.kind ~ ':' ~ m.service %}
+{% if k not in word or m.list != 'default' or m.level != '' %}
+{{ fail(what ~ ' は、QX では書けません（QX の ISP ドメインに書けるのは、default のリストの、ログインの認証・許可〈exec〉・記録〈exec〉と、802.1X などの LAN の利用者の認証〈dot1x〉・許可〈network〉・記録〈dot1x〉です。行を消すか、追加コンフィグに書いてください）') }}
+{% else %}
+{% if m.broadcast == true or (m.record and m.record != 'start_stop') %}
+{{ fail(what ~ ': 「全部のグループへ送る」と、記録の時の ' ~ (m.record or '空') ~ ' は、QX では書けません（start_stop だけです。記録しないなら、方式を none にしてください）') }}
+{% endif %}
+{% set seq = namespace(s='', stage=0, bad=false) %}
+{% for x in m.methods %}
+{% if x is startingwith('group:') and seq.stage == 0 %}
+{% set gname = x | replace('group:', '') %}
+{% set gfound = namespace(ok=false) %}
+{% for g in t.aaa_server_groups %}
+{% if g.name == gname and g.protocol == 'radius' %}
+{% set gfound.ok = true %}
+{% endif %}
+{% endfor %}
+{% if not gfound.ok %}
+{{ fail(what ~ ': サーバグループ「' ~ gname ~ '」が、AAA のサーバグループの表（方式 radius）にありません') }}
+{% endif %}
+{% set seq.s = seq.s ~ ' radius-scheme ' ~ gname %}
+{% set seq.stage = 1 %}
+{% elif x == 'local' and seq.stage < 2 %}
+{% set seq.s = seq.s ~ ' local' %}
+{% set seq.stage = 2 %}
+{% elif x == 'none' and seq.stage < 3 %}
+{% set seq.s = seq.s ~ ' none' %}
+{% set seq.stage = 3 %}
+{% else %}
+{% set seq.bad = true %}
+{% endif %}
+{% endfor %}
+{% if seq.bad or not seq.s %}
+{{ fail(what ~ ': 方式の並び「' ~ (m.methods | join(' ')) ~ '」は、QX では書けません（QX は「RADIUS のサーバグループ 1 つ → local → none」の順で、要るものだけを書きます。例 group:RAD-A local）') }}
+{% else %}
+ {{ word[k] }}{{ seq.s }}
+{% endif %}
+{% endif %}
+{% endfor %}
+#
+{% endif %}

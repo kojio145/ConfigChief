@@ -1,0 +1,11 @@
+# NetFlow, the older form: where the device sends its statistics (appendix
+# A 3.37; M32).
+table: netflow_destinations
+title: {ja: NetFlow の送り先（従来の形）, en: NetFlow destinations}
+since: M32
+key: [device, address, port]
+columns:
+  - {name: device, title: {ja: 機器, en: Device}, type: ref, ref: devices.hostname, required: true, note: {ja: "ホスト名。* は全機器、@グループ名 はそのグループの機器", en: "Host name. * = every device, @group = the devices of the group"}}
+  - {name: address, title: {ja: "送り先（コレクタ）", en: "Destination"}, type: ip4, required: true}
+  - {name: port, title: {ja: "送り先の UDP ポート", en: "UDP port"}, type: int, min: 1, max: 65535, required: true}
+  - {name: vrf, title: {ja: "送り先の VRF", en: "VRF"}, type: ref, ref: vrfs.name}

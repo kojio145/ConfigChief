@@ -1,0 +1,15 @@
+# EIGRP (appendix A 3.28; made-up values): with the model of the device
+# known, the template does not stop; check G-607 tells of the rows (the
+# definition of the model), and the rows are written nowhere (G-602).
+tables:
+  devices:
+    - hostname: qx-w21
+      vendor: nec_qx
+      model: qx-24ge-4xge
+  interfaces:
+    - {name: Vlan-interface10, enabled: true, ipv4: 192.0.2.1/30}
+  eigrp_processes:
+    - {family: ipv4, as_number: 64496}
+  eigrp_interfaces:
+    - {family: ipv4, if_name: Vlan-interface10}
+findings: [G-602, G-602]

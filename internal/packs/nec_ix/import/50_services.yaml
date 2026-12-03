@@ -140,6 +140,16 @@ rules:
       - id: ppp.profile.lns
         match: '^(?P<opt>lcp pfc|lcp acfc|ipcp ip-compression)$'
         set: {"{{ opt | replace(' ', '_') | replace('-', '_') }}": "true"}
+      # How often and how long PPP tries (M32; appendix A 3.37; CRM 7-10 to
+      # 7-12): joined to the row of PPP options of the PPPoE interface in
+      # import/79_ppp_rest.yaml. The timer is kept in seconds: a value that
+      # is not a whole number of seconds stays unknown.
+      - id: ppp2.profile.retry
+        match: '^lcp (?P<what>config|nak|terminate)-retry (?P<n>\d+)$'
+        set: {"max_{{ {'config': 'configure', 'nak': 'failure', 'terminate': 'terminate'}[what] }}": "{{ n }}"}
+      - id: ppp2.profile.timer
+        match: '^lcp retry-timer (?P<ms>\d+)$'
+        set: {timeout_retry: "{{ (ms | int) // 1000 if (ms | int) % 1000 == 0 else fail('LCP の送信間隔 ' ~ ms ~ ' ミリ秒は、秒の単位で持てません（表の列は秒です）') }}"}
 
   # ---- IPsec: IKE version 1, on a tunnel interface ----
   # The options stand on one line, in the order of the command reference.
@@ -376,6 +386,28 @@ rules:
       - id: dhcp.profile.lease.infinite
         match: '^lease-time infinite$'
         set: {lease: infinite}
+      # ---- M31 (appendix A 3.32; CRM 8-46 to 8-51) ----
+      - id: dhcp.profile.bootfile
+        match: '^bootfile (?P<f>\S+)$'
+        set: {bootfile: "{{ f }}"}
+      - id: dhcp.profile.next_server
+        match: '^next-server (?P<a>\d+\.\d+\.\d+\.\d+)$'
+        set: {next_server: "{{ a }}"}
+      - id: dhcp.profile.netbios
+        match: '^netbios-name-server (?P<a>\d+\.\d+\.\d+\.\d+)$'
+        set: {netbios: "{{ a }}"}
+      - id: dhcp.profile.option
+        match: '^option (?P<c>\d+) (?:ip (?P<ips>\d+\.\d+\.\d+\.\d+(?: \d+\.\d+\.\d+\.\d+)*)|hex (?P<h>(?:0x)?[0-9a-fA-F]+)|ascii (?P<s>\S+))$'
+        emit:
+          - table: x_dhcp_option
+            key: {profile: "{{ parent.prof }}", code: "{{ c }}"}
+            set: {kind: "{{ 'ip' if ips else ('hex' if h else 'ascii') }}", value: "{{ (ips | replace(' ', ',')) if ips else ((h | replace('0x', '') | lower) if h else s) }}"}
+      - id: dhcp.profile.fixed
+        match: '^fixed-assignment (?P<a>\d+\.\d+\.\d+\.\d+) (?P<hw>[0-9a-fA-F]{2}(?::[0-9a-fA-F]{2}){5})$'
+        emit:
+          - table: x_dhcp_fixed
+            key: {profile: "{{ parent.prof }}", ip: "{{ a }}"}
+            set: {hw: "{{ hw | replace(':', '') | lower }}"}
 
   - id: dhcp.excluded
     match: '^ip dhcp excluded-address (?P<start>\d+\.\d+\.\d+\.\d+) (?P<end>\d+\.\d+\.\d+\.\d+)$'
@@ -862,7 +894,24 @@ derive:
       default_router: "{{ p.default_router }}"
       domain: "{{ p.domain }}"
       lease: "{{ p.lease }}"
-    append: {dns_servers: "{{ p.dns_servers }}"}
+      bootfile: "{{ p.bootfile }}"
+    append: {dns_servers: "{{ p.dns_servers }}", next_servers: "{{ p.next_server }}", netbios_servers: "{{ p.netbios }}"}
+  # Options and fixed assignments of a profile (M31, appendix A 3.32). A
+  # fixed assignment is a pool of one host, named "<profile>-<address>".
+  - id: dhcp.option
+    for: x_dhcp_option
+    as: o
+    let: {pool: "lookup('dhcp_pools', name=o.profile)"}
+    when: "pool.name"
+    row: {table: dhcp_options, key: {pool: "{{ o.profile }}", code: "{{ o.code }}"}}
+    set: {kind: "{{ o.kind }}", value: "{{ o.value }}"}
+  - id: dhcp.fixed
+    for: x_dhcp_fixed
+    as: f
+    let: {pool: "lookup('dhcp_pools', name=f.profile)"}
+    when: "pool.name and (f.ip | in_net(pool.network))"
+    row: {table: dhcp_pools, key: {name: "{{ f.profile }}-{{ f.ip | replace('.', '-') }}"}}
+    set: {host: "{{ f.ip }}/{{ pool.network | prefixlen }}", hardware_address: "{{ f.hw[0:4] }}.{{ f.hw[4:8] }}.{{ f.hw[8:12] }}"}
 
   # An excluded range goes to the pool whose network has its first address.
   - id: dhcp.excluded.join

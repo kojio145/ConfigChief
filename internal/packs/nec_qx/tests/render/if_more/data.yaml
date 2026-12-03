@@ -1,0 +1,16 @@
+# The rest of the settings of an interface on NEC QX (appendix A 3.30, M31;
+# made-up values): the statistics polling interval, flow control both
+# ways, directed broadcasts and the link traps of a port are written; a load
+# interval that is no step of this device is moved up, and what the device
+# has no line for is taken away with a word (G-614).
+tables:
+  devices:
+    - hostname: qx-i01
+      vendor: nec_qx
+  l2_settings:
+    - {stp_enabled: false}
+  interfaces:
+    - {name: GigabitEthernet1/0/1, enabled: true, load_interval: 30, flow_control_receive: "on", flow_control_send: "on", snmp_link_trap: false}
+    - {name: GigabitEthernet1/0/2, enabled: true, load_interval: 301, snmp_link_trap: true, icmp_redirects: false, icmp_unreachables: false, negotiation: true, hold_queue_out: 2048}
+    - {name: Vlan-interface10, enabled: true, ipv4: 198.51.100.1/24, directed_broadcast: true, load_interval: 60}
+findings: [G-614]

@@ -1,0 +1,24 @@
+# The rest of the settings of an interface (appendix A 3.30, M31; made-up
+# values). The text reads back as the same data (the round trip).
+tables:
+  devices:
+    - hostname: rt-i02
+      vendor: cisco_ios
+      ipv6_routing: true
+  interfaces:
+    - {name: Loopback0, enabled: true, ipv4: 192.0.2.2/32}
+    - {name: GigabitEthernet0/0/0, enabled: true, description: sample-wan, ipv4: 198.51.100.1/30, delay: 100, load_interval: 60, carrier_delay_ms: 500, keepalive: "off", icmp_redirects: false, icmp_unreachables: false, urpf: loose, urpf_allow_default: true, virtual_reassembly: [in], flow_collect: [ingress, egress], nbar_discovery: true, ip_accounting: [output_packets, access_violations], hold_queue_in: 1024, hold_queue_out: 2048, log_link_status: false, snmp_link_trap: false, negotiation: true, media_type: sfp, ipv6: ["2001:db8:0:1::1/64"]}
+    - {name: GigabitEthernet0/0/1, enabled: true, ipv4: 203.0.113.1/24, dhcp_relay: [192.0.2.10, 192.0.2.11], dhcp_relay_vrf: SAMPLE-A, icmp_mask_reply: true, directed_broadcast: true, local_proxy_arp: true, urpf: strict, urpf_allow_self_ping: true, urpf_acl: "101", route_cache: false, route_cache_same_if: true, route_cache_policy: true, mroute_cache: false, arp_timeout: 600, keepalive: 20, carrier_delay_ms: 2000, negotiation: false}
+    - {name: GigabitEthernet0/0/2, enabled: false, ipv4: dhcp, dhcp_client_id: GigabitEthernet0/0/2, dhcp_relay: [192.0.2.12], dhcp_relay_vrf: global, route_cache_cef: false}
+    - {name: GigabitEthernet1/0/1, enabled: true, flow_control_receive: "on", flow_control_send: "off", mdix_auto: false, media_type: auto_select, snmp_link_trap: true, log_link_status: true, virtual_reassembly: [in, out]}
+    - {name: Vlan10, enabled: true, ipv4: 198.51.100.65/26, autostate: false}
+    - {name: GigabitEthernet0/0/3, enabled: true}
+    - {name: Dialer1, enabled: true, ipv4: negotiated, keepalive: 30}
+    - {name: Tunnel1, enabled: true, ipv4: 192.0.2.5/30}
+  ipv6_interfaces:
+    - {if_name: GigabitEthernet0/0/0, icmp_redirects: false, icmp_unreachables: false}
+  pppoe:
+    - {name: Dialer1, physical_if: GigabitEthernet0/0/3, logical_if: Dialer1, username: user01@example.com, password: Example-Pass-1, auth: chap, idle_timeout: 300}
+  tunnels:
+    - {if_name: Tunnel1, type: gre, source: GigabitEthernet0/0/0, destination: 203.0.113.9, path_mtu_discovery: true, tos: 32, ttl: 64, checksum: true, sequence: true}
+findings: []

@@ -17,6 +17,157 @@
 {% endif %}
 ip route{{ ' vrf ' ~ r.vrf if r.vrf else '' }} {{ r.prefix | ip }} {{ r.prefix | mask }}{{ ' ' ~ r.out_if if r.out_if else '' }}{{ ' ' ~ r.next_hop if r.next_hop else '' }}{{ ' global' if r.next_hop_global == true else '' }}{{ ' ' ~ r.distance if r.distance else '' }}{{ ' multicast' if r.multicast == true else '' }}{{ ' name ' ~ r.description if r.description else '' }}{{ ' permanent' if r.permanent == true else '' }}{{ ' track ' ~ r.track if r.track else '' }}{{ ' tag ' ~ r.tag if r.tag != '' else '' }}
 {% endfor %}
+{# The BFD of a gateway (appendix A 3.31): one line for every pair of an
+   interface and a next hop the marked routes use. #}
+{% set seen = namespace(v=[]) %}
+{% for r in t.static_routes %}
+{% if r.bfd == true %}
+{% if r.vrf or not r.out_if or not r.next_hop or r.next_hop == 'dhcp' %}
+{{ fail('経路 ' ~ r.prefix ~ ': 「ネクストホップを BFD で監視」は、VRF の無い経路で、出力 IF とネクストホップの両方がある行にだけ書けます') }}
+{% elif (r.out_if ~ ' ' ~ r.next_hop) not in seen.v %}
+{% set seen.v = seen.v + [r.out_if ~ ' ' ~ r.next_hop] %}
+{% for o in t.static_routes %}
+{% if not o.vrf and o.out_if == r.out_if and o.next_hop == r.next_hop and o.bfd != true %}
+{{ fail('経路 ' ~ o.prefix ~ ': 同じ出力 IF とネクストホップ（' ~ r.out_if ~ ' ' ~ r.next_hop ~ '）の経路 ' ~ r.prefix ~ ' が「ネクストホップを BFD で監視」です。Cisco では、BFD はネクストホップごとの設定なので、この経路も有効にしてください') }}
+{% endif %}
+{% endfor %}
+ip route static bfd {{ r.out_if }} {{ r.next_hop }}
+{% endif %}
+{% endif %}
+{% endfor %}
 {% if t.static_routes %}
+!
+{% endif %}
+{# The rendezvous points of PIM and the SSM range (appendix A 3.36; Catalyst
+   command reference, "ip pim [vrf vrf-name] rp-address rp-address
+   [access-list] [override]", "ip pim ssm {default | range access-list}"),
+   and the IP SLA responder (IP SLAs Command Reference). #}
+{% set more = namespace(v=false) %}
+{% for r in t.pim_rps %}
+{% set more.v = true %}
+{% if r.group_prefix %}
+{{ fail('マルチキャストの集合点（RP）' ~ r.address ~ ': Cisco は受け持つグループを ACL で言います。「受け持つグループ（範囲）」' ~ r.group_prefix ~ ' を標準 ACL にして「受け持つグループ（ACL）」に書き、範囲のセルを空にしてください') }}
+{% endif %}
+ip pim{{ ' vrf ' ~ r.vrf if r.vrf else '' }} rp-address {{ r.address }}{{ ' ' ~ r.group_acl if r.group_acl else '' }}{{ ' override' if r.override == true else '' }}
+{% endfor %}
+{% for g in t.routing_settings %}
+{% if g.pim_ssm == 'default' %}
+{% set more.v = true %}
+ip pim ssm default
+{% elif g.pim_ssm %}
+{% set more.v = true %}
+ip pim ssm range {{ g.pim_ssm }}
+{% endif %}
+{% if g.sla_responder == true %}
+{% set more.v = true %}
+ip sla responder
+{% endif %}
+{# Auto-RP, BSR and the MSDP originator (Catalyst 9500 command reference,
+   "ip pim bsr-candidate interface-id [hash-mask-length] [priority]", "ip pim
+   rp-candidate interface-id [group-list access-list-number]", "ip pim
+   send-rp-announce interface-id scope ttl-value [group-list
+   access-list-number]"; IP Multicast: PIM Configuration Guide, "ip pim
+   autorp listener", "ip pim send-rp-discovery [interface-type
+   interface-number] scope ttl-value", the priority of a candidate RP, "ip
+   msdp originator-id"). #}
+{% if g.pim_autorp_listener == true %}
+{% set more.v = true %}
+ip pim autorp listener
+{% endif %}
+{% if g.pim_bsr_candidate_if %}
+{% set more.v = true %}
+{% if g.pim_bsr_priority != '' and g.pim_bsr_hash_mask == '' %}
+{{ fail('経路の全体設定: Cisco は BSR の優先度をハッシュのマスク長の後に書きます。「BSR のハッシュのマスク長」も書いてください（機器の既定は 0）') }}
+{% endif %}
+ip pim bsr-candidate {{ g.pim_bsr_candidate_if }}{{ ' ' ~ g.pim_bsr_hash_mask if g.pim_bsr_hash_mask != '' else '' }}{{ ' ' ~ g.pim_bsr_priority if g.pim_bsr_priority != '' else '' }}
+{% elif g.pim_bsr_hash_mask != '' or g.pim_bsr_priority != '' %}
+{{ fail('経路の全体設定: BSR のハッシュのマスク長・優先度は、「BSR に名乗り出る IF」がある行にだけ書けます') }}
+{% endif %}
+{% if g.pim_rp_candidate_if %}
+{% set more.v = true %}
+{% if g.pim_rp_candidate_group_prefix %}
+{{ fail('経路の全体設定: Cisco は、名乗り出て受け持つグループを ACL で言います。「名乗り出て受け持つグループ（範囲）」' ~ g.pim_rp_candidate_group_prefix ~ ' を標準 ACL にして「（ACL）」の列に書き、範囲のセルを空にしてください') }}
+{% endif %}
+ip pim rp-candidate {{ g.pim_rp_candidate_if }}{{ ' group-list ' ~ g.pim_rp_candidate_group_acl if g.pim_rp_candidate_group_acl else '' }}{{ ' priority ' ~ g.pim_rp_candidate_priority if g.pim_rp_candidate_priority != '' else '' }}
+{% elif g.pim_rp_candidate_group_acl or g.pim_rp_candidate_group_prefix or g.pim_rp_candidate_priority != '' %}
+{{ fail('経路の全体設定: 名乗り出て受け持つグループ・集合点の候補の優先度は、「集合点に名乗り出る IF」がある行にだけ書けます') }}
+{% endif %}
+{% if g.pim_rp_announce_if %}
+{% set more.v = true %}
+ip pim send-rp-announce {{ g.pim_rp_announce_if }} scope {{ g.pim_rp_announce_scope | required('経路の全体設定の「Auto-RP の名乗りの届く範囲（TTL）」（「Auto-RP で集合点を名乗る IF」と組で書きます）') }}{{ ' group-list ' ~ g.pim_rp_announce_group_acl if g.pim_rp_announce_group_acl else '' }}
+{% elif g.pim_rp_announce_scope != '' or g.pim_rp_announce_group_acl %}
+{{ fail('経路の全体設定: Auto-RP の名乗りの届く範囲・受け持つグループは、「Auto-RP で集合点を名乗る IF」がある行にだけ書けます') }}
+{% endif %}
+{% if g.pim_rp_discovery_scope != '' %}
+{% set more.v = true %}
+ip pim send-rp-discovery{{ ' ' ~ g.pim_rp_discovery_if if g.pim_rp_discovery_if else '' }} scope {{ g.pim_rp_discovery_scope }}
+{% elif g.pim_rp_discovery_if %}
+{{ fail('経路の全体設定: 「Auto-RP で集合点を配る IF」は、「Auto-RP の配る範囲（TTL）」と組で書きます') }}
+{% endif %}
+{% if g.msdp_originator_if %}
+{% set more.v = true %}
+ip msdp originator-id {{ g.msdp_originator_if }}
+{% endif %}
+{# The rest of PIM, second round (appendix A 3.36; Cisco IOS IP Multicast
+   Command Reference, "ip pim spt-threshold {kbps | infinity} [group-list
+   access-list]", "ip pim register-source", "ip pim register-rate-limit",
+   "ip pim accept-register list access-list", "ip pim accept-rp {rp-address
+   | auto-rp} [access-list]", "ip igmp limit number"). #}
+{% if g.pim_spt_threshold != '' %}
+{% set more.v = true %}
+ip pim spt-threshold {{ g.pim_spt_threshold }}{{ ' group-list ' ~ g.pim_spt_group_acl if g.pim_spt_group_acl else '' }}
+{% elif g.pim_spt_group_acl %}
+{{ fail('経路の全体設定: 「送信元の木へ移る速さを決めるグループ（ACL）」は、「送信元の木へ移る速さ（kbps）」がある行にだけ書けます') }}
+{% endif %}
+{% if g.pim_register_source_if %}
+{% set more.v = true %}
+ip pim register-source {{ g.pim_register_source_if }}
+{% endif %}
+{% if g.pim_register_rate_limit != '' %}
+{% set more.v = true %}
+ip pim register-rate-limit {{ g.pim_register_rate_limit }}
+{% endif %}
+{% if g.pim_accept_register_acl %}
+{% set more.v = true %}
+ip pim accept-register list {{ g.pim_accept_register_acl }}
+{% endif %}
+{% for a in g.pim_accept_rps %}
+{% set more.v = true %}
+ip pim accept-rp {{ a | replace(':', ' ') }}
+{% endfor %}
+{% if g.igmp_limit != '' %}
+{% set more.v = true %}
+ip igmp limit {{ g.igmp_limit }}
+{% endif %}
+{% endfor %}
+{# Static multicast routes (IP Multicast: PIM Configuration Guide, "ip mroute
+   source-address mask {rpf-address | interface} [distance]") and the MSDP
+   peers ("ip msdp peer {peer-address} [connect-source interface]
+   [remote-as as-number]", "ip msdp description", "ip msdp mesh-group", "ip
+   msdp sa-filter {in | out} peer list access-list"). #}
+{% for m in t.multicast_routes %}
+{% set more.v = true %}
+{% if m.rpf_address and m.rpf_if or not m.rpf_address and not m.rpf_if %}
+{{ fail('マルチキャストの静的な経路 ' ~ m.source ~ ': 「受ける相手のアドレス」と「受ける IF」のどちらか 1 つを書いてください') }}
+{% endif %}
+ip mroute {{ m.source | ip }} {{ m.source | mask }} {{ m.rpf_address if m.rpf_address else m.rpf_if }}{{ ' ' ~ m.distance if m.distance != '' else '' }}
+{% endfor %}
+{% for m in t.msdp_peers %}
+{% set more.v = true %}
+ip msdp peer {{ m.peer }}{{ ' connect-source ' ~ m.connect_source if m.connect_source else '' }}{{ ' remote-as ' ~ m.remote_as if m.remote_as != '' else '' }}
+{% if m.description %}
+ip msdp description {{ m.peer }} {{ m.description }}
+{% endif %}
+{% if m.mesh_group %}
+ip msdp mesh-group {{ m.mesh_group }} {{ m.peer }}
+{% endif %}
+{% if m.sa_filter_in %}
+ip msdp sa-filter in {{ m.peer }} list {{ m.sa_filter_in }}
+{% endif %}
+{% if m.sa_filter_out %}
+ip msdp sa-filter out {{ m.peer }} list {{ m.sa_filter_out }}
+{% endif %}
+{% endfor %}
+{% if more.v %}
 !
 {% endif %}

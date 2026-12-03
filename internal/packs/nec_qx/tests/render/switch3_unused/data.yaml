@@ -1,0 +1,19 @@
+# The rest of the switches (M32; made-up values): this pack has no line for
+# them yet, each value is told as unused (G-602), none is dropped without a
+# word.
+tables:
+  devices:
+    - {hostname: qx-r03, vendor: nec_qx}
+  l2_settings:
+    - {igmp_querier: true, dhcp_snooping_glean: true, mst_max_hops: 20}
+  igmp_snooping_vlans:
+    - {vlan: 10, immediate_leave: true}
+  arp_acl_entries:
+    - {acl: SAMPLE-ARP, seq: 10, action: permit, sender_ip: any, sender_mac: any}
+  vlan_map_entries:
+    - {map: SAMPLE-VMAP, seq: 10, action: drop}
+  stp_port_vlans:
+    - {if_name: GigabitEthernet0.0, kind: vlan, ids: "10", cost: 4}
+  lag_interfaces:
+    - {if_name: GigabitEthernet0.0, min_links: 2}
+findings: [G-602]

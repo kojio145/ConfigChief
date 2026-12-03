@@ -4,6 +4,11 @@
 # traits: a list used as a condition of QoS (if-match acl) or of policy
 # routing matches by its deny rules too (README, "別メーカーと組むとき"): the
 # tool warns of such a list with a deny rule (check V-292).
+# unsupported (G-607): EIGRP is in no model of the series (README, "EIGRP":
+# the routing protocols of the operation manual and the command references).
+# The zone-based firewall and the old inspection (CBAC) of Cisco (appendix A
+# 3.33) are in no model either (README, "ゾーンのファイアウォール"): the
+# series filters by interface, and the tool does not turn zones into filters.
 traits:
   acl_condition_ignores_action: true
 models:
@@ -13,9 +18,131 @@ models:
       - {range: "GigabitEthernet1/0/[1-24]", role: switch}
       - {range: "Ten-GigabitEthernet1/0/[25-28]", role: switch}
     logical: {loopback: "LoopBack{n}", vlan: "Vlan-interface{vlan}", lag: "Bridge-Aggregation{n}"}
+    unsupported:
+      - {name: EIGRP, table: eigrp_processes, hint: "OSPF かスタティックで設計し直してください（EIGRP を別の経路制御に置き換えるのは設計の判断なので、ツールは書き換えません）"}
+      - {name: EIGRP, table: eigrp_interfaces, hint: "OSPF かスタティックで設計し直してください（EIGRP を別の経路制御に置き換えるのは設計の判断なので、ツールは書き換えません）"}
+      - {name: EIGRP, table: eigrp_redistribute, hint: "OSPF かスタティックで設計し直してください（EIGRP を別の経路制御に置き換えるのは設計の判断なので、ツールは書き換えません）"}
+      - {name: ゾーンのファイアウォール, table: fw_zones, hint: "パケットフィルタで設計し直すか、ファイアウォールをほかの機器に置いてください（通信の状態を見て戻りを通す検査は、この機器の資料にありません。置き換えは設計の判断なので、ツールは書き換えません）"}
+      - {name: ゾーンのファイアウォール, table: fw_zone_pairs, hint: "パケットフィルタで設計し直すか、ファイアウォールをほかの機器に置いてください（通信の状態を見て戻りを通す検査は、この機器の資料にありません。置き換えは設計の判断なので、ツールは書き換えません）"}
+      - {name: ゾーンのファイアウォール, table: fw_classes, hint: "パケットフィルタで設計し直すか、ファイアウォールをほかの機器に置いてください（通信の状態を見て戻りを通す検査は、この機器の資料にありません。置き換えは設計の判断なので、ツールは書き換えません）"}
+      - {name: ゾーンのファイアウォール, table: fw_class_matches, hint: "パケットフィルタで設計し直すか、ファイアウォールをほかの機器に置いてください（通信の状態を見て戻りを通す検査は、この機器の資料にありません。置き換えは設計の判断なので、ツールは書き換えません）"}
+      - {name: ゾーンのファイアウォール, table: fw_policies, hint: "パケットフィルタで設計し直すか、ファイアウォールをほかの機器に置いてください（通信の状態を見て戻りを通す検査は、この機器の資料にありません。置き換えは設計の判断なので、ツールは書き換えません）"}
+      - {name: ゾーンのファイアウォール, table: fw_parameters, hint: "パケットフィルタで設計し直すか、ファイアウォールをほかの機器に置いてください（通信の状態を見て戻りを通す検査は、この機器の資料にありません。置き換えは設計の判断なので、ツールは書き換えません）"}
+      - {name: 古い検査（CBAC）, table: fw_inspect_rules, hint: "パケットフィルタで設計し直すか、ファイアウォールをほかの機器に置いてください（通信の状態を見て戻りを通す検査は、この機器の資料にありません。置き換えは設計の判断なので、ツールは書き換えません）"}
+      - {name: 古い検査（CBAC）, table: fw_inspect_bindings, hint: "パケットフィルタで設計し直すか、ファイアウォールをほかの機器に置いてください（通信の状態を見て戻りを通す検査は、この機器の資料にありません。置き換えは設計の判断なので、ツールは書き換えません）"}
+      - {name: ゾーンのファイアウォール, table: fw_regex, hint: "パケットフィルタで設計し直すか、ファイアウォールをほかの機器に置いてください（通信の状態を見て戻りを通す検査は、この機器の資料にありません。置き換えは設計の判断なので、ツールは書き換えません）"}
+      - {name: EIGRP, table: eigrp_offsets, hint: "OSPF かスタティックで設計し直してください（EIGRP を別の経路制御に置き換えるのは設計の判断なので、ツールは書き換えません）"}
+      - {name: EIGRP, table: eigrp_summary_metrics, hint: "OSPF かスタティックで設計し直してください（EIGRP を別の経路制御に置き換えるのは設計の判断なので、ツールは書き換えません）"}
   - id: qx-48ge-4xge
     title: {ja: "GE×48 ＋ 10GE×4", en: "48 GE ports and 4 10GE ports"}
     ports:
       - {range: "GigabitEthernet1/0/[1-48]", role: switch}
       - {range: "Ten-GigabitEthernet1/0/[49-52]", role: switch}
     logical: {loopback: "LoopBack{n}", vlan: "Vlan-interface{vlan}", lag: "Bridge-Aggregation{n}"}
+    unsupported:
+      - {name: EIGRP, table: eigrp_processes, hint: "OSPF かスタティックで設計し直してください（EIGRP を別の経路制御に置き換えるのは設計の判断なので、ツールは書き換えません）"}
+      - {name: EIGRP, table: eigrp_interfaces, hint: "OSPF かスタティックで設計し直してください（EIGRP を別の経路制御に置き換えるのは設計の判断なので、ツールは書き換えません）"}
+      - {name: EIGRP, table: eigrp_redistribute, hint: "OSPF かスタティックで設計し直してください（EIGRP を別の経路制御に置き換えるのは設計の判断なので、ツールは書き換えません）"}
+      - {name: ゾーンのファイアウォール, table: fw_zones, hint: "パケットフィルタで設計し直すか、ファイアウォールをほかの機器に置いてください（通信の状態を見て戻りを通す検査は、この機器の資料にありません。置き換えは設計の判断なので、ツールは書き換えません）"}
+      - {name: ゾーンのファイアウォール, table: fw_zone_pairs, hint: "パケットフィルタで設計し直すか、ファイアウォールをほかの機器に置いてください（通信の状態を見て戻りを通す検査は、この機器の資料にありません。置き換えは設計の判断なので、ツールは書き換えません）"}
+      - {name: ゾーンのファイアウォール, table: fw_classes, hint: "パケットフィルタで設計し直すか、ファイアウォールをほかの機器に置いてください（通信の状態を見て戻りを通す検査は、この機器の資料にありません。置き換えは設計の判断なので、ツールは書き換えません）"}
+      - {name: ゾーンのファイアウォール, table: fw_class_matches, hint: "パケットフィルタで設計し直すか、ファイアウォールをほかの機器に置いてください（通信の状態を見て戻りを通す検査は、この機器の資料にありません。置き換えは設計の判断なので、ツールは書き換えません）"}
+      - {name: ゾーンのファイアウォール, table: fw_policies, hint: "パケットフィルタで設計し直すか、ファイアウォールをほかの機器に置いてください（通信の状態を見て戻りを通す検査は、この機器の資料にありません。置き換えは設計の判断なので、ツールは書き換えません）"}
+      - {name: ゾーンのファイアウォール, table: fw_parameters, hint: "パケットフィルタで設計し直すか、ファイアウォールをほかの機器に置いてください（通信の状態を見て戻りを通す検査は、この機器の資料にありません。置き換えは設計の判断なので、ツールは書き換えません）"}
+      - {name: 古い検査（CBAC）, table: fw_inspect_rules, hint: "パケットフィルタで設計し直すか、ファイアウォールをほかの機器に置いてください（通信の状態を見て戻りを通す検査は、この機器の資料にありません。置き換えは設計の判断なので、ツールは書き換えません）"}
+      - {name: 古い検査（CBAC）, table: fw_inspect_bindings, hint: "パケットフィルタで設計し直すか、ファイアウォールをほかの機器に置いてください（通信の状態を見て戻りを通す検査は、この機器の資料にありません。置き換えは設計の判断なので、ツールは書き換えません）"}
+      - {name: ゾーンのファイアウォール, table: fw_regex, hint: "パケットフィルタで設計し直すか、ファイアウォールをほかの機器に置いてください（通信の状態を見て戻りを通す検査は、この機器の資料にありません。置き換えは設計の判断なので、ツールは書き換えません）"}
+      - {name: EIGRP, table: eigrp_offsets, hint: "OSPF かスタティックで設計し直してください（EIGRP を別の経路制御に置き換えるのは設計の判断なので、ツールは書き換えません）"}
+      - {name: EIGRP, table: eigrp_summary_metrics, hint: "OSPF かスタティックで設計し直してください（EIGRP を別の経路制御に置き換えるのは設計の判断なので、ツールは書き換えません）"}
+# The series (appendix B 6.1, series; spec 14.34.8), apart from the shape of
+# the ports above: a device names its series in "生成先のシリーズ" of the
+# devices table. What a series does not have (G-607) is only what the pack
+# writes and the command manual of the series has neither a chapter nor an
+# entry for (README, "シリーズ"): QX-S5600G Command References 1.27,
+# QX-S5300G 1.10, QX-S5100G 1.8 and QX-S4200G 1.0 command manuals.
+series:
+  - id: QX-S5600G
+    title: {ja: "QX-S5600G シリーズ", en: "QX-S5600G series"}
+    unsupported:
+      - {name: PoE, table: switchports, when: "row.poe or row.poe_max != '' or row.poe_priority", hint: "PoE の機種のあるシリーズ（QX-S5100G・QX-S4200G）の PoE の機種にするか、PoE の行を外してください"}
+  - id: QX-S5300G
+    title: {ja: "QX-S5300G シリーズ", en: "QX-S5300G series"}
+    unsupported:
+      - {name: PoE, table: switchports, when: "row.poe or row.poe_max != '' or row.poe_priority", hint: "PoE の機種のあるシリーズ（QX-S5100G・QX-S4200G）の PoE の機種にするか、PoE の行を外してください"}
+      - {name: OSPF, table: ospf_processes, hint: "OSPF のあるシリーズ（QX-S5600G・QX-S5100G）にするか、スタティック経路で設計し直してください"}
+      - {name: OSPF, table: ospf_interfaces, hint: "OSPF のあるシリーズ（QX-S5600G・QX-S5100G）にするか、スタティック経路で設計し直してください"}
+      - {name: OSPF, table: ospf_areas, hint: "OSPF のあるシリーズ（QX-S5600G・QX-S5100G）にするか、スタティック経路で設計し直してください"}
+      - {name: OSPF, table: ospf_ranges, hint: "OSPF のあるシリーズ（QX-S5600G・QX-S5100G）にするか、スタティック経路で設計し直してください"}
+      - {name: OSPF, table: ospf_redistribute, hint: "OSPF のあるシリーズ（QX-S5600G・QX-S5100G）にするか、スタティック経路で設計し直してください"}
+      - {name: OSPF, table: ospf_summaries, hint: "OSPF のあるシリーズ（QX-S5600G・QX-S5100G）にするか、スタティック経路で設計し直してください"}
+      - {name: OSPF, table: ospf_virtual_links, hint: "OSPF のあるシリーズ（QX-S5600G・QX-S5100G）にするか、スタティック経路で設計し直してください"}
+      - {name: OSPFv3, table: ospfv3_processes, hint: "OSPF のあるシリーズ（QX-S5600G・QX-S5100G）にするか、スタティック経路で設計し直してください"}
+      - {name: OSPFv3, table: ospfv3_interfaces, hint: "OSPF のあるシリーズ（QX-S5600G・QX-S5100G）にするか、スタティック経路で設計し直してください"}
+      - {name: OSPFv3, table: ospfv3_areas, hint: "OSPF のあるシリーズ（QX-S5600G・QX-S5100G）にするか、スタティック経路で設計し直してください"}
+      - {name: OSPFv3, table: ospfv3_redistribute, hint: "OSPF のあるシリーズ（QX-S5600G・QX-S5100G）にするか、スタティック経路で設計し直してください"}
+      - {name: BGP, table: bgp_processes, hint: "BGP のあるシリーズ（QX-S5600G）にするか、OSPF かスタティック経路で設計し直してください"}
+      - {name: BGP, table: bgp_neighbors, hint: "BGP のあるシリーズ（QX-S5600G）にするか、OSPF かスタティック経路で設計し直してください"}
+      - {name: BGP, table: bgp_networks, hint: "BGP のあるシリーズ（QX-S5600G）にするか、OSPF かスタティック経路で設計し直してください"}
+      - {name: BGP, table: bgp_redistribute, hint: "BGP のあるシリーズ（QX-S5600G）にするか、OSPF かスタティック経路で設計し直してください"}
+      - {name: BGP, table: bgp_aggregates, hint: "BGP のあるシリーズ（QX-S5600G）にするか、OSPF かスタティック経路で設計し直してください"}
+      - {name: BGP, table: bgp_ipv6_neighbors, hint: "BGP のあるシリーズ（QX-S5600G）にするか、OSPF かスタティック経路で設計し直してください"}
+      - {name: BGP, table: bgp_ipv6_redistribute, hint: "BGP のあるシリーズ（QX-S5600G）にするか、OSPF かスタティック経路で設計し直してください"}
+      - {name: BGP, table: bgp_vpn_neighbors, hint: "BGP のあるシリーズ（QX-S5600G）にするか、OSPF かスタティック経路で設計し直してください"}
+      - {name: VRRP, table: fhrp, hint: "VRRP のあるシリーズ（QX-S5600G・QX-S5100G）にするか、ゲートウェイの冗長化をほかの機器で行ってください"}
+      - {name: VRRP, table: ipv6_fhrp, hint: "VRRP のあるシリーズ（QX-S5600G・QX-S5100G）にするか、ゲートウェイの冗長化をほかの機器で行ってください"}
+      - {name: ポリシールーティング, table: interfaces, when: "row.policy_route", hint: "ポリシールーティングのあるシリーズ（QX-S5600G・QX-S5100G）にするか、ポリシールーティングを使わない設計にしてください"}
+      - {name: ポリシールーティング, table: devices, when: "row.local_policy_route", hint: "ポリシールーティングのあるシリーズ（QX-S5600G・QX-S5100G）にするか、ポリシールーティングを使わない設計にしてください"}
+      - {name: 経路の方針（route-policy）, table: route_policies, hint: "経路の方針のあるシリーズ（QX-S5600G・QX-S5100G・QX-S4200G）にしてください"}
+      - {name: プレフィックスリスト, table: prefix_lists, hint: "経路の方針のあるシリーズ（QX-S5600G・QX-S5100G・QX-S4200G）にしてください"}
+      - {name: IPv6 のプレフィックスリスト, table: ipv6_prefix_lists, hint: "経路の方針のあるシリーズ（QX-S5600G・QX-S5100G・QX-S4200G）にしてください"}
+      - {name: AS パスのリスト, table: as_path_lists, hint: "経路の方針のあるシリーズ（QX-S5600G・QX-S5100G・QX-S4200G）にしてください"}
+      - {name: コミュニティのリスト, table: community_lists, hint: "経路の方針のあるシリーズ（QX-S5600G・QX-S5100G・QX-S4200G）にしてください"}
+      - {name: VPN インスタンス, table: vrfs, hint: "VPN インスタンスのあるシリーズ（QX-S5600G・QX-S5100G）にするか、VRF を使わない設計にしてください"}
+      - {name: L3 のポート, table: switchports, when: "row.mode == 'routed'", hint: "VLAN の IF（Vlan-interface）にアドレスを置く設計にするか、L3 のポートのあるシリーズ（QX-S5600G・QX-S5100G）にしてください（このシリーズのポートは L2 だけです）"}
+  - id: QX-S5100G
+    title: {ja: "QX-S5100G シリーズ", en: "QX-S5100G series"}
+    unsupported:
+      - {name: BGP, table: bgp_processes, hint: "BGP のあるシリーズ（QX-S5600G）にするか、OSPF かスタティック経路で設計し直してください"}
+      - {name: BGP, table: bgp_neighbors, hint: "BGP のあるシリーズ（QX-S5600G）にするか、OSPF かスタティック経路で設計し直してください"}
+      - {name: BGP, table: bgp_networks, hint: "BGP のあるシリーズ（QX-S5600G）にするか、OSPF かスタティック経路で設計し直してください"}
+      - {name: BGP, table: bgp_redistribute, hint: "BGP のあるシリーズ（QX-S5600G）にするか、OSPF かスタティック経路で設計し直してください"}
+      - {name: BGP, table: bgp_aggregates, hint: "BGP のあるシリーズ（QX-S5600G）にするか、OSPF かスタティック経路で設計し直してください"}
+      - {name: BGP, table: bgp_ipv6_neighbors, hint: "BGP のあるシリーズ（QX-S5600G）にするか、OSPF かスタティック経路で設計し直してください"}
+      - {name: BGP, table: bgp_ipv6_redistribute, hint: "BGP のあるシリーズ（QX-S5600G）にするか、OSPF かスタティック経路で設計し直してください"}
+      - {name: BGP, table: bgp_vpn_neighbors, hint: "BGP のあるシリーズ（QX-S5600G）にするか、OSPF かスタティック経路で設計し直してください"}
+      - {name: 経路の方針の BGP の条件・値, table: route_policies, when: "row.match_as_path or row.match_community_list or row.set_local_preference != '' or row.set_as_path_prepend or row.set_community or row.set_weight != '' or row.set_origin", hint: "BGP のあるシリーズ（QX-S5600G）にするか、BGP の条件・値を外してください"}
+      - {name: AS パスのリスト, table: as_path_lists, hint: "BGP のあるシリーズ（QX-S5600G）にするか、BGP の条件・値を外してください"}
+      - {name: コミュニティのリスト, table: community_lists, hint: "BGP のあるシリーズ（QX-S5600G）にするか、BGP の条件・値を外してください"}
+  - id: QX-S4200G
+    title: {ja: "QX-S4200G シリーズ", en: "QX-S4200G series"}
+    unsupported:
+      - {name: IF 全体の出力の帯域の上限, table: qos_bindings, when: "row.shape_bps != ''", hint: "待ち行列ごとの上限（スイッチの QoS（ポート）の「帯域の上限」。qos gts）で書くか、出力の上限のあるシリーズ（QX-S5600G・QX-S5300G・QX-S5100G）にしてください（このシリーズの qos lr は受信の向きだけです）"}
+      - {name: NTP の親, table: devices, when: "row.ntp_master != ''", hint: "ほかの NTP サーバから時刻をもらう設計にするか、NTP の親のあるシリーズ（QX-S5600G・QX-S5300G・QX-S5100G）にしてください"}
+      - {name: OSPF, table: ospf_processes, hint: "OSPF のあるシリーズ（QX-S5600G・QX-S5100G）にするか、スタティック経路で設計し直してください"}
+      - {name: OSPF, table: ospf_interfaces, hint: "OSPF のあるシリーズ（QX-S5600G・QX-S5100G）にするか、スタティック経路で設計し直してください"}
+      - {name: OSPF, table: ospf_areas, hint: "OSPF のあるシリーズ（QX-S5600G・QX-S5100G）にするか、スタティック経路で設計し直してください"}
+      - {name: OSPF, table: ospf_ranges, hint: "OSPF のあるシリーズ（QX-S5600G・QX-S5100G）にするか、スタティック経路で設計し直してください"}
+      - {name: OSPF, table: ospf_redistribute, hint: "OSPF のあるシリーズ（QX-S5600G・QX-S5100G）にするか、スタティック経路で設計し直してください"}
+      - {name: OSPF, table: ospf_summaries, hint: "OSPF のあるシリーズ（QX-S5600G・QX-S5100G）にするか、スタティック経路で設計し直してください"}
+      - {name: OSPF, table: ospf_virtual_links, hint: "OSPF のあるシリーズ（QX-S5600G・QX-S5100G）にするか、スタティック経路で設計し直してください"}
+      - {name: OSPFv3, table: ospfv3_processes, hint: "OSPF のあるシリーズ（QX-S5600G・QX-S5100G）にするか、スタティック経路で設計し直してください"}
+      - {name: OSPFv3, table: ospfv3_interfaces, hint: "OSPF のあるシリーズ（QX-S5600G・QX-S5100G）にするか、スタティック経路で設計し直してください"}
+      - {name: OSPFv3, table: ospfv3_areas, hint: "OSPF のあるシリーズ（QX-S5600G・QX-S5100G）にするか、スタティック経路で設計し直してください"}
+      - {name: OSPFv3, table: ospfv3_redistribute, hint: "OSPF のあるシリーズ（QX-S5600G・QX-S5100G）にするか、スタティック経路で設計し直してください"}
+      - {name: BGP, table: bgp_processes, hint: "BGP のあるシリーズ（QX-S5600G）にするか、OSPF かスタティック経路で設計し直してください"}
+      - {name: BGP, table: bgp_neighbors, hint: "BGP のあるシリーズ（QX-S5600G）にするか、OSPF かスタティック経路で設計し直してください"}
+      - {name: BGP, table: bgp_networks, hint: "BGP のあるシリーズ（QX-S5600G）にするか、OSPF かスタティック経路で設計し直してください"}
+      - {name: BGP, table: bgp_redistribute, hint: "BGP のあるシリーズ（QX-S5600G）にするか、OSPF かスタティック経路で設計し直してください"}
+      - {name: BGP, table: bgp_aggregates, hint: "BGP のあるシリーズ（QX-S5600G）にするか、OSPF かスタティック経路で設計し直してください"}
+      - {name: BGP, table: bgp_ipv6_neighbors, hint: "BGP のあるシリーズ（QX-S5600G）にするか、OSPF かスタティック経路で設計し直してください"}
+      - {name: BGP, table: bgp_ipv6_redistribute, hint: "BGP のあるシリーズ（QX-S5600G）にするか、OSPF かスタティック経路で設計し直してください"}
+      - {name: BGP, table: bgp_vpn_neighbors, hint: "BGP のあるシリーズ（QX-S5600G）にするか、OSPF かスタティック経路で設計し直してください"}
+      - {name: VRRP, table: fhrp, hint: "VRRP のあるシリーズ（QX-S5600G・QX-S5100G）にするか、ゲートウェイの冗長化をほかの機器で行ってください"}
+      - {name: VRRP, table: ipv6_fhrp, hint: "VRRP のあるシリーズ（QX-S5600G・QX-S5100G）にするか、ゲートウェイの冗長化をほかの機器で行ってください"}
+      - {name: ポリシールーティング, table: interfaces, when: "row.policy_route", hint: "ポリシールーティングのあるシリーズ（QX-S5600G・QX-S5100G）にするか、ポリシールーティングを使わない設計にしてください"}
+      - {name: ポリシールーティング, table: devices, when: "row.local_policy_route", hint: "ポリシールーティングのあるシリーズ（QX-S5600G・QX-S5100G）にするか、ポリシールーティングを使わない設計にしてください"}
+      - {name: 経路の方針の BGP の条件・値, table: route_policies, when: "row.match_as_path or row.match_community_list or row.set_local_preference != '' or row.set_as_path_prepend or row.set_community or row.set_weight != '' or row.set_origin", hint: "BGP のあるシリーズ（QX-S5600G）にするか、BGP の条件・値を外してください"}
+      - {name: AS パスのリスト, table: as_path_lists, hint: "BGP のあるシリーズ（QX-S5600G）にするか、BGP の条件・値を外してください"}
+      - {name: コミュニティのリスト, table: community_lists, hint: "BGP のあるシリーズ（QX-S5600G）にするか、BGP の条件・値を外してください"}
+      - {name: VPN インスタンス, table: vrfs, hint: "VPN インスタンスのあるシリーズ（QX-S5600G・QX-S5100G）にするか、VRF を使わない設計にしてください"}
+      - {name: L3 のポート, table: switchports, when: "row.mode == 'routed'", hint: "VLAN の IF（Vlan-interface）にアドレスを置く設計にするか、L3 のポートのあるシリーズ（QX-S5600G・QX-S5100G）にしてください（このシリーズのポートは L2 だけです）"}

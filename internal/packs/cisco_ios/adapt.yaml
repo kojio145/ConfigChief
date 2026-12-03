@@ -352,6 +352,44 @@ adapt:
     as: i
     when: "i.tcp_mss == 'auto' and i.ip_mtu == '' and i.mtu == ''"
     note: "{{ fail(i.name ~ ': TCP MSS 調整の auto は Cisco にありません。IP MTU か MTU を書くか、MSS を数で書いてください（IP MTU − 40 が目安です）') }}"
+  # The rest of the settings of an interface (appendix A 3.30). The load
+  # interval is 30 to 600 seconds in steps of 30 here (Interface and Hardware
+  # Component Command Reference, "load-interval"); another vendor has
+  # steps of 5 up to 300: the next step up is written.
+  - id: if.adapt.load_interval
+    for: interfaces
+    as: i
+    let:
+      up: "[[(((i.load_interval | int) + 29) // 30) * 30, 30] | max, 600] | min if i.load_interval != '' else 0"
+    when: "i.load_interval != '' and (i.load_interval | int) != up"
+    row: {table: interfaces, key: {name: "{{ i.name }}"}}
+    set: {load_interval: "{{ up }}"}
+    note: "{{ i.name }}: 負荷の集計間隔 {{ i.load_interval }} 秒は Cisco に書けない値なので、{{ up }} 秒として書きます（Cisco は 30〜600 秒の 30 の倍数です。統計の平均の取り方が変わるだけで、転送には影響しません）"
+  - id: tunnel.adapt.checksum.off
+    for: tunnels
+    as: u
+    when: "u.checksum in [false, 'false']"
+    clear: [checksum]
+    note: "{{ '' }}"
+  - id: tunnel.adapt.sequence.off
+    for: tunnels
+    as: u
+    when: "u.sequence in [false, 'false']"
+    clear: [sequence]
+    note: "{{ '' }}"
+  - id: tunnel.adapt.path_mtu_discovery.off
+    for: tunnels
+    as: u
+    when: "u.path_mtu_discovery in [false, 'false']"
+    clear: [path_mtu_discovery]
+    note: "{{ '' }}"
+  # "Off" of a switch that has no "no" line (the line is there or not).
+  - id: if.adapt.nbar.off
+    for: interfaces
+    as: i
+    when: "i.nbar_discovery in [false, 'false']"
+    clear: [nbar_discovery]
+    note: "{{ '' }}"
   # The description of a port (a vendor that keeps ports apart from
   # interfaces): the interface is the port here.
   - id: if.adapt.port_description.move
@@ -1343,6 +1381,16 @@ adapt:
     row: {table: rip_redistribute, key: {family: "{{ d.family }}", source: ospf}}
     set: {process_id: "{{ (procs | first).process_id }}"}
     note: "{{ '' }}"
+  # EIGRP (appendix A 3.28): the same for the redistribution of OSPF.
+  - id: eigrp.redistribute.ospf
+    for: eigrp_redistribute
+    as: d
+    let:
+      procs: "rows('ospf_processes') if d.family == 'ipv4' else rows('ospfv3_processes')"
+    when: "d.source == 'ospf' and d.process_id == '' and procs | length == 1"
+    row: {table: eigrp_redistribute, key: {family: "{{ d.family }}", vrf: "{{ d.vrf }}", source: ospf}}
+    set: {process_id: "{{ (procs | first).process_id }}"}
+    note: "{{ '' }}"
   # IPv6 VRRP (appendix A 3.23, "IPv6 の VRRP"): it is written only with the
   # whole device on version 3 ("fhrp version vrrp v3"), which moves the IPv4
   # groups to version 3 as well. A group that came on version 2 keeps
@@ -1365,3 +1413,118 @@ adapt:
     row: {table: devices, key: {}}
     set: {vrrp_version: "3"}
     note: "IPv6 の VRRP があるので、機器全体を VRRP の版 3 にして書きます（fhrp version vrrp v3。Cisco は、これがないと IPv6 の VRRP を書けません）"
+  # ---- the lines of a platform (appendix A 3.35, spec 14.34.3) ----
+  # A line in the syntax of another vendor cannot be written here: it is
+  # left out and told, once a device.
+  - id: plt.adapt.tell
+    for: devices
+    as: d
+    let:
+      pls: "rows('platform_lines') | rejectattr('vendor', 'equalto', 'cisco_ios') | list"
+      tops: "rows('platform_lines') | natural(attribute='seq') | rejectattr('vendor', 'equalto', 'cisco_ios') | selectattr('section', 'equalto', '') | map(attribute='line') | unique | list"
+    when: "pls"
+    note: "「機種固有の設定」の {{ pls | length }} 行は、Cisco の書き方ではない（「書き方のメーカー」が cisco_ios でない）ので書きません: {{ tops[:10] | join('、') }}{{ ' ほか' if tops | length > 10 }}。同じ働きが要るものは、Cisco の行に書き直すか、追加コンフィグに書いてください"
+  - id: plt.adapt.drop
+    for: platform_lines
+    as: p
+    when: "p.vendor != 'cisco_ios'"
+    remove: true
+    note: "{{ '' }}"
+
+  # ---- SNMP users and their groups (appendix A 3.34) ----
+  # Cisco writes a group once, from the SNMP groups table. A user whose
+  # group is not there (a row that came from a vendor that has the group on
+  # the user) gets the row of its group; a user of a group that is there
+  # carries what the group says. Values that do not agree stop.
+  - id: mg2.snmp.group.from_user
+    for: snmp_users
+    as: u
+    let:
+      ver: "(u.version | string) if u.version else '3'"
+      lvl: "u.security_level if ((u.version | string) in ['', '3']) else ''"
+      have: "rows('snmp_groups', name=u.group, version=((u.version | string) if u.version else '3')) | selectattr('security_level', 'equalto', (u.security_level if ((u.version | string) in ['', '3']) else '')) | selectattr('context', 'equalto', '') | list | length"
+    when: "u.group and have == 0"
+    row: {table: snmp_groups, key: {name: "{{ u.group }}", version: "{{ ver }}", security_level: "{{ lvl }}", context: ""}}
+    set: {read_view: "{{ u.read_view }}", write_view: "{{ u.write_view }}", notify_view: "{{ u.notify_view }}", acl: "{{ u.group_acl }}"}
+    note: "{{ '' }}"
+  - id: mg2.snmp.user.from_group
+    for: snmp_users
+    as: u
+    let:
+      g: "rows('snmp_groups', name=u.group, version=((u.version | string) if u.version else '3')) | selectattr('security_level', 'equalto', (u.security_level if ((u.version | string) in ['', '3']) else '')) | selectattr('context', 'equalto', '') | first"
+    when: "g"
+    row: {table: snmp_users, key: {name: "{{ u.name }}"}}
+    set:
+      read_view: "{{ fail('SNMP ユーザ ' ~ u.name ~ ' の「読めるビュー」（' ~ u.read_view ~ '）が、SNMP グループ ' ~ u.group ~ ' の値（' ~ g.read_view ~ '）と違います。同じ値にするか、ユーザの側を空にしてください') if (u.read_view and u.read_view != g.read_view) else g.read_view }}"
+      write_view: "{{ fail('SNMP ユーザ ' ~ u.name ~ ' の「書けるビュー」（' ~ u.write_view ~ '）が、SNMP グループ ' ~ u.group ~ ' の値（' ~ g.write_view ~ '）と違います。同じ値にするか、ユーザの側を空にしてください') if (u.write_view and u.write_view != g.write_view) else g.write_view }}"
+      notify_view: "{{ fail('SNMP ユーザ ' ~ u.name ~ ' の「通知のビュー」（' ~ u.notify_view ~ '）が、SNMP グループ ' ~ u.group ~ ' の値（' ~ g.notify_view ~ '）と違います。同じ値にするか、ユーザの側を空にしてください') if (u.notify_view and u.notify_view != g.notify_view) else g.notify_view }}"
+      group_acl: "{{ fail('SNMP ユーザ ' ~ u.name ~ ' の「グループの接続元の制限」（' ~ u.group_acl ~ '）が、SNMP グループ ' ~ u.group ~ ' の値（' ~ g.acl ~ '）と違います。同じ値にするか、ユーザの側を空にしてください') if (u.group_acl and u.group_acl != g.acl) else g.acl }}"
+    note: "{{ '' }}"
+  # The form of the user name sent to a RADIUS server (aaa_server_groups.
+  # user_name_format, 2026-12-03; spec 14.34.6): this device sends the name
+  # as it was typed and has no line to change it. as_entered says what it
+  # does; the other forms are left out, and told.
+  - id: aaa.username
+    for: aaa_server_groups
+    as: g
+    when: "g.user_name_format"
+    clear: [user_name_format]
+    note: "{{ '' if g.user_name_format == 'as_entered' else 'RADIUS のサーバグループ ' ~ g.name ~ ': 「サーバへ送るユーザ名」（' ~ g.user_name_format ~ '）は書きません（この機器は、入力したとおりの名前を送ります。形を変える行がありません）。サーバが「名前@ドメイン」を待っているなら、利用者にそう入力してもらうか、サーバの側で合わせてください' }}"
+
+  # ---- multicast, second round (appendix A 3.36, spec 14.34.4) ----
+  # Cisco names the groups of an RP by a standard access list ("ip pim
+  # rp-address rp-address [access-list]", "ip pim rp-candidate interface
+  # [group-list access-list]"); NEC IX writes them as a prefix. The prefix
+  # becomes a list of one "permit" of its own name.
+  - id: mc2.rp.prefix.acl
+    for: pim_rps
+    as: r
+    when: "r.group_prefix and not r.group_acl"
+    row: {table: acls, key: {name: "{{ 'MC-RP-' ~ (r.address | replace('.', '-')) }}"}}
+    set: {type: standard}
+    note: "{{ '' }}"
+  - id: mc2.rp.prefix.ace
+    for: pim_rps
+    as: r
+    when: "r.group_prefix and not r.group_acl"
+    row: {table: acl_entries, key: {acl: "{{ 'MC-RP-' ~ (r.address | replace('.', '-')) }}", seq: "10"}}
+    set: {action: permit, src: "{{ r.group_prefix }}"}
+    note: "{{ '' }}"
+  - id: mc2.rp.prefix
+    for: pim_rps
+    as: r
+    when: "r.group_prefix and not r.group_acl"
+    row: {table: pim_rps, key: {vrf: "{{ r.vrf }}", address: "{{ r.address }}"}}
+    set: {group_acl: "{{ 'MC-RP-' ~ (r.address | replace('.', '-')) }}"}
+    clear: [group_prefix]
+    note: "マルチキャストの集合点（RP）{{ r.address }}: 「受け持つグループ（範囲）」{{ r.group_prefix }} を、Cisco の書き方の標準 ACL {{ 'MC-RP-' ~ (r.address | replace('.', '-')) }}（permit 1 行）にして書きます"
+  - id: mc2.rp_candidate.prefix.acl
+    for: routing_settings
+    as: g
+    when: "g.pim_rp_candidate_if and g.pim_rp_candidate_group_prefix and not g.pim_rp_candidate_group_acl"
+    row: {table: acls, key: {name: MC-RP-CANDIDATE}}
+    set: {type: standard}
+    note: "{{ '' }}"
+  - id: mc2.rp_candidate.prefix.ace
+    for: routing_settings
+    as: g
+    when: "g.pim_rp_candidate_if and g.pim_rp_candidate_group_prefix and not g.pim_rp_candidate_group_acl"
+    row: {table: acl_entries, key: {acl: MC-RP-CANDIDATE, seq: "10"}}
+    set: {action: permit, src: "{{ g.pim_rp_candidate_group_prefix }}"}
+    note: "{{ '' }}"
+  - id: mc2.rp_candidate.prefix
+    for: routing_settings
+    as: g
+    when: "g.pim_rp_candidate_if and g.pim_rp_candidate_group_prefix and not g.pim_rp_candidate_group_acl"
+    row: {table: routing_settings, key: {}}
+    set: {pim_rp_candidate_group_acl: MC-RP-CANDIDATE}
+    clear: [pim_rp_candidate_group_prefix]
+    note: "経路の全体設定: 「名乗り出て受け持つグループ（範囲）」{{ g.pim_rp_candidate_group_prefix }} を、Cisco の書き方の標準 ACL MC-RP-CANDIDATE（permit 1 行）にして書きます"
+  # "notify" of NEC IX answers a report of a newer version at once; Cisco
+  # has no such line, and the hosts fall back on the next query anyway.
+  - id: mc2.igmp.notify
+    for: interfaces
+    as: i
+    when: "i.igmp_notify | string == 'true'"
+    clear: [igmp_notify]
+    note: "{{ i.name }}: 「新しい版の IGMP の端末にすぐ版を知らせる」（NEC IX の notify）は Cisco にないので、外して書きます。新しい版の端末は、次の問い合わせで機器の版に切り替わります"

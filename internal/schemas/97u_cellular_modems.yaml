@@ -1,0 +1,22 @@
+# Cellular modems (LTE): the controller of a modem (appendix A 3.37; M32).
+table: cellular_modems
+title: {ja: 携帯の回線のモデム, en: Cellular modems}
+since: M32
+key: [device, controller]
+columns:
+  - {name: device, title: {ja: 機器, en: Device}, type: ref, ref: devices.hostname, required: true, note: {ja: "ホスト名。* は全機器、@グループ名 はそのグループの機器", en: "Host name. * = every device, @group = the devices of the group"}}
+  - {name: controller, title: {ja: "モデム", en: "Modem"}, type: string, required: true, note: {ja: "モデムの位置（スロット/サブスロット/ポート。0/1/0 の形）。同じ位置の IF（Cellular0/1/0 など）がこのモデムで通信する", en: "Where the modem sits (slot/subslot/port, like 0/1/0). The interfaces at the same place (Cellular0/1/0 ...) use it"}}
+  - {name: data_profile, title: {ja: "通信に使うプロファイル（SIM 1）", en: "Data profile (SIM 1)"}, type: int, min: 1, max: 16, note: {ja: "1 枚目の SIM（スロット 0）で通信に使う接続先（「携帯の回線の接続先」の番号）", en: "The profile the first SIM (slot 0) sends data with (a number of the cellular profiles)"}}
+  - {name: attach_profile, title: {ja: "網に登録するプロファイル（SIM 1）", en: "Attach profile (SIM 1)"}, type: int, min: 1, max: 16, note: {ja: "1 枚目の SIM が携帯の網に登録するときに使う接続先", en: "The profile the first SIM attaches to the network with"}}
+  - {name: data_profile_sim2, title: {ja: "通信に使うプロファイル（SIM 2）", en: "Data profile (SIM 2)"}, type: int, min: 1, max: 16, note: {ja: "2 枚目の SIM（スロット 1）", en: "The second SIM (slot 1)"}}
+  - {name: attach_profile_sim2, title: {ja: "網に登録するプロファイル（SIM 2）", en: "Attach profile (SIM 2)"}, type: int, min: 1, max: 16}
+  - {name: sim_profile, title: {ja: "SIM に当てるプロファイル（古い形）", en: "SIM profile (older form)"}, type: int, min: 1, max: 16, note: {ja: "通信と登録を分けない古い機器の書き方", en: "The older devices, which do not tell data and attach apart"}}
+  - {name: primary_sim, title: {ja: "先に使う SIM", en: "Primary SIM"}, type: enum, values: ["1", "2"], note: {ja: "空 = 1 枚目（スロット 0）", en: "Empty = the first one (slot 0)"}}
+  - {name: failover_timer, title: {ja: "もう 1 枚の SIM に切り替えるまでの時間（分）", en: "SIM failover timer (min)"}, type: int, min: 1, max: 7, note: {ja: "使っている SIM がつながらなくなってから切り替えるまで", en: "From the loss of the network to the switch to the other SIM"}}
+  - {name: max_retry, title: {ja: "SIM の切り替えを試す回数", en: "SIM failover retries"}, type: int, min: 1, max: 65535}
+  - {name: gps, title: {ja: "GPS を使う", en: "GPS"}, type: enum, values: [standalone], note: {ja: "standalone = モデムだけで位置を求める", en: "standalone = the modem finds its position by itself"}}
+  - {name: link_recovery, title: {ja: "通信できないモデムを自動でやり直す", en: "Link recovery"}, type: bool, note: {ja: "空 = 機器の既定（やり直す）。無効 = やり直さない", en: "Empty = the default (on). false = off"}}
+  - {name: link_recovery_rssi, title: {ja: "やり直しを考える電波の強さ（dBm）", en: "Link recovery RSSI onset threshold (dBm)"}, type: int, min: -150, max: 0}
+  - {name: link_recovery_monitor, title: {ja: "やり直しの見張りの間隔（秒）", en: "Link recovery monitor timer (s)"}, type: int, min: 1}
+  - {name: link_recovery_wait, title: {ja: "やり直しの前の待ち（秒）", en: "Link recovery wait timer (s)"}, type: int, min: 1}
+  - {name: link_recovery_debounce, title: {ja: "やり直すまでの回数", en: "Link recovery debounce count"}, type: int, min: 1}

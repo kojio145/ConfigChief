@@ -38,6 +38,7 @@ tables:
     - {prefix: "::/0", next_hop: "2001:db8:0:1::1", out_if: ""}
     - {prefix: "2001:db8:100::/48", next_hop: "fe80::2", out_if: GigabitEthernet0/0, distance: 10, description: to-sample}
     - {prefix: "2001:db8:200::/48", next_hop: "", out_if: Null0}
+    - {prefix: "2001:db8:300::/48", next_hop: "2001:db8:0:1::1", tag: 5}
   ipv6_acl_entries:
     - {acl: V6-SAMPLE-IN, seq: 10, action: permit, protocol: tcp, src: any, dst: "2001:db8:0:10::/64", dst_port: "443", flags: [established]}
     - {acl: V6-SAMPLE-IN, seq: 20, action: permit, protocol: udp, src: "2001:db8::53", src_port: "53", dst: any, dst_port: "1024-65535"}
@@ -70,7 +71,5 @@ tables:
   tunnels:
     - {if_name: Tunnel1, type: ipv4_over_ipv6, source: GigabitEthernet0/0, destination_fqdn: aftr.example.jp}
 unknown:
-  - "ipv6 cef"
   - "ipv6 nd router-preference High"
   - "ipv6 dhcp client pd hint 2001:DB8:1000::/48"
-  - "ipv6 route 2001:DB8:300::/48 2001:DB8:0:1::1 tag 5"

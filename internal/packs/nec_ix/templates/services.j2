@@ -5,7 +5,7 @@
    syslog: those cells are not read. #}
 {% set comms = t.snmp_communities %}
 {% set traps = t.snmp_hosts %}
-{% if comms or traps %}
+{% if comms or traps or t.snmp_users %}
 snmp-agent ip enable
 {% endif %}
 {% for c in comms %}
@@ -16,10 +16,8 @@ snmp-agent ip community {{ c.community }}{{ ' ' ~ c.acl if c.acl else '' }}{{ ' 
 {{ fail('SNMP 通知先の送信元 IF は、NEC IX では機器に 1 つです。全部の行で同じ値にしてください') }}
 {% endif %}
 {% endfor %}
-{% for h in traps if ':' not in h.host %}
-{% if h.version == '3' %}
-{{ fail('SNMP 通知先 ' ~ h.host ~ ' の版 3 は書けません（NEC IX の通知先の版は 1 と 2 です）') }}
-{% endif %}
+{# A destination of version 3 is written by snmp3.j2 (appendix A 3.34). #}
+{% for h in traps if ':' not in h.host and (h.version | string) != '3' %}
 {# The community of a destination has to be defined before (CRM p.22-15). #}
 {% set known = namespace(v=false) %}
 {% for c in comms %}
@@ -61,10 +59,7 @@ snmp-agent ipv6 community {{ c.community }}{{ ' ' ~ c.access if c.access else ''
 {% endfor %}
 {% endif %}
 {% endfor %}
-{% for h in traps6 %}
-{% if h.version == '3' %}
-{{ fail('SNMP 通知先 ' ~ h.host ~ ' の版 3 は書けません（NEC IX の通知先の版は 1 と 2 です）') }}
-{% endif %}
+{% for h in traps6 if (h.version | string) != '3' %}
 snmp-agent ipv6 host {{ h.host }} {{ h.community | required('SNMP 通知先のコミュニティ') }}{{ ' version 2' if h.version == '2c' else (' version 1' if h.version == '1' else '') }}
 {% endfor %}
 {% if traps[0].source_if %}

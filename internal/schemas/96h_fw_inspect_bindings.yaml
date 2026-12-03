@@ -1,0 +1,9 @@
+table: fw_inspect_bindings
+title: {ja: 古い検査の適用（CBAC）, en: Old inspection bindings (CBAC)}
+since: M32
+key: [device, if_name, direction]
+columns:
+  - {name: device, title: {ja: 機器, en: Device}, type: ref, ref: devices.hostname, required: true, note: {ja: "ホスト名。* は全機器、@グループ名 はそのグループの機器", en: "Host name. * = every device, @group = the devices of the group"}}
+  - {name: if_name, title: {ja: IF 名, en: Interface}, type: ifname, required: true}
+  - {name: direction, title: {ja: 向き, en: Direction}, type: enum, values: [in, out], required: true, note: {ja: "in = IF に入る通信で始まるものを検査、out = IF から出る通信で始まるものを検査", en: "in = sessions started by the traffic coming in, out = by the traffic going out"}}
+  - {name: name, title: {ja: 規則の名前, en: Name}, type: ref, ref: fw_inspect_rules.name, required: true}

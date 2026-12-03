@@ -1,0 +1,39 @@
+# The lines of a platform (appendix A 3.35; made-up values): written as they
+# are, a row at the top and then the rows of its block (three levels), each
+# level in the order of "seq" and not in the order of the rows; the rows of
+# an interface and MOP under the interface. The policy the switch has on its
+# control plane is named by ip_services as before.
+tables:
+  devices:
+    - {hostname: sw-p11, vendor: cisco_ios}
+  interfaces:
+    - {name: GigabitEthernet0/0, enabled: false, vrf: Mgmt-vrf, mop_enabled: false, mop_sysid: false}
+    - {name: TenGigabitEthernet1/1/1, enabled: true, mop_enabled: true}
+    - {name: GigabitEthernet1/0/1, enabled: true}
+  vrfs:
+    - {name: Mgmt-vrf}
+  ip_services:
+    - {copp_input: system-cpp-policy}
+  platform_lines:
+    - {line: "redundancy", vendor: cisco_ios, seq: 40}
+    - {section: "redundancy", line: "main-cpu", vendor: cisco_ios, seq: 42}
+    - {section: "redundancy", line: "mode sso", vendor: cisco_ios, seq: 41}
+    - {section: "redundancy / main-cpu", line: "auto-sync standard", vendor: cisco_ios, seq: 43}
+    - {line: "service call-home", vendor: cisco_ios, seq: 1}
+    - {line: "no platform punt-keepalive disable-kernel-core", vendor: cisco_ios, seq: 2}
+    - {line: "call-home", vendor: cisco_ios, seq: 10}
+    - {section: "call-home", line: "contact-email-addr sch-smart-licensing@cisco.com", vendor: cisco_ios, seq: 11}
+    - {section: "call-home", line: "profile \"CiscoTAC-1\"", vendor: cisco_ios, seq: 12}
+    - {section: "call-home / profile \"CiscoTAC-1\"", line: "active", vendor: cisco_ios, seq: 13}
+    - {section: "call-home / profile \"CiscoTAC-1\"", line: "destination transport-method http", vendor: cisco_ios, seq: 14}
+    - {line: "license boot level network-advantage addon dna-advantage", vendor: cisco_ios, seq: 20}
+    - {line: "diagnostic bootup level minimal", vendor: cisco_ios, seq: 30}
+    - {line: "class-map match-any system-cpp-police-data", vendor: cisco_ios, seq: 50}
+    - {section: "class-map match-any system-cpp-police-data", line: "description ICMP redirect, ICMP_GEN and BROADCAST", vendor: cisco_ios, seq: 51}
+    - {line: "policy-map system-cpp-policy", vendor: cisco_ios, seq: 60}
+    - {section: "policy-map system-cpp-policy", line: "class system-cpp-police-data", vendor: cisco_ios, seq: 61}
+    - {section: "policy-map system-cpp-policy / class system-cpp-police-data", line: "police rate 200 pps", vendor: cisco_ios, seq: 62}
+    - {line: "app-hosting appid sample-app", vendor: cisco_ios, seq: 70}
+    - {section: "app-hosting appid sample-app", line: "app-resource profile custom", vendor: cisco_ios, seq: 71}
+    - {section: "app-hosting appid sample-app / app-resource profile custom", line: "cpu 1500", vendor: cisco_ios, seq: 72}
+    - {if_name: TenGigabitEthernet1/1/1, line: "stackwise-virtual link 1", vendor: cisco_ios, seq: 80}

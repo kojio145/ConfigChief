@@ -1,0 +1,11 @@
+table: fw_zone_pairs
+title: {ja: ゾーンの組, en: Firewall zone pairs}
+since: M32
+key: [device, name]
+columns:
+  - {name: device, title: {ja: 機器, en: Device}, type: ref, ref: devices.hostname, required: true, note: {ja: "ホスト名。* は全機器、@グループ名 はそのグループの機器", en: "Host name. * = every device, @group = the devices of the group"}}
+  - {name: name, title: {ja: 組の名前, en: Name}, type: string, required: true}
+  - {name: source, title: {ja: 送信元のゾーン, en: Source zone}, type: ref, ref: fw_zones.name, also: [self], required: true, note: {ja: "通信を始める側のゾーン。self = 機器自身", en: "The zone the traffic starts from. self = the device itself"}}
+  - {name: destination, title: {ja: 宛先のゾーン, en: Destination zone}, type: ref, ref: fw_zones.name, also: [self], required: true, note: {ja: "通信の行き先のゾーン。self = 機器自身", en: "The zone the traffic goes to. self = the device itself"}}
+  - {name: description, title: {ja: 説明, en: Description}, type: string}
+  - {name: policy, title: {ja: ポリシー名, en: Policy}, type: ref, ref: fw_policies.policy, note: {ja: "この向きの通信に当てるファイアウォールのポリシー。空 = 何も通さない（V-343）", en: "The firewall policy for the traffic in this direction. Empty = nothing passes (V-343)"}}

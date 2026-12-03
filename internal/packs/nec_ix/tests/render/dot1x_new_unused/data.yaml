@@ -1,0 +1,21 @@
+# 802.1X in the new form, device tracking, the guards of IPv6 hosts and the
+# RADIUS settings (M32; made-up values): this pack has no line for them yet,
+# so each value is told as unused (G-602), none is dropped without a word.
+tables:
+  devices:
+    - {hostname: ix-d01, vendor: nec_ix}
+  auth_settings:
+    - {radius_dead_time: 10, dot1x_critical_eapol: true}
+  service_templates:
+    - {name: SAMPLE-CRITICAL, vlan: 30}
+  fhs_policies:
+    - {kind: ra_guard, name: SAMPLE-RA-HOST, device_role: host}
+  vlan_fhs:
+    - {vlans: "10", ra_guard_policy: SAMPLE-RA-HOST}
+  auth_classes:
+    - {name: SAMPLE-AAA-DOWN, match: any}
+  auth_class_conditions:
+    - {class: SAMPLE-AAA-DOWN, seq: 10, kind: result_type, value: aaa-timeout}
+  auth_policy_rules:
+    - {policy: SAMPLE-PORT-POLICY, event: session-started, class_seq: 10, class: always, action_seq: 10, action: authenticate, method: dot1x}
+findings: [G-602]

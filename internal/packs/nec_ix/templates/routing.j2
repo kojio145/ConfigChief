@@ -14,3 +14,83 @@ ip route{{ ' vrf ' ~ r.vrf if r.vrf else '' }} {{ 'default' if r.prefix == '0.0.
 {% if t.static_routes %}
 !
 {% endif %}
+{# Multicast routing and the rendezvous points of PIM (appendix A 3.36; CRM
+   11: "ip multicast-routing", "ip pim rp-address RP-ADDRESS
+   [GROUP-ADDRESS/MASKLENGTH]", both in the global mode). The groups of an RP
+   are a prefix on this device, not an access list. #}
+{% for g in t.routing_settings %}
+{% if g.multicast_routing == true %}
+ip multicast-routing
+{% endif %}
+{% endfor %}
+{# "Override" is one line for every static RP on this device (CRM 11, "ip
+   pim rp-override", Ver.10.4 and later): the rows have it all or none. An
+   RP may not be a virtual address of VRRP (FD 2.23.5 の制限事項). An access list of
+   one "permit" became the prefix in adapt.yaml. #}
+{% set ov = namespace(on=0, all=0) %}
+{% for r in t.pim_rps %}
+{% set ov.all = ov.all + 1 %}
+{% if r.override == true %}
+{% set ov.on = ov.on + 1 %}
+{% endif %}
+{% if r.vrf %}
+{{ fail('マルチキャストの集合点（RP）' ~ r.address ~ ': NEC IX には VRF ごとの集合点がありません。VRF の空の行にだけ書けます') }}
+{% elif r.group_acl %}
+{{ fail('マルチキャストの集合点（RP）' ~ r.address ~ ': NEC IX は受け持つグループをプレフィックスで書きます。「受け持つグループ（ACL）」' ~ r.group_acl ~ ' が permit 1 行でないので、範囲にできません。範囲を「受け持つグループ（範囲）」に書いて ACL のセルを空にするか、範囲ごとの集合点を追加コンフィグに書いてください') }}
+{% elif t.fhrp | selectattr('virtual_ip', 'equalto', r.address) | list %}
+{{ fail('マルチキャストの集合点（RP）' ~ r.address ~ ': NEC IX では、VRRP の仮想アドレスを集合点にできません。ループバックなどのアドレスにしてください') }}
+{% else %}
+ip pim rp-address {{ r.address }}{{ ' ' ~ r.group_prefix if r.group_prefix else '' }}
+{% endif %}
+{% endfor %}
+{% if ov.on and ov.on != ov.all %}
+{{ fail('マルチキャストの集合点（RP）: NEC IX の「自動で知った RP より優先する」は機器に 1 つで、すべての固定の集合点に効きます。すべての行で同じ値にしてください') }}
+{% elif ov.on %}
+ip pim rp-override
+{% endif %}
+{# BSR (CRM 11, "ip pim bsr-candidate BSR-INTERFACE [priority PRIORITY]
+   [hashlen HASHMASKLENGTH]", "ip pim rp-candidate RP-INTERFACE [priority
+   PRIORITY] [group GROUP-ADDRESS/MASKLENGTH]"). This device has no Auto-RP:
+   an Auto-RP row stops (leaving it out would leave the RP unknown to the
+   other routers). #}
+{% for g in t.routing_settings %}
+{% if g.pim_bsr_candidate_if %}
+ip pim bsr-candidate {{ g.pim_bsr_candidate_if }}{{ ' priority ' ~ g.pim_bsr_priority if g.pim_bsr_priority != '' else '' }}{{ ' hashlen ' ~ g.pim_bsr_hash_mask if g.pim_bsr_hash_mask != '' else '' }}
+{% elif g.pim_bsr_hash_mask != '' or g.pim_bsr_priority != '' %}
+{{ fail('経路の全体設定: BSR のハッシュのマスク長・優先度は、「BSR に名乗り出る IF」がある行にだけ書けます') }}
+{% endif %}
+{% if g.pim_rp_candidate_if %}
+{% if g.pim_rp_candidate_group_acl %}
+{{ fail('経路の全体設定: NEC IX は、名乗り出て受け持つグループをプレフィックスで言います。「名乗り出て受け持つグループ（ACL）」' ~ g.pim_rp_candidate_group_acl ~ ' が permit 1 行でないので、範囲にできません。範囲を「（範囲）」の列に書き、ACL のセルを空にしてください') }}
+{% endif %}
+ip pim rp-candidate {{ g.pim_rp_candidate_if }}{{ ' priority ' ~ g.pim_rp_candidate_priority if g.pim_rp_candidate_priority != '' else '' }}{{ ' group ' ~ g.pim_rp_candidate_group_prefix if g.pim_rp_candidate_group_prefix else '' }}
+{% elif g.pim_rp_candidate_group_acl or g.pim_rp_candidate_group_prefix or g.pim_rp_candidate_priority != '' %}
+{{ fail('経路の全体設定: 名乗り出て受け持つグループ・集合点の候補の優先度は、「集合点に名乗り出る IF」がある行にだけ書けます') }}
+{% endif %}
+{% if g.pim_rp_announce_if or g.pim_rp_discovery_scope != '' %}
+{{ fail('経路の全体設定: Auto-RP（集合点を名乗る・配る）は、NEC IX にありません（外すと、ほかのルータが集合点を知れなくなります）。BSR（「BSR に名乗り出る IF」「集合点に名乗り出る IF」）か、固定の集合点に設計し直してください') }}
+{% endif %}
+{# The rest, second round (appendix A 3.36). This device has PIM-SM only:
+   no SSM, no Auto-RP (FD 2.23.5 の制限事項), and no filter of the registers or of
+   the joins by their RP, no limit of IGMP (CRM 11). Left out, each would let
+   more through, so each stops. The SPT threshold, the source and the rate
+   of the registers are left out in adapt.yaml. #}
+{% if g.pim_ssm %}
+{{ fail('経路の全体設定: 送信元を決めたマルチキャスト（SSM）は、NEC IX にありません（NEC IX の PIM は PIM-SM だけです）。SSM の範囲のグループも集合点を通るよう設計し直してください') }}
+{% endif %}
+{% if g.pim_autorp_listener == true %}
+{{ fail('経路の全体設定: 「Auto-RP の知らせを通す」は、NEC IX にありません（Auto-RP の知らせを通せず、この先のルータが集合点を知れなくなります）。BSR か固定の集合点に設計し直してください') }}
+{% endif %}
+{% if g.pim_accept_register_acl %}
+{{ fail('経路の全体設定: 「集合点が受け付ける登録（ACL）」は、NEC IX にありません（外すと、どの送信元の登録も受け付けます）。行を消すか、設計し直してください') }}
+{% endif %}
+{% if g.pim_accept_rps %}
+{{ fail('経路の全体設定: 「参加を受け付ける集合点」は、NEC IX にありません（外すと、どの集合点あての参加も受け付けます）。行を消すか、設計し直してください') }}
+{% endif %}
+{% if g.igmp_limit != '' %}
+{{ fail('経路の全体設定: 「IGMP で受け付けるグループの数の上限（機器全体）」は、NEC IX にありません（外すと、上限なく受け付けます）。行を消すか、設計し直してください') }}
+{% endif %}
+{% endfor %}
+{% if t.pim_rps or t.routing_settings %}
+!
+{% endif %}

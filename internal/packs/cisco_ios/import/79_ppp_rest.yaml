@@ -1,0 +1,61 @@
+# The rest of PPP and of a dialer (M32; appendix A 3.37, spec 14.34.5).
+# Syntax: cmdref, "PPP・Dialer の残り（M32）". The lines under an interface
+# stand in import/20_interfaces.yaml (the rules "ppp2. ..."), those of a
+# group of PPPoE in import/50_services.yaml.
+rules:
+  # ---- Dialer Watch: the routes a backup line watches ----
+  # A group has its routes in one routing table: a line with another VRF
+  # than the lines before stays unknown. IPv6 stays unknown.
+  - id: ppp2.watch.route
+    match: '^dialer watch-list (?P<g>\d+) ip (?P<a>\d+\.\d+\.\d+\.\d+) (?P<m>\d+\.\d+\.\d+\.\d+)(?: vrf (?P<vrf>\S+))?$'
+    row: {table: dialer_watch_groups, key: {group: "{{ g }}"}}
+    set: {vrf: "{{ vrf if (not row.routes or row.vrf == vrf) else fail('回線の見張り ' ~ g ~ ' の経路の VRF が、前の行と違います（1 つの番号に、VRF は 1 つです）') }}"}
+    append: {routes: "{{ a | with_mask(m) }}"}
+  - id: ppp2.watch.initial
+    match: '^dialer watch-list (?P<g>\d+) delay route-check initial (?P<n>\d+)$'
+    row: {table: dialer_watch_groups, key: {group: "{{ g }}"}}
+    set: {initial_check_delay: "{{ n }}"}
+  - id: ppp2.watch.delay
+    match: '^dialer watch-list (?P<g>\d+) delay (?P<what>connect|disconnect) (?P<n>\d+)$'
+    row: {table: dialer_watch_groups, key: {group: "{{ g }}"}}
+    set: {"delay_{{ what }}": "{{ n }}"}
+
+derive:
+  # "encapsulation ppp" on an interface that is not the Dialer of a pool
+  # (a serial port, a Multilink bundle, a Virtual-Template): the row of PPP
+  # options says so. A Dialer with a pool is a row of PPPoE
+  # (import/50_services.yaml), or stays unknown.
+  - id: ppp2.encap
+    for: x_dialer
+    as: d
+    when: "d.encap == 'ppp' and not d.pool"
+    row: {table: ppp_options, key: {if_name: "{{ d.if_name }}"}}
+    set: {encap_ppp: true}
+
+  # A PPPoE server of its own: a named group, its ports and its
+  # Virtual-Template, on a device without a LAC (with one, the ports are
+  # those of the LAC: import/70_l2tp.yaml). The pool is found by its name.
+  - id: ppp2.server
+    for: x_bba
+    as: g
+    let:
+      lacs: "rows('l2tp_groups', role='lac') | length"
+      ports: "rows('x_bba_if', group=g.name)"
+      vt: "lookup('x_vt', if_name='Virtual-Template' ~ g.vt)"
+      pool: "lookup('x_local_pool', name=(vt.pool if vt.pool else '-'))"
+    when: "g.vt and lacs == 0 and (pool.start or not vt.pool)"
+    row: {table: pppoe_servers, key: {name: "{{ g.name }}"}}
+    set:
+      virtual_template: "Virtual-Template{{ g.vt }}"
+      ac_name: "{{ g.ac_name }}"
+      sessions_max: "{{ g.sessions_max }}"
+      sessions_max_threshold: "{{ g.sessions_max_threshold }}"
+      sessions_per_mac: "{{ g.sessions_per_mac }}"
+      sessions_per_vlan: "{{ g.sessions_per_vlan }}"
+      sessions_per_vlan_inner: "{{ g.sessions_per_vlan_inner }}"
+      auth: "{{ vt.auth }}"
+      pool_start: "{{ pool.start }}"
+      pool_end: "{{ pool.end }}"
+    append:
+      access_ifs: "{{ ports | map(attribute='if_name') | join(' ') }}"
+      dns_servers: "{{ vt.dns }}"

@@ -1,0 +1,29 @@
+# The QoS of an older Catalyst, the second round (M32, 2026-12-03; spec
+# 14.34.5, "古い Catalyst の QoS の 2 回目"; appendix A 3.37). The line of a
+# port stands in import/20_interfaces.yaml ("M32 catqos2").
+#
+# The power budgeted for every PoE port: Consolidated Platform Configuration
+# Guide, Cisco IOS Release 15.2(7)E (Catalyst 2960-X), "Budgeting Power to
+# All PoE ports" (4000 to 30000 mW; cmdref, "古い Catalyst のポートの上限と
+# PoE の残り").
+rules:
+  - id: cq2.poe.consumption
+    match: '^power inline consumption default (?P<n>\d+)$'
+    row: {table: l2_settings, key: {}}
+    set: {poe_consumption_default: "{{ n }}"}
+
+# The limits of a port are a share of its speed ("srr-queue bandwidth limit":
+# "the percentage of the port speed"; "shape": "the inverse ratio (1/weight)
+# controls the shaping bandwidth"). Another vendor writes them as rates: the
+# speed the port runs at most, by the kind of its name, goes with the row
+# (a column that is not written). The kinds are those of pack.yaml.
+derive:
+  - id: cq2.speed_basis
+    for: switch_qos_ports
+    as: p
+    let:
+      n: "p.if_name"
+      s: "1000 if n is startingwith('GigabitEthernet') else (100 if n is startingwith('FastEthernet') else (10000 if n is startingwith('TenGigabitEthernet') else (2500 if n is startingwith('TwoGigabitEthernet') else (5000 if n is startingwith('FiveGigabitEthernet') else (25000 if n is startingwith('TwentyFiveGigE') else (40000 if n is startingwith('FortyGigabitEthernet') else (100000 if n is startingwith('HundredGigE') else (10 if n is startingwith('Ethernet') else 0))))))))"
+    when: "s and (p.limit_percent | string != '' or [p.shape1, p.shape2, p.shape3, p.shape4] | map('string') | reject('in', ['', '0']) | list)"
+    row: {table: switch_qos_ports, key: {if_name: "{{ p.if_name }}"}}
+    set: {speed_basis: "{{ s }}"}

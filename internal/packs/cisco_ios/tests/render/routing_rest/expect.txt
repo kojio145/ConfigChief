@@ -1,0 +1,235 @@
+hostname rt-r02
+!
+vrf definition VRF-A
+ rd 64496:10
+ route-target export 64496:11
+ route-target import 64496:11
+ address-family ipv4
+  import map RM-SAMPLE-IMP
+ exit-address-family
+ address-family ipv6
+  route-target export 64496:12
+  route-target import 64496:12
+ exit-address-family
+!
+vrf definition VRF-B
+ rd 64496:20
+ address-family ipv4
+ exit-address-family
+!
+key chain KC-SAMPLE
+ key 1
+  key-string 7 00SAMPLE00DUMMY00
+  accept-lifetime 00:00:00 Jan 1 2026 infinite
+  send-lifetime 00:00:00 Jan 1 2026 00:00:00 Jan 1 2027
+  cryptographic-algorithm hmac-sha-256
+ key 2
+  key-string Example-Key-2
+  send-lifetime 00:00:00 Jan 1 2027 duration 86400
+!
+bfd-template single-hop BFD-T1
+ interval min-tx 300 min-rx 300 multiplier 3
+!
+bfd-template multi-hop BFD-T2
+ interval min-tx 500 min-rx 500 multiplier 5
+!
+ipv6 unicast-routing
+!
+interface GigabitEthernet0/0
+ ip address 203.0.113.1 255.255.255.0
+ ip ospf 1 area 0
+ ip ospf network point-to-point
+ ip ospf authentication key-chain KC-SAMPLE
+ ip ospf bfd
+ ip ospf mtu-ignore
+ ip ospf retransmit-interval 7
+ ip ospf transmit-delay 2
+ ip ospf database-filter all out
+ bfd interval 300 min_rx 300 multiplier 3
+ no bfd echo
+ vrrp 1 ip 203.0.113.254
+ vrrp 1 priority 110
+ vrrp 1 preempt delay minimum 30
+ vrrp 1 track 3 decrement 20
+ vrrp 2 ip 203.0.113.252
+ vrrp 2 priority 100
+ vrrp 2 preempt
+ vrrp 2 timers advertise 1
+ vrrp 3 ip 203.0.113.251
+ vrrp 3 priority 100
+ vrrp 3 preempt
+ vrrp 3 timers advertise 1
+ vrrp 1 ip 203.0.113.253 secondary
+ vrrp 1 description sample-vrrp
+ vrrp 1 name VRRP-SAMPLE
+ vrrp 1 timers advertise msec 500
+ vrrp 1 timers learn
+ vrrp 1 authentication md5 key-chain KC-SAMPLE
+ vrrp 2 authentication text Sample4Auth
+ vrrp 2 shutdown
+ vrrp 3 authentication md5 key-string Example-Key-3
+ no shutdown
+!
+interface GigabitEthernet0/1
+ ip address 198.51.100.1 255.255.255.0
+ ip ospf 1 area 1
+ ip ospf message-digest-key 1 md5 Example-Key-6
+ bfd template BFD-T1
+ standby version 2
+ standby 1 ip 198.51.100.254
+ standby 1 priority 110
+ standby 1 preempt delay minimum 60 reload 120 sync 10
+ standby 2 ip 198.51.100.252
+ standby 2 priority 100
+ standby 2 track 3 decrement 20
+ standby 1 ip 198.51.100.253 secondary
+ standby 1 name HSRP-SAMPLE
+ standby 1 timers msec 250 msec 750
+ standby 1 mac-address 0000.0c9f.f001
+ standby 1 authentication md5 key-chain KC-SAMPLE
+ standby 2 timers 1 msec 3500
+ standby 2 authentication md5 key-string 7 00SAMPLE00DUMMY00
+ no shutdown
+!
+interface GigabitEthernet0/2
+ vrf forwarding VRF-B
+ ip address 198.51.100.129 255.255.255.128
+ ip policy route-map RM-SAMPLE-PBR
+ ip ospf 2 area 0
+ no shutdown
+!
+ip sla 1
+ icmp-echo 203.0.113.9 source-interface GigabitEthernet0/0
+ vrf VRF-A
+ request-data-size 100
+ tos 160
+ threshold 500
+ timeout 1000
+ frequency 10
+ip sla schedule 1 life forever start-time now
+track 1 ip sla 1 reachability
+ delay up 20 down 10
+!
+track 3 interface GigabitEthernet0/0 line-protocol
+!
+track 5 interface GigabitEthernet0/1 ip routing
+!
+track 6 list boolean and
+ object 1
+ object 3 not
+!
+ip route 0.0.0.0 0.0.0.0 GigabitEthernet0/0 203.0.113.9 name default-route track 1
+ip route 198.18.0.0 255.255.255.0 GigabitEthernet0/0 203.0.113.9 250
+ip route 198.18.1.0 255.255.255.0 203.0.113.8
+ip route static bfd GigabitEthernet0/0 203.0.113.9
+!
+router ospf 1
+ router-id 192.0.2.1
+ auto-cost reference-bandwidth 10000
+ max-metric router-lsa on-startup 300
+ timers throttle spf 50 200 5000
+ timers throttle lsa all 0 20 5000
+ nsf ietf
+ nsf ietf helper disable
+ bfd all-interfaces
+ no compatible rfc1583
+ default-metric 25
+ area 1 authentication message-digest
+ area 1 stub
+ area 1 default-cost 15
+ area 1 filter-list prefix PL-SAMPLE-A in
+ area 1 filter-list prefix PL-SAMPLE-B out
+ area 3 nssa no-redistribution default-information-originate metric 20 metric-type 1
+ area 0 range 198.51.100.0 255.255.255.0 advertise cost 100
+ summary-address 198.18.0.0 255.255.0.0 tag 5
+ summary-address 203.0.113.0 255.255.255.128
+ summary-address 203.0.113.128 255.255.255.128 not-advertise
+ redistribute static metric 20 tag 7 subnets
+ passive-interface default
+ no passive-interface GigabitEthernet0/0
+ no passive-interface GigabitEthernet0/1
+!
+router ospf 2 vrf VRF-B
+ router-id 192.0.2.2
+ max-metric router-lsa on-startup wait-for-bgp
+ nsf cisco
+ capability vrf-lite
+!
+router bgp 64496
+ bgp router-id 192.0.2.1
+ timers bgp 10 30 9
+ bgp bestpath compare-routerid
+ bgp bestpath med missing-as-worst
+ bgp always-compare-med
+ bgp deterministic-med
+ bgp graceful-restart
+ bgp graceful-restart restart-time 120
+ bgp graceful-restart stalepath-time 360
+ bgp cluster-id 192.0.2.100
+ bgp confederation identifier 64500
+ bgp confederation peers 64501 64502
+ no bgp fast-external-fallover
+ bgp maxas-limit 50
+ bgp dampening 15 750 2000 60
+ table-map RM-SAMPLE-TM filter
+ maximum-paths 4
+ maximum-paths ibgp 2
+ default-information originate
+ default-metric 100
+ neighbor 203.0.113.2 remote-as 64497
+ neighbor 203.0.113.2 next-hop-self all
+ neighbor 203.0.113.2 timers 10 30 9
+ neighbor 203.0.113.2 fall-over bfd
+ neighbor 203.0.113.2 local-as 64510 no-prepend replace-as
+ neighbor 203.0.113.2 transport connection-mode passive
+ neighbor 203.0.113.2 disable-connected-check
+ neighbor 203.0.113.2 allowas-in 2
+ neighbor 203.0.113.2 remove-private-as all replace-as
+ neighbor 203.0.113.2 advertise-map RM-SAMPLE-ADV exist-map RM-SAMPLE-EX
+ neighbor 203.0.113.3 remote-as 64497
+ neighbor 203.0.113.3 send-community both
+ neighbor 203.0.113.3 ttl-security hops 2
+ neighbor 203.0.113.3 fall-over bfd
+ neighbor 203.0.113.3 allowas-in 3
+ neighbor 203.0.113.4 remote-as 64498
+ neighbor 203.0.113.4 fall-over
+ neighbor 203.0.113.4 local-as 64511
+ neighbor 203.0.113.4 remove-private-as
+ neighbor 203.0.113.4 advertise-map RM-SAMPLE-ADV non-exist-map RM-SAMPLE-EX
+ neighbor 203.0.113.5 remote-as 64499
+ neighbor 203.0.113.5 local-as 64505 no-prepend replace-as dual-as
+ neighbor 203.0.113.5 remove-private-as all
+ network 198.51.100.0 mask 255.255.255.0 route-map RM-SAMPLE-NET
+ aggregate-address 198.18.0.0 255.254.0.0 summary-only attribute-map RM-SAMPLE-AT
+ aggregate-address 203.0.113.0 255.255.255.0 suppress-map RM-SAMPLE-SUP advertise-map RM-SAMPLE-ADV
+ redistribute ospf 1 match internal external 1 external 2 nssa-external 2 route-map RM-SAMPLE-RD
+ address-family ipv4 vrf VRF-B
+  bgp dampening
+  maximum-paths 2
+  neighbor 198.51.100.130 remote-as 64499
+  neighbor 198.51.100.130 as-override
+ exit-address-family
+!
+ipv6 route 2001:db8:100::/48 2001:db8::9 name v6-route tag 5
+!
+ip access-list extended ACL-SAMPLE-PBR
+ permit ip 198.51.100.128 0.0.0.127 any
+!
+ip prefix-list PL-SAMPLE-A seq 5 permit 198.51.100.0/24
+ip prefix-list PL-SAMPLE-B seq 5 permit 203.0.113.0/24 le 32
+!
+route-map RM-SAMPLE-PBR permit 10
+ match ip address ACL-SAMPLE-PBR
+ match length 64 1500
+ set ip next-hop verify-availability 203.0.113.9 10 track 1
+ set ip next-hop verify-availability 203.0.113.8 20 track 3
+!
+route-map RM-SAMPLE-PBR permit 20
+ set ip next-hop recursive 198.18.0.1
+!
+route-map RM-SAMPLE-RD permit 10
+ match source-protocol bgp 64496
+ match source-protocol connected
+ match source-protocol ospf 2
+!
+end

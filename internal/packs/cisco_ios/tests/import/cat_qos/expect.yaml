@@ -1,0 +1,76 @@
+# The QoS of an older Catalyst switch (MLS QoS; made-up values; M32,
+# appendix A 3.37): the maps, the ingress queues, the egress queue sets, the
+# ports. The aggregate policer and "auto qos srnd4" stay lines of the
+# platform. "mls qos trust" alone trusts DSCP.
+tables:
+  l2_settings:
+    - {qos_enabled: "true", qos_dscp_rewrite: "false"}
+  switch_qos_maps:
+    - {kind: policed_dscp, map_name: "", from_value: "24", to_value: "0", threshold: ""}
+    - {kind: policed_dscp, map_name: "", from_value: "26", to_value: "0", threshold: ""}
+    - {kind: policed_dscp, map_name: "", from_value: "46", to_value: "0", threshold: ""}
+    - {kind: cos_dscp, map_name: "", from_value: "0", to_value: "0", threshold: ""}
+    - {kind: cos_dscp, map_name: "", from_value: "1", to_value: "8", threshold: ""}
+    - {kind: cos_dscp, map_name: "", from_value: "2", to_value: "16", threshold: ""}
+    - {kind: cos_dscp, map_name: "", from_value: "3", to_value: "24", threshold: ""}
+    - {kind: cos_dscp, map_name: "", from_value: "4", to_value: "32", threshold: ""}
+    - {kind: cos_dscp, map_name: "", from_value: "5", to_value: "46", threshold: ""}
+    - {kind: cos_dscp, map_name: "", from_value: "6", to_value: "48", threshold: ""}
+    - {kind: cos_dscp, map_name: "", from_value: "7", to_value: "56", threshold: ""}
+    - {kind: prec_dscp, map_name: "", from_value: "0", to_value: "0", threshold: ""}
+    - {kind: prec_dscp, map_name: "", from_value: "1", to_value: "8", threshold: ""}
+    - {kind: prec_dscp, map_name: "", from_value: "2", to_value: "16", threshold: ""}
+    - {kind: prec_dscp, map_name: "", from_value: "3", to_value: "24", threshold: ""}
+    - {kind: prec_dscp, map_name: "", from_value: "4", to_value: "32", threshold: ""}
+    - {kind: prec_dscp, map_name: "", from_value: "5", to_value: "40", threshold: ""}
+    - {kind: prec_dscp, map_name: "", from_value: "6", to_value: "48", threshold: ""}
+    - {kind: prec_dscp, map_name: "", from_value: "7", to_value: "56", threshold: ""}
+    - {kind: dscp_cos, map_name: "", from_value: "10", to_value: "1", threshold: ""}
+    - {kind: dscp_cos, map_name: "", from_value: "12", to_value: "1", threshold: ""}
+    - {kind: dscp_cos, map_name: "", from_value: "14", to_value: "1", threshold: ""}
+    - {kind: dscp_mutation, map_name: "sample-mut", from_value: "10", to_value: "30", threshold: ""}
+    - {kind: dscp_mutation, map_name: "sample-mut", from_value: "11", to_value: "30", threshold: ""}
+    - {kind: dscp_mutation, map_name: "sample-mut", from_value: "12", to_value: "30", threshold: ""}
+    - {kind: dscp_mutation, map_name: "sample-mut", from_value: "13", to_value: "30", threshold: ""}
+    - {kind: dscp_mutation, map_name: "sample-mut", from_value: "1", to_value: "0", threshold: ""}
+    - {kind: dscp_mutation, map_name: "sample-mut", from_value: "2", to_value: "0", threshold: ""}
+    - {kind: in_cos_queue, map_name: "", from_value: "1", to_value: "1", threshold: "2"}
+    - {kind: in_cos_queue, map_name: "", from_value: "5", to_value: "2", threshold: "3"}
+    - {kind: in_dscp_queue, map_name: "", from_value: "46", to_value: "2", threshold: "3"}
+    - {kind: out_cos_queue, map_name: "", from_value: "5", to_value: "1", threshold: "3"}
+    - {kind: out_cos_queue, map_name: "", from_value: "3", to_value: "2", threshold: "3"}
+    - {kind: out_cos_queue, map_name: "", from_value: "6", to_value: "2", threshold: "3"}
+    - {kind: out_cos_queue, map_name: "", from_value: "7", to_value: "2", threshold: "3"}
+    - {kind: out_cos_queue, map_name: "", from_value: "2", to_value: "3", threshold: "3"}
+    - {kind: out_cos_queue, map_name: "", from_value: "4", to_value: "3", threshold: "3"}
+    - {kind: out_cos_queue, map_name: "", from_value: "1", to_value: "4", threshold: "2"}
+    - {kind: out_cos_queue, map_name: "", from_value: "0", to_value: "4", threshold: "3"}
+    - {kind: out_dscp_queue, map_name: "", from_value: "40", to_value: "1", threshold: "3"}
+    - {kind: out_dscp_queue, map_name: "", from_value: "41", to_value: "1", threshold: "3"}
+    - {kind: out_dscp_queue, map_name: "", from_value: "42", to_value: "1", threshold: "3"}
+    - {kind: out_dscp_queue, map_name: "", from_value: "43", to_value: "1", threshold: "3"}
+    - {kind: out_dscp_queue, map_name: "", from_value: "44", to_value: "1", threshold: "3"}
+    - {kind: out_dscp_queue, map_name: "", from_value: "45", to_value: "1", threshold: "3"}
+    - {kind: out_dscp_queue, map_name: "", from_value: "46", to_value: "1", threshold: "3"}
+    - {kind: out_dscp_queue, map_name: "", from_value: "47", to_value: "1", threshold: "3"}
+    - {kind: out_dscp_queue, map_name: "", from_value: "16", to_value: "2", threshold: ""}
+    - {kind: out_dscp_queue, map_name: "", from_value: "17", to_value: "2", threshold: ""}
+  switch_qos_queues:
+    - {direction: input, queue_set: "", queue: "1", weight: "70", drop1_percent: "80", drop2_percent: "90", buffer_percent: "67", priority_percent: ""}
+    - {direction: input, queue_set: "", queue: "2", weight: "30", buffer_percent: "33", priority_percent: "20", drop1_percent: ""}
+    - {direction: output, queue_set: "1", queue: "1", drop1_percent: "138", drop2_percent: "138", reserved_percent: "92", max_percent: "138", buffer_percent: "10"}
+    - {direction: output, queue_set: "1", queue: "2", drop1_percent: "138", drop2_percent: "138", reserved_percent: "92", max_percent: "400", buffer_percent: "10"}
+    - {direction: output, queue_set: "1", queue: "3", buffer_percent: "26", drop1_percent: ""}
+    - {direction: output, queue_set: "1", queue: "4", buffer_percent: "54", drop1_percent: ""}
+    - {direction: output, queue_set: "2", queue: "3", drop1_percent: "36", drop2_percent: "77", reserved_percent: "100", max_percent: "318", buffer_percent: ""}
+  switch_qos_ports:
+    - {if_name: GigabitEthernet1/0/1, share1: "1", share2: "30", share3: "35", share4: "5", shape1: "10", shape2: "0", shape3: "0", shape4: "0", queue_set: "2", priority_queue: "true", trust_phone: "true", trust: cos, limit_percent: ""}
+    - {if_name: GigabitEthernet1/0/2, limit_percent: "80", default_cos: "3", cos_override: "true", trust: ""}
+    - {if_name: GigabitEthernet1/0/3, vlan_based: "true", trust: precedence}
+    - {if_name: GigabitEthernet1/0/4, trust: dscp, dscp_mutation: sample-mut}
+    - {if_name: GigabitEthernet1/0/5, trust: dscp, dscp_mutation: ""}
+  platform_lines:
+    - {if_name: "", section: "", line: "system mtu routing 1500", seq: "1"}
+    - {if_name: "", section: "", line: "mls qos aggregate-policer sample-agg 8000000 16000 exceed-action drop", seq: "2"}
+    - {if_name: "", section: "", line: "auto qos srnd4", seq: "3"}
+ignored_min: 5

@@ -1,0 +1,67 @@
+# The rest of layer 2 on NEC QX (made-up values; spec 14.34.6, appendix B
+# 12.4.6): static MAC addresses, ARP attack detection, IP source guard,
+# 802.1X and MAC authentication, port isolation, LLDP, the rest of a DHCP
+# pool. Written as the command manual says and read back the same.
+tables:
+  devices:
+    - {hostname: sw-q21, vendor: nec_qx}
+  vlans:
+    - {vlan_id: 10}
+    - {vlan_id: 20}
+  interfaces:
+    - {name: Bridge-Aggregation1, enabled: true}
+    - {name: GigabitEthernet1/0/1, enabled: true, lldp_transmit: false, lldp_receive: true}
+    - {name: GigabitEthernet1/0/2, enabled: true}
+    - {name: GigabitEthernet1/0/3, enabled: true}
+    - {name: GigabitEthernet1/0/23, enabled: true}
+    - {name: GigabitEthernet1/0/24, enabled: true}
+  switchports:
+    - {if_name: Bridge-Aggregation1, mode: trunk, allowed_vlans: [1, 10, 20], arp_inspection_trust: true, dhcp_snooping_trust: true}
+    - if_name: GigabitEthernet1/0/1
+      mode: access
+      access_vlan: 10
+      stp_link_type: point_to_point
+      protected: true
+      ip_source_guard: ip_mac
+      arp_inspection_rate: 50
+      auth_port_control: auto
+      auth_host_mode: multi_auth
+      auth_periodic: true
+      auth_reauth_period: "1800"
+      dot1x_tx_period: 10
+      dot1x_max_reauth_req: 4
+      mab: "on"
+    - {if_name: GigabitEthernet1/0/2, mode: access, access_vlan: 10, protected: true, ip_source_guard: ip, arp_inspection_unlimited: true, auth_port_control: force_authorized, auth_host_mode: multi_host, dot1x_tx_period: 10, dot1x_max_reauth_req: 4}
+    - {if_name: GigabitEthernet1/0/3, mode: access, access_vlan: 20, stp_link_type: shared, auth_port_control: auto, auth_host_mode: single_host, dot1x_tx_period: 10, dot1x_max_reauth_req: 4}
+    - {if_name: GigabitEthernet1/0/23, mode: trunk, allowed_vlans: [1, 10, 20]}
+    - {if_name: GigabitEthernet1/0/24, mode: trunk, allowed_vlans: [1, 10, 20]}
+  lags:
+    - {if_name: GigabitEthernet1/0/23, group: 1, mode: active, lacp_port_priority: 100}
+    - {if_name: GigabitEthernet1/0/24, group: 1, mode: active}
+  l2_settings:
+    - stp_enabled: true
+      dhcp_snooping: true
+      arp_inspection_vlans: ["10", "20"]
+      arp_inspection_validate: [src-mac, dst-mac, ip]
+      mac_aging_time: 600
+      stp_pathcost_method: long
+      lag_load_balance: src-dst-ip
+      dot1x: true
+      lldp: true
+      lldp_timer: 60
+      lldp_holdtime: 240
+      lldp_reinit: 3
+      mac_move_notification: true
+  mac_static:
+    - {mac: 0000.5e00.5301, vlan: 10, if_name: GigabitEthernet1/0/2}
+    - {mac: 0000.5e00.5302, vlan: 20, drop: true}
+  ip_services:
+    - {dhcp_ping_packets: 2, dhcp_ping_timeout: 300}
+  dhcp_pools:
+    - {name: pool-a, network: 192.0.2.0/25, default_router: 192.0.2.1, netbios_servers: [192.0.2.10, 192.0.2.11], netbios_node_type: h-node, next_servers: [192.0.2.20], bootfile: sample-boot.cfg}
+    - {name: pool-pc1, host: 192.0.2.77/25, hardware_address: 0000.5e00.5303}
+    - {name: pool-pc2, host: 192.0.2.78/25, client_id: 0100.005e.0053.04}
+  dhcp_options:
+    - {pool: pool-a, code: 150, kind: ip, value: "192.0.2.20,192.0.2.21"}
+    - {pool: pool-a, code: 43, kind: hex, value: "0104c0000214"}
+    - {pool: pool-a, code: 66, kind: ascii, value: boot.example.com}

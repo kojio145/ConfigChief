@@ -1,0 +1,29 @@
+tables:
+  acl_entries:
+    - {acl: 41, seq: 10, action: permit, src: "203.0.113.42"}
+    - {acl: 42, seq: 10, action: deny, src: "233.252.0.128/25"}
+    - {acl: 42, seq: 20, action: permit, src: any}
+    - {acl: 43, seq: 10, action: permit, src: "233.252.0.0/28"}
+    - {acl: 44, seq: 10, action: permit, src: "233.252.0.0/25"}
+    - {acl: 140, seq: 10, action: permit, dst: "233.252.0.0/25", protocol: ip, src: "198.51.100.0/24"}
+  acls:
+    - {name: 41, type: standard}
+    - {name: 42, type: standard}
+    - {name: 43, type: standard}
+    - {name: 44, type: standard}
+    - {name: 140, type: extended}
+  interfaces:
+    - {name: Loopback0, enabled: true, ipv4: "192.0.2.41/32", kind: loopback, pim_mode: sparse}
+    - {name: Loopback1, description: "anycast rp", enabled: true, ipv4: "192.0.2.40/32", kind: loopback, pim_mode: sparse}
+    - {name: GigabitEthernet0/0, enabled: true, ipv4: "203.0.113.41/24", kind: physical, multicast_boundary: 42, multicast_boundary_option: filter_autorp, pim_bsr_border: true, pim_dr_priority: 200, pim_mode: sparse, pim_neighbor_filter: 41, pim_query_interval: 10}
+    - {name: GigabitEthernet0/1, enabled: true, igmp_limit: 100, igmp_limit_except_acl: 43, igmp_query_interval: 30, igmp_query_max_response_time: 5, igmp_version: 2, ipv4: "198.51.100.41/24", kind: physical, multicast_boundary: 42, multicast_boundary_option: out, pim_mode: sparse, pim_passive: true}
+    - {name: GigabitEthernet0/2, enabled: true, igmp_limit: 50, ipv4: "198.51.100.145/30", kind: physical, multicast_boundary: 42, pim_mode: sparse}
+  msdp_peers:
+    - {peer: "192.0.2.43", connect_source: Loopback0, description: "sample anycast rp peer"}
+  pim_rps:
+    - {address: "192.0.2.40", override: true}
+    - {address: "192.0.2.42", group_acl: 44}
+  routing_settings:
+    - {igmp_limit: 1000, msdp_originator_if: Loopback0, multicast_routing: true, pim_accept_register_acl: 140, pim_accept_rps: ["192.0.2.40:44", auto-rp], pim_register_rate_limit: 64000, pim_register_source_if: Loopback0, pim_spt_group_acl: 44, pim_spt_threshold: infinity}
+unknown:
+ignored_min: 1

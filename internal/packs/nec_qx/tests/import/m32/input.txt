@@ -1,0 +1,165 @@
+#
+ version 7.1.070, Release 1201
+#
+ sysname sw-q25
+#
+ clock timezone JST add 09:00:00
+ clock summer-time JDT 02:00:00 March second Sunday 02:00:00 November first Sunday 01:00:00
+#
+ dhcp snooping enable
+ port-isolate group 1
+#
+ lldp global enable
+ lldp hold-multiplier 3
+ lldp timer tx-interval 20
+#
+ dot1x
+ dot1x timer tx-period 15
+ dot1x retry 3
+ mac-authentication
+#
+ mac-address timer no-aging
+ mac-address static 0000-5e00-5310 interface GigabitEthernet1/0/2 vlan 10
+ mac-address blackhole 0000-5e00-5311 vlan 10
+ mac-address notification mac-move
+#
+ stp global enable
+ stp pathcost-standard dot1d-1998
+ link-aggregation global load-sharing mode source-mac destination-mac
+#
+ arp detection validate src-mac ip
+#
+vlan 10
+ arp detection enable
+#
+vlan 20
+#
+ dhcp enable
+ dhcp server ping packets 3
+#
+dhcp server ip-pool pool-pc
+ static-bind ip-address 192.0.2.77 25 hardware-address 0000-5e00-5320
+ nbns-list 192.0.2.10
+ option 150 ip-address 192.0.2.20
+#
+ip vpn-instance vpn-a
+ route-distinguisher 64496:1
+ import route-policy RP-IN
+#
+interface Vlan-interface10
+ ip address 192.0.2.1 255.255.255.128
+ ospf bfd enable
+ ospf mtu-enable
+ ospf timer retransmit 8
+ bfd min-transmit-interval 200
+ bfd min-receive-interval 200
+ bfd detect-multiplier 5
+ vrrp vrid 1 virtual-ip 192.0.2.126
+ vrrp vrid 1 virtual-ip 192.0.2.125
+ vrrp vrid 1 timer advertise 50
+ ip verify source ip-address
+#
+interface LoopBack0
+ ip address 192.0.2.250 255.255.255.255
+#
+interface GigabitEthernet1/0/1
+ port link-mode bridge
+ port access vlan 10
+ stp point-to-point force-true
+ port-isolate enable group 1
+ arp rate-limit 100
+ ip verify source ip-address mac-address
+ dot1x
+ dot1x port-method portbased
+ dot1x re-authenticate
+ dot1x timer reauth-period 7200
+ mac-authentication
+ lldp admin-status disable
+#
+interface GigabitEthernet1/0/2
+ port link-mode bridge
+ port access vlan 10
+ arp detection trust
+ undo arp rate-limit
+ dot1x port-control unauthorized-force
+#
+ospf 1 router-id 192.0.2.1
+ default cost 30
+ graceful-restart ietf
+ graceful-restart nonstandard
+ spf-schedule-interval 10 100 500
+ preference ase 170
+ asbr-summary 203.0.113.0 255.255.255.0 not-advertise
+ area 0.0.0.0
+  network 192.0.2.0 0.0.0.127
+ area 0.0.0.1
+  nssa no-summary default-route-advertise
+  default-cost 9
+  filter prefix-list PL-A import
+  abr-summary 198.18.0.0 255.255.255.0 not-advertise cost 40
+#
+bgp 64496
+ router-id 192.0.2.1
+ compare-different-as-med
+ graceful-restart
+ graceful-restart timer restart 200
+ peer 192.0.2.2 as-number 64497
+ peer 192.0.2.2 bfd
+ peer 192.0.2.2 fake-as 64499
+ #
+ address-family ipv4 unicast
+  balance ebgp 2
+  dampening
+  default med 10
+  aggregate 203.0.113.0 255.255.255.0 detail-suppressed
+  peer 192.0.2.2 enable
+  peer 192.0.2.2 allow-as-loop
+  peer 192.0.2.2 preferred-value 50
+  peer 192.0.2.2 route-limit 100 reconnect 120 90
+#
+policy-based-route PBR-A permit node 5
+ apply next-hop 192.0.2.3 track 2
+#
+ ipv6 route-static 2001:DB8:2:: 48 2001:DB8::3 preference 20 tag 5
+#
+ info-center source default console deny
+ info-center source default monitor level notification
+ info-center synchronous
+#
+ ssh server enable
+ ssh server authentication-retries 4
+ scp server enable
+ ftp client source interface LoopBack0
+#
+ ntp-service refclock-master
+ ntp-service server acl 2001
+ ntp-service query acl 2002
+#
+ radius nas-ip 192.0.2.250
+#
+radius scheme rs-a
+ primary authentication 192.0.2.21
+ primary accounting 192.0.2.21 key simple dummy-sample-radius-a
+ secondary authentication 192.0.2.22 1645 key simple dummy-sample-radius-b
+ secondary accounting 192.0.2.22 1646 key cipher $c$3$sampleSampleSampleSample
+ key authentication simple dummy-sample-radius-a
+ key accounting simple dummy-sample-radius-a
+ timer response-timeout 4
+ retry 2
+ nas-ip 192.0.2.250
+ user-name-format without-domain
+#
+radius scheme rs-b
+ primary accounting 192.0.2.23
+#
+domain system
+ authentication login radius-scheme rs-a local
+ authorization login radius-scheme rs-a local
+ accounting login radius-scheme rs-a
+ authentication lan-access radius-scheme rs-a none
+ authentication default radius-scheme rs-a
+#
+line vty 0 63
+ authentication-mode scheme
+#
+return

@@ -8,6 +8,8 @@
 {% set ends = x | split('-') %}
 {% if ends | length != 2 or not ((ends[0] ~ '/32') is cidr) or not ((ends[1] ~ '/32') is cidr) %}
 {{ fail(what ~ ' の配らないアドレス「' ~ x ~ '」は書けません（192.0.2.1-192.0.2.10 の形で書きます。1 つだけなら同じアドレスを 2 つ）') }}
+{% elif not p.network %}
+{{ fail(what ~ ' の配らないアドレスは、「ネットワーク」を書いたプールにだけ書けます') }}
 {% elif not (ends[0] | in_net(p.network)) %}
 {{ fail(what ~ ' の配らないアドレス ' ~ x ~ ' が、ネットワーク ' ~ p.network ~ ' の外にあります') }}
 {% else %}
@@ -21,7 +23,28 @@ ip dhcp excluded-address {{ ends[0] }}{{ ' ' ~ ends[1] if ends[1] != ends[0] els
 {{ fail(what ~ ' の名前に空白があります') }}
 {% endif %}
 ip dhcp pool {{ p.name }}
- network {{ p.network | ip }} {{ p.network | mask }}
+{% if p.network and p.host %}
+{{ fail(what ~ ': 「ネットワーク」と「固定で配るアドレス」は、どちらか 1 つだけ書きます') }}
+{% elif p.host %}
+ host {{ p.host | ip }} {{ p.host | mask }}
+{% else %}
+ network {{ p.network | required(what ~ ' のネットワーク（か「固定で配るアドレス」）') | ip }} {{ p.network | mask }}
+{% endif %}
+{% if (p.hardware_address or p.client_id) and not p.host %}
+{{ fail(what ~ ': 固定で配る相手の MAC アドレス・クライアント ID は、「固定で配るアドレス」と一緒に書きます') }}
+{% endif %}
+{% if p.hardware_address %}
+ hardware-address {{ p.hardware_address }}
+{% endif %}
+{% if p.client_id %}
+ client-identifier {{ p.client_id }}
+{% endif %}
+{% if p.bootfile %}
+ bootfile {{ p.bootfile }}
+{% endif %}
+{% if p.next_servers %}
+ next-server {{ p.next_servers | join(' ') }}
+{% endif %}
 {% if p.default_router %}
 {% if p.default_routers_more | length > 7 %}
 {{ fail(what ~ ' のデフォルトゲートウェイが ' ~ (p.default_routers_more | length + 1) ~ ' つあります（Cisco は 8 つまでです）') }}
@@ -36,6 +59,40 @@ ip dhcp pool {{ p.name }}
 {% if p.domain %}
  domain-name {{ p.domain }}
 {% endif %}
+{% if p.netbios_servers %}
+ netbios-name-server {{ p.netbios_servers | join(' ') }}
+{% endif %}
+{% if p.netbios_node_type %}
+ netbios-node-type {{ p.netbios_node_type }}
+{% endif %}
+{% for o in t.dhcp_options %}
+{% if o.pool == p.name %}
+{% set at = what ~ ' のオプション ' ~ o.code %}
+{% if o.kind == 'ip' %}
+ option {{ o.code }} ip {{ o.value | replace(',', ' ') }}
+{% elif o.kind == 'hex' %}
+{% set h = o.value | replace('.', '') | lower %}
+{% set hx = namespace(bad=false, parts=[]) %}
+{% for c in h %}
+{% if c not in '0123456789abcdef' %}
+{% set hx.bad = true %}
+{% endif %}
+{% endfor %}
+{% if hx.bad or not h %}
+{{ fail(at ~ ' の値「' ~ o.value ~ '」は 16 進の文字ではありません') }}
+{% endif %}
+{% for k in range(0, h | length, 4) %}
+{% set hx.parts = hx.parts + [h[k:k + 4]] %}
+{% endfor %}
+ option {{ o.code }} hex {{ hx.parts | join('.') }}
+{% else %}
+{% if ' ' in o.value %}
+{{ fail(at ~ ' の値に空白があります（このパックは 1 語の文字だけを書きます）') }}
+{% endif %}
+ option {{ o.code }} ascii {{ o.value }}
+{% endif %}
+{% endif %}
+{% endfor %}
 {# Days, hours, minutes: "2d" is "lease 2", "36h" "lease 1 12", "90m"
    "lease 0 1 30". The device has no seconds. #}
 {% if p.lease == 'infinite' %}
@@ -61,5 +118,6 @@ ip dhcp pool {{ p.name }}
 {% endif %}
 {% endif %}
 {% endif %}
+{% include 'dhcp_class_pool.j2' %}
 !
 {% endfor %}

@@ -11,7 +11,7 @@
 {% if not r.next_hop and not r.out_if %}
 {{ fail('IPv6 の経路 ' ~ r.prefix ~ ' に、ネクストホップも出力 IF もありません') }}
 {% endif %}
-ipv6 route{{ ' vrf ' ~ r.vrf if r.vrf else '' }} {{ r.prefix }}{{ ' ' ~ r.out_if if r.out_if else '' }}{{ ' ' ~ r.next_hop if r.next_hop else '' }}{{ ' ' ~ r.distance if r.distance != '' else '' }}{{ ' name ' ~ r.description if r.description else '' }}
+ipv6 route{{ ' vrf ' ~ r.vrf if r.vrf else '' }} {{ r.prefix }}{{ ' ' ~ r.out_if if r.out_if else '' }}{{ ' ' ~ r.next_hop if r.next_hop else '' }}{{ ' ' ~ r.distance if r.distance != '' else '' }}{{ ' name ' ~ r.description if r.description else '' }}{{ ' tag ' ~ r.tag if r.tag != '' else '' }}
 {% endfor %}
 {% if t.ipv6_routes %}
 !

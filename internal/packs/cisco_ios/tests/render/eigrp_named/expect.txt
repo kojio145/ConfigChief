@@ -1,0 +1,91 @@
+hostname rt-e04
+!
+vrf definition VRF-SAMPLE
+ rd 64496:4
+ address-family ipv4
+ exit-address-family
+!
+ipv6 unicast-routing
+!
+interface GigabitEthernet0/0
+ ip address 192.0.2.13 255.255.255.252
+ ipv6 address 2001:db8:0:d::1/64
+ no shutdown
+!
+interface GigabitEthernet0/1
+ ip address 192.0.2.97 255.255.255.224
+ ipv6 address 2001:db8:0:e::1/64
+ no shutdown
+!
+interface GigabitEthernet0/2
+ vrf forwarding VRF-SAMPLE
+ ip address 198.51.100.161 255.255.255.224
+ no shutdown
+!
+interface Loopback0
+ ip address 203.0.113.31 255.255.255.255
+ ipv6 address 2001:db8:ff::31/128
+ no shutdown
+!
+key chain EIGRP-Gi0-0
+ key 2
+  key-string Example-Eigrp-2
+!
+router eigrp EIGRP-SAMPLE
+ address-family ipv4 autonomous-system 64498
+  af-interface default
+   passive-interface
+  exit-af-interface
+  af-interface GigabitEthernet0/0
+   no passive-interface
+   hello-interval 2
+   hold-time 6
+   authentication mode md5
+   authentication key-chain EIGRP-Gi0-0
+   summary-address 198.51.100.0 255.255.255.128
+   no split-horizon
+   no next-hop-self
+   bandwidth-percent 25
+  exit-af-interface
+  topology base
+   no auto-summary
+   default-metric 10000 100 255 1 1500
+   distance eigrp 80 160
+   variance 2
+   maximum-paths 6
+   timers active-time disabled
+   redistribute eigrp 64500
+   redistribute static metric 10000 100 255 1 1500
+   distribute-list prefix PL-SAMPLE-IN in
+  exit-af-topology
+  network 192.0.2.13 0.0.0.0
+  network 192.0.2.97 0.0.0.0
+  network 203.0.113.31 0.0.0.0
+  eigrp router-id 203.0.113.31
+  eigrp stub connected static
+ exit-address-family
+ address-family ipv4 vrf VRF-SAMPLE autonomous-system 64499
+  topology base
+  exit-af-topology
+  shutdown
+  network 198.51.100.161 0.0.0.0
+ exit-address-family
+ address-family ipv6 autonomous-system 64498
+  af-interface GigabitEthernet0/0
+   summary-address 2001:db8:20::/48
+  exit-af-interface
+  af-interface Loopback0
+   passive-interface
+  exit-af-interface
+  af-interface GigabitEthernet0/1
+   shutdown
+  exit-af-interface
+  topology base
+   redistribute connected
+   distribute-list prefix-list PL6-SAMPLE-OUT out
+  exit-af-topology
+  eigrp router-id 203.0.113.31
+  eigrp log-neighbor-changes
+ exit-address-family
+!
+end

@@ -1,0 +1,146 @@
+# Cellular modems (LTE) and a line that dials without PPPoE (M32; appendix
+# A 3.37, spec 14.34.5). Syntax: cmdref, "携帯の回線（LTE）（M32）" (Cellular
+# Pluggable Interface Module Configuration Guide; Dial Technologies Command
+# Reference). The lines under an interface ("pulse-time", and "dialer ..."
+# read before) stand in import/20_interfaces.yaml.
+rules:
+  - id: ppp2.lte.controller
+    match: '^controller Cellular (?P<c>\d+(?:/\d+){0,2})$'
+    row: {table: cellular_modems, key: {controller: "{{ c }}"}}
+    children:
+      # "slot 0" is the first SIM, "slot 1" the second.
+      - id: ppp2.lte.data_profile
+        match: '^lte sim data-profile (?P<d>\d+) attach-profile (?P<a>\d+) slot (?P<s>[01])$'
+        set:
+          "{{ 'data_profile' if s == '0' else 'data_profile_sim2' }}": "{{ d }}"
+          "{{ 'attach_profile' if s == '0' else 'attach_profile_sim2' }}": "{{ a }}"
+      - id: ppp2.lte.sim_profile
+        match: '^lte sim profile (?P<n>\d+)$'
+        set: {sim_profile: "{{ n }}"}
+      - id: ppp2.lte.primary
+        match: '^lte sim primary slot (?P<s>[01])$'
+        set: {primary_sim: "{{ '1' if s == '0' else '2' }}"}
+      - id: ppp2.lte.failover
+        match: '^lte failovertimer (?P<n>\d+)$'
+        set: {failover_timer: "{{ n }}"}
+      - id: ppp2.lte.max_retry
+        match: '^lte sim max-retry (?P<n>\d+)$'
+        set: {max_retry: "{{ n }}"}
+      - id: ppp2.lte.gps
+        match: '^lte gps mode standalone$'
+        set: {gps: standalone}
+      - id: ppp2.lte.recovery.off
+        match: '^lte modem link-recovery disable$'
+        set: {link_recovery: false}
+      - id: ppp2.lte.recovery.rssi
+        match: '^lte modem link-recovery rssi onset-threshold (?P<n>-?\d+)$'
+        set: {link_recovery_rssi: "{{ n }}"}
+      - id: ppp2.lte.recovery.timer
+        match: '^lte modem link-recovery (?P<what>monitor-timer|wait-timer|debounce-count) (?P<n>\d+)$'
+        set: {"link_recovery_{{ what | replace('-timer', '') | replace('-count', '') }}": "{{ n }}"}
+      # A profile kept in the configuration (the form "cellular ... lte
+      # profile create" is a command of the EXEC mode and is not in the
+      # configuration). The words after the APN are read in the order of
+      # "show running-config" and in the order of the examples that put the
+      # PDN type first. Only "authentication none" is read: how the user and
+      # the password stand on the line is not in the public documents.
+      - id: ppp2.lte.profile.auth
+        match: '^profile id \d+ apn \S+ .*authentication (?:chap|pap|pap_chap)\b.*$'
+        set: {gps: "{{ fail('携帯の回線の接続先の、認証（chap・pap）と利用者名・パスワードの書き方を、公開の資料で確かめられていないので読みません') }}"}
+      - id: ppp2.lte.profile
+        match: '^profile id (?P<id>\d+) apn (?P<apn>\S+)(?: authentication (?P<auth>none))?(?: pdn-type (?P<pdn>ipv4v6|ipv4|ipv6))?(?: slot (?P<slot>[01]))?(?P<keep> no-overwrite)?$'
+        emit:
+          - table: cellular_profiles
+            key: {controller: "{{ parent.c }}", profile_id: "{{ id }}"}
+            set: {apn: "{{ apn }}", auth: "{{ auth }}", pdn_type: "{{ pdn }}", sim: "{{ ('1' if slot == '0' else '2') if slot else '' }}", keep_modem: "{{ 'true' if keep else '' }}"}
+      - id: ppp2.lte.profile.pdn_first
+        match: '^profile id (?P<id>\d+) apn (?P<apn>\S+) pdn-type (?P<pdn>ipv4v6|ipv4|ipv6) authentication (?P<auth>none)(?: slot (?P<slot>[01]))?(?P<keep> no-overwrite)?$'
+        emit:
+          - table: cellular_profiles
+            key: {controller: "{{ parent.c }}", profile_id: "{{ id }}"}
+            set: {apn: "{{ apn }}", auth: "{{ auth }}", pdn_type: "{{ pdn }}", sim: "{{ ('1' if slot == '0' else '2') if slot else '' }}", keep_modem: "{{ 'true' if keep else '' }}"}
+
+  # IPv6 starts a call too (the Cellular Pluggable Interface Module
+  # Configuration Guide, "Configuring Cellular IPv6 Address").
+  - id: ppp2.lte.dialer_list6
+    match: '^dialer-list (?P<n>\d+) protocol ipv6 permit$'
+    emit:
+      - table: x_dialer_list6
+        key: {group: "{{ n }}"}
+        set: {what: ipv6}
+
+  # ---- NetFlow, the older form (NetFlow Command Reference). The
+  # interfaces it watches ("ip flow ingress|egress") are read with the
+  # interface (M31). ----
+  - id: sw3.nf.source
+    match: '^ip flow-export source (?P<ifn>[A-Za-z][A-Za-z-]*\d[\d/.:]*)$'
+    row: {table: netflow_settings, key: {}}
+    set: {source_if: "{{ ifn | ifname }}"}
+  - id: sw3.nf.version
+    match: '^ip flow-export version (?P<v>1|5|9)(?: (?P<as>origin-as|peer-as))?(?P<bgp> bgp-nexthop)?$'
+    when: "v != '1' or not (as or bgp)"
+    row: {table: netflow_settings, key: {}}
+    set: {version: "{{ v }}", version_as: "{{ as }}", version_bgp_nexthop: "{{ 'true' if bgp else '' }}"}
+  - id: sw3.nf.destination
+    match: '^ip flow-export destination (?P<a>\d+\.\d+\.\d+\.\d+) (?P<p>\d+)(?: vrf (?P<vrf>\S+))?$'
+    row: {table: netflow_destinations, key: {address: "{{ a }}", port: "{{ p }}"}}
+    set: {vrf: "{{ vrf }}"}
+  - id: sw3.nf.template
+    match: '^ip flow-export template (?P<what>refresh-rate|timeout-rate) (?P<n>\d+)$'
+    row: {table: netflow_settings, key: {}}
+    set: {"{{ 'template_refresh' if what == 'refresh-rate' else 'template_timeout' }}": "{{ n }}"}
+  - id: sw3.nf.timeout
+    match: '^ip flow-cache timeout (?P<what>active|inactive) (?P<n>\d+)$'
+    row: {table: netflow_settings, key: {}}
+    set: {"{{ what }}_timeout": "{{ n }}"}
+  - id: sw3.nf.entries
+    match: '^ip flow-cache entries (?P<n>\d+)$'
+    row: {table: netflow_settings, key: {}}
+    set: {cache_entries: "{{ n }}"}
+  # The list of top talkers counts only with "top" (NetFlow Command
+  # Reference, "ip flow-top-talkers").
+  - id: sw3.nf.top
+    match: '^ip flow-top-talkers$'
+    row: {table: netflow_settings, key: {}}
+    children:
+      - id: sw3.nf.top.n
+        match: '^top (?P<n>\d+)$'
+        set: {top_talkers: "{{ n }}"}
+      - id: sw3.nf.top.sort
+        match: '^sort-by (?P<s>bytes|packets)$'
+        set: {top_talkers_sort: "{{ s }}"}
+      - id: sw3.nf.top.timeout
+        match: '^cache-timeout (?P<n>\d+)$'
+        set: {top_talkers_timeout: "{{ n }}"}
+
+  # ---- DHCP classes (IP Addressing Command Reference, "ip dhcp class",
+  # "relay agent information", "relay-information hex"). The classes of a
+  # pool stand in import/50_services.yaml. A pattern with a bitmask stays
+  # unknown. ----
+  - id: sw3.dhcpclass
+    match: '^ip dhcp class (?P<name>\S+)$'
+    row: {table: dhcp_classes, key: {name: "{{ name }}"}}
+    children:
+      - id: sw3.dhcpclass.relay
+        match: '^relay agent information$'
+        children:
+          - id: sw3.dhcpclass.relay.hex
+            match: '^relay-information hex (?P<h>[0-9a-fA-F]+)(?P<any> ?\*)?$'
+            append: {relay_info: "{{ h | lower }}{{ '*' if any else '' }}"}
+
+derive:
+  # A line that dials without PPPoE (no "dialer pool": a Cellular
+  # interface, a serial port ...): when it cuts the line, and what starts a
+  # call. A Dialer with a pool is a row of PPPoE (import/50_services.yaml).
+  - id: ppp2.lte.dialer
+    for: x_dialer
+    as: d
+    let:
+      dl: "lookup('x_dialer_list', group=(d.group if d.group else '-'))"
+      dl6: "lookup('x_dialer_list6', group=(d.group if d.group else '-'))"
+    when: "not d.pool and (d.idle_timeout | string != '' or d.group) and (not d.group or dl.what or dl6.what)"
+    row: {table: ppp_options, key: {if_name: "{{ d.if_name }}"}}
+    set:
+      idle_timeout: "{{ d.idle_timeout }}"
+      dial_trigger: "{{ dl.what }}"
+      dial_trigger_ipv6: "{{ 'true' if dl6.what else '' }}"

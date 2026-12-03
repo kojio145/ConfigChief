@@ -1,0 +1,28 @@
+# The policies that guard the hosts on a port or VLAN: device tracking
+# (SISF), IPv6 RA guard, IPv6 snooping and DHCPv6 guard (appendix A 3.37;
+# M32).
+table: fhs_policies
+title: {ja: 端末の守りのポリシー, en: First-hop security policies}
+since: M32
+key: [device, kind, name]
+columns:
+  - {name: device, title: {ja: 機器, en: Device}, type: ref, ref: devices.hostname, required: true, note: {ja: "ホスト名。* は全機器、@グループ名 はそのグループの機器", en: "Host name. * = every device, @group = the devices of the group"}}
+  - {name: kind, title: {ja: 種類, en: Kind}, type: enum, values: [device_tracking, ra_guard, ipv6_snooping, dhcpv6_guard], required: true, note: {ja: "device_tracking = 端末のアドレスを覚えて見張る。ra_guard = 不正なルータ広告を止める。ipv6_snooping = IPv6 の端末を覚える（古い名前）。dhcpv6_guard = 不正な DHCPv6 サーバを止める", en: "device_tracking = learn and watch the addresses of hosts. ra_guard = stop rogue router advertisements. ipv6_snooping = learn IPv6 hosts (the older name). dhcpv6_guard = stop rogue DHCPv6 servers"}}
+  - {name: name, title: {ja: 名前, en: Name}, type: string, required: true}
+  - {name: device_role, title: {ja: つながる機器の役, en: Device role}, type: enum, values: [node, switch, host, monitor, router, client, server], note: {ja: "device_tracking・ipv6_snooping は node・switch、ra_guard は host・monitor・router・switch、dhcpv6_guard は client・server", en: "device_tracking, ipv6_snooping: node or switch. ra_guard: host, monitor, router or switch. dhcpv6_guard: client or server"}}
+  - {name: security_level, title: {ja: 確かめ方, en: Security level}, type: enum, values: [glean, guard, inspect], note: {ja: "glean = 覚えるだけ。guard = 確かめて覚える（既定）。inspect = 中身も確かめる", en: "glean = learn only. guard = verify (the default). inspect = check the messages too"}}
+  - {name: tracking, title: {ja: 端末を定期的に確かめる, en: Tracking}, type: enum, values: [enable, disable]}
+  - {name: trusted_port, title: {ja: 信頼するポート, en: Trusted port}, type: bool}
+  - {name: limit_address_count, title: {ja: 覚えるアドレスの上限, en: Address count limit}, type: int, min: 1}
+  - {name: protocols_off, title: {ja: 見ないプロトコル, en: Protocols not gleaned}, type: "list<enum>", values: [arp, dhcp4, dhcp6, ndp, dhcp], note: {ja: "アドレスを覚えるのに使わないもの（既定はすべて使う）。dhcp は ipv6_snooping の語", en: "Not used to learn addresses (all are used by default). dhcp is the word of ipv6_snooping"}}
+  - {name: managed_flag, title: {ja: RA の M フラグ, en: Managed config flag}, type: enum, values: ["on", "off"], note: {ja: "この値でない RA を止める（ra_guard）", en: "RAs with the other value are dropped (ra_guard)"}}
+  - {name: other_flag, title: {ja: RA の O フラグ, en: Other config flag}, type: enum, values: ["on", "off"]}
+  - {name: router_preference_max, title: {ja: RA のルータ優先度の上限, en: Router preference maximum}, type: enum, values: [high, medium, low]}
+  - {name: hop_limit_max, title: {ja: RA のホップ数の上限, en: Hop limit maximum}, type: int, min: 1, max: 255}
+  - {name: hop_limit_min, title: {ja: RA のホップ数の下限, en: Hop limit minimum}, type: int, min: 1, max: 255}
+  - {name: ra_prefix_list, title: {ja: RA で許すプレフィックスのリスト, en: RA prefix list}, type: string}
+  - {name: ra_acl, title: {ja: RA を許す送信元の ACL, en: RA access list}, type: string}
+  - {name: server_acl, title: {ja: 許す DHCPv6 サーバの ACL, en: DHCPv6 server access list}, type: string}
+  - {name: reply_prefix_list, title: {ja: DHCPv6 で許すプレフィックスのリスト, en: DHCPv6 reply prefix list}, type: string}
+  - {name: preference_min, title: {ja: DHCPv6 サーバの優先度の下限, en: Server preference minimum}, type: int, min: 0, max: 255}
+  - {name: preference_max, title: {ja: DHCPv6 サーバの優先度の上限, en: Server preference maximum}, type: int, min: 0, max: 255}

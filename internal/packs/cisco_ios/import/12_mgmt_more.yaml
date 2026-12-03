@@ -1,0 +1,371 @@
+# The management of the device as a whole, the rest (appendix A 3.29, spec
+# 14.33.2): AAA, the TACACS+ and RADIUS servers, DNS, HTTP, SSH, the log,
+# SNMP notifications, NTP, the clock, the services, the archive and the boot
+# software. Syntax: cmdref "管理・システムの残り（M31）".
+rules:
+  # ---- AAA ----
+  - id: aaa.new_model
+    match: '^(?P<no>no )?aaa new-model$'
+    row: {table: devices, key: {}}
+    set: {aaa: "{{ 'false' if no else 'true' }}"}
+  # The device writes "aaa session-id common" by itself once AAA is on
+  # (Security Command Reference A to C): it is read as a value all the same.
+  - id: aaa.session_id
+    match: '^aaa session-id (?P<how>common|unique)$'
+    row: {table: devices, key: {}}
+    set: {aaa_session_id: "{{ how }}"}
+  - id: aaa.authz.config
+    match: '^aaa authorization config-commands$'
+    row: {table: devices, key: {}}
+    set: {aaa_authz_config: true}
+  - id: aaa.authz.console
+    match: '^aaa authorization console$'
+    row: {table: devices, key: {}}
+    set: {aaa_authz_console: true}
+
+  # The methods, up to four, in the neutral words of appendix A 3.29:
+  # "group tacacs+" = tacacs, "group radius" = radius, "group <name>" =
+  # group:<name>, local-case = local_case, if-authenticated =
+  # if_authenticated. Another method (krb5 and the like) leaves the line
+  # unknown.
+  - id: aaa.authentication
+    match: '^aaa authentication (?P<svc>login|enable|ppp|dot1x) (?P<list>\S+) (?P<m1>group \S+|local|local-case|enable|line|none)(?: (?P<m2>group \S+|local|local-case|enable|line|none))?(?: (?P<m3>group \S+|local|local-case|enable|line|none))?(?: (?P<m4>group \S+|local|local-case|enable|line|none))?$'
+    row: {table: aaa_methods, key: {kind: authentication, service: "{{ svc }}", level: "", list: "{{ list }}"}}
+    append:
+      methods: "{% for x in [m1, m2, m3, m4] %}{% if x == 'group tacacs+' %}tacacs {% elif x == 'group radius' %}radius {% elif x is startingwith('group ') %}{{ x | replace('group ', 'group:') }} {% elif x %}{{ x | replace('-', '_') }} {% endif %}{% endfor %}"
+  - id: aaa.authorization
+    match: '^aaa authorization (?:(?P<svc>exec|network)|commands (?P<lvl>\d+)) (?P<list>\S+) (?P<m1>group \S+|local|local-case|if-authenticated|none)(?: (?P<m2>group \S+|local|local-case|if-authenticated|none))?(?: (?P<m3>group \S+|local|local-case|if-authenticated|none))?(?: (?P<m4>group \S+|local|local-case|if-authenticated|none))?$'
+    row: {table: aaa_methods, key: {kind: authorization, service: "{{ svc if svc else 'commands' }}", level: "{{ lvl }}", list: "{{ list }}"}}
+    append:
+      methods: "{% for x in [m1, m2, m3, m4] %}{% if x == 'group tacacs+' %}tacacs {% elif x == 'group radius' %}radius {% elif x is startingwith('group ') %}{{ x | replace('group ', 'group:') }} {% elif x %}{{ x | replace('-', '_') }} {% endif %}{% endfor %}"
+  - id: aaa.accounting
+    match: '^aaa accounting (?:(?P<svc>exec|network|system|connection)|commands (?P<lvl>\d+)) (?P<list>\S+) (?P<rec>start-stop|stop-only|none)(?P<bc> broadcast)?(?: (?P<m1>group \S+))?(?: (?P<m2>group \S+))?(?: (?P<m3>group \S+))?(?: (?P<m4>group \S+))?$'
+    row: {table: aaa_methods, key: {kind: accounting, service: "{{ svc if svc else 'commands' }}", level: "{{ lvl }}", list: "{{ list }}"}}
+    set: {record: "{{ rec | replace('-', '_') }}", broadcast: "{{ 'true' if bc else '' }}"}
+    append:
+      methods: "{% for x in [m1, m2, m3, m4] %}{% if x == 'group tacacs+' %}tacacs {% elif x == 'group radius' %}radius {% elif x is startingwith('group ') %}{{ x | replace('group ', 'group:') }} {% elif x %}{{ x | replace('-', '_') }} {% endif %}{% endfor %}"
+
+  # A server group: its servers in their order, and what the group itself
+  # says (the VRF, the source). A server written inside the group
+  # ("server-private") is a row of aaa_servers that is only in the group.
+  - id: aaa.group
+    match: '^aaa group server (?P<proto>tacacs\+|radius) (?P<g>\S+)$'
+    row: {table: aaa_server_groups, key: {protocol: "{{ 'tacacs' if proto == 'tacacs+' else 'radius' }}", name: "{{ g }}"}}
+    children:
+      - id: aaa.group.server.name
+        match: '^server name (?P<s>\S+)$'
+        append: {servers: "{{ s }}"}
+      - id: aaa.group.server
+        match: '^server (?P<a>\d+\.\d+\.\d+\.\d+)$'
+        append: {servers: "{{ a }}"}
+      - id: aaa.group.server.private
+        match: '^server-private (?P<a>\d+\.\d+\.\d+\.\d+)(?: (?P<sc>single-connection)| port (?P<port>\d+)| timeout (?P<to>\d+)| auth-port (?P<ap>\d+)| acct-port (?P<cp>\d+))*(?: key (?:0 )?(?P<key>[67] \S+|\S+))?$'
+        append: {servers: "{{ a }}"}
+        emit:
+          - table: aaa_servers
+            key: {protocol: "{{ 'tacacs' if proto == 'tacacs+' else 'radius' }}", name: "{{ a }}"}
+            set:
+              address: "{{ a }}"
+              group_only: true
+              key: "{{ key }}"
+              timeout: "{{ to }}"
+              port: "{{ port }}"
+              auth_port: "{{ ap }}"
+              acct_port: "{{ cp }}"
+              single_connection: "{{ 'true' if sc else '' }}"
+      - id: aaa.group.vrf
+        match: '^ip vrf forwarding (?P<vrf>\S+)$'
+        set: {vrf: "{{ vrf }}"}
+      - id: aaa.group.source
+        match: '^ip (?:tacacs|radius) source-interface (?P<ifn>\S+)$'
+        set: {source_if: "{{ ifn | ifname }}"}
+
+  # ---- TACACS+ and RADIUS servers ----
+  # The named form (IOS XE 3.2S and later) and the older one line form. A
+  # server without a name has its address as its name (appendix A 3.29).
+  - id: tacacs.server
+    match: '^tacacs server (?P<n>\S+)$'
+    row: {table: aaa_servers, key: {protocol: tacacs, name: "{{ n }}"}}
+    children:
+      - id: tacacs.server.address
+        match: '^address ipv4 (?P<a>\d+\.\d+\.\d+\.\d+)$'
+        set: {address: "{{ a }}"}
+      - id: tacacs.server.key
+        match: '^key (?:0 )?(?P<key>[67] \S+|\S+)$'
+        set: {key: "{{ key }}"}
+      - id: tacacs.server.timeout
+        match: '^timeout (?P<s>\d+)$'
+        set: {timeout: "{{ s }}"}
+      - id: tacacs.server.port
+        match: '^port (?P<p>\d+)$'
+        set: {port: "{{ p }}"}
+      - id: tacacs.server.single
+        match: '^single-connection$'
+        set: {single_connection: true}
+  - id: tacacs.host
+    match: '^tacacs-server host (?P<a>\d+\.\d+\.\d+\.\d+)(?: (?P<sc>single-connection)| port (?P<port>\d+)| timeout (?P<to>\d+))*(?: key (?:0 )?(?P<key>[67] \S+|\S+))?$'
+    row: {table: aaa_servers, key: {protocol: tacacs, name: "{{ a }}"}}
+    set:
+      address: "{{ a }}"
+      key: "{{ key }}"
+      timeout: "{{ to }}"
+      port: "{{ port }}"
+      single_connection: "{{ 'true' if sc else '' }}"
+  - id: tacacs.key
+    match: '^tacacs-server key (?:0 )?(?P<key>[67] \S+|\S+)$'
+    row: {table: devices, key: {}}
+    set: {tacacs_key: "{{ key }}"}
+  - id: tacacs.source
+    match: '^ip tacacs source-interface (?P<ifn>\S+)$'
+    row: {table: devices, key: {}}
+    set: {tacacs_source_if: "{{ ifn | ifname }}"}
+
+  - id: radius.server
+    match: '^radius server (?P<n>\S+)$'
+    row: {table: aaa_servers, key: {protocol: radius, name: "{{ n }}"}}
+    children:
+      - id: radius.server.address
+        match: '^address ipv4 (?P<a>\d+\.\d+\.\d+\.\d+)(?: auth-port (?P<ap>\d+)| acct-port (?P<cp>\d+))*$'
+        set: {address: "{{ a }}", auth_port: "{{ ap }}", acct_port: "{{ cp }}"}
+      - id: radius.server.key
+        match: '^key (?:0 )?(?P<key>[67] \S+|\S+)$'
+        set: {key: "{{ key }}"}
+      - id: radius.server.timeout
+        match: '^timeout (?P<s>\d+)$'
+        set: {timeout: "{{ s }}"}
+      - id: radius.server.retransmit
+        match: '^retransmit (?P<n>\d+)$'
+        set: {retransmit: "{{ n }}"}
+  - id: radius.host
+    match: '^radius-server host (?P<a>\d+\.\d+\.\d+\.\d+)(?: auth-port (?P<ap>\d+)| acct-port (?P<cp>\d+)| timeout (?P<to>\d+)| retransmit (?P<rt>\d+))*(?: key (?:0 )?(?P<key>[67] \S+|\S+))?$'
+    row: {table: aaa_servers, key: {protocol: radius, name: "{{ a }}"}}
+    set:
+      address: "{{ a }}"
+      key: "{{ key }}"
+      timeout: "{{ to }}"
+      auth_port: "{{ ap }}"
+      acct_port: "{{ cp }}"
+      retransmit: "{{ rt }}"
+  - id: radius.source
+    match: '^ip radius source-interface (?P<ifn>\S+)$'
+    row: {table: devices, key: {}}
+    set: {radius_source_if: "{{ ifn | ifname }}"}
+
+  # ---- DNS, HTTP, file transfer, SSH ----
+  # "ip domain lookup" is on by default: only "no" is shown. The older
+  # spelling has a hyphen.
+  - id: dns.lookup
+    match: '^(?P<no>no )?ip domain[ -]lookup$'
+    row: {table: devices, key: {}}
+    set: {dns_lookup: "{{ 'false' if no else 'true' }}"}
+  - id: dns.lookup.source
+    match: '^ip domain[ -]lookup source-interface (?P<ifn>\S+)$'
+    row: {table: devices, key: {}}
+    set: {dns_lookup_source_if: "{{ ifn | ifname }}"}
+  - id: http.server
+    match: '^(?P<no>no )?ip http server$'
+    row: {table: devices, key: {}}
+    set: {http_server: "{{ 'false' if no else 'true' }}"}
+  - id: http.secure
+    match: '^(?P<no>no )?ip http secure-server$'
+    row: {table: devices, key: {}}
+    set: {https_server: "{{ 'false' if no else 'true' }}"}
+  - id: http.auth
+    match: '^ip http authentication (?P<how>local|enable|aaa)$'
+    row: {table: devices, key: {}}
+    set: {http_auth: "{{ how }}"}
+  - id: http.acl
+    match: '^ip http access-class (?:ipv4 )?(?P<acl>\S+)$'
+    row: {table: devices, key: {}}
+    set: {http_acl: "{{ acl }}"}
+  - id: scp.server
+    match: '^ip scp server enable$'
+    row: {table: devices, key: {}}
+    set: {scp_server: true}
+  - id: ftp.source
+    match: '^ip (?P<what>ftp|tftp) source-interface (?P<ifn>\S+)$'
+    row: {table: devices, key: {}}
+    set: {"{{ what }}_source_if": "{{ ifn | ifname }}"}
+  - id: ssh.timeout
+    match: '^ip ssh time-?out (?P<s>\d+)$'
+    row: {table: remote_access, key: {}}
+    set: {ssh_timeout: "{{ s }}"}
+  - id: ssh.retries
+    match: '^ip ssh authentication-retries (?P<n>\d+)$'
+    row: {table: remote_access, key: {}}
+    set: {ssh_retries: "{{ n }}"}
+  - id: ssh.source
+    match: '^ip ssh source-interface (?P<ifn>\S+)$'
+    row: {table: remote_access, key: {}}
+    set: {ssh_source_if: "{{ ifn | ifname }}"}
+
+  # ---- the log ----
+  - id: log.console
+    match: '^logging console (?P<lv>emergencies|alerts|critical|errors|warnings|notifications|informational|debugging)$'
+    row: {table: devices, key: {}}
+    set: {log_console: "{{ lv }}"}
+  - id: log.console.off
+    match: '^no logging console$'
+    row: {table: devices, key: {}}
+    set: {log_console: "off"}
+  - id: log.monitor
+    match: '^logging monitor (?P<lv>emergencies|alerts|critical|errors|warnings|notifications|informational|debugging)$'
+    row: {table: devices, key: {}}
+    set: {log_monitor: "{{ lv }}"}
+  - id: log.monitor.off
+    match: '^no logging monitor$'
+    row: {table: devices, key: {}}
+    set: {log_monitor: "off"}
+  - id: log.origin
+    match: '^logging origin-id (?:(?P<how>hostname|ipv6|ip)|string (?P<text>\S+))$'
+    row: {table: devices, key: {}}
+    set: {log_origin: "{{ how if how else 'string' }}", log_origin_text: "{{ text }}"}
+  # The plain form only: "all" (debug messages too) and "console" stay
+  # unknown.
+  - id: log.rate_limit
+    match: '^logging rate-limit (?P<n>\d+)(?: except (?P<lv>emergencies|alerts|critical|errors|warnings|notifications|informational|debugging))?$'
+    row: {table: devices, key: {}}
+    set: {log_rate_limit: "{{ n }}", log_rate_limit_except: "{{ lv }}"}
+  - id: service.sequence
+    match: '^service sequence-numbers$'
+    row: {table: devices, key: {}}
+    set: {log_sequence: true}
+  - id: service.keepalives
+    match: '^service tcp-keepalives-(?P<way>in|out)$'
+    row: {table: devices, key: {}}
+    set: {"tcp_keepalives_{{ way }}": true}
+
+  # ---- SNMP notifications ----
+  # One line, one item: its words joined by ":" (appendix A 3.29). The line
+  # without words turns on every kind.
+  - id: snmp.traps
+    match: '^snmp-server enable traps(?: (?P<words>.+))?$'
+    row: {table: devices, key: {}}
+    append: {snmp_traps: "{{ (words | replace(' ', ':')) if words else 'all' }}"}
+
+  # ---- NTP ----
+  - id: ntp.master
+    match: '^ntp master(?: (?P<n>\d+))?$'
+    row: {table: devices, key: {}}
+    set: {ntp_master: "{{ n if n else '8' }}"}
+  - id: ntp.calendar
+    match: '^ntp update-calendar$'
+    row: {table: devices, key: {}}
+    set: {ntp_update_calendar: true}
+  - id: ntp.acl
+    match: '^ntp access-group (?P<how>peer|serve|serve-only|query-only) (?P<acl>\S+)$'
+    row: {table: devices, key: {}}
+    set: {"ntp_acl_{{ how | replace('-', '_') }}": "{{ acl }}"}
+  # The keys: the device shows a key in its encrypted form with the kind
+  # after it ("... md5 <value> 7"); it is kept as "7 <value>" (appendix A
+  # 3.26). They are put on the servers that name them (derive below).
+  - id: ntp.key
+    match: '^ntp authentication-key (?P<id>\d+) md5 (?P<k>\S+)(?: (?P<kind>7))?$'
+    emit:
+      - table: x_ntp_keys
+        key: {id: "{{ id }}"}
+        set: {key: "{{ (kind ~ ' ' ~ k) if kind else k }}"}
+  - id: ntp.trusted
+    match: '^ntp trusted-key (?P<id>\d+)$'
+    emit:
+      - table: x_ntp_trusted
+        key: {id: "{{ id }}"}
+        set: {on: "true"}
+  - id: ntp.authenticate
+    match: '^ntp authenticate$'
+    emit:
+      - table: x_ntp_auth
+        key: {}
+        set: {on: "true"}
+
+  # ---- the clock ----
+  - id: clock.summer
+    match: '^clock summer-time (?P<zone>\S+) (?P<rule>(?:recurring|date)(?: .+)?)$'
+    row: {table: devices, key: {}}
+    set: {summer_time_zone: "{{ zone }}", summer_time_rule: "{{ rule }}"}
+  - id: clock.calendar
+    match: '^clock calendar-valid$'
+    row: {table: devices, key: {}}
+    set: {calendar_valid: true}
+
+  # ---- the archive of the configuration ----
+  - id: archive
+    match: '^archive$'
+    row: {table: devices, key: {}}
+    children:
+      - id: archive.path
+        match: '^path (?P<p>\S+)$'
+        set: {archive_path: "{{ p }}"}
+      - id: archive.max
+        match: '^maximum (?P<n>\d+)$'
+        set: {archive_max: "{{ n }}"}
+      - id: archive.period
+        match: '^time-period (?P<n>\d+)$'
+        set: {archive_period: "{{ n }}"}
+      # appendix A 3.34: the log of the configuration changes, and a copy
+      # at every "write memory".
+      - id: mg2.archive.log
+        match: '^log config$'
+        children:
+          - id: mg2.archive.log.enable
+            match: '^logging enable$'
+            emit:
+              - table: mgmt_settings
+                key: {}
+                set: {archive_log: true}
+          - id: mg2.archive.log.size
+            match: '^logging size (?P<n>\d+)$'
+            emit:
+              - table: mgmt_settings
+                key: {}
+                set: {archive_log_size: "{{ n }}"}
+          - id: mg2.archive.log.notify
+            match: '^notify syslog(?: contenttype (?P<ct>plaintext|xml))?$'
+            emit:
+              - table: mgmt_settings
+                key: {}
+                set: {archive_log_notify: true, archive_log_notify_format: "{{ ct }}"}
+          - id: mg2.archive.log.hidekeys
+            match: '^hidekeys$'
+            emit:
+              - table: mgmt_settings
+                key: {}
+                set: {archive_log_hidekeys: true}
+      - id: mg2.archive.write_memory
+        match: '^write-memory$'
+        emit:
+          - table: mgmt_settings
+            key: {}
+            set: {archive_write_memory: true}
+
+  # ---- the software it starts ----
+  # One file a line, in the order they are tried. The forms with a word
+  # before the file ("boot system flash <file>") stay unknown.
+  - id: boot.system
+    match: '^boot system (?P<f>\S+)$'
+    row: {table: devices, key: {}}
+    append: {boot_system: "{{ f }}"}
+
+derive:
+  # The key of an NTP server: the line "key <n>" of the server, a key of
+  # that number, the number trusted, and authentication on.
+  - id: ntp.key.each
+    for: ntp_servers
+    as: s
+    let:
+      k: "lookup('x_ntp_keys', id=s.auth_key_id)"
+      tr: "lookup('x_ntp_trusted', id=s.auth_key_id)"
+      on: "lookup('x_ntp_auth')"
+    when: "s.auth_key_id != '' and k and tr.on and on.on"
+    row: {table: ntp_servers, key: {server: "{{ s.server }}"}}
+    set: {auth_key: "{{ k.key }}"}
+  # With AAA on, the virtual lines that name no way of logging in use the
+  # default list of AAA logins.
+  - id: vty.aaa.default
+    for: remote_access
+    as: r
+    let:
+      d: "first('devices')"
+    when: "(d.aaa | string | lower) == 'true' and not r.auth"
+    row: {table: remote_access, key: {}}
+    set: {auth: aaa}

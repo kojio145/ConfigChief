@@ -1,0 +1,58 @@
+# EIGRP, named mode (appendix A 3.28; made-up values). The rows of one name go
+# under one router eigrp; the settings of an interface go into af-interface;
+# an interface with IPv6 and no row of EIGRP for IPv6 is shut there.
+tables:
+  devices:
+    - hostname: rt-e04
+      vendor: cisco_ios
+      ipv6_routing: true
+  vrfs:
+    - {name: VRF-SAMPLE, rd: "64496:4"}
+  interfaces:
+    - {name: Loopback0, enabled: true, ipv4: 203.0.113.31/32, ipv6: ["2001:db8:ff::31/128"]}
+    - {name: GigabitEthernet0/0, enabled: true, ipv4: 192.0.2.13/30, ipv6: ["2001:db8:0:d::1/64"]}
+    - {name: GigabitEthernet0/1, enabled: true, ipv4: 192.0.2.97/27, ipv6: ["2001:db8:0:e::1/64"]}
+    - {name: GigabitEthernet0/2, enabled: true, vrf: VRF-SAMPLE, ipv4: 198.51.100.161/27}
+  eigrp_processes:
+    - family: ipv4
+      as_number: 64498
+      name: EIGRP-SAMPLE
+      router_id: 203.0.113.31
+      auto_summary: false
+      passive_default: true
+      stub: [connected, static]
+      default_metric_bandwidth: 10000
+      default_metric_delay: 100
+      default_metric_reliability: 255
+      default_metric_load: 1
+      default_metric_mtu: 1500
+      distance_internal: 80
+      distance_external: 160
+      variance: 2
+      maximum_paths: 6
+      active_time: disabled
+      filter_in_prefix_list: PL-SAMPLE-IN
+    - {family: ipv6, as_number: 64498, name: EIGRP-SAMPLE, router_id: 203.0.113.31, filter_out_prefix_list: PL6-SAMPLE-OUT, log_neighbor_changes: true}
+    - {family: ipv4, vrf: VRF-SAMPLE, as_number: 64499, name: EIGRP-SAMPLE, enabled: false}
+  eigrp_interfaces:
+    - {family: ipv4, if_name: Loopback0}
+    - family: ipv4
+      if_name: GigabitEthernet0/0
+      passive: false
+      hello: 2
+      hold: 6
+      auth_mode: md5
+      auth_key: Example-Eigrp-2
+      auth_key_id: 2
+      summary: ["198.51.100.0/25"]
+      split_horizon: false
+      next_hop_self: false
+      bandwidth_percent: 25
+    - {family: ipv4, if_name: GigabitEthernet0/1}
+    - {family: ipv4, if_name: GigabitEthernet0/2}
+    - {family: ipv6, if_name: Loopback0, passive: true}
+    - {family: ipv6, if_name: GigabitEthernet0/0, summary: ["2001:db8:20::/48"]}
+  eigrp_redistribute:
+    - {family: ipv4, source: static, metric_bandwidth: 10000, metric_delay: 100, metric_reliability: 255, metric_load: 1, metric_mtu: 1500}
+    - {family: ipv4, source: eigrp, process_id: 64500}
+    - {family: ipv6, source: connected}

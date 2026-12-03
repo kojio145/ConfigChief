@@ -1,0 +1,11 @@
+# Multicast on NEC IX (appendix A 3.36, spec 14.34.4). Made-up values.
+tables:
+  routing_settings:
+    - {multicast_routing: true}
+  pim_rps:
+    - {vrf: "", address: 192.0.2.11}
+    - {vrf: "", address: 192.0.2.12, group_prefix: 233.252.0.0/24}
+  interfaces:
+    - {name: GigaEthernet0.0, pim_mode: sparse}
+    - {name: GigaEthernet1.0, pim_mode: sparse}
+    - {name: Loopback0.0, pim_mode: sparse}

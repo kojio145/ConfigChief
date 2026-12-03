@@ -1,0 +1,31 @@
+# The management of the device as a whole on NEC IX, appendix A 3.29
+# (made-up values): AAA with RADIUS hosts and a group, the lists of the
+# console and the remote logins, the local NTP server, the host name in
+# syslog, the web console.
+tables:
+  devices:
+    - hostname: ix-m01
+      vendor: nec_ix
+      aaa: true
+      radius_source_if: Loopback0.0
+      console_auth_list: LIST-SAMPLE-CON
+      ntp_master: 8
+      log_origin: hostname
+      http_server: true
+  interfaces:
+    - {name: Loopback0.0, enabled: true, ipv4: 192.0.2.1/32}
+  remote_access:
+    - {protocols: [ssh, telnet], auth_list: LIST-SAMPLE-VTY}
+  aaa_servers:
+    - {protocol: radius, name: 192.0.2.21, address: 192.0.2.21, key: dummy-sample-radius-key, auth_port: 1812, acct_port: 1813, timeout: 3, retransmit: 2}
+    - {protocol: radius, name: 192.0.2.22, address: 192.0.2.22, key: "1 dummySampleEncrypted", auth_port: 1645, acct_port: 1646}
+  aaa_server_groups:
+    - {protocol: radius, name: RAD-SAMPLE, servers: [192.0.2.22, 192.0.2.21]}
+  aaa_methods:
+    - {kind: authentication, service: login, list: default, methods: ["group:RAD-SAMPLE", local]}
+    - {kind: authentication, service: login, list: LIST-SAMPLE-CON, methods: [local_case, local]}
+    - {kind: authentication, service: login, list: LIST-SAMPLE-VTY, methods: [radius, local]}
+    - {kind: authentication, service: ppp, list: default, methods: [radius]}
+    - {kind: authorization, service: exec, list: default, methods: ["group:RAD-SAMPLE", local]}
+    - {kind: accounting, service: exec, list: default, record: start_stop, methods: [local, "group:RAD-SAMPLE"]}
+    - {kind: accounting, service: system, list: default, record: stop_only, methods: [radius]}

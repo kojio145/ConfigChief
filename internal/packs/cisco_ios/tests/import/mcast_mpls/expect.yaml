@@ -1,0 +1,29 @@
+tables:
+  acl_entries:
+    - {acl: 30, seq: 10, action: permit, src: "233.252.0.0/24"}
+    - {acl: 31, seq: 10, action: permit, src: "233.252.0.0/25"}
+    - {acl: 130, seq: 10, action: permit, dst: "233.252.0.0/24", protocol: ip, src: any}
+    - {acl: 131, seq: 10, action: permit, dst: "233.252.0.0/24", protocol: ip, src: any}
+  acls:
+    - {name: 30, type: standard}
+    - {name: 31, type: standard}
+    - {name: 130, type: extended}
+    - {name: 131, type: extended}
+  interfaces:
+    - {name: Loopback0, enabled: true, ipv4: "192.0.2.21/32", kind: loopback, pim_mode: sparse}
+    - {name: GigabitEthernet0/0, enabled: true, igmp_join_groups: ["233.252.0.1", "233.252.0.2"], igmp_version: 2, ipv4: "203.0.113.21/24", kind: physical, mpls_ip: true, pim_mode: sparse_dense}
+    - {name: GigabitEthernet0/1, enabled: true, igmp_access_group: 31, igmp_static_groups: ["233.252.0.10", "233.252.0.11"], igmp_version: 3, ipv4: "198.51.100.21/24", kind: physical, pim_mode: sparse}
+    - {name: GigabitEthernet0/2, enabled: true, igmp_static_groups: ["*"], ipv4: "198.51.100.149/30", kind: physical, pim_mode: dense}
+    - {name: Tunnel0, enabled: true, ipv4: "198.18.30.1/30", kind: tunnel, pim_mode: sparse}
+  msdp_peers:
+    - {peer: "192.0.2.22", connect_source: Loopback0, description: "sample msdp peer", mesh_group: MG-SAMPLE, remote_as: 64497, sa_filter_in: 130, sa_filter_out: 131}
+    - {peer: "192.0.2.23"}
+  multicast_routes:
+    - {source: "198.18.40.0/24", rpf_address: "203.0.113.22"}
+    - {source: "198.18.41.0/24", distance: 10, rpf_if: Tunnel0}
+  routing_settings:
+    - {mpls_label_protocol: ldp, mpls_ldp_explicit_null: true, mpls_ldp_graceful_restart: true, mpls_ldp_holdtime: 60, mpls_ldp_igp_sync_holddown: 10000, mpls_ldp_router_id_force: true, mpls_ldp_router_id_if: Loopback0, mpls_ldp_session_protection: true, mpls_ttl_hide: forwarded, msdp_originator_if: Loopback0, multicast_distributed: true, multicast_routing: true, pim_autorp_listener: true, pim_bsr_candidate_if: Loopback0, pim_bsr_hash_mask: 24, pim_bsr_priority: 10, pim_rp_announce_group_acl: 30, pim_rp_announce_if: Loopback0, pim_rp_announce_scope: 16, pim_rp_candidate_group_acl: 30, pim_rp_candidate_if: Loopback0, pim_rp_candidate_priority: 5, pim_rp_discovery_if: Loopback0, pim_rp_discovery_scope: 16}
+  tunnels:
+    - {if_name: Tunnel0, destination: "203.0.113.22", source: GigabitEthernet0/0, type: gre}
+unknown:
+ignored_min: 1

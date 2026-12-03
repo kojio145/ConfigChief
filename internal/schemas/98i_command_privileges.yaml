@@ -1,0 +1,10 @@
+table: command_privileges
+title: {ja: コマンドの権限の段, en: Command privilege levels}
+since: M32
+key: [device, mode, command]
+columns:
+  - {name: device, title: {ja: 機器, en: Device}, type: ref, ref: devices.hostname, required: true, note: {ja: "ホスト名。* は全機器、@グループ名 はそのグループの機器", en: "Host name. * = every device, @group = the devices of the group"}}
+  - {name: mode, title: {ja: "モード", en: "Mode"}, type: string, required: true, note: {ja: "コマンドのモード（機器の語。exec・configure・interface など）", en: "The mode of the command (a word of the device: exec, configure, interface ...)"}}
+  - {name: command, title: {ja: "コマンド", en: "Command"}, type: string, required: true}
+  - {name: level, title: {ja: "権限の段", en: "Level"}, type: int, min: 0, max: 15, required: true, note: {ja: "このコマンドを打てる、いちばん低い段", en: "The lowest level that may use the command"}}
+  - {name: all, title: {ja: "下のコマンドも同じ段にする", en: "All suboptions"}, type: bool}

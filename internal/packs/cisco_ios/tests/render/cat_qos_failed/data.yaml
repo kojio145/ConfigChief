@@ -1,0 +1,17 @@
+# The QoS of an older Catalyst that Cisco cannot write stops the generation
+# (made-up values): a map of eight values with a value missing, a queue map
+# to a queue the switch does not have, the share weights of two queues only,
+# a port not in the table of interfaces, a mutation map the maps lack.
+tables:
+  devices:
+    - {hostname: sw-q12, vendor: cisco_ios}
+  interfaces:
+    - {name: GigabitEthernet1/0/1, enabled: true}
+  switch_qos_maps:
+    - {kind: cos_dscp, from_value: 0, to_value: 0}
+    - {kind: cos_dscp, from_value: 1, to_value: 8}
+    - {kind: out_cos_queue, from_value: 5, to_value: 6}
+  switch_qos_ports:
+    - {if_name: GigabitEthernet1/0/1, share1: 10, share2: 20, dscp_mutation: sample-none}
+    - {if_name: GigabitEthernet1/0/9, trust: cos}
+findings: [G-601]

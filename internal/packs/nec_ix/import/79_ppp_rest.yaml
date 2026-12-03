@@ -1,0 +1,18 @@
+# The rest of PPP (M32; appendix A 3.37, spec 14.34.5). The lines of a PPP
+# profile stand in import/50_services.yaml (the rules "ppp2. ...").
+derive:
+  # How often and how long PPP tries: the profile is of the row of PPPoE
+  # that names it; the row of PPP options is of its logical interface.
+  - id: ppp2.options
+    for: x_ppp_bind
+    as: b
+    let:
+      p: "lookup('x_ppp_profile', name=b.profile)"
+      row: "lookup('pppoe', name=b.profile)"
+    when: "row.logical_if == b.if_name and (p.max_configure or p.max_failure or p.max_terminate or p.timeout_retry)"
+    row: {table: ppp_options, key: {if_name: "{{ b.if_name }}"}}
+    set:
+      max_configure: "{{ p.max_configure }}"
+      max_failure: "{{ p.max_failure }}"
+      max_terminate: "{{ p.max_terminate }}"
+      timeout_retry: "{{ p.timeout_retry }}"

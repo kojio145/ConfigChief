@@ -1,0 +1,101 @@
+!
+hostname rt-e02
+!
+vrf definition VRF-SAMPLE
+ rd 64496:2
+ !
+ address-family ipv4
+ exit-address-family
+!
+ipv6 unicast-routing
+!
+key chain EIGRP-NAMED
+ key 2
+  key-string Example-Eigrp-2
+!
+interface Loopback0
+ ip address 203.0.113.11 255.255.255.255
+ ipv6 address 2001:DB8:FF::11/128
+!
+interface GigabitEthernet0/0
+ description sample named wan
+ ip address 192.0.2.5 255.255.255.252
+ ipv6 address 2001:DB8:0:5::1/64
+!
+interface GigabitEthernet0/1
+ description sample named lan
+ ip address 192.0.2.193 255.255.255.192
+ ipv6 address 2001:DB8:0:6::1/64
+!
+interface GigabitEthernet0/2
+ description sample named vrf
+ vrf forwarding VRF-SAMPLE
+ ip address 198.51.100.129 255.255.255.128
+!
+router eigrp EIGRP-SAMPLE
+ !
+ address-family ipv4 unicast autonomous-system 64498
+  !
+  af-interface default
+   passive-interface
+  exit-af-interface
+  !
+  af-interface GigabitEthernet0/0
+   hello-interval 2
+   hold-time 6
+   authentication mode md5
+   authentication key-chain EIGRP-NAMED
+   summary-address 198.51.100.0 255.255.255.128
+   no split-horizon
+   bandwidth-percent 25
+   no next-hop-self
+   no passive-interface
+  exit-af-interface
+  !
+  af-interface GigabitEthernet0/3
+   hello-interval 3
+  exit-af-interface
+  !
+  topology base
+   redistribute static metric 10000 100 255 1 1500
+   redistribute eigrp 64500
+   distribute-list prefix PL-SAMPLE-IN in
+   variance 2
+   maximum-paths 6
+   distance eigrp 80 160
+   default-metric 10000 100 255 1 1500
+   timers active-time disabled
+   no auto-summary
+  exit-af-topology
+  network 192.0.2.4 0.0.0.3
+  network 192.0.2.192 0.0.0.63
+  network 203.0.113.11 0.0.0.0
+  eigrp router-id 203.0.113.11
+  eigrp stub connected static
+ exit-address-family
+ !
+ address-family ipv6 unicast autonomous-system 64498
+  !
+  af-interface Loopback0
+   passive-interface
+  exit-af-interface
+  !
+  af-interface GigabitEthernet0/1
+   shutdown
+  exit-af-interface
+  !
+  topology base
+   redistribute connected
+   distribute-list prefix-list PL6-SAMPLE-OUT out
+  exit-af-topology
+  eigrp router-id 203.0.113.11
+ exit-address-family
+ !
+ address-family ipv4 unicast vrf VRF-SAMPLE autonomous-system 64499
+  !
+  topology base
+  exit-af-topology
+  network 198.51.100.128 0.0.0.127
+ exit-address-family
+!
+end

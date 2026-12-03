@@ -1,0 +1,59 @@
+hostname rt-m41
+!
+ip multicast-routing
+!
+interface Loopback0
+ ip address 192.0.2.41 255.255.255.255
+ ip pim sparse-mode
+!
+interface Loopback1
+ description anycast rp
+ ip address 192.0.2.40 255.255.255.255
+ ip pim sparse-mode
+!
+interface GigabitEthernet0/0
+ ip address 203.0.113.41 255.255.255.0
+ ip pim sparse-mode
+ ip pim dr-priority 200
+ ip pim query-interval 10
+ ip pim neighbor-filter 41
+ ip pim bsr-border
+ ip multicast boundary 42 filter-autorp
+!
+interface GigabitEthernet0/1
+ ip address 198.51.100.41 255.255.255.0
+ ip pim sparse-mode
+ ip pim passive
+ ip igmp version 2
+ ip igmp query-interval 30
+ ip igmp query-max-response-time 5
+ ip igmp limit 100 except 43
+ ip multicast boundary 42 out
+!
+interface GigabitEthernet0/2
+ ip address 198.51.100.145 255.255.255.252
+ ip pim sparse-mode
+ ip multicast boundary 42
+ ip igmp limit 50
+!
+ip pim rp-address 192.0.2.40 override
+ip pim rp-address 192.0.2.42 44
+ip pim spt-threshold infinity group-list 44
+ip pim register-source Loopback0
+ip pim register-rate-limit 64000
+ip pim accept-register list 140
+ip pim accept-rp 192.0.2.40 44
+ip pim accept-rp auto-rp
+ip igmp limit 1000
+ip msdp peer 192.0.2.43 connect-source Loopback0
+ip msdp description 192.0.2.43 sample anycast rp peer
+ip msdp originator-id Loopback0
+!
+access-list 41 permit 203.0.113.42
+access-list 42 deny 233.252.0.128 0.0.0.127
+access-list 42 permit any
+access-list 43 permit 233.252.0.0 0.0.0.15
+access-list 44 permit 233.252.0.0 0.0.0.127
+access-list 140 permit ip 198.51.100.0 0.0.0.255 233.252.0.0 0.0.0.127
+!
+end

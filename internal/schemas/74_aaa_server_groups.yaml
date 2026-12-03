@@ -1,0 +1,12 @@
+table: aaa_server_groups
+title: {ja: AAA のサーバグループ, en: AAA server groups}
+since: M31
+key: [device, protocol, name]
+columns:
+  - {name: device, title: {ja: 機器, en: Device}, type: ref, ref: devices.hostname, required: true, note: {ja: "ホスト名。* は全機器、@グループ名 はそのグループの機器", en: "Host name. * = every device, @group = the devices of the group"}}
+  - {name: protocol, title: {ja: 方式, en: Protocol}, type: enum, values: [tacacs, radius], required: true}
+  - {name: name, title: {ja: グループ名, en: Group}, type: string, required: true, note: {ja: "AAA の方式の group:<名前> から指す", en: "Named by group:<name> in the AAA methods"}}
+  - {name: servers, title: {ja: サーバ, en: Servers}, type: "list<string>", note: {ja: "試す順に、AAA のサーバの「名前」を並べる", en: "The names of the AAA servers, in the order they are tried"}}
+  - {name: source_if, title: {ja: 送信元 IF, en: Source interface}, type: ifname}
+  - {name: vrf, title: {ja: VRF, en: VRF}, type: ref, ref: vrfs.name}
+  - {name: user_name_format, title: {ja: サーバへ送るユーザ名, en: User name sent}, type: enum, values: [as_entered, without_domain, with_domain], note: {ja: "RADIUS だけ。as_entered = 入力したとおり。without_domain = 「@ドメイン」を外す。with_domain = 「@ドメイン」を付ける。空 = 機器の既定", en: "RADIUS only. as_entered = as the user typed it. without_domain = the \"@domain\" is taken off. with_domain = \"@domain\" is put behind it. Empty = the default of the device"}}

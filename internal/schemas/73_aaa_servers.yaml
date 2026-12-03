@@ -1,0 +1,17 @@
+table: aaa_servers
+title: {ja: AAA のサーバ, en: AAA servers}
+since: M31
+key: [device, protocol, name]
+columns:
+  - {name: device, title: {ja: 機器, en: Device}, type: ref, ref: devices.hostname, required: true, note: {ja: "ホスト名。* は全機器、@グループ名 はそのグループの機器", en: "Host name. * = every device, @group = the devices of the group"}}
+  - {name: protocol, title: {ja: 方式, en: Protocol}, type: enum, values: [tacacs, radius], required: true, note: {ja: "tacacs = TACACS+", en: "tacacs = TACACS+"}}
+  - {name: name, title: {ja: 名前, en: Name}, type: string, required: true, note: {ja: "サーバの名前。名前を付けない書き方のサーバは、アドレスをそのまま書く", en: "The name of the server. A server written without a name has its address here"}}
+  - {name: address, title: {ja: アドレス, en: Address}, type: ip, required: true}
+  - {name: key, title: {ja: 共有鍵, en: Key}, type: secret}
+  - {name: timeout, title: {ja: 応答を待つ時間（秒）, en: Timeout (s)}, type: int, min: 1, max: 1000}
+  - {name: port, title: {ja: ポート（TACACS+）, en: Port (TACACS+)}, type: int, min: 1, max: 65535}
+  - {name: auth_port, title: {ja: 認証のポート（RADIUS）, en: Auth port (RADIUS)}, type: int, min: 0, max: 65535, note: {ja: "0 = このサーバに認証を頼まない", en: "0 = no authentication on this server"}}
+  - {name: acct_port, title: {ja: 記録のポート（RADIUS）, en: Accounting port (RADIUS)}, type: int, min: 0, max: 65535, note: {ja: "0 = このサーバに記録を送らない", en: "0 = no accounting on this server"}}
+  - {name: retransmit, title: {ja: 送り直す回数（RADIUS）, en: Retransmit (RADIUS)}, type: int, min: 0, max: 100}
+  - {name: single_connection, title: {ja: 1 本の接続を使い続ける（TACACS+）, en: Single connection (TACACS+)}, type: bool}
+  - {name: group_only, title: {ja: グループの中だけのサーバ, en: Only in its group}, type: bool, note: {ja: "サーバグループの中だけで決めたサーバ。グループの「サーバ」にアドレスを並べる", en: "A server defined only inside its server group; the group lists its address"}}

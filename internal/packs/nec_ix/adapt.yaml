@@ -450,10 +450,25 @@ adapt:
     when: "not (b.aging_time or b.table_size or b.bridge_ip or b.bridge_ipv6 or b.bridge_only_pppoe or b.protocol or b.priority)"
     remove: true
     note: "{{ '' }}"
+  # The rest of the switches (M32; appendix A 3.37): the device has no
+  # spanning tree. What else a switch says stays in the row and is told as
+  # unused (G-602), so the row is kept (sw.l2.empty).
+  - id: sw3.stp.global
+    for: l2_settings
+    as: g
+    when: "g.stp_uplinkfast_rate | string != '' or g.mst_max_hops | string != '' or g.stp_tx_hold_count | string != '' or g.stp_bridge_assurance | string != ''"
+    clear: [stp_uplinkfast_rate, mst_max_hops, stp_tx_hold_count, stp_bridge_assurance]
+    note: "NEC IX にスパニングツリーはないので、UplinkFast の更新の上限・MST のホップ数の上限・1 秒に送る BPDU の数・ブリッジアシュアランスは書きません"
+  - id: sw3.stp.port
+    for: stp_port_vlans
+    as: s
+    when: "s.if_name"
+    remove: true
+    note: "{{ s.if_name }}: NEC IX にスパニングツリーはないので、VLAN・インスタンス {{ s.ids }} のパスコスト・ポートの優先度は書きません"
   - id: sw.l2.empty
     for: l2_settings
     as: g
-    when: "not (g.stp_mode or g.stp_edge_default or g.stp_bpdu_guard_default or g.stp_extend_system_id or g.ip_routing or g.default_gateway or g.vtp_mode or g.vtp_domain or g.bridge_irb or g.vtp_version or g.vtp_password or g.vtp_pruning or g.dhcp_snooping or g.dhcp_snooping_vlans or g.dhcp_snooping_option82 or g.arp_inspection_vlans or g.mac_aging_time or g.system_mtu or g.loop_detect_interval or g.loop_detect_threshold or g.loop_detect_window or g.bvi_count)"
+    when: "not (g.stp_mode or g.stp_edge_default or g.stp_bpdu_guard_default or g.stp_extend_system_id or g.ip_routing or g.default_gateway or g.vtp_mode or g.vtp_domain or g.bridge_irb or g.vtp_version or g.vtp_password or g.vtp_pruning or g.dhcp_snooping or g.dhcp_snooping_vlans or g.dhcp_snooping_option82 or g.arp_inspection_vlans or g.mac_aging_time or g.system_mtu or g.loop_detect_interval or g.loop_detect_threshold or g.loop_detect_window or g.bvi_count or g.sdm_template or g.lag_load_balance_extended or g.link_state_tracks or g.igmp_snooping | string != '' or g.igmp_querier | string != '' or g.igmp_querier_address or g.igmp_querier_version | string != '' or g.igmp_tcn_flood_query_count | string != '' or g.igmp_tcn_query_solicit | string != '' or g.igmp_report_suppression | string != '' or g.igmp_last_member_interval | string != '' or g.igmp_robustness | string != '' or g.dhcp_snooping_verify_mac | string != '' or g.dhcp_snooping_remote_id or g.dhcp_snooping_remote_id_hostname | string != '' or g.dhcp_snooping_db_write_delay | string != '' or g.dhcp_snooping_db_timeout | string != '' or g.dhcp_snooping_glean | string != '' or g.arp_inspection_log_entries | string != '' or g.arp_inspection_log_logs | string != '' or g.arp_inspection_log_interval | string != '' or g.vlan_dot1q_tag_native | string != '')"
     remove: true
     note: "{{ '' }}"
   # A subinterface that carried the native VLAN, now on the base interface
@@ -1055,3 +1070,805 @@ adapt:
     when: "f.vrrpv2 in [true, 'true']"
     clear: [vrrpv2]
     note: "{{ '' }}"
+
+  # ==== the rest of the settings of an interface (appendix A 3.30, spec
+  # 14.33.3; README "インタフェースの細かい設定"). What another vendor has
+  # and this device has not (CRM chapters 3, 8, 9 and 12 have no such line).
+  # A value that says what this device does anyway is taken away without a
+  # word; a value that changes only counters, the inner ways of the device
+  # or what the logs say is taken away with a word (G-614); the others stay,
+  # and are told as values not used (G-602). ====
+  - id: if.more.directed_broadcast.off
+    for: interfaces
+    as: r
+    when: "r.directed_broadcast in [false, 'false']"
+    clear: [directed_broadcast]
+    note: "{{ '' }}"
+  - id: if.more.local_proxy_arp.off
+    for: interfaces
+    as: r
+    when: "r.local_proxy_arp in [false, 'false']"
+    clear: [local_proxy_arp]
+    note: "{{ '' }}"
+  - id: if.more.negotiation.on
+    for: interfaces
+    as: r
+    when: "r.negotiation in [true, 'true']"
+    clear: [negotiation]
+    note: "{{ '' }}"
+  - id: if.more.mdix_auto.on
+    for: interfaces
+    as: r
+    when: "r.mdix_auto in [true, 'true']"
+    clear: [mdix_auto]
+    note: "{{ '' }}"
+  - id: if.more.nbar.off
+    for: interfaces
+    as: r
+    when: "r.nbar_discovery in [false, 'false']"
+    clear: [nbar_discovery]
+    note: "{{ '' }}"
+  - id: if.more.tunnel.checksum.off
+    for: tunnels
+    as: r
+    when: "r.checksum in [false, 'false']"
+    clear: [checksum]
+    note: "{{ '' }}"
+  - id: if.more.tunnel.sequence.off
+    for: tunnels
+    as: r
+    when: "r.sequence in [false, 'false']"
+    clear: [sequence]
+    note: "{{ '' }}"
+  - id: if.more.tunnel.pmtud.off
+    for: tunnels
+    as: r
+    when: "r.path_mtu_discovery in [false, 'false']"
+    clear: [path_mtu_discovery]
+    note: "{{ '' }}"
+  - id: if.more.counters
+    for: interfaces
+    as: r
+    when: "r.delay != '' or r.load_interval != '' or r.nbar_discovery != '' or r.ip_accounting"
+    clear: [delay, load_interval, nbar_discovery, ip_accounting]
+    note: "{{ r.name }}: {{ ((['「遅延（経路計算用）」'] if r.delay != '' else []) + (['「負荷の集計間隔」'] if r.load_interval != '' else []) + (['「アプリケーションの統計」'] if r.nbar_discovery != '' else []) + (['「IP アカウンティング」'] if r.ip_accounting else [])) | join('') }}は、NEC IX に当たる行がないので書きません（経路計算・統計のための値で、転送には影響しません。NEC IX には EIGRP がありません）"
+  - id: if.more.switching
+    for: interfaces
+    as: r
+    when: "r.route_cache != '' or r.route_cache_cef != '' or r.route_cache_same_if != '' or r.route_cache_policy != '' or r.mroute_cache != '' or r.virtual_reassembly or r.hold_queue_in != '' or r.hold_queue_out != ''"
+    clear: [route_cache, route_cache_cef, route_cache_same_if, route_cache_policy, mroute_cache, virtual_reassembly, hold_queue_in, hold_queue_out]
+    note: "{{ r.name }}: {{ ((['「高速転送」'] if r.route_cache != '' else []) + (['「高速転送（CEF）」'] if r.route_cache_cef != '' else []) + (['「同じ IF へ戻す通信も高速転送」'] if r.route_cache_same_if != '' else []) + (['「ポリシールーティングも高速転送」'] if r.route_cache_policy != '' else []) + (['「マルチキャストの高速転送」'] if r.mroute_cache != '' else []) + (['「断片の組み立て」'] if r.virtual_reassembly else []) + (['「受信の待ち行列の長さ」'] if r.hold_queue_in != '' else []) + (['「送信の待ち行列の長さ」'] if r.hold_queue_out != '' else [])) | join('') }}は、NEC IX に当たる行がないので書きません（機器の中の転送のしかたで、NEC IX は自分で決めます）"
+  - id: if.more.link
+    for: interfaces
+    as: r
+    when: "r.carrier_delay_ms != '' or r.keepalive != ''"
+    clear: [carrier_delay_ms, keepalive]
+    note: "{{ r.name }}: {{ ((['「リンク断を知らせるまでの待ち」'] if r.carrier_delay_ms != '' else []) + (['「キープアライブの間隔」'] if r.keepalive != '' else [])) | join('') }}は、NEC IX に同じ意味の行がないので書きません（NEC IX の keepalive は、リンクの断を何秒で判断するかの設定で、意味が違います。リンクが落ちたときの切り替わりの速さが変わることがあります）"
+  - id: if.more.notify
+    for: interfaces
+    as: r
+    when: "r.log_link_status != '' or r.snmp_link_trap != ''"
+    clear: [log_link_status, snmp_link_trap]
+    note: "{{ r.name }}: {{ ((['「リンクの上下をログに残す」'] if r.log_link_status != '' else []) + (['「リンクの上下を SNMP で知らせる」'] if r.snmp_link_trap != '' else [])) | join('') }}は、NEC IX では IF ごとに書けないので書きません（SNMP の通知は、機器全体の送り先ごとの設定 snmp-agent ip trap … link-status に従います）"
+  # ---- M31: switches, security and services (appendix A 3.32; README,
+  # "スイッチ・セキュリティ・サービスの残り（M31）") ----
+  # The access lists of the device have no object groups (CRM, chapter 24):
+  # leaving the group out would widen the entry, so the entry stops.
+  - id: m31.acl.object_group
+    for: acl_entries
+    as: x
+    when: "x.src_group or x.dst_group or x.service_group"
+    note: "{{ fail('ACL ' ~ x.acl ~ ' の ' ~ x.seq ~ ' 番は、オブジェクトグループを使っています。NEC IX の ACL にはオブジェクトグループがありません（グループの中身を、アドレス・プロトコル・ポートごとの行に分けて書いてください）') }}"
+  - id: m31.nat.outside_static
+    for: nat_rules
+    as: n
+    when: "n.type == 'outside_static' or n.route_map"
+    note: "{{ fail('NAT ' ~ n.name ~ ': ' ~ ('外側のアドレスを内側に見せる NAT（outside_static）' if n.type == 'outside_static' else '「対象の通信（ルートマップ）」') ~ 'の NEC IX での書き方を、このパックは確かめていません（' ~ ('種類を変えるか、追加コンフィグに書いてください' if n.type == 'outside_static' else '対象の通信を ACL で書いてください') ~ '）') }}"
+  # NetFlow: the device has sFlow (CRM 22-31), not NetFlow. A monitor that is
+  # put on an interface stops; one that is not is told as unused (G-602).
+  - id: m31.flow
+    for: flow_monitors
+    as: m
+    when: "m.if_input or m.if_output"
+    note: "{{ fail('フローの監視 ' ~ m.name ~ ': NEC IX には NetFlow がありません（sFlow はありますが、集め方が違うので置き換えません。sFlow で設計し直すか、行を消してください）') }}"
+  # The policy a Catalyst switch has from the start on its control plane
+  # (system-cpp-policy; appendix A 3.35): nothing a person designed. It is
+  # left out and told, before the step that stops at a policy of the
+  # control plane.
+  - id: plt.adapt.copp
+    for: ip_services
+    as: v
+    when: "v.copp_input == 'system-cpp-policy'"
+    clear: [copp_input]
+    note: "「機器あての通信の QoS ポリシー」の system-cpp-policy は、Catalyst が初めから持つポリシーで、NEC IX にはないので書きません"
+  # CoPP: no line of the device puts a policy on the traffic to the device
+  # itself (CRM).
+  - id: m31.copp
+    for: ip_services
+    as: v
+    when: "v.copp_input or v.copp_output"
+    note: "{{ fail('「機器あての通信の QoS ポリシー」は、NEC IX には書けません（機器あての通信は、IF のフィルタで守ってください）') }}"
+  # ---- the rest of routing (appendix A 3.31, spec 14.33.4) ----
+  # "Up while the interface can route IPv4" (Cisco "track … interface … ip
+  # routing") is written as the watch of the interface: on an interface
+  # with an address the two go up and down together.
+  - id: adapt.track.ip_routing
+    for: tracks
+    as: k
+    when: "k.type == 'interface' and k.up_when == 'ip_routing'"
+    clear: [up_when]
+    note: "回線監視 {{ k.id }}: 「正常とみなす条件」ip_routing（IF が IPv4 の経路を持てるとき）は、この機種の IF の監視（IF が上がっているか）として書きます。アドレスのある IF では同じ動きです"
+  # ---- the management of the device, the rest (appendix A 3.29) ----
+  # What NEC IX has no line for (CRM; README "管理・システムの残り"): the
+  # cells are taken away and told. Settings that would let more in when
+  # dropped (an access list, a summer time that moves the clock, TACACS+)
+  # stop in the template or here with the reason.
+  - id: mgmt.adapt.http_false
+    for: devices
+    as: d
+    when: "d.http_server | string == 'false'"
+    clear: [http_server]
+    note: "{{ '' }}"
+  - id: mgmt.adapt.ignore
+    for: devices
+    as: d
+    when: "d.aaa_session_id or d.aaa_authz_config | string != '' or d.aaa_authz_console | string != '' or d.dns_lookup | string != '' or d.dns_lookup_source_if or d.https_server | string != '' or d.http_auth or d.scp_server | string != '' or d.ftp_source_if or d.tftp_source_if or d.log_console or d.log_monitor or d.log_rate_limit | string != '' or d.log_rate_limit_except or d.log_sequence | string != '' or d.tcp_keepalives_in | string != '' or d.tcp_keepalives_out | string != '' or d.ntp_update_calendar | string != '' or d.calendar_valid | string != '' or d.archive_path or d.archive_max | string != '' or d.archive_period | string != '' or d.boot_system or d.snmp_traps or d.console_logging_sync | string != ''"
+    clear: [aaa_session_id, aaa_authz_config, aaa_authz_console, dns_lookup, dns_lookup_source_if, https_server, http_auth, scp_server, ftp_source_if, tftp_source_if, log_console, log_monitor, log_rate_limit, log_rate_limit_except, log_sequence, tcp_keepalives_in, tcp_keepalives_out, ntp_update_calendar, calendar_valid, archive_path, archive_max, archive_period, boot_system, snmp_traps, console_logging_sync]
+    note: "{% set ns = namespace(s=[]) %}{% for c in [['aaa_session_id', 'AAA の記録の番号の付け方'], ['aaa_authz_config', '設定のコマンドも許可を確かめる'], ['aaa_authz_console', 'コンソールも許可を確かめる'], ['dns_lookup', '名前を DNS で引く'], ['dns_lookup_source_if', 'DNS の問い合わせの送信元 IF'], ['https_server', 'Web の管理（HTTPS）'], ['http_auth', 'Web の管理の認証'], ['scp_server', 'SCP でファイルを受ける'], ['ftp_source_if', 'FTP の送信元 IF'], ['tftp_source_if', 'TFTP の送信元 IF'], ['log_console', 'コンソールに出すログ'], ['log_monitor', '遠隔ログインの端末に出すログ'], ['log_rate_limit', 'ログの 1 秒あたりの上限'], ['log_rate_limit_except', '上限を当てない重要度'], ['log_sequence', 'ログに通し番号を付ける'], ['tcp_keepalives_in', '入ってきた TCP のつなぎを確かめ続ける'], ['tcp_keepalives_out', '出ていく TCP のつなぎを確かめ続ける'], ['ntp_update_calendar', 'NTP の時刻をハードの時計に書く'], ['calendar_valid', 'ハードの時計を正しい時刻とみなす'], ['archive_path', '設定の控えの置き場所'], ['archive_max', '設定の控えの数'], ['archive_period', '設定の控えを取る間隔'], ['boot_system', '起動するソフトウェア'], ['snmp_traps', '送る SNMP 通知の種類'], ['console_logging_sync', 'コンソールでログと入力を分ける']] %}{% if d[c[0]] | string not in ['', '[]'] %}{% set ns.s = ns.s + [c[1]] %}{% endif %}{% endfor %}次の設定は、NEC IX に当たる行を確かめていないので書きません: {{ ns.s | join('・') }}。要るものは、NEC IX の設定を追加コンフィグに書いてください"
+  - id: mgmt.adapt.origin
+    for: devices
+    as: d
+    when: "d.log_origin and d.log_origin != 'hostname' or d.log_origin_text"
+    clear: [log_origin, log_origin_text]
+    note: "「ログに付ける送り元の名前」（{{ d.log_origin }}）は書きません（NEC IX は syslog id hostname でホスト名を付けるだけです）"
+  - id: mgmt.adapt.tacacs_dev
+    for: devices
+    as: d
+    when: "(d.tacacs_key or d.tacacs_source_if) and not rows('aaa_servers', protocol='tacacs')"
+    clear: [tacacs_key, tacacs_source_if]
+    note: "{{ '' }}"
+  - id: mgmt.adapt.tacacs_dev.fail
+    for: devices
+    as: d
+    when: "(d.tacacs_key or d.tacacs_source_if) and rows('aaa_servers', protocol='tacacs')"
+    note: "{{ fail('NEC IX に TACACS+ はありません（CRM 21 章のサーバは RADIUS だけです）。RADIUS のサーバで設計し直してください') }}"
+  - id: mgmt.adapt.ntp_acl
+    for: devices
+    as: d
+    when: "d.ntp_acl_peer or d.ntp_acl_serve or d.ntp_acl_serve_only or d.ntp_acl_query_only"
+    note: "{{ fail('NTP の制限（ntp access-group の peer・serve・serve-only・query-only）は、NEC IX の ntp ip access-list（問い合わせの種類を分けない）に置き換えると、通る通信が変わります。NEC IX の行を追加コンフィグに書き、セルを空にしてください') }}"
+  - id: mgmt.adapt.http_acl
+    for: devices
+    as: d
+    when: "d.http_acl"
+    note: "{{ fail('Web の管理の接続元の制限は、NEC IX の http-server ip access-list への置き換えを確かめていません（外すと、どこからでもつながります）。NEC IX の行を追加コンフィグに書き、セルを空にしてください') }}"
+  - id: mgmt.adapt.summer
+    for: devices
+    as: d
+    when: "d.summer_time_zone or d.summer_time_rule"
+    note: "{{ fail('NEC IX に夏時間はありません（CRM 2 章は timezone だけです）。外すと夏の間の時刻が 1 時間ずれます。夏時間を使わないなら、セルを空にしてください') }}"
+  # The source of a group goes to every RADIUS host on this device.
+  - id: mgmt.adapt.group_source
+    for: aaa_server_groups
+    as: g
+    let:
+      d: "first('devices')"
+      srcs: "rows('aaa_server_groups') | map(attribute='source_if') | select | unique | list"
+    when: "g.source_if and srcs | length == 1 and (not d.radius_source_if or d.radius_source_if == g.source_if)"
+    row: {table: devices, key: {}}
+    set: {radius_source_if: "{{ g.source_if }}"}
+    clear: [source_if]
+    note: "AAA のサーバグループ {{ g.name }} の送信元 IF {{ g.source_if }} を、機器の「RADIUS の送信元 IF」として、全部の RADIUS ホストに書きます（NEC IX の送信元はホストごとで、グループには書けません）"
+  - id: mgmt.adapt.group_source.fail
+    for: aaa_server_groups
+    as: g
+    when: "g.source_if"
+    note: "{{ fail('AAA のサーバグループ ' ~ g.name ~ ' の送信元 IF は、ほかのグループか機器の「RADIUS の送信元 IF」と違います（NEC IX の送信元はホストごとに 1 つです）。そろえてください') }}"
+  - id: mgmt.adapt.group_vrf
+    for: aaa_server_groups
+    as: g
+    when: "g.vrf"
+    note: "{{ fail('AAA のサーバグループ ' ~ g.name ~ ' の VRF は、NEC IX に書けません（CRM の aaa group server・radius host に VRF の指定がありません）') }}"
+  - id: mgmt.adapt.group_only
+    for: aaa_servers
+    as: s
+    when: "s.group_only | string == 'true'"
+    clear: [group_only]
+    note: "AAA のサーバ {{ s.name }} は、NEC IX ではグループの中だけのサーバにできないので、ふつうの RADIUS ホストとして書きます（方式 radius〈全部の RADIUS サーバ〉を使う所では、このサーバにも問い合わせます）"
+  # The device has no names for its servers: the address is the name. The
+  # groups name the servers by the address too.
+  - id: mgmt.adapt.server_name.groups
+    for: aaa_server_groups
+    as: g
+    let:
+      named: "rows('aaa_servers', protocol=g.protocol)"
+    when: "g.protocol == 'radius' and named | rejectattr('name', 'equalto', '') | selectattr('name', 'in', g.servers) | rejectattr('name', 'in', named | map(attribute='address') | list) | list"
+    row: {table: aaa_server_groups, key: {protocol: "{{ g.protocol }}", name: "{{ g.name }}"}}
+    replace:
+      servers: "{% for n in g.servers %}{% set hit = rows('aaa_servers', protocol=g.protocol, name=n) %}{{ (hit | first).address if hit else n }} {% endfor %}"
+    note: "{{ '' }}"
+  - id: mgmt.adapt.server_name.copy
+    for: aaa_servers
+    as: s
+    when: "s.protocol == 'radius' and s.name != s.address and not rows('aaa_servers', protocol='radius', name=s.address)"
+    row: {table: aaa_servers, key: {protocol: radius, name: "{{ s.address }}"}}
+    set:
+      address: "{{ s.address }}"
+      key: "{{ s.key }}"
+      timeout: "{{ s.timeout }}"
+      auth_port: "{{ s.auth_port }}"
+      acct_port: "{{ s.acct_port }}"
+      retransmit: "{{ s.retransmit }}"
+    note: "AAA のサーバ {{ s.name }} は、NEC IX ではアドレス {{ s.address }} で書きます（NEC IX のサーバには名前がありません。取り込み直すと、名前はアドレスになります）"
+  - id: mgmt.adapt.server_name.drop
+    for: aaa_servers
+    as: s
+    when: "s.protocol == 'radius' and s.name != s.address and rows('aaa_servers', protocol='radius', name=s.address)"
+    remove: true
+    note: "{{ '' }}"
+  # Logging in with AAA: the lists the device uses without a line.
+  - id: mgmt.adapt.remote_auth
+    for: remote_access
+    as: r
+    let:
+      d: "first('devices')"
+    when: "r.auth == 'aaa' and d.aaa | string == 'true'"
+    clear: [auth]
+    note: "{{ '' }}"
+  - id: mgmt.adapt.remote_more
+    for: remote_access
+    as: r
+    when: "r.ssh_timeout | string != '' or r.ssh_retries | string != '' or r.ssh_source_if or r.logging_sync | string != ''"
+    clear: [ssh_timeout, ssh_retries, ssh_source_if, logging_sync]
+    note: "遠隔ログインの SSH の応答を待つ時間・認証をやり直せる回数・SSH の送信元 IF・ログと入力を分ける は、NEC IX に当たる行を確かめていないので書きません"
+  # ---- the lines of a platform (appendix A 3.35, spec 14.34.3) ----
+  # The lines only the old platform has (the license, the redundancy, the
+  # built-in policy of the control plane, the stack ...) are in the syntax
+  # of their vendor: they are left out and told, once a device.
+  - id: plt.adapt.tell
+    for: devices
+    as: d
+    let:
+      pls: "rows('platform_lines')"
+      tops: "rows('platform_lines') | natural(attribute='seq') | selectattr('section', 'equalto', '') | map(attribute='line') | unique | list"
+    when: "pls"
+    note: "旧機種だけの設定（「機種固有の設定」の {{ pls | length }} 行）は、NEC IX に同じ行がないので書きません: {{ tops[:10] | join('、') }}{{ ' ほか' if tops | length > 10 }}。同じ働きが要るものは、NEC IX の設定を追加コンフィグに書いてください"
+  - id: plt.adapt.drop
+    for: platform_lines
+    as: p
+    when: "p.line"
+    remove: true
+    note: "{{ '' }}"
+  # MOP (the maintenance protocol of DECnet on a Cisco interface): the
+  # device has none. Off is what the device does anyway; on is told.
+  - id: plt.adapt.mop
+    for: interfaces
+    as: i
+    when: "i.mop_enabled | string == 'true' or i.mop_sysid | string == 'true'"
+    clear: [mop_enabled, mop_sysid]
+    note: "{{ i.name }}: MOP（DECnet の保守用のプロトコル）は NEC IX にないので書きません"
+  - id: plt.adapt.mop.off
+    for: interfaces
+    as: i
+    when: "i.mop_enabled | string == 'false' or i.mop_sysid | string == 'false'"
+    clear: [mop_enabled, mop_sysid]
+    note: "{{ '' }}"
+
+  # ---- the zone-based firewall and CBAC of Cisco (M32; appendix B 12.4.1,
+  # README "ゾーンのファイアウォール") ----
+  # The series has no zones: the plan (templates/zfw_plan.j2) turns them into
+  # the filters of the interfaces, the access lists and the dynamic lists,
+  # and never lets more pass than the zones did. Each step works the plan
+  # out and takes the items of its kind; the steps after the first change the
+  # data the plan reads, and the plan takes what it made as it is.
+  - id: zfw.fail
+    for: devices
+    as: d
+    each: {it: "{% include 'zfw_plan.j2' %}"}
+    when: "it is startingwith('fail|')"
+    note: "{{ fail(it[5:]) }}"
+  - id: zfw.note
+    for: devices
+    as: d
+    each: {it: "{% include 'zfw_plan.j2' %}"}
+    when: "it is startingwith('note|')"
+    note: "{{ it[5:] }}"
+  - id: zfw.acl
+    for: devices
+    as: d
+    each: {it: "{% include 'zfw_plan.j2' %}"}
+    when: "it is startingwith('acl|')"
+    row: {table: acls, key: {name: "{{ (it | split('|'))[1] }}"}}
+    set:
+      type: "{{ (it | split('|'))[2] }}"
+      stateful_acl: "{{ (it | split('|'))[3] }}"
+    note: "{{ '' }}"
+  - id: zfw.ace
+    for: devices
+    as: d
+    each: {it: "{% include 'zfw_plan.j2' %}"}
+    when: "it is startingwith('ace|')"
+    row: {table: acl_entries, key: {acl: "{{ (it | split('|'))[1] }}", seq: "{{ (it | split('|'))[2] }}"}}
+    set:
+      action: "{{ (it | split('|'))[3] }}"
+      protocol: "{{ (it | split('|'))[4] }}"
+      src: "{{ (it | split('|'))[5] }}"
+      src_port: "{{ (it | split('|'))[6] }}"
+      dst: "{{ (it | split('|'))[7] }}"
+      dst_port: "{{ (it | split('|'))[8] }}"
+      icmp_type: "{{ (it | split('|'))[10] }}"
+      icmp_code: "{{ (it | split('|'))[11] }}"
+      dscp: "{{ (it | split('|'))[12] }}"
+      precedence: "{{ (it | split('|'))[13] }}"
+      tos: "{{ (it | split('|'))[14] }}"
+    append: {flags: "{{ (it | split('|'))[9] }}"}
+    note: "{{ '' }}"
+  - id: zfw.if
+    for: devices
+    as: d
+    each: {it: "{% include 'zfw_plan.j2' %}"}
+    when: "it is startingwith('if|')"
+    row: {table: interfaces, key: {name: "{{ (it | split('|'))[1] }}"}}
+    set: {"acl_{{ (it | split('|'))[2] }}": "{{ (it | split('|'))[3] }}"}
+    replace: {"acl_{{ (it | split('|'))[2] }}_more": "{{ (it | split('|'))[4] }}"}
+    note: "{{ '' }}"
+  - id: zfw.timers
+    for: devices
+    as: d
+    each: {it: "{% include 'zfw_plan.j2' %}"}
+    when: "it is startingwith('par|')"
+    row: {table: fw_parameters, key: {kind: device, name: ""}}
+    set:
+      tcp_synwait: "{{ (it | split('|'))[1] }}"
+      tcp_finwait: "{{ (it | split('|'))[2] }}"
+      tcp_idle: "{{ (it | split('|'))[3] }}"
+      udp_idle: "{{ (it | split('|'))[4] }}"
+      dns_timeout: "{{ (it | split('|'))[5] }}"
+      icmp_idle: "{{ (it | split('|'))[6] }}"
+    note: "{{ '' }}"
+  # The mark that the plan was made: the rows of the zones and of CBAC leave
+  # the data only then (a plan that could not be made keeps them, and the
+  # template stops on them).
+  - id: zfw.done
+    for: devices
+    as: d
+    each: {it: "{% include 'zfw_plan.j2' %}"}
+    when: "it == 'ok'"
+    row: {table: fw_parameters, key: {kind: map, name: zf-done}}
+    note: "{{ '' }}"
+  # What the whole device kept of the inspection (Cisco's inspect-global)
+  # has no line in the series; the timers stay.
+  - id: zfw.device.rest
+    for: fw_parameters
+    as: p
+    when: "p.kind == 'device' and (p.alert != '' or p.audit_trail != '' or p.log_dropped != '' or p.max_incomplete_low != '' or p.max_incomplete_high != '' or p.one_minute_low != '' or p.one_minute_high != '' or p.tcp_host_max_incomplete != '' or p.tcp_host_block_time != '' or p.sessions_max != '' or p.tcp_window_scale_loose != '' or p.zone_mismatch_drop != '')"
+    clear: [alert, audit_trail, log_dropped, max_incomplete_low, max_incomplete_high, one_minute_low, one_minute_high, tcp_host_max_incomplete, tcp_host_block_time, sessions_max, tcp_window_scale_loose, zone_mismatch_drop]
+    note: "検査の設定（機器全体）の警告・記録・確立前の通信の数などは、NEC IX の動的フィルタに当たる行が無いので書きません（通す通信の範囲は変わりません）"
+  - id: zfw.drop.matches
+    for: fw_class_matches
+    as: r
+    when: "rows('fw_parameters', kind='map', name='zf-done')"
+    remove: true
+    note: "{{ '' }}"
+  - id: zfw.drop.classes
+    for: fw_classes
+    as: r
+    when: "rows('fw_parameters', kind='map', name='zf-done')"
+    remove: true
+    note: "{{ '' }}"
+  - id: zfw.drop.policies
+    for: fw_policies
+    as: r
+    when: "rows('fw_parameters', kind='map', name='zf-done')"
+    remove: true
+    note: "{{ '' }}"
+  - id: zfw.drop.pairs
+    for: fw_zone_pairs
+    as: r
+    when: "rows('fw_parameters', kind='map', name='zf-done')"
+    remove: true
+    note: "{{ '' }}"
+  - id: zfw.drop.zones
+    for: fw_zones
+    as: r
+    when: "rows('fw_parameters', kind='map', name='zf-done')"
+    remove: true
+    note: "{{ '' }}"
+  - id: zfw.drop.rules
+    for: fw_inspect_rules
+    as: r
+    when: "rows('fw_parameters', kind='map', name='zf-done')"
+    remove: true
+    note: "{{ '' }}"
+  - id: zfw.drop.bindings
+    for: fw_inspect_bindings
+    as: r
+    when: "rows('fw_parameters', kind='map', name='zf-done')"
+    remove: true
+    note: "{{ '' }}"
+  - id: zfw.drop.regex
+    for: fw_regex
+    as: r
+    when: "rows('fw_parameters', kind='map', name='zf-done')"
+    remove: true
+    note: "{{ '' }}"
+  - id: zfw.drop.parameters
+    for: fw_parameters
+    as: r
+    when: "r.kind != 'device' and rows('fw_parameters', kind='map', name='zf-done')"
+    remove: true
+    note: "{{ '' }}"
+
+  # ---- SNMP users and their groups (appendix A 3.34) ----
+  # The device writes a group once, from the SNMP groups table. A user whose
+  # group is not there (a row that came from a vendor that has the group on
+  # the user) gets the row of its group; a user of a group that is there
+  # carries what the group says. Values that do not agree stop.
+  - id: mg2.snmp.group.from_user
+    for: snmp_users
+    as: u
+    let:
+      ver: "(u.version | string) if u.version else '3'"
+      lvl: "u.security_level if ((u.version | string) in ['', '3']) else ''"
+      have: "rows('snmp_groups', name=u.group, version=((u.version | string) if u.version else '3')) | selectattr('security_level', 'equalto', (u.security_level if ((u.version | string) in ['', '3']) else '')) | selectattr('context', 'equalto', '') | list | length"
+    when: "u.group and have == 0"
+    row: {table: snmp_groups, key: {name: "{{ u.group }}", version: "{{ ver }}", security_level: "{{ lvl }}", context: ""}}
+    set: {read_view: "{{ u.read_view }}", write_view: "{{ u.write_view }}", notify_view: "{{ u.notify_view }}", acl: "{{ u.group_acl }}"}
+    note: "{{ '' }}"
+  - id: mg2.snmp.user.from_group
+    for: snmp_users
+    as: u
+    let:
+      g: "rows('snmp_groups', name=u.group, version=((u.version | string) if u.version else '3')) | selectattr('security_level', 'equalto', (u.security_level if ((u.version | string) in ['', '3']) else '')) | selectattr('context', 'equalto', '') | first"
+    when: "g"
+    row: {table: snmp_users, key: {name: "{{ u.name }}"}}
+    set:
+      read_view: "{{ fail('SNMP ユーザ ' ~ u.name ~ ' の「読めるビュー」（' ~ u.read_view ~ '）が、SNMP グループ ' ~ u.group ~ ' の値（' ~ g.read_view ~ '）と違います。同じ値にするか、ユーザの側を空にしてください') if (u.read_view and u.read_view != g.read_view) else g.read_view }}"
+      write_view: "{{ fail('SNMP ユーザ ' ~ u.name ~ ' の「書けるビュー」（' ~ u.write_view ~ '）が、SNMP グループ ' ~ u.group ~ ' の値（' ~ g.write_view ~ '）と違います。同じ値にするか、ユーザの側を空にしてください') if (u.write_view and u.write_view != g.write_view) else g.write_view }}"
+      notify_view: "{{ fail('SNMP ユーザ ' ~ u.name ~ ' の「通知のビュー」（' ~ u.notify_view ~ '）が、SNMP グループ ' ~ u.group ~ ' の値（' ~ g.notify_view ~ '）と違います。同じ値にするか、ユーザの側を空にしてください') if (u.notify_view and u.notify_view != g.notify_view) else g.notify_view }}"
+      group_acl: "{{ fail('SNMP ユーザ ' ~ u.name ~ ' の「グループの接続元の制限」（' ~ u.group_acl ~ '）が、SNMP グループ ' ~ u.group ~ ' の値（' ~ g.acl ~ '）と違います。同じ値にするか、ユーザの側を空にしてください') if (u.group_acl and u.group_acl != g.acl) else g.acl }}"
+    note: "{{ '' }}"
+  # The engine ID of another vendor has another form: the device makes its own.
+  - id: mg2.snmp.engine
+    for: mgmt_settings
+    as: m
+    when: "m.snmp_engine_id"
+    clear: [snmp_engine_id]
+    note: "SNMP のエンジン ID（{{ m.snmp_engine_id }}）は、メーカーごとに形が違うので引き継ぎません（NEC IX が自分で決めます。マネージャの側に登録した ID があれば、入れ替えた後の値に直してください）"
+  # ---- the rest of routing, second round (appendix A 3.36, spec 14.34.4) ----
+  # What would change which routes are sent, or what a watch means, when it
+  # is left out stops with the reason; a text that changes nothing is taken
+  # away and told. Every other new column this pack has no line for is told
+  # as a value that was not used (G-602).
+  - id: rt3.adapt.track.kind
+    for: tracks
+    as: k
+    when: "k.type in ['tcp', 'udp_echo', 'udp_jitter', 'http', 'dns']"
+    note: "{{ fail('回線監視 ' ~ k.id ~ ' の監視の方法 ' ~ k.type ~ ' は、NEC IX には書けません（このパックが書ける監視は、icmp・interface・route・list です。ping での監視などに設計し直してください）') }}"
+  - id: rt3.adapt.track.threshold
+    for: tracks
+    as: k
+    when: "k.type == 'list' and k.list_rule in ['percentage', 'weight']"
+    note: "{{ fail('回線監視 ' ~ k.id ~ ' のまとめ方 ' ~ k.list_rule ~ '（正常な監視の割合・重みの合計で決める）は、NEC IX には書けません（「すべて正常」「1 つでも正常」に設計し直してください）') }}"
+  - id: rt3.adapt.bgp.inactive
+    for: bgp_neighbors
+    as: n
+    when: "n.ipv4_unicast | string | lower == 'false'"
+    note: "{{ fail('BGP ネイバー ' ~ n.neighbor ~ ': 「IPv4 の経路を交換する」が無効のネイバーは、NEC IX には書けません（書くと IPv4 の経路を交換します。VPN の経路だけを交換する相手なら、行を消して設計し直してください）') }}"
+  - id: rt3.adapt.bgp.default_ipv4
+    for: bgp_processes
+    as: b
+    when: "b.default_ipv4_unicast | string != ''"
+    clear: [default_ipv4_unicast]
+    note: "{{ '' }}"
+  - id: rt3.adapt.bgp.backdoor
+    for: bgp_networks
+    as: w
+    when: "w.backdoor | string | lower == 'true'"
+    note: "{{ fail('BGP 広告経路 ' ~ w.prefix ~ ': 「BGP より内側の経路を優先する（backdoor）」は、NEC IX での書き方を確かめていません（そのまま書くと、この経路を BGP で広告します。行を消すか、追加コンフィグに書いてセルを空にしてください）') }}"
+  - id: rt3.adapt.prefix_list.description
+    for: prefix_lists
+    as: p
+    when: "p.description"
+    clear: [description]
+    note: "プレフィックスリスト {{ p.name }} の説明は、NEC IX での書き方を確かめていないので書きません（動きは変わりません）"
+  # ---- the rest of PPP (M32; appendix A 3.37) ----
+  # What this device does by itself on a PPPoE interface: it asks the peer
+  # for the DNS servers ("ipcp request-local-dns" is on by default, CRM
+  # 7-9), and it keeps the line connected ("auto-connect"; interfaces.j2).
+  - id: ppp2.adapt.dns
+    for: ppp_options
+    as: o
+    let:
+      p: "first('pppoe', logical_if=o.if_name)"
+    when: "p.name and o.ipcp_dns == 'request'"
+    clear: [ipcp_dns]
+    note: "{{ '' }}"
+  - id: ppp2.adapt.persistent
+    for: ppp_options
+    as: o
+    let:
+      p: "first('pppoe', logical_if=o.if_name)"
+    when: "p.name and o.persistent | string == 'true' and p.on_demand | string != 'true' and o.persistent_delay | string == '' and o.persistent_initial_delay | string == '' and o.persistent_max_attempts | string == ''"
+    clear: [persistent]
+    note: "{{ '' }}"
+  # A default route while PPP is up: this device writes it as a static
+  # route out of the PPPoE interface (it is in the table while the
+  # interface is up).
+  - id: ppp2.adapt.default_route
+    for: ppp_options
+    as: o
+    let:
+      p: "first('pppoe', logical_if=o.if_name)"
+      i: "first('interfaces', name=o.if_name)"
+      has: "rows('static_routes', vrf=i.vrf, prefix='0.0.0.0/0', next_hop='', out_if=o.if_name) | length"
+    when: "p.name and o.ipcp_default_route | string == 'true' and has == 0"
+    row: {table: static_routes, key: {vrf: "{{ i.vrf }}", prefix: "0.0.0.0/0", next_hop: "", out_if: "{{ o.if_name }}"}}
+    clear: [ipcp_default_route]
+    note: "PPP の細かい設定 {{ o.if_name }}: 「つながったらデフォルト経路を作る」は NEC IX に当たる行がないので、この IF 向きのスタティックのデフォルト経路（ip route default {{ o.if_name }}）として書きます（IF が上がっている間だけ経路表に載ります）"
+  # The route is there already: nothing more to write.
+  - id: ppp2.adapt.default_route.have
+    for: ppp_options
+    as: o
+    let:
+      p: "first('pppoe', logical_if=o.if_name)"
+    when: "p.name and o.ipcp_default_route | string == 'true'"
+    clear: [ipcp_default_route]
+    note: "{{ '' }}"
+  # The form of the user name sent to a RADIUS server (aaa_server_groups.
+  # user_name_format, 2026-12-03; spec 14.34.6): this device sends the name
+  # as it was typed and has no line to change it. as_entered says what it
+  # does; the other forms are left out, and told.
+  - id: aaa.username
+    for: aaa_server_groups
+    as: g
+    when: "g.user_name_format"
+    clear: [user_name_format]
+    note: "{{ '' if g.user_name_format == 'as_entered' else 'RADIUS のサーバグループ ' ~ g.name ~ ': 「サーバへ送るユーザ名」（' ~ g.user_name_format ~ '）は書きません（この機器は、入力したとおりの名前を送ります。形を変える行がありません）。サーバが「名前@ドメイン」を待っているなら、利用者にそう入力してもらうか、サーバの側で合わせてください' }}"
+
+  # ---- multicast, second round (appendix A 3.36, spec 14.34.4; FD 2.23,
+  # CRM 11 of ver.10.11) ----
+  # IGMP of this device is of versions 1 and 2. The hosts of version 3 fall
+  # back to version 2 on its queries, and "notify" makes them do it at once
+  # (FD 2.23.3 (b), CRM 11 "ip igmp version VERSION [notify]").
+  - id: mc2.igmp.v3
+    for: interfaces
+    as: i
+    when: "(i.igmp_version | string) == '3'"
+    row: {table: interfaces, key: {name: "{{ i.name }}"}}
+    set: {igmp_version: "2", igmp_notify: true}
+    note: "{{ i.name }}: NEC IX の IGMP は版 2 までなので、IGMP の版 2 に、版 3 の参加を受けたらすぐ版 2 に切り替えさせる設定（notify）を付けて書きます。版 3 の端末も版 2 で参加します（送信元を選んで受ける使い方はできなくなります）"
+  # "notify" is written after a version; 2 is what the device does anyway.
+  - id: mc2.igmp.notify.version
+    for: interfaces
+    as: i
+    when: "i.igmp_notify | string == 'true' and (i.igmp_version | string) == ''"
+    row: {table: interfaces, key: {name: "{{ i.name }}"}}
+    set: {igmp_version: "2"}
+    note: "{{ '' }}"
+  # The DR is the router of the highest address, and the hellos go every 30
+  # seconds; neither can be set (FD 2.23.5 の基本設定 (a), (b)).
+  - id: mc2.pim.dr_priority
+    for: interfaces
+    as: i
+    when: "i.pim_dr_priority | string != ''"
+    clear: [pim_dr_priority]
+    note: "{{ i.name }}: NEC IX は PIM の代表ルータ（DR）の優先度を持たず、網の中でアドレスのいちばん大きいルータが DR になります。「PIM の代表ルータ（DR）の優先度」{{ i.pim_dr_priority }} を外して書きます。DR にしたいルータがあれば、そのルータのアドレスがいちばん大きくなるようにしてください"
+  - id: mc2.pim.query_interval
+    for: interfaces
+    as: i
+    when: "i.pim_query_interval | string != ''"
+    clear: [pim_query_interval]
+    note: "{{ (i.name ~ ': NEC IX の PIM の Hello の間隔は 30 秒で決まっているので、「PIM の Hello の間隔」' ~ i.pim_query_interval ~ ' 秒を外して書きます。隣のルータが切れたと分かるまでの時間が変わります（NEC IX は 105 秒）') if (i.pim_query_interval | string) != '30' else '' }}"
+  # This device moves to the shortest path tree whenever there is a better
+  # path (FD 2.23.1 の PIM-SM 機能概要): Cisco "0" says the same.
+  - id: mc2.pim.spt
+    for: routing_settings
+    as: g
+    when: "g.pim_spt_threshold | string != '' or g.pim_spt_group_acl"
+    clear: [pim_spt_threshold, pim_spt_group_acl]
+    note: "{{ ('経路の全体設定: NEC IX は、送信元からの近い道があれば、すぐ送信元の木へ移ります（移る速さを決められません）。「送信元の木へ移る速さ（kbps）」' ~ g.pim_spt_threshold ~ (' とグループ（ACL）' ~ g.pim_spt_group_acl if g.pim_spt_group_acl else '') ~ ' を外して書きます。マルチキャストの通る道が変わります') if (g.pim_spt_threshold | string) != '0' or g.pim_spt_group_acl else '' }}"
+  - id: mc2.pim.register_source
+    for: routing_settings
+    as: g
+    when: "g.pim_register_source_if"
+    clear: [pim_register_source_if]
+    note: "経路の全体設定: NEC IX は集合点への登録の送信元を選べず、集合点へ出ていく IF のアドレスで送ります。「集合点への登録の送信元 IF」{{ g.pim_register_source_if }} を外して書きます。集合点の側で登録の送信元を絞っていれば、見直してください"
+  - id: mc2.pim.register_rate
+    for: routing_settings
+    as: g
+    when: "g.pim_register_rate_limit | string != ''"
+    clear: [pim_register_rate_limit]
+    note: "経路の全体設定: NEC IX の集合点への登録の上限はパケット数とバースト（ip pim register-rate-limit rate … burst …）で、Cisco の値（IOS XE は 1 秒あたりのビット数）と単位が違うので、「集合点への登録の送信の上限」{{ g.pim_register_rate_limit }} を外して書きます。上限が要るなら、追加コンフィグに NEC IX の書き方で書いてください"
+  # The groups of an RP are a prefix on this device (CRM 11, "ip pim
+  # rp-address RP-ADDRESS [GROUP-ADDRESS/MASKLENGTH]", "ip pim rp-candidate
+  # … [group GROUP-ADDRESS/MASKLENGTH]"). A standard access list of one
+  # "permit" says the same; any other list stops in routing.j2.
+  # The groups of an RP are a prefix on this device (CRM 11, "ip pim
+  # rp-address RP-ADDRESS [GROUP-ADDRESS/MASKLENGTH]", "ip pim rp-candidate
+  # … [group GROUP-ADDRESS/MASKLENGTH]"). A standard access list of one
+  # "permit" says the same; any other list stops in routing.j2. First the
+  # prefix is put next to the list (told), then a list that only names
+  # multicast groups for these rows is left out (the device has no standard
+  # list, policy.j2), entries first, and last the name of the list is
+  # cleared.
+  - id: mc2.rp.acl.prefix
+    for: pim_rps
+    as: r
+    let:
+      es: "rows('acl_entries', acl=r.group_acl) | rejectattr('action', 'equalto', 'remark') | list"
+      e: "es | first"
+    when: "r.group_acl and not r.vrf and es | length == 1 and e.action == 'permit' and not e.dst and not e.protocol"
+    row: {table: pim_rps, key: {vrf: "", address: "{{ r.address }}"}}
+    set: {group_prefix: "{{ '' if e.src == 'any' else (e.src if '/' in e.src else e.src ~ '/32') }}"}
+    note: "マルチキャストの集合点（RP）{{ r.address }}: 「受け持つグループ（ACL）」{{ r.group_acl }} を、NEC IX の書き方の範囲（{{ '全部のグループ' if e.src == 'any' else (e.src if '/' in e.src else e.src ~ '/32') }}）にして書きます"
+  - id: mc2.rp_candidate.acl.prefix
+    for: routing_settings
+    as: g
+    let:
+      es: "rows('acl_entries', acl=g.pim_rp_candidate_group_acl) | rejectattr('action', 'equalto', 'remark') | list"
+      e: "es | first"
+    when: "g.pim_rp_candidate_if and g.pim_rp_candidate_group_acl and es | length == 1 and e.action == 'permit' and not e.dst and not e.protocol"
+    row: {table: routing_settings, key: {}}
+    set: {pim_rp_candidate_group_prefix: "{{ '' if e.src == 'any' else (e.src if '/' in e.src else e.src ~ '/32') }}"}
+    note: "経路の全体設定: 「名乗り出て受け持つグループ（ACL）」{{ g.pim_rp_candidate_group_acl }} を、NEC IX の書き方の範囲（{{ '全部のグループ' if e.src == 'any' else (e.src if '/' in e.src else e.src ~ '/32') }}）にして書きます"
+  - id: mc2.group.acl.entry.taken
+    for: acl_entries
+    as: x
+    let:
+      a: "first('acls', name=x.acl)"
+      n: "rows('acl_entries', acl=x.acl) | length"
+      users: "(rows('pim_rps', group_acl=x.acl) | rejectattr('vrf') | list | length) + (rows('routing_settings', pim_rp_candidate_group_acl=x.acl) | selectattr('pim_rp_candidate_if') | list | length)"
+      vrfs: "rows('pim_rps', group_acl=x.acl) | selectattr('vrf') | list | length"
+    when: "a.type == 'standard' and n == 1 and x.action == 'permit' and x.src != 'any' and '.' in x.src and ((x.src if '/' in x.src else x.src ~ '/32') | ip | in_net('224.0.0.0/4')) and users > 0 and vrfs == 0"
+    remove: true
+    note: "{{ '' }}"
+  - id: mc2.group.acl.taken
+    for: acls
+    as: a
+    let:
+      n: "rows('acl_entries', acl=a.name) | length"
+      users: "(rows('pim_rps', group_acl=a.name) | rejectattr('vrf') | list | length) + (rows('routing_settings', pim_rp_candidate_group_acl=a.name) | selectattr('pim_rp_candidate_if') | list | length)"
+    when: "a.type == 'standard' and n == 0 and users > 0"
+    remove: true
+    note: "ACL {{ a.name }}: マルチキャストのグループを言うだけの標準 ACL なので、グループを範囲にして書き、ACL そのものは書きません（NEC IX に標準 ACL はありません）"
+  - id: mc2.rp.acl.clear
+    for: pim_rps
+    as: r
+    let:
+      es: "rows('acl_entries', acl=r.group_acl) | rejectattr('action', 'equalto', 'remark') | list"
+      one: "es | length == 1 and (es | first).action == 'permit' and not (es | first).dst and not (es | first).protocol"
+      a: "first('acls', name=r.group_acl)"
+    when: "r.group_acl and not r.vrf and (r.group_prefix and not a.name or one)"
+    clear: [group_acl]
+    note: "{{ '' }}"
+  - id: mc2.rp_candidate.acl.clear
+    for: routing_settings
+    as: g
+    let:
+      es: "rows('acl_entries', acl=g.pim_rp_candidate_group_acl) | rejectattr('action', 'equalto', 'remark') | list"
+      one: "es | length == 1 and (es | first).action == 'permit' and not (es | first).dst and not (es | first).protocol"
+      a: "first('acls', name=g.pim_rp_candidate_group_acl)"
+    when: "g.pim_rp_candidate_if and g.pim_rp_candidate_group_acl and (g.pim_rp_candidate_group_prefix and not a.name or one)"
+    clear: [pim_rp_candidate_group_acl]
+    note: "{{ '' }}"
+  # ---- kron, EEM and the PKI trustpoints of another vendor (appendix B
+  # 12.4.2, "kron・EEM・PKI を NEC IX・NEC QX へ". 2026-12-03) ----
+  # The EEM applets that run at a time or by hand become scheduled commands
+  # (templates/eem_plan.j2, still in the words of Cisco); then the commands
+  # of Cisco are put into the commands of this device, the schedules the
+  # way the import reads them, one command list a schedule
+  # (templates/kron_plan.j2). The plans are worked out anew by every step.
+  - id: mg3.eem.fail
+    for: devices
+    as: d
+    each: {it: "{% include 'eem_check.j2' %}"}
+    when: "it is startingwith('fail|')"
+    note: "{{ fail(it[5:]) }}"
+  - id: mg3.eem.note
+    for: devices
+    as: d
+    each: {it: "{% include 'eem_check.j2' %}"}
+    when: "it is startingwith('note|')"
+    note: "{{ it[5:] }}"
+  - id: mg3.eem.kp
+    for: devices
+    as: d
+    each: {it: "{% include 'eem_rows.j2' %}"}
+    when: "it is startingwith('kp|')"
+    row: {table: kron_policies, key: {name: "{{ (it | split('|'))[1] }}", seq: "{{ (it | split('|'))[2] }}"}}
+    set: {command: "{{ (it | split('|'))[3:] | join('|') }}", vendor: cisco_ios}
+    note: "{{ '' }}"
+  - id: mg3.eem.ko
+    for: devices
+    as: d
+    each: {it: "{% include 'eem_rows.j2' %}"}
+    when: "it is startingwith('ko|')"
+    row: {table: kron_occurrences, key: {name: "{{ (it | split('|'))[1] }}"}}
+    set: {schedule: "{{ (it | split('|'))[2] }}", repeat: "{{ (it | split('|'))[3] }}"}
+    replace: {policies: "{{ (it | split('|'))[4] }}"}
+    note: "{{ '' }}"
+  - id: mg3.eem.drop.var
+    for: devices
+    as: d
+    each: {it: "{% include 'eem_rows.j2' %}"}
+    when: "it is startingwith('dropv|')"
+    drop: {table: event_variables, key: {name: "{{ it[6:] }}"}}
+    note: "{{ '' }}"
+  - id: mg3.eem.drop.applet
+    for: devices
+    as: d
+    each: {it: "{% include 'eem_rows.j2' %}"}
+    when: "it is startingwith('dropa|')"
+    drop: {table: event_applets, key: {name: "{{ (it | split('|'))[1] }}", seq: "{{ (it | split('|'))[2] }}"}}
+    note: "{{ '' }}"
+  # The user that runs a schedule and "stop at the first error" have no
+  # line here.
+  - id: mg3.kron.user
+    for: kron_occurrences
+    as: o
+    when: "o.user"
+    clear: [user]
+    note: "コマンドを打つ予定 {{ o.name }}: 動かすユーザ {{ o.user }} は書きません（NEC IX のスケジューラにユーザの指定はありません）"
+  - id: mg3.kron.conditional
+    for: kron_policies
+    as: k
+    let:
+      first: "rows('kron_policies', name=k.name) | selectattr('conditional', 'eq', true) | map(attribute='seq') | min"
+    when: "k.conditional | string != ''"
+    clear: [conditional]
+    note: "{{ ('決まった時刻に打つコマンド ' ~ k.name ~ ': 「誤りが出たら止める」は書きません（NEC IX のコマンドリストに当たる指定がありません。誤りのときに後ろのコマンドを打つかどうかは確かめていません）') if (k.conditional == true and k.seq == first) else '' }}"
+  - id: mg3.kron.fail
+    for: devices
+    as: d
+    each: {it: "{% include 'kron_check.j2' %}"}
+    when: "it is startingwith('fail|')"
+    note: "{{ fail(it[5:]) }}"
+  - id: mg3.kron.note
+    for: devices
+    as: d
+    each: {it: "{% include 'kron_check.j2' %}"}
+    when: "it is startingwith('note|')"
+    note: "{{ it[5:] }}"
+  - id: mg3.kron.command
+    for: devices
+    as: d
+    each: {it: "{% include 'kron_rows.j2' %}"}
+    when: "it is startingwith('kc|')"
+    row: {table: kron_policies, key: {name: "{{ (it | split('|'))[1] }}", seq: "{{ (it | split('|'))[2] }}"}}
+    set: {command: "{{ (it | split('|'))[3:] | join('|') }}", vendor: nec_ix}
+    note: "{{ '' }}"
+  - id: mg3.kron.when
+    for: devices
+    as: d
+    each: {it: "{% include 'kron_rows.j2' %}"}
+    when: "it is startingwith('ko|')"
+    row: {table: kron_occurrences, key: {name: "{{ (it | split('|'))[1] }}"}}
+    set: {schedule: "{{ (it | split('|'))[2] }}", repeat: "{{ (it | split('|'))[3] }}"}
+    replace: {policies: "{{ (it | split('|'))[4] }}"}
+    note: "{{ '' }}"
+  # The device keeps no trustpoint: its certificates and its key are put in
+  # by commands of operation (CRM 13 章 PKI: pki cert import, pki pkcs12
+  # import, pki private-key generate), which no configuration holds. The
+  # row is taken away and how to put them in is told. No line checks a
+  # certificate against its revocation: a check of Cisco (crl, ocsp; empty
+  # is crl, the default of Cisco) stops, as a revoked certificate would be
+  # taken. A trustpoint the HTTPS server of the device uses holds the
+  # certificate the device shows; the device checks no certificate of a
+  # peer with it, so its revocation check changes nothing there.
+  - id: mg3.pki.revocation
+    for: pki_trustpoints
+    as: p
+    when: "p.enrollment != 'selfsigned' and not rows('mgmt_settings', https_trustpoint=p.name) and (not p.revocation_check or 'crl' in p.revocation_check or 'ocsp' in p.revocation_check)"
+    note: "{{ fail('証明書の置き場所 ' ~ p.name ~ ': 失効の確かめ方 ' ~ ((p.revocation_check | join(' ')) if p.revocation_check else '（空。Cisco の既定の crl）') ~ ' は書けません。NEC IX に、相手の証明書の失効を確かめる設定が見当たりません（失効した証明書も受け入れることになります）。それでよければ「失効の確かめ方」を none にしてください') }}"
+  - id: mg3.pki.drop
+    for: pki_trustpoints
+    as: p
+    let:
+      how: "('認証局 ' ~ p.enrollment_url ~ ' から取った証明書を pki cert import pem name ' ~ p.name ~ ' url <URL> で入れてください（NEC IX に、認証局へ申し込む仕組みと自動で取り直す仕組みはありません）') if p.enrollment == 'url' else (('証明書を pki cert import pem name ' ~ p.name ~ ' で貼り付けて入れてください') if p.enrollment == 'terminal' else (('HTTPS は、NEC IX が初めから持つ、自分で署名した証明書を使います') if p.enrollment == 'selfsigned' else ('証明書を pki cert import で入れてください')))"
+      own: "('。持ち主の名前（' ~ p.subject_name ~ '）の証明書は、認証局で鍵と一緒に作り、pki pkcs12 import で入れてください') if (p.subject_name and p.enrollment != 'selfsigned') else ''"
+      key: "('。鍵 ' ~ p.rsakeypair ~ ' は、pki private-key generate rsa で作ります（長さは選べません）') if p.rsakeypair else ''"
+      web: "('。Web の管理（HTTPS）が見せる証明書なので、失効の確かめ方（' ~ ((p.revocation_check | join(' ')) if p.revocation_check else 'crl') ~ '）は使われません') if (rows('mgmt_settings', https_trustpoint=p.name) and p.revocation_check != ['none']) else ''"
+    when: "not (p.enrollment != 'selfsigned' and not rows('mgmt_settings', https_trustpoint=p.name) and (not p.revocation_check or 'crl' in p.revocation_check or 'ocsp' in p.revocation_check))"
+    remove: true
+    note: "証明書の置き場所 {{ p.name }} は書きません（NEC IX は、証明書と鍵を設定に持たず、操作で機器に入れます）。{{ how }}{{ own }}{{ key }}{{ web }}"

@@ -1,0 +1,63 @@
+# Security and services of a router, the rest (appendix A 3.32, M31; made-up
+# values). expect.txt is the configuration the tables must turn into.
+tables:
+  devices:
+    - {hostname: rt-p04, vendor: cisco_ios}
+  interfaces:
+    - {name: Loopback0, enabled: true, ipv4: 192.0.2.254/32}
+    - {name: GigabitEthernet0/0/0, enabled: true, ipv4: 203.0.113.2/24, nat_role: outside}
+    - {name: GigabitEthernet0/0/1, enabled: true, ipv4: 192.0.2.1/24, nat_role: inside}
+  object_groups:
+    - {name: OG-NET-SAMPLE, kind: network, description: sample servers}
+    - {name: OG-NET-OTHER, kind: network}
+    - {name: OG-SVC-SAMPLE, kind: service, description: sample services}
+  object_group_entries:
+    - {group: OG-NET-OTHER, seq: 10, address: 198.51.100.0/24}
+    - {group: OG-NET-SAMPLE, seq: 10, address: 192.0.2.10}
+    - {group: OG-NET-SAMPLE, seq: 20, address: 192.0.2.32/27}
+    - {group: OG-NET-SAMPLE, seq: 30, address: 192.0.2.100-192.0.2.110}
+    - {group: OG-NET-SAMPLE, seq: 40, nested: OG-NET-OTHER}
+    - {group: OG-SVC-SAMPLE, seq: 10, protocol: tcp, dst_port: "443"}
+    - {group: OG-SVC-SAMPLE, seq: 20, protocol: tcp, dst_port: 8000-8080}
+    - {group: OG-SVC-SAMPLE, seq: 30, protocol: udp, dst_port: "53"}
+    - {group: OG-SVC-SAMPLE, seq: 40, protocol: tcp, src_port: "2000", dst_port: "23"}
+    - {group: OG-SVC-SAMPLE, seq: 50, protocol: tcp-udp, dst_port: ">1023"}
+    - {group: OG-SVC-SAMPLE, seq: 60, protocol: icmp, icmp_type: echo}
+    - {group: OG-SVC-SAMPLE, seq: 70, protocol: ah}
+  acls:
+    - {name: ACL-SAMPLE-OG, type: extended}
+  acl_entries:
+    - {acl: ACL-SAMPLE-OG, seq: 10, action: permit, protocol: tcp, src_group: OG-NET-SAMPLE, dst: any, dst_port: "22"}
+    - {acl: ACL-SAMPLE-OG, seq: 20, action: permit, service_group: OG-SVC-SAMPLE, src: any, dst_group: OG-NET-SAMPLE}
+    - {acl: ACL-SAMPLE-OG, seq: 30, action: permit, protocol: tcp, src: any, dst_group: OG-NET-OTHER, flags: [established]}
+    - {acl: ACL-SAMPLE-OG, seq: 40, action: deny, protocol: ip, src: any, dst: any, flags: [log_input]}
+  ip_services:
+    - {dhcp_service: false, dhcp_conflict_logging: false, dhcp_ping_packets: 3, dhcp_ping_timeout: 600, dhcp_databases: ["flash:dhcp.db"], dhcp_relay_option82: true, dhcp_relay_trust_all: true, nat_timeout: "3600", nat_tcp_timeout: "7200", nat_dns_timeout: never, nat_log: true, acl_log_interval: 10, icmp_unreachable_interval: 500, icmp_unreachable_df_interval: 100, copp_input: PM-COPP}
+  qos_classes:
+    - {name: CM-COPP, match: all}
+  qos_class_matches:
+    - {class: CM-COPP, seq: 10, acl: ACL-SAMPLE-OG}
+  qos_policies:
+    - {policy: PM-COPP, class: CM-COPP, seq: 10, police_bps: 64000}
+  dhcp_pools:
+    - {name: POOL-SAMPLE, network: 192.0.2.0/24, default_router: 192.0.2.1, bootfile: sample.cfg, next_servers: [192.0.2.69], netbios_servers: [192.0.2.60, 192.0.2.61], netbios_node_type: h-node, lease: 8h}
+    - {name: HOST-SAMPLE, host: 192.0.2.77/24, hardware_address: 0000.5e00.5303}
+    - {name: HOST-SAMPLE-2, host: 192.0.2.78/24, client_id: 0100.005e.0053.04}
+  dhcp_options:
+    - {pool: POOL-SAMPLE, code: 150, kind: ip, value: "192.0.2.150,192.0.2.151"}
+    - {pool: POOL-SAMPLE, code: 43, kind: hex, value: f108c00002}
+    - {pool: POOL-SAMPLE, code: 66, kind: ascii, value: tftp.example.com}
+  nat_rules:
+    - {name: nat1, type: pat_pool, route_map: RM-NAT, pool_start: 203.0.113.10, pool_end: 203.0.113.20, pool_prefix: 24}
+    - {name: nat2, type: pat_interface, route_map: RM-NAT2, outside_if: GigabitEthernet0/0/0}
+    - {name: nat3, type: static, local_ip: 192.0.2.81, global_ip: 203.0.113.6, route_map: RM-NAT}
+    - {name: nat4, type: static, local_ip: 192.0.2.82, global_ip: 203.0.113.7, extendable: true, no_alias: true}
+    - {name: nat5, type: static_port, protocol: tcp, local_ip: 192.0.2.80, local_port: 80, global_ip: 203.0.113.5, global_port: 8080, no_alias: true}
+    - {name: nat6, type: outside_static, global_ip: 198.51.100.9, local_ip: 192.0.2.209}
+  flow_records:
+    - {name: FR-SAMPLE, description: sample record, matches: [ipv4_source_address, transport_destination-port], collects: [counter_bytes_long]}
+  flow_exporters:
+    - {name: FE-SAMPLE, description: sample exporter, destination: 192.0.2.200, source_if: Loopback0, port: 2055, version: netflow-v9, template_timeout: 60, dscp: 46}
+  flow_monitors:
+    - {name: FM-SAMPLE, description: sample monitor, exporters: [FE-SAMPLE], active_timeout: 60, inactive_timeout: 15, cache_entries: 5000, record: FR-SAMPLE, if_input: [GigabitEthernet0/0/0, GigabitEthernet0/0/1], if_output: [GigabitEthernet0/0/0]}
+    - {name: FM-SAMPLE-2, record: netflow ipv4 original-input, if_input: [GigabitEthernet0/0/0]}

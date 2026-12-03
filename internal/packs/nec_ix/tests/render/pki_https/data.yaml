@@ -1,0 +1,13 @@
+# A trustpoint of a Cisco router that only its HTTPS server uses, on NEC IX
+# (made-up values; appendix B 12.4.2): the revocation check (crl, the default
+# of Cisco) does not stop, as the device checks no certificate of a peer with
+# it; the trustpoint is told how to be put in (G-614).
+tables:
+  devices:
+    - hostname: ix-h01
+      vendor: nec_ix
+  mgmt_settings:
+    - {https_trustpoint: TP-SAMPLE-WEB}
+  pki_trustpoints:
+    - {name: TP-SAMPLE-WEB, enrollment: terminal, subject_name: "cn=ix-h01.example.com,o=Example"}
+findings: [G-614, G-602]

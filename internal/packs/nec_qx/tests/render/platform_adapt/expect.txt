@@ -1,0 +1,12 @@
+#
+ sysname sample-p21
+#
+ undo stp global enable
+#
+interface GigabitEthernet1/0/1
+ port link-type access
+#
+interface GigabitEthernet1/0/2
+ port link-type access
+#
+return

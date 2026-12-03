@@ -1,0 +1,27 @@
+# SNMPv3 (appendix A 3.34, made-up values): a group from the SNMP groups
+# table, a group that only its user names (the row came from a vendor that
+# has the group on the user), a password the device saved, and destinations
+# of version 3.
+tables:
+  devices:
+    - {hostname: rt-s02, vendor: nec_ix}
+  interfaces:
+    - {name: GigaEthernet0.0, ipv4: 192.0.2.1/24, enabled: true}
+  acls:
+    - {name: acl-sample-snmp, type: extended}
+  acl_entries:
+    - {acl: acl-sample-snmp, seq: 10, action: permit, protocol: ip, src: 192.0.2.0/24, dst: any}
+  mgmt_settings:
+    - {snmp_packet_size: 1400}
+  snmp_views:
+    - {name: view-sample-ro, oid: 1.3.6.1.2.1, mode: included}
+    - {name: view-sample-nt, oid: 1.3.6.1.6.3, mode: included}
+  snmp_groups:
+    - {name: grp-sample-ro, version: 3, security_level: priv, read_view: view-sample-ro, notify_view: view-sample-nt, acl: acl-sample-snmp}
+  snmp_users:
+    - {name: usr-sample-a, group: grp-sample-ro, security_level: priv, auth: sha, auth_key: dummySampleAuthA, priv: aes128, priv_key: dummySamplePrivA}
+    - {name: usr-sample-b, group: grp-sample-ro, security_level: priv, auth: sha256, auth_key: "secret dummySampleSavedB", priv: des, priv_key: "secret dummySampleSavedC"}
+    - {name: usr-sample-c, group: grp-sample-na, security_level: noauth, read_view: view-sample-ro}
+  snmp_hosts:
+    - {host: 192.0.2.60, version: 3, community: usr-sample-a, security_level: priv, source_if: GigaEthernet0.0}
+    - {host: 192.0.2.61, version: 3, community: usr-sample-c, security_level: noauth, source_if: GigaEthernet0.0}

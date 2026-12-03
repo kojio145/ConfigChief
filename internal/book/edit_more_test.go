@@ -232,7 +232,7 @@ func TestApplyInsertsRows(t *testing.T) {
 }
 
 func TestApplyFreeColumns(t *testing.T) {
-	data := editBook(t) // the sheet of the interfaces has the free column 回線メモ in AZ
+	data := editBook(t) // the sheet of the interfaces has the free column 回線メモ in EZ (right of the columns of the table, with room for more)
 	es := editSheet(t, data, "interfaces")
 	row := es.Rows[0]
 	part := DraftSheet{Sheet: "interfaces",
@@ -277,8 +277,8 @@ func TestApplyFreeColumns(t *testing.T) {
 
 	// A column taken out: the sheet loses it, the columns right of it move left.
 	two := inExcel(t, data, func(f *excelize.File) {
-		must(t, f.SetCellStr("インタフェース", "BA1", "予備"))
-		must(t, f.SetCellStr("インタフェース", "BA2", "sample spare"))
+		must(t, f.SetCellStr("インタフェース", "FA1", "予備"))
+		must(t, f.SetCellStr("インタフェース", "FA2", "sample spare"))
 	})
 	drop := draftOf(DraftSheet{Sheet: "interfaces", Columns: []DraftCol{{Op: "drop", Title: "回線メモ"}}})
 	if v := editSheet(t, two, "interfaces").View(drop.Of("interfaces")); !v.Columns[v.index("free:回線メモ")].Dropped || !reflect.DeepEqual(v.Part(), *drop.Of("interfaces")) {
@@ -287,7 +287,7 @@ func TestApplyFreeColumns(t *testing.T) {
 	next, sum, _, err = Apply(two, editFile, defs(t), "ja", drop, nil)
 	must(t, err)
 	after = editSheet(t, next, "interfaces")
-	if spare := after.index("free:予備"); sum.Columns != 1 || after.index("free:回線メモ") >= 0 || spare < 0 || after.Columns[spare].Col != 51 || after.Rows[0].Cells[spare] != "sample spare" {
+	if spare := after.index("free:予備"); sum.Columns != 1 || after.index("free:回線メモ") >= 0 || spare < 0 || after.Columns[spare].Col != 155 || after.Rows[0].Cells[spare] != "sample spare" {
 		t.Errorf("sum = %+v, columns = %+v", sum, after.Columns)
 	}
 	if before, now := frameOf(t, two, "インタフェース"), frameOf(t, next, "インタフェース"); strings.Split(before, " | ")[1] != strings.Split(now, " | ")[1] || strings.Split(before, " | ")[2] != strings.Split(now, " | ")[2] {
@@ -295,15 +295,15 @@ func TestApplyFreeColumns(t *testing.T) {
 	}
 	// With a comment right of it the column stays, emptied.
 	noted := inExcel(t, two, func(f *excelize.File) {
-		must(t, f.AddComment("インタフェース", excelize.Comment{Cell: "BA1", Author: "sample", Text: "sample comment"}))
+		must(t, f.AddComment("インタフェース", excelize.Comment{Cell: "FA1", Author: "sample", Text: "sample comment"}))
 	})
 	next, sum, _, err = Apply(noted, editFile, defs(t), "ja", drop, nil)
 	must(t, err)
 	after = editSheet(t, next, "interfaces")
-	if spare := after.index("free:予備"); sum.Columns != 1 || after.index("free:回線メモ") >= 0 || spare < 0 || after.Columns[spare].Col != 52 || after.Rows[0].Cells[spare] != "sample spare" {
+	if spare := after.index("free:予備"); sum.Columns != 1 || after.index("free:回線メモ") >= 0 || spare < 0 || after.Columns[spare].Col != 156 || after.Rows[0].Cells[spare] != "sample spare" {
 		t.Errorf("with a comment: sum = %+v, columns = %+v", sum, after.Columns)
 	}
-	if cells := all(t, next); cells["インタフェース!AZ1"] != "" || cells["インタフェース!AZ2"] != "" {
+	if cells := all(t, next); cells["インタフェース!EZ1"] != "" || cells["インタフェース!EZ2"] != "" {
 		t.Error("the column that stays was not emptied")
 	}
 

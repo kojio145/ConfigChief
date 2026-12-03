@@ -1,0 +1,99 @@
+{# SNMPv3: views, groups, users and the destinations of version 3, and the
+   size of an SNMP message (appendix A 3.34, spec 14.34.2). Syntax: CRM 22
+   章. The device has no view of hidden subtrees, no view to write, no
+   context and no groups of version 1 and 2c: those stop with the reason. #}
+{% for m in t.mgmt_settings %}
+{% if m.snmp_packet_size != '' %}
+snmp-agent message-size {{ m.snmp_packet_size }}
+{% endif %}
+{% endfor %}
+{% for v in t.snmp_views %}
+{% if v.mode == 'excluded' %}
+{{ fail('SNMP ビュー ' ~ v.name ~ ': 枝を隠す行（excluded）は書けません（NEC IX のビューは、見せる枝だけを並べます。見せる枝だけで書き直してください）') }}
+{% endif %}
+{% set parts = v.oid | string | replace('.', '') %}
+{% if not (parts is digits) %}
+{{ fail('SNMP ビュー ' ~ v.name ~ ' の枝 ' ~ v.oid ~ ' は書けません（NEC IX は番号の形で書きます。例 1.3.6.1.2.1）') }}
+{% endif %}
+snmp-agent view {{ v.name }} {{ v.oid }}
+{% endfor %}
+{% set names = namespace(v=[]) %}
+{% for g in t.snmp_groups %}
+{% if (g.version | string) != '3' %}
+{{ fail('SNMP グループ ' ~ g.name ~ ': 版 ' ~ g.version ~ ' のグループは書けません（NEC IX のグループは版 3 だけです。版 1・2c はコミュニティで書きます）') }}
+{% endif %}
+{% if g.name in names.v %}
+{{ fail('SNMP グループ ' ~ g.name ~ ' の行が 2 つあります（NEC IX は、1 つの名前に 1 つの段です）') }}
+{% endif %}
+{% set names.v = names.v + [g.name] %}
+{% if g.context or g.write_view or g.ipv6_acl %}
+{{ fail('SNMP グループ ' ~ g.name ~ ': コンテキスト・書けるビュー・IPv6 の接続元の制限は書けません（NEC IX のグループは、読めるビュー・通知のビュー・接続元の制限だけです）') }}
+{% endif %}
+{% if (g.version | string) == '3' and not g.security_level %}
+{{ fail('SNMP グループ ' ~ g.name ~ ': 版 3 のグループには「セキュリティの段」が要ります') }}
+{% endif %}
+snmpv3 group {{ g.name }} {{ g.security_level }}{{ ' read ' ~ g.read_view if g.read_view else '' }}{{ ' notify ' ~ g.notify_view if g.notify_view else '' }}{{ ' ' ~ g.acl if g.acl else '' }}
+{% endfor %}
+{% for u in t.snmp_users %}
+{% if u.version and (u.version | string) != '3' %}
+{{ fail('SNMP ユーザ ' ~ u.name ~ ': 版 ' ~ u.version ~ ' のユーザは書けません（NEC IX のユーザは版 3 だけです）') }}
+{% endif %}
+{% if u.acl or u.ipv6_acl or u.write_view %}
+{{ fail('SNMP ユーザ ' ~ u.name ~ ': ユーザごとの接続元の制限・書けるビューは書けません（NEC IX は、グループの接続元の制限・読めるビュー・通知のビューだけです）') }}
+{% endif %}
+{# The views and the list stand on the group (adapt.yaml made them agree). #}
+{% set grp = [u.read_view, u.notify_view, u.group_acl] %}
+{% set lvl = u.security_level | required('SNMP ユーザのセキュリティの段') %}
+{% set tail = namespace(v='') %}
+{% if (lvl == 'noauth' and (u.auth or u.auth_key or u.priv or u.priv_key)) or (lvl == 'auth' and (u.priv or u.priv_key)) %}
+{{ fail('SNMP ユーザ ' ~ u.name ~ ': セキュリティの段 ' ~ lvl ~ ' のユーザに、その段で使わない認証・暗号化の値があります') }}
+{% endif %}
+{% if lvl in ['auth', 'priv'] %}
+{% set ak = u.auth_key | required('SNMP ユーザの認証のパスワード') | string %}
+{% if ' ' in ak and not ak is startingwith('secret ') %}
+{{ fail('SNMP ユーザ ' ~ u.name ~ ': 認証のパスワードは、別メーカーの暗号化した形です（引き継げません。平文を入れ直してください）') }}
+{% endif %}
+{% set am = u.auth | required('SNMP ユーザの認証の方式') %}
+{% set tail.v = ' auth ' ~ ('sha1' if am == 'sha' else am) ~ ' ' ~ (ak if ak is startingwith('secret ') else ('plain ' ~ ak)) %}
+{% endif %}
+{% if lvl == 'priv' %}
+{% set pk = u.priv_key | required('SNMP ユーザの暗号化のパスワード') | string %}
+{% if ' ' in pk and not pk is startingwith('secret ') %}
+{{ fail('SNMP ユーザ ' ~ u.name ~ ': 暗号化のパスワードは、別メーカーの暗号化した形です（引き継げません。平文を入れ直してください）') }}
+{% endif %}
+{% set pm = u.priv | required('SNMP ユーザの暗号化の方式') %}
+{% if pm not in ['des', 'aes128'] %}
+{{ fail('SNMP ユーザ ' ~ u.name ~ ': 暗号化の方式 ' ~ pm ~ ' は書けません（NEC IX は des と aes128 です）') }}
+{% endif %}
+{% set tail.v = tail.v ~ ' priv ' ~ ('aes' if pm == 'aes128' else pm) ~ ' ' ~ (pk if pk is startingwith('secret ') else ('plain ' ~ pk)) %}
+{% endif %}
+snmpv3 user {{ u.name }} {{ u.group | required('SNMP ユーザのグループ') }}{{ tail.v }}
+{% endfor %}
+{% for h in t.snmp_hosts %}
+{% if (h.version | string) == '3' %}
+{# The level of a destination is the level of its user. #}
+{% set known = namespace(v=false, lvl='') %}
+{% for u in t.snmp_users %}
+{% if u.name == h.community %}
+{% set known.v = true %}
+{% set known.lvl = u.security_level %}
+{% endif %}
+{% endfor %}
+{% if not known.v %}
+{{ fail('SNMP 通知先 ' ~ h.host ~ ' のユーザ ' ~ h.community ~ ' が、SNMP ユーザ（版 3）の表にありません（NEC IX では先に定義が要ります。Cisco は認証のあるユーザを設定ファイルに出さないので、ユーザの行を書き足してください）') }}
+{% elif h.security_level and h.security_level != known.lvl %}
+{{ fail('SNMP 通知先 ' ~ h.host ~ ' のセキュリティの段 ' ~ h.security_level ~ ' が、ユーザ ' ~ h.community ~ ' の段 ' ~ known.lvl ~ ' と違います（NEC IX の通知は、ユーザの段で送ります）') }}
+{% endif %}
+{% if ':' in h.host %}
+{% if h.vrf %}
+{{ fail('SNMP 通知先 ' ~ h.host ~ ': IPv6 の版 3 の通知先に VRF は書けません') }}
+{% endif %}
+snmpv3 ipv6 host {{ h.host }} {{ h.community | required('SNMP 通知先のユーザ名') }}
+{% else %}
+snmpv3{{ ' vrf ' ~ h.vrf if h.vrf else '' }} ip host {{ h.host }} {{ h.community | required('SNMP 通知先のユーザ名') }}
+{% endif %}
+{% endif %}
+{% endfor %}
+{% if t.snmp_views or t.snmp_groups or t.snmp_users %}
+!
+{% endif %}

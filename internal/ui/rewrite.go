@@ -27,7 +27,7 @@ type RewriteDevice struct {
 	Mark      string         `json:"mark"`
 }
 
-// RewriteView is the tab 書き換え of the result (spec 13.4): the kinds, the
+// RewriteView is the tab 書き換え結果 of the result (spec 13.4): the kinds, the
 // devices and the lines, narrowed to a device and a kind.
 type RewriteView struct {
 	// Has is false when the case is not one of renewal (no file in

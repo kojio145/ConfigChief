@@ -1,0 +1,13 @@
+# What NEC IX cannot write of multicast (appendix A 3.36, spec 14.34.4): the
+# dense modes, the IGMP access list, Auto-RP. IGMP version 3 goes to version
+# 2 with "notify" (told). Made-up values.
+tables:
+  devices:
+    - {hostname: ix-m32, vendor: nec_ix}
+  routing_settings:
+    - {multicast_routing: true, pim_rp_announce_if: Loopback0.0, pim_rp_announce_scope: 16}
+  interfaces:
+    - {name: GigaEthernet0.0, enabled: true, ipv4: 203.0.113.32/24, pim_mode: sparse_dense}
+    - {name: GigaEthernet1.0, enabled: true, ipv4: 198.51.100.32/24, pim_mode: sparse, igmp_version: "3", igmp_access_group: "31", igmp_static_groups: ["*"]}
+    - {name: Loopback0.0, enabled: true, ipv4: 192.0.2.32/32, pim_mode: sparse}
+findings: [G-601, G-614]

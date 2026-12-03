@@ -1,0 +1,406 @@
+# EIGRP and EIGRP for IPv6 (appendix A 3.28). The classic mode ("router eigrp
+# <AS>", "ipv6 router eigrp <AS>", the lines under an interface) and the
+# named mode ("router eigrp <name>" and its address families). The lines under
+# an interface are in 20_interfaces.yaml. Syntax: Cisco IOS IP Routing: EIGRP
+# Command Reference and IP Routing: Protocol-Independent Command Reference
+# (README, "参照した資料"; cmdref 7.19).
+#
+# The rules of a process stand once, under the classic "router eigrp": the
+# address family of a VRF, the named address families and "topology base"
+# borrow them (children_from). They read the family and the VRF from the row
+# they are in (row.family, row.vrf).
+rules:
+  - id: eigrp
+    match: '^router eigrp (?P<asn>\d+)$'
+    row: {table: eigrp_processes, key: {family: ipv4, vrf: ""}}
+    set: {as_number: "{{ asn }}"}
+    children:
+      # ---- the address family of a VRF (classic mode) ----
+      - id: eigrp.vrf
+        match: '^address-family ipv4(?: unicast)? vrf (?P<vrf>\S+)(?: autonomous-system (?P<vasn>\d+))?$'
+        row: {table: eigrp_processes, key: {family: ipv4, vrf: "{{ vrf }}"}}
+        set: {as_number: "{{ vasn }}"}
+        children:
+          - id: eigrp.vrf.as
+            match: '^autonomous-system (?P<n>\d+)$'
+            set: {as_number: "{{ n }}"}
+        children_from: eigrp
+      # The end of an address family stands beside it, under the process.
+      - id: eigrp.af.end
+        match: '^exit-address-family$'
+        ignore: 終わりの印
+      # ---- the address family and its routing table ----
+      # The networks: every interface of the VRF with an address in one runs
+      # EIGRP (the rows are made at the end). Without a wildcard, the network
+      # of the class; "network 0.0.0.0" is every interface.
+      - id: eigrp.network
+        match: '^network (?P<a>(?P<o>\d+)\.\d+\.\d+\.\d+)(?: (?P<w>\d+\.\d+\.\d+\.\d+))?$'
+        when: "row.family == 'ipv4' and (w or a == '0.0.0.0' or ((o | int) >= 1 and (o | int) <= 223 and (o | int) != 127))"
+        emit:
+          - table: x_eigrp_net
+            key: {vrf: "{{ row.vrf }}", prefix: "{{ (a | with_wildcard(w) | network) if w else ('0.0.0.0/0' if a == '0.0.0.0' else ((a ~ '/' ~ (8 if (o | int) < 128 else (16 if (o | int) < 192 else 24))) | network)) }}"}
+      - id: eigrp.router_id
+        match: '^eigrp router-id (?P<id>\d+\.\d+\.\d+\.\d+)$'
+        set: {router_id: "{{ id }}"}
+      # "eigrp stub" alone advertises the connected and the summary routes.
+      # The leak map has no column.
+      - id: eigrp.stub
+        match: '^eigrp stub(?P<kinds>(?: (?:connected|static|summary|redistributed))*)$'
+        append: {stub: "{{ (kinds | trim | split(' ') | join(' ')) if kinds else 'connected summary' }}"}
+      - id: eigrp.stub.receive_only
+        match: '^eigrp stub receive-only$'
+        append: {stub: receive_only}
+      - id: eigrp.shutdown
+        match: '^(?P<no>no )?shutdown$'
+        set: {enabled: "{{ 'true' if no else 'false' }}"}
+      - id: eigrp.log
+        match: '^(?P<no>no )?eigrp log-neighbor-changes$'
+        set: {log_neighbor_changes: "{{ 'false' if no else 'true' }}"}
+      - id: eigrp.passive.default
+        match: '^passive-interface default$'
+        set: {passive_default: true}
+      - id: eigrp.passive
+        match: '^(?P<no>no )?passive-interface (?P<ifn>[A-Za-z]\S*)$'
+        emit:
+          - table: x_eigrp_passive
+            key: {family: "{{ row.family }}", vrf: "{{ row.vrf }}@", if_name: "{{ ifn | ifname }}"}
+            set: {passive: "{{ 'false' if no else 'true' }}"}
+      - id: eigrp.auto_summary
+        match: '^(?P<no>no )?auto-summary$'
+        when: "row.family == 'ipv4'"
+        set: {auto_summary: "{{ 'false' if no else 'true' }}"}
+      - id: eigrp.default_metric
+        match: '^default-metric (?P<b>\d+) (?P<d>\d+) (?P<r>\d+) (?P<l>\d+) (?P<m>\d+)$'
+        set: {default_metric_bandwidth: "{{ b }}", default_metric_delay: "{{ d }}", default_metric_reliability: "{{ r }}", default_metric_load: "{{ l }}", default_metric_mtu: "{{ m }}"}
+      # "distance eigrp" (IPv4, and every named address family); "distance"
+      # with two numbers (classic EIGRP for IPv6).
+      - id: eigrp.distance
+        match: '^distance(?P<e> eigrp)? (?P<i>\d+) (?P<x>\d+)$'
+        when: "e or (row.family == 'ipv6' and not row.name)"
+        set: {distance_internal: "{{ i }}", distance_external: "{{ x }}"}
+      - id: eigrp.variance
+        match: '^variance (?P<n>\d+)$'
+        set: {variance: "{{ n }}"}
+      - id: eigrp.maximum_paths
+        match: '^maximum-paths (?P<n>\d+)$'
+        set: {maximum_paths: "{{ n }}"}
+      - id: eigrp.active_time
+        match: '^timers active-time (?P<t>\d+|disabled)$'
+        set: {active_time: "{{ t }}"}
+      # The filters of the whole process. The prefix lists of IPv6 are
+      # "prefix-list"; those of IPv4 "prefix".
+      - id: eigrp.filter.prefix
+        match: '^distribute-list (?P<kw>prefix|prefix-list) (?P<pl>\S+) (?P<dir>in|out)$'
+        when: "(kw == 'prefix') == (row.family == 'ipv4')"
+        set: {"filter_{{ dir }}_prefix_list": "{{ pl }}"}
+      - id: eigrp.filter.route_map
+        match: '^distribute-list route-map (?P<map>\S+) in$'
+        when: "row.family == 'ipv4'"
+        set: {filter_in_policy: "{{ map }}"}
+      - id: eigrp.filter.acl
+        match: '^distribute-list (?P<acl>[A-Za-z0-9][^\s]*) (?P<dir>in|out)$'
+        when: "row.family == 'ipv4' and acl not in ['prefix', 'prefix-list', 'route-map', 'gateway']"
+        set: {"filter_{{ dir }}_acl": "{{ acl }}"}
+      # What is sent of the routes taken from another source (appendix A
+      # 3.36; Protocol-Independent Command Reference, "distribute-list
+      # access-list out [interface | routing-process]"): on the row of the
+      # redistribution (eigrp.redistribute.filter). A source with a number
+      # stays unknown.
+      - id: eigrp.filter.source
+        match: '^distribute-list (?P<acl>[A-Za-z0-9]\S*) out (?P<src>connected|static|rip)$'
+        when: "row.family == 'ipv4' and acl not in ['prefix', 'prefix-list', 'route-map', 'gateway']"
+        emit:
+          - table: x_eigrp_src_filter
+            key: {vrf: "{{ row.vrf }}@", source: "{{ src }}"}
+            set: {acl: "{{ acl }}"}
+      # The filters of one interface: classic IPv4 only (the syntax of IPv6
+      # and of the named mode has no interface here).
+      - id: eigrp.filter.if
+        match: '^distribute-list (?:prefix (?P<pl>\S+)|(?P<acl>[A-Za-z0-9]\S*)) (?P<dir>in|out) (?P<ifn>[A-Za-z]\S*)$'
+        when: "row.family == 'ipv4' and not row.name and acl not in ['prefix', 'prefix-list', 'route-map', 'gateway']"
+        emit:
+          - table: x_eigrp_if_filter
+            key: {vrf: "{{ row.vrf }}@", if_name: "{{ ifn | ifname }}", dir: "{{ dir }}", kind: "{{ 'prefix_list' if pl else 'acl' }}"}
+            set: {list: "{{ pl if pl else acl }}"}
+      # The AS number of BGP is not kept (the template takes it from the
+      # table of BGP); that of OSPF and of another EIGRP is.
+      - id: eigrp.redistribute
+        match: '^redistribute (?P<src>connected|static|ospf|bgp|rip|eigrp)(?: (?P<n>\d+))?(?: metric (?P<b>\d+) (?P<d>\d+) (?P<r>\d+) (?P<l>\d+) (?P<m>\d+))?(?: route-map (?P<map>\S+))?$'
+        when: "(n != '') == (src in ['ospf', 'bgp', 'eigrp']) and not (src == 'rip' and row.family == 'ipv6')"
+        row: {table: eigrp_redistribute, key: {family: "{{ row.family }}", vrf: "{{ row.vrf }}", source: "{{ src }}"}}
+        set: {process_id: "{{ n if src in ['ospf', 'eigrp'] else '' }}", metric_bandwidth: "{{ b }}", metric_delay: "{{ d }}", metric_reliability: "{{ r }}", metric_load: "{{ l }}", metric_mtu: "{{ m }}", filter: "{{ map }}"}
+      # ---- The rest (appendix A 3.36; EIGRP Command Reference:
+      # "offset-list {access-list-number | access-list-name} {in | out}
+      # offset [interface-type interface-number]", "neighbor {ip-address}
+      # interface-type interface-number", "metric weights tos k1 k2 k3 k4 k5
+      # [k6]", "metric maximum-hops", "metric rib-scale", "eigrp
+      # log-neighbor-warnings [seconds]", "eigrp event-log-size", "nsf",
+      # "summary-metric network-address subnet-mask {bandwidth delay
+      # reliability load mtu [distance n] | distance n}"; Protocol-Independent
+      # Command Reference, "distribute-list ... gateway prefix-list-name in").
+      # A remote neighbor, an IPv6 neighbor, "default-information" and
+      # "traffic-share min" stay unknown. ----
+      - id: eigrp.offset
+        match: '^offset-list (?P<acl>\S+) (?P<dir>in|out) (?P<off>\d+)(?: (?P<ifn>[A-Za-z]\S*))?$'
+        row: {table: eigrp_offsets, key: {family: "{{ row.family }}", vrf: "{{ row.vrf }}", direction: "{{ dir }}", if_name: "{{ ifn | ifname }}"}}
+        set: {acl: "{{ acl }}", offset: "{{ off }}"}
+      - id: eigrp.neighbor
+        match: '^neighbor (?P<a>\d+\.\d+\.\d+\.\d+) (?P<ifn>[A-Za-z]\S*)$'
+        when: "row.family == 'ipv4'"
+        emit:
+          - table: x_eigrp_nbr
+            key: {vrf: "{{ row.vrf }}@", if_name: "{{ ifn | ifname }}", addr: "{{ a }}"}
+            set: {seen: "true"}
+      - id: eigrp.filter.gateway
+        match: '^distribute-list gateway (?P<pl>\S+) in$'
+        when: "row.family == 'ipv4'"
+        set: {filter_in_gateway: "{{ pl }}"}
+      # The type of service is always 0; K6 only in the named mode.
+      - id: eigrp.metric.weights
+        match: '^metric weights 0 (?P<k>\d+ \d+ \d+ \d+ \d+(?P<k6> \d+)?)$'
+        when: "not k6 or row.name"
+        append: {metric_weights: "{{ k }}"}
+      - id: eigrp.metric.max_hops
+        match: '^metric maximum-hops (?P<n>\d+)$'
+        set: {max_hops: "{{ n }}"}
+      - id: eigrp.metric.rib_scale
+        match: '^metric rib-scale (?P<n>\d+)$'
+        when: "row.name != ''"
+        set: {rib_scale: "{{ n }}"}
+      - id: eigrp.log.warnings
+        match: '^eigrp log-neighbor-warnings(?: (?P<s>\d+))?$'
+        set: {log_neighbor_warnings: "{{ s if s else '10' }}"}
+      - id: eigrp.event_log_size
+        match: '^eigrp event-log-size (?P<n>\d+)$'
+        set: {event_log_size: "{{ n }}"}
+      - id: eigrp.nsf
+        match: '^nsf$'
+        set: {nsf: true}
+      - id: eigrp.summary_metric
+        match: '^summary-metric (?P<net>\d+\.\d+\.\d+\.\d+) (?P<mask>\d+\.\d+\.\d+\.\d+)(?: (?P<b>\d+) (?P<d>\d+) (?P<r>\d+) (?P<l>\d+) (?P<m>\d+))?(?: distance (?P<dist>\d+))?$'
+        when: "row.name != '' and row.family == 'ipv4' and (b or dist)"
+        row: {table: eigrp_summary_metrics, key: {family: ipv4, vrf: "{{ row.vrf }}", prefix: "{{ net | with_mask(mask) | network }}"}}
+        set: {bandwidth: "{{ b }}", delay: "{{ d }}", reliability: "{{ r }}", load: "{{ l }}", mtu: "{{ m }}", distance: "{{ dist }}"}
+
+  # ---- classic EIGRP for IPv6: the interfaces name the process ----
+  - id: eigrp6
+    match: '^ipv6 router eigrp (?P<asn>\d+)$'
+    row: {table: eigrp_processes, key: {family: ipv6, vrf: ""}}
+    set: {as_number: "{{ asn }}"}
+    children_from: eigrp
+
+  # ---- the named mode ----
+  - id: eigrp.named
+    match: '^router eigrp (?P<ename>[A-Za-z]\S*)$'
+    children:
+      - id: eigrp.named.end
+        match: '^exit-address-family$'
+        ignore: 終わりの印
+      - id: eigrp.named.af
+        match: '^address-family (?P<fam>ipv4|ipv6)(?: unicast)?(?: vrf (?P<vrf>\S+))? autonomous-system (?P<asn>\d+)$'
+        row: {table: eigrp_processes, key: {family: "{{ fam }}", vrf: "{{ vrf }}"}}
+        set: {as_number: "{{ asn }}", name: "{{ ename }}"}
+        children:
+          # The settings of one interface (or of every interface: only the
+          # passive one has a column there).
+          - id: eigrp.named.if.default
+            match: '^af-interface default$'
+            children:
+              - id: eigrp.named.if.default.passive
+                match: '^passive-interface$'
+                set: {passive_default: true}
+          - id: eigrp.named.if
+            match: '^af-interface (?P<ifn>[A-Za-z]\S*)$'
+            children:
+              - id: eigrp.named.if.passive
+                match: '^(?P<no>no )?passive-interface$'
+                emit:
+                  - {table: x_eigrp_af_if, key: {family: "{{ fam }}", vrf: "{{ vrf }}@", if_name: "{{ ifn | ifname }}"}, set: {passive: "{{ 'false' if no else 'true' }}"}}
+              - id: eigrp.named.if.hello
+                match: '^hello-interval (?P<n>\d+)$'
+                emit:
+                  - {table: x_eigrp_af_if, key: {family: "{{ fam }}", vrf: "{{ vrf }}@", if_name: "{{ ifn | ifname }}"}, set: {hello: "{{ n }}"}}
+              - id: eigrp.named.if.hold
+                match: '^hold-time (?P<n>\d+)$'
+                emit:
+                  - {table: x_eigrp_af_if, key: {family: "{{ fam }}", vrf: "{{ vrf }}@", if_name: "{{ ifn | ifname }}"}, set: {hold: "{{ n }}"}}
+              - id: eigrp.named.if.auth_mode
+                match: '^authentication mode md5$'
+                emit:
+                  - {table: x_eigrp_af_if, key: {family: "{{ fam }}", vrf: "{{ vrf }}@", if_name: "{{ ifn | ifname }}"}, set: {auth_mode: md5}}
+              - id: eigrp.named.if.key_chain
+                match: '^authentication key-chain (?P<chain>\S+)$'
+                emit:
+                  - {table: x_eigrp_af_if, key: {family: "{{ fam }}", vrf: "{{ vrf }}@", if_name: "{{ ifn | ifname }}"}, set: {key_chain: "{{ chain }}"}}
+              - id: eigrp.named.if.summary
+                match: '^summary-address (?P<a>\d+\.\d+\.\d+\.\d+) (?P<m>\d+\.\d+\.\d+\.\d+)$'
+                when: "fam == 'ipv4'"
+                emit:
+                  - {table: x_eigrp_if_summary, key: {family: ipv4, if_name: "{{ ifn | ifname }}", prefix: "{{ a | with_mask(m) | network }}"}}
+              - id: eigrp.named.if.summary6
+                match: '^summary-address (?P<p>[0-9A-Fa-f:]+/\d+)$'
+                when: "fam == 'ipv6'"
+                emit:
+                  - {table: x_eigrp_if_summary, key: {family: ipv6, if_name: "{{ ifn | ifname }}", prefix: "{{ p | network }}"}}
+              - id: eigrp.named.if.split
+                match: '^(?P<no>no )?split-horizon$'
+                emit:
+                  - {table: x_eigrp_af_if, key: {family: "{{ fam }}", vrf: "{{ vrf }}@", if_name: "{{ ifn | ifname }}"}, set: {split_horizon: "{{ 'false' if no else 'true' }}"}}
+              - id: eigrp.named.if.next_hop_self
+                match: '^(?P<no>no )?next-hop-self$'
+                emit:
+                  - {table: x_eigrp_af_if, key: {family: "{{ fam }}", vrf: "{{ vrf }}@", if_name: "{{ ifn | ifname }}"}, set: {next_hop_self: "{{ 'false' if no else 'true' }}"}}
+              - id: eigrp.named.if.bandwidth
+                match: '^bandwidth-percent (?P<n>\d+)$'
+                emit:
+                  - {table: x_eigrp_af_if, key: {family: "{{ fam }}", vrf: "{{ vrf }}@", if_name: "{{ ifn | ifname }}"}, set: {bandwidth_percent: "{{ n }}"}}
+              # IPv6 runs on every interface with IPv6 unless it is shut
+              # here; for IPv4 the line has no column.
+              - id: eigrp.named.if.shutdown
+                match: '^shutdown$'
+                when: "fam == 'ipv6'"
+                emit:
+                  - {table: x_eigrp_af_if, key: {family: "{{ fam }}", vrf: "{{ vrf }}@", if_name: "{{ ifn | ifname }}"}, set: {shutdown: "true"}}
+          - id: eigrp.named.topology
+            match: '^topology base$'
+            children_from: eigrp
+          # The ends stand beside what they end.
+          - id: eigrp.named.if.end
+            match: '^exit-af-(?:interface|topology)$'
+            ignore: 終わりの印
+        children_from: eigrp
+
+derive:
+  # IPv4: an interface runs EIGRP when a network of the EIGRP of its own VRF
+  # has its address inside. What the interface says of EIGRP (classic: the
+  # lines under the interface that name the AS number; named: af-interface)
+  # is put on its row.
+  - id: eigrp.interface
+    for: interfaces
+    as: i
+    let:
+      net: "covering('x_eigrp_net', 'prefix', i.ipv4, vrf=i.vrf)"
+      proc: "rows('eigrp_processes', family='ipv4') | selectattr('vrf', 'equalto', i.vrf) | first"
+      x: "lookup('x_eigrp_if', family='ipv4', as=((proc.as_number ~ '') if (proc and not proc.name) else 'no as'), if_name=i.name)"
+      af: "lookup('x_eigrp_af_if', family='ipv4', vrf=(i.vrf ~ '@'), if_name=i.name)"
+      pv: "lookup('x_eigrp_passive', family='ipv4', vrf=(i.vrf ~ '@'), if_name=i.name)"
+      chain: "x.key_chain ~ af.key_chain"
+      k: "lookup('x_keychain', name=(chain if chain else 'no chain'))"
+      fpi: "lookup('x_eigrp_if_filter', vrf=(i.vrf ~ '@'), if_name=i.name, dir='in', kind='prefix_list')"
+      fpo: "lookup('x_eigrp_if_filter', vrf=(i.vrf ~ '@'), if_name=i.name, dir='out', kind='prefix_list')"
+      fai: "lookup('x_eigrp_if_filter', vrf=(i.vrf ~ '@'), if_name=i.name, dir='in', kind='acl')"
+      fao: "lookup('x_eigrp_if_filter', vrf=(i.vrf ~ '@'), if_name=i.name, dir='out', kind='acl')"
+    when: "net.prefix and proc and (not chain or k.key)"
+    row: {table: eigrp_interfaces, key: {family: ipv4, if_name: "{{ i.name }}"}}
+    set:
+      passive: "{{ pv.passive }}{{ af.passive }}"
+      hello: "{{ x.hello }}{{ af.hello }}"
+      hold: "{{ x.hold }}{{ af.hold }}"
+      auth_mode: "{{ x.auth_mode }}{{ af.auth_mode }}"
+      auth_key: "{{ k.key }}"
+      auth_key_id: "{{ '' if k.id == '1' else k.id }}"
+      split_horizon: "{{ x.split_horizon }}{{ af.split_horizon }}"
+      next_hop_self: "{{ x.next_hop_self }}{{ af.next_hop_self }}"
+      bandwidth_percent: "{{ x.bandwidth_percent }}{{ af.bandwidth_percent }}"
+      filter_in_prefix_list: "{{ fpi.list }}"
+      filter_out_prefix_list: "{{ fpo.list }}"
+      filter_in_acl: "{{ fai.list }}"
+      filter_out_acl: "{{ fao.list }}"
+  # The network lines are spent once an interface is found in them.
+  - id: eigrp.network.used
+    for: x_eigrp_net
+    as: n
+    row: {table: eigrp_processes, key: {family: ipv4, vrf: "{{ n.vrf }}"}}
+
+  # IPv6, classic: the interface names the AS number of the process.
+  - id: eigrp6.interface
+    for: x_eigrp6_on
+    as: o
+    let:
+      proc: "rows('eigrp_processes', family='ipv6') | selectattr('vrf', 'equalto', '') | first"
+      i: "lookup('interfaces', name=o.if_name)"
+      x: "lookup('x_eigrp_if', family='ipv6', as=o.as, if_name=o.if_name)"
+      pv: "lookup('x_eigrp_passive', family='ipv6', vrf='@', if_name=o.if_name)"
+      k: "lookup('x_keychain', name=(x.key_chain if x.key_chain else 'no chain'))"
+    when: "proc and not proc.name and (proc.as_number ~ '') == o.as and not i.vrf and (not x.key_chain or k.key)"
+    row: {table: eigrp_interfaces, key: {family: ipv6, if_name: "{{ o.if_name }}"}}
+    set:
+      passive: "{{ pv.passive }}"
+      hello: "{{ x.hello }}"
+      hold: "{{ x.hold }}"
+      auth_mode: "{{ x.auth_mode }}"
+      auth_key: "{{ k.key }}"
+      auth_key_id: "{{ '' if k.id == '1' else k.id }}"
+      split_horizon: "{{ x.split_horizon }}"
+      next_hop_self: "{{ x.next_hop_self }}"
+      bandwidth_percent: "{{ x.bandwidth_percent }}"
+  # IPv6, named: every interface of the VRF with an IPv6 address, unless
+  # af-interface shuts it.
+  - id: eigrp6.named.interface
+    for: interfaces
+    as: i
+    let:
+      proc: "rows('eigrp_processes', family='ipv6') | selectattr('vrf', 'equalto', i.vrf) | first"
+      af: "lookup('x_eigrp_af_if', family='ipv6', vrf=(i.vrf ~ '@'), if_name=i.name)"
+      pv: "lookup('x_eigrp_passive', family='ipv6', vrf=(i.vrf ~ '@'), if_name=i.name)"
+      k: "lookup('x_keychain', name=(af.key_chain if af.key_chain else 'no chain'))"
+    when: "proc.name and i.ipv6 and af.shutdown != 'true' and (not af.key_chain or k.key)"
+    row: {table: eigrp_interfaces, key: {family: ipv6, if_name: "{{ i.name }}"}}
+    set:
+      passive: "{{ pv.passive }}{{ af.passive }}"
+      hello: "{{ af.hello }}"
+      hold: "{{ af.hold }}"
+      auth_mode: "{{ af.auth_mode }}"
+      auth_key: "{{ k.key }}"
+      auth_key_id: "{{ '' if k.id == '1' else k.id }}"
+      split_horizon: "{{ af.split_horizon }}"
+      next_hop_self: "{{ af.next_hop_self }}"
+      bandwidth_percent: "{{ af.bandwidth_percent }}"
+  # An interface shut in the named IPv6: the line says the interface has no
+  # row.
+  - id: eigrp6.named.shut
+    for: x_eigrp_af_if
+    as: a
+    let:
+      proc: "rows('eigrp_processes', family=a.family) | selectattr('vrf', 'equalto', (a.vrf | replace('@', ''))) | first"
+    when: "a.shutdown == 'true' and proc.name and not (a.passive or a.hello or a.hold or a.auth_mode or a.key_chain or a.split_horizon or a.next_hop_self or a.bandwidth_percent)"
+    row: {table: eigrp_processes, key: {family: "{{ a.family }}", vrf: "{{ (a.vrf | replace('@', '')) }}"}}
+
+  - id: eigrp.interface.summary
+    for: x_eigrp_if_summary
+    as: s
+    let:
+      i: "lookup('interfaces', name=s.if_name)"
+      proc: "rows('eigrp_processes', family=s.family) | selectattr('vrf', 'equalto', i.vrf) | first"
+    when: "rows('eigrp_interfaces', family=s.family, if_name=s.if_name) | length > 0 and (((proc.as_number ~ '') == s.as and not proc.name) if s.as else proc.name)"
+    row: {table: eigrp_interfaces, key: {family: "{{ s.family }}", if_name: "{{ s.if_name }}"}}
+    append: {summary: "{{ s.prefix }}"}
+
+  # A key chain that only carries the key of EIGRP interfaces (one key, no
+  # lifetime, no algorithm, named by nothing else) is the one eigrp_if.j2
+  # writes from the interface: it leaves the table of key chains (appendix A
+  # 3.31), so that it is not written twice (as keychain.rip_only for RIP).
+  - id: keychain.eigrp_only
+    for: key_chains
+    as: k
+    remove: true
+    when: "k.key_string and rows('eigrp_interfaces', auth_key=k.key_string) | length > 0 and rows('key_chains', name=k.name) | length == 1 and not k.accept_lifetime and not k.send_lifetime and not k.algorithm and rows('ospf_interfaces', auth_key_chain=k.name) | length == 0 and rows('fhrp', auth_key_chain=k.name) | length == 0"
+  # A static neighbor goes on the row of its interface (appendix A 3.36):
+  # the interface has to run EIGRP in the VRF of the process.
+  - id: eigrp.neighbor.put
+    for: x_eigrp_nbr
+    as: x
+    let:
+      e: "lookup('eigrp_interfaces', family='ipv4', if_name=x.if_name)"
+      i: "lookup('interfaces', name=x.if_name)"
+    when: "x.seen and e.if_name and (i.vrf ~ '@') == x.vrf"
+    row: {table: eigrp_interfaces, key: {family: ipv4, if_name: "{{ x.if_name }}"}}
+    append: {neighbors: "{{ x.addr }}"}
+  - id: eigrp.redistribute.filter
+    for: x_eigrp_src_filter
+    as: x
+    let:
+      r: "rows('eigrp_redistribute', family='ipv4', source=x.source) | selectattr('vrf', 'equalto', x.vrf | replace('@', '')) | first"
+    when: "x.acl and r"
+    row: {table: eigrp_redistribute, key: {family: ipv4, vrf: "{{ x.vrf | replace('@', '') }}", source: "{{ x.source }}"}}
+    set: {filter_out_acl: "{{ x.acl }}"}

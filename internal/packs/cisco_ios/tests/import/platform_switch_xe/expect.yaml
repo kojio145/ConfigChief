@@ -1,0 +1,91 @@
+# A Catalyst switch of IOS XE (made-up values; M32, appendix A 3.35): the
+# built-in classes and policy of the control plane stay with the platform
+# (the line that puts the policy on the control plane is read as before),
+# StackWise Virtual as a whole and under its ports, the license, Call Home.
+tables:
+  platform_lines:
+    - {if_name: "", section: "", line: "service call-home", seq: "1"}
+    - {if_name: "", section: "", line: "no platform punt-keepalive disable-kernel-core", seq: "2"}
+    - {if_name: "", section: "", line: "stackwise-virtual", seq: "3"}
+    - {if_name: "", section: "stackwise-virtual", line: "domain 1", seq: "4"}
+    - {if_name: "", section: "stackwise-virtual", line: "dual-active detection pagp trust channel-group 10", seq: "5"}
+    - {if_name: "", section: "", line: "software auto-upgrade enable", seq: "6"}
+    - {if_name: "", section: "", line: "call-home", seq: "7"}
+    - {if_name: "", section: "call-home", line: "contact-email-addr sch-smart-licensing@cisco.com", seq: "8"}
+    - {if_name: "", section: "call-home", line: "profile \"CiscoTAC-1\"", seq: "9"}
+    - {if_name: "", section: "call-home / profile \"CiscoTAC-1\"", line: "active", seq: "10"}
+    - {if_name: "", section: "call-home / profile \"CiscoTAC-1\"", line: "destination transport-method http", seq: "11"}
+    - {if_name: "", section: "call-home / profile \"CiscoTAC-1\"", line: "no destination transport-method email", seq: "12"}
+    - {if_name: "", section: "", line: "license boot level network-advantage addon dna-advantage", seq: "13"}
+    - {if_name: "", section: "", line: "license smart transport smart", seq: "14"}
+    - {if_name: "", section: "", line: "license smart url default", seq: "15"}
+    - {if_name: "", section: "", line: "diagnostic bootup level minimal", seq: "16"}
+    - {if_name: "", section: "", line: "diagnostic monitor syslog", seq: "17"}
+    - {if_name: "", section: "", line: "power redundancy-mode redundant", seq: "18"}
+    - {if_name: "", section: "", line: "redundancy", seq: "19"}
+    - {if_name: "", section: "redundancy", line: "mode sso", seq: "20"}
+    - {if_name: "", section: "", line: "transceiver type all", seq: "21"}
+    - {if_name: "", section: "transceiver type all", line: "monitoring", seq: "22"}
+    - {if_name: "", section: "", line: "class-map match-any system-cpp-police-topology-control", seq: "23"}
+    - {if_name: "", section: "class-map match-any system-cpp-police-topology-control", line: "description Topology control", seq: "24"}
+    - {if_name: "", section: "", line: "class-map match-any system-cpp-police-sw-forward", seq: "25"}
+    - {if_name: "", section: "class-map match-any system-cpp-police-sw-forward", line: "description Sw forwarding, L2 LVX data, LOGGING", seq: "26"}
+    - {if_name: "", section: "", line: "class-map match-any system-cpp-default", seq: "27"}
+    - {if_name: "", section: "class-map match-any system-cpp-default", line: "description EWLC control, EWLC data, Inter FED", seq: "28"}
+    - {if_name: "", section: "", line: "class-map match-any system-cpp-police-sys-data", seq: "29"}
+    - {if_name: "", section: "class-map match-any system-cpp-police-sys-data", line: "description Learning cache ovfl, High Rate App, Exception, EGR Exception, NFL SAMPLED DATA, RPF Failed", seq: "30"}
+    - {if_name: "", section: "", line: "class-map match-any system-cpp-police-punt-webauth", seq: "31"}
+    - {if_name: "", section: "class-map match-any system-cpp-police-punt-webauth", line: "description Punt Webauth", seq: "32"}
+    - {if_name: "", section: "", line: "class-map match-any system-cpp-police-l2lvx-control", seq: "33"}
+    - {if_name: "", section: "class-map match-any system-cpp-police-l2lvx-control", line: "description L2 LVX control packets", seq: "34"}
+    - {if_name: "", section: "", line: "class-map match-any system-cpp-police-forus", seq: "35"}
+    - {if_name: "", section: "class-map match-any system-cpp-police-forus", line: "description Forus Address resolution and Forus traffic", seq: "36"}
+    - {if_name: "", section: "", line: "class-map match-any system-cpp-police-multicast-end-station", seq: "37"}
+    - {if_name: "", section: "class-map match-any system-cpp-police-multicast-end-station", line: "description MCAST END STATION", seq: "38"}
+    - {if_name: "", section: "", line: "class-map match-any system-cpp-police-multicast", seq: "39"}
+    - {if_name: "", section: "class-map match-any system-cpp-police-multicast", line: "description Transit Traffic and MCAST Data", seq: "40"}
+    - {if_name: "", section: "", line: "class-map match-any system-cpp-police-l2-control", seq: "41"}
+    - {if_name: "", section: "class-map match-any system-cpp-police-l2-control", line: "description L2 control", seq: "42"}
+    - {if_name: "", section: "", line: "class-map match-any system-cpp-police-dot1x-auth", seq: "43"}
+    - {if_name: "", section: "class-map match-any system-cpp-police-dot1x-auth", line: "description DOT1X Auth", seq: "44"}
+    - {if_name: "", section: "", line: "class-map match-any system-cpp-police-data", seq: "45"}
+    - {if_name: "", section: "class-map match-any system-cpp-police-data", line: "description ICMP redirect, ICMP_GEN and BROADCAST", seq: "46"}
+    - {if_name: "", section: "", line: "class-map match-any system-cpp-police-stackwise-virt-control", seq: "47"}
+    - {if_name: "", section: "class-map match-any system-cpp-police-stackwise-virt-control", line: "description Stackwise Virtual", seq: "48"}
+    - {if_name: "", section: "", line: "class-map match-any system-cpp-police-routing-control", seq: "49"}
+    - {if_name: "", section: "class-map match-any system-cpp-police-routing-control", line: "description Routing control and Low Latency", seq: "50"}
+    - {if_name: "", section: "", line: "class-map match-any system-cpp-police-protocol-snooping", seq: "51"}
+    - {if_name: "", section: "class-map match-any system-cpp-police-protocol-snooping", line: "description Protocol snooping", seq: "52"}
+    - {if_name: "", section: "", line: "class-map match-any system-cpp-police-dhcp-snooping", seq: "53"}
+    - {if_name: "", section: "class-map match-any system-cpp-police-dhcp-snooping", line: "description DHCP snooping", seq: "54"}
+    - {if_name: "", section: "", line: "class-map match-any system-cpp-police-system-critical", seq: "55"}
+    - {if_name: "", section: "class-map match-any system-cpp-police-system-critical", line: "description System Critical and Gold Pkt", seq: "56"}
+    - {if_name: "", section: "", line: "policy-map system-cpp-policy", seq: "57"}
+    - {if_name: "", section: "policy-map system-cpp-policy", line: "class system-cpp-police-data", seq: "58"}
+    - {if_name: "", section: "policy-map system-cpp-policy / class system-cpp-police-data", line: "police rate 200 pps", seq: "59"}
+    - {if_name: "", section: "policy-map system-cpp-policy", line: "class system-cpp-police-routing-control", seq: "60"}
+    - {if_name: "", section: "policy-map system-cpp-policy / class system-cpp-police-routing-control", line: "police rate 500 pps", seq: "61"}
+    - {if_name: "", section: "policy-map system-cpp-policy", line: "class system-cpp-police-control-low-priority", seq: "62"}
+    - {if_name: "TenGigabitEthernet1/1/1", section: "", line: "stackwise-virtual link 1", seq: "63"}
+    - {if_name: "TenGigabitEthernet1/1/2", section: "", line: "stackwise-virtual dual-active-detection", seq: "64"}
+    - {if_name: "", section: "", line: "ip forward-protocol nd", seq: "65"}
+  interfaces:
+    - {name: "GigabitEthernet0/0", kind: "physical", vrf: "Mgmt-vrf"}
+    - {name: "GigabitEthernet1/0/1", kind: "physical"}
+    - {name: "TenGigabitEthernet1/1/1", kind: "physical"}
+    - {name: "TenGigabitEthernet1/1/2", kind: "physical"}
+    - {name: "TwentyFiveGigE1/1/1", kind: "physical"}
+    - {name: "FortyGigabitEthernet1/1/1", kind: "physical"}
+    - {name: "HundredGigE1/0/25", kind: "physical"}
+    - {name: "AppGigabitEthernet1/0/1", kind: "physical"}
+    - {name: "Vlan1", kind: "vlan"}
+  vrfs:
+    - {name: "Mgmt-vrf", ipv6: "true"}
+  stack_members:
+    - {member: "1", provision: "sample-24ux"}
+    - {member: "2", provision: "sample-48p"}
+  ip_services:
+    - {copp_input: "system-cpp-policy"}
+  qos_classes:
+    - {name: "non-client-nrt-class", match: "any"}
+ignored_min: 5

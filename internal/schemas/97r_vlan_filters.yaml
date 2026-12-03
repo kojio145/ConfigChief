@@ -1,0 +1,13 @@
+# Where a VLAN access map is applied (appendix A 3.37; M32).
+table: vlan_filters
+title: {ja: VLAN のアクセスマップを掛ける VLAN, en: VLAN filters}
+since: M32
+key: [device, map]
+columns:
+  - {name: device, title: {ja: 機器, en: Device}, type: ref, ref: devices.hostname, required: true, note: {ja: "ホスト名。* は全機器、@グループ名 はそのグループの機器", en: "Host name. * = every device, @group = the devices of the group"}}
+  - {name: map, title: {ja: マップ名, en: Map}, type: string, required: true}
+  - {name: vlans, title: {ja: VLAN, en: VLANs}, type: "list<string>", note: {ja: "例 10,20,30-40", en: "e.g. 10,20,30-40"}}
+checks:
+  - id: V-383
+    when: "not row.vlans"
+    message: {ja: "マップを掛ける VLAN がありません", en: "No VLAN for the map"}

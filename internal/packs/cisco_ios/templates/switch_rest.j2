@@ -1,0 +1,194 @@
+{# The rest of the switch as a whole (M32; appendix A 3.37; README, "スイッチの
+   残り（M32）"): STP, LAG, link state tracking, IGMP and DHCP snooping, ARP
+   inspection, VLAN maps, MAC access lists, port mirroring. #}
+{% set sw3 = namespace(line=false) %}
+{% for g in t.l2_settings %}
+{% for one in [['sdm_template', 'sdm prefer'], ['stp_uplinkfast_rate', 'spanning-tree uplinkfast max-update-rate'], ['mst_max_hops', 'spanning-tree mst max-hops'], ['stp_tx_hold_count', 'spanning-tree transmit hold-count'], ['igmp_querier_address', 'ip igmp snooping querier address'], ['igmp_querier_version', 'ip igmp snooping querier version'], ['igmp_tcn_flood_query_count', 'ip igmp snooping tcn flood query count'], ['igmp_last_member_interval', 'ip igmp snooping last-member-query-interval'], ['igmp_robustness', 'ip igmp snooping robustness-variable'], ['dhcp_snooping_db_write_delay', 'ip dhcp snooping database write-delay'], ['dhcp_snooping_db_timeout', 'ip dhcp snooping database timeout'], ['arp_inspection_log_entries', 'ip arp inspection log-buffer entries']] %}
+{% if g[one[0]] != '' %}
+{% set sw3.line = true %}
+{% if one[0] == 'sdm_template' and ' ' in g.sdm_template %}
+{{ fail('「資源の割り当ての型（SDM）」に空白があります（1 語で書きます）') }}
+{% endif %}
+{{ one[1] }} {{ g[one[0]] }}
+{% endif %}
+{% endfor %}
+{# On by default: both values are written. #}
+{% for flag in [['stp_bridge_assurance', 'spanning-tree bridge assurance'], ['igmp_snooping', 'ip igmp snooping'], ['igmp_querier', 'ip igmp snooping querier'], ['igmp_report_suppression', 'ip igmp snooping report-suppression'], ['dhcp_snooping_verify_mac', 'ip dhcp snooping verify mac-address']] %}
+{% if g[flag[0]] == true %}
+{% set sw3.line = true %}
+{{ flag[1] }}
+{% elif g[flag[0]] == false %}
+{% set sw3.line = true %}
+no {{ flag[1] }}
+{% endif %}
+{% endfor %}
+{% for flag in [['igmp_tcn_query_solicit', 'ip igmp snooping tcn query solicit', '構成が変わったら問い合わせを促す'], ['dhcp_snooping_remote_id_hostname', 'ip dhcp snooping information option format remote-id hostname', 'remote-id にホスト名を使う'], ['dhcp_snooping_glean', 'ip dhcp snooping glean', 'DHCP の組を見て覚えるだけにする'], ['vlan_dot1q_tag_native', 'vlan dot1q tag native', 'ネイティブ VLAN にもタグを付ける']] %}
+{% if g[flag[0]] == true %}
+{% set sw3.line = true %}
+{{ flag[1] }}
+{% elif g[flag[0]] == false %}
+{{ fail('「' ~ flag[2] ~ '」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）') }}
+{% endif %}
+{% endfor %}
+{% if g.dhcp_snooping_remote_id %}
+{% set sw3.line = true %}
+{% if g.dhcp_snooping_remote_id_hostname == true %}
+{{ fail('「option 82 の remote-id」と「remote-id にホスト名を使う」は、どちらか 1 つだけ書きます') }}
+{% elif ' ' in g.dhcp_snooping_remote_id %}
+{{ fail('「option 82 の remote-id」に空白があります（1 語で書きます）') }}
+{% endif %}
+ip dhcp snooping information option format remote-id string {{ g.dhcp_snooping_remote_id }}
+{% endif %}
+{% if g.arp_inspection_log_logs != '' and g.arp_inspection_log_interval != '' %}
+{% set sw3.line = true %}
+{% if g.arp_inspection_log_logs | int == 0 and g.arp_inspection_log_interval | int == 0 %}
+{{ fail('ARP 検査の記録: 「記録を出す数」と「記録を出す間隔」の両方を 0 にはできません') }}
+{% endif %}
+ip arp inspection log-buffer logs {{ g.arp_inspection_log_logs }} interval {{ g.arp_inspection_log_interval }}
+{% elif g.arp_inspection_log_logs != '' or g.arp_inspection_log_interval != '' %}
+{{ fail('ARP 検査の記録: 「記録を出す数（間隔ごと）」と「記録を出す間隔」は組で書きます') }}
+{% endif %}
+{% if g.lag_load_balance_extended %}
+{% set sw3.line = true %}
+{% if g.lag_load_balance %}
+{{ fail('「LAG の振り分け方」と「LAG の振り分けに使う値（組み合わせ）」は、どちらか 1 つだけ書きます') }}
+{% endif %}
+port-channel load-balance extended {{ g.lag_load_balance_extended | join(' ') }}
+{% endif %}
+{% for n in g.link_state_tracks %}
+{% set sw3.line = true %}
+{% if not n is digits or n | int < 1 or n | int > 10 %}
+{{ fail('「リンク状態の連動の番号」' ~ n ~ ' は書けません（1〜10 の番号です）') }}
+{% endif %}
+link state track {{ n }}
+{% endfor %}
+{% endfor %}
+{# IGMP snooping per VLAN, and the static members. #}
+{% for v in t.igmp_snooping_vlans %}
+{% set sw3.line = true %}
+{% if v.enabled == false %}
+no ip igmp snooping vlan {{ v.vlan }}
+{% elif v.enabled == true %}
+ip igmp snooping vlan {{ v.vlan }}
+{% endif %}
+{% if v.querier == true %}
+ip igmp snooping vlan {{ v.vlan }} querier
+{% elif v.querier == false %}
+{{ fail('VLAN ' ~ v.vlan ~ ' の IGMP スヌーピングの「問い合わせ役」の「無効」は書けません（セルを空にしてください）') }}
+{% endif %}
+{% if v.querier_address %}
+ip igmp snooping vlan {{ v.vlan }} querier address {{ v.querier_address }}
+{% endif %}
+{% if v.immediate_leave == true %}
+ip igmp snooping vlan {{ v.vlan }} immediate-leave
+{% elif v.immediate_leave == false %}
+{{ fail('VLAN ' ~ v.vlan ~ ' の IGMP スヌーピングの「抜けたらすぐ止める」の「無効」は書けません（セルを空にしてください）') }}
+{% endif %}
+{% for p in v.mrouter_ifs %}
+ip igmp snooping vlan {{ v.vlan }} mrouter interface {{ p }}
+{% endfor %}
+{% endfor %}
+{% for m in t.igmp_snooping_static %}
+{% set sw3.line = true %}
+ip igmp snooping vlan {{ m.vlan }} static {{ m.group }} interface {{ m.if_name }}
+{% endfor %}
+{# ARP access lists, then where ARP inspection uses them. #}
+{% set arp = namespace(open='') %}
+{% for e in t.arp_acl_entries | sort(attribute='seq') | sort(attribute='acl') %}
+{% set sw3.line = true %}
+{% if e.acl != arp.open %}
+{% set arp.open = e.acl %}
+arp access-list {{ e.acl }}
+{% endif %}
+{% set ipv = 'any' if e.sender_ip == 'any' else (('host ' ~ e.sender_ip) if not ' ' in e.sender_ip else e.sender_ip) %}
+{% set macv = 'any' if e.sender_mac == 'any' else (('host ' ~ e.sender_mac) if not ' ' in e.sender_mac else e.sender_mac) %}
+ {{ e.action }}{{ ' request' if e.packets == 'request' else '' }} ip {{ ipv }} mac {{ macv }}{{ ' log' if e.log == true else '' }}
+{% endfor %}
+{% for f in t.arp_inspection_filters %}
+{% set sw3.line = true %}
+{% set _ = [f.vlans] | ranges('ARP 検査の ACL の VLAN') %}
+ip arp inspection filter {{ f.acl }} vlan {{ f.vlans }}{{ ' static' if f.static == true else '' }}
+{% endfor %}
+{# MAC access lists, before the VLAN maps that name them. #}
+{% set mac = namespace(open='') %}
+{% for e in t.mac_acl_entries | sort(attribute='seq') | sort(attribute='acl') %}
+{% set sw3.line = true %}
+{% if e.acl != mac.open %}
+{% set mac.open = e.acl %}
+mac access-list extended {{ e.acl }}
+{% endif %}
+{% set sv = 'any' if e.src == 'any' else (('host ' ~ e.src) if not ' ' in e.src else e.src) %}
+{% set dv = 'any' if e.dst == 'any' else (('host ' ~ e.dst) if not ' ' in e.dst else e.dst) %}
+ {{ e.action }} {{ sv }} {{ dv }}{{ ' ' ~ e.protocol if e.protocol else '' }}{{ ' cos ' ~ e.cos if e.cos != '' else '' }}
+{% endfor %}
+{% for e in t.vlan_map_entries | sort(attribute='seq') | sort(attribute='map') %}
+{% set sw3.line = true %}
+vlan access-map {{ e.map }} {{ e.seq }}
+{% if e.match_ip_acls %}
+ match ip address {{ e.match_ip_acls | join(' ') }}
+{% endif %}
+{% if e.match_mac_acls %}
+ match mac address {{ e.match_mac_acls | join(' ') }}
+{% endif %}
+{% if e.action %}
+ action {{ e.action }}
+{% endif %}
+{% endfor %}
+{% for f in t.vlan_filters %}
+{% set sw3.line = true %}
+{% set n = namespace(seen=false) %}
+{% for e in t.vlan_map_entries %}
+{% if e.map == f.map %}
+{% set n.seen = true %}
+{% endif %}
+{% endfor %}
+{% if not n.seen %}
+{{ fail('VLAN のアクセスマップ ' ~ f.map ~ ' を掛ける VLAN がありますが、マップの行がありません') }}
+{% endif %}
+{% set _ = f.vlans | ranges('VLAN のアクセスマップ ' ~ f.map ~ ' を掛ける VLAN') %}
+vlan filter {{ f.map }} vlan-list {{ f.vlans | join(',') | required('VLAN のアクセスマップ ' ~ f.map ~ ' を掛ける VLAN') }}
+{% endfor %}
+{# Port mirroring, the rest. A list of VLANs gets a space before and after
+   "," and "-" (C9300 Command Reference). #}
+{% for m in t.mirror_sessions %}
+{% set what = 'ポートミラー ' ~ m.session %}
+{% for kind in [['source_vlans', ''], ['source_vlans_rx', ' rx'], ['source_vlans_tx', ' tx']] %}
+{% if m[kind[0]] %}
+{% set sw3.line = true %}
+monitor session {{ m.session }} source vlan {{ m[kind[0]] | join(',') | replace(',', ' , ') | replace('-', ' - ') }}{{ kind[1] }}
+{% endif %}
+{% endfor %}
+{% if m.source_remote_vlan != '' %}
+{% set sw3.line = true %}
+monitor session {{ m.session }} source remote vlan {{ m.source_remote_vlan }}
+{% endif %}
+{% if m.filter_vlans %}
+{% set sw3.line = true %}
+monitor session {{ m.session }} filter vlan {{ m.filter_vlans | join(',') | replace(',', ' , ') | replace('-', ' - ') }}
+{% endif %}
+{% if m.destination_remote_vlan != '' %}
+{% set sw3.line = true %}
+{% if m.destination_if %}
+{{ fail(what ~ ': 「写す先の IF」と「遠隔ミラーで送る VLAN」は、どちらか 1 つだけ書きます') }}
+{% endif %}
+monitor session {{ m.session }} destination remote vlan {{ m.destination_remote_vlan }}
+{% endif %}
+{% if (m.destination_encap or m.destination_ingress) and not m.destination_if %}
+{{ fail(what ~ ': 写す先のタグ・受けた通信の扱いは、「写す先の IF」と一緒に書きます') }}
+{% endif %}
+{% if m.destination_ingress and m.destination_ingress_vlan == '' %}
+{{ fail(what ~ ': 「写す先のポートで受けた通信の扱い」は、その VLAN と一緒に書きます') }}
+{% endif %}
+{% endfor %}
+{% if sw3.line %}
+!
+{% endif %}
+{# The power budgeted for every PoE port (M32 catqos2; 2960-X
+   Consolidated Platform Configuration Guide 15.2(7)E, "Budgeting Power to
+   All PoE ports"). #}
+{% for g in t.l2_settings %}
+{% if g.poe_consumption_default != '' %}
+power inline consumption default {{ g.poe_consumption_default }}
+!
+{% endif %}
+{% endfor %}

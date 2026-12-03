@@ -1,0 +1,147 @@
+!
+hostname rt-z01
+!
+ipv6 unicast-routing
+!
+parameter-map type inspect global
+ log dropped-packets enable
+ max-incomplete low 18000
+ max-incomplete high 20000
+ alert on
+ log summary flows 40 time-interval 120
+parameter-map type inspect-global
+ log dropped-packets
+ alert on
+ zone-mismatch drop
+parameter-map type inspect PMAP-SAMPLE
+ audit-trail on
+ alert off
+ max-incomplete low 2000
+ max-incomplete high 3000
+ one-minute low 5000
+ one-minute high 8000
+ udp idle-time 75
+ icmp idle-time 15
+ dns-timeout 10
+ tcp idle-time 1800
+ tcp finwait-time 10
+ tcp synwait-time 20
+ tcp max-incomplete host 100 block-time 5
+ sessions maximum 10000
+ tcp window-scale-enforcement loose
+parameter-map type inspect PMAP-AGING
+ udp idle-time 60 ageout-time 20
+ icmp idle-timeout 12
+ tcp max-incomplete host 300
+ sessions rate high 2000 time 30
+parameter-map type inspect-zone PMAP-ZONE-SAMPLE
+ tcp syn-flood rate per-destination 400
+!
+class-map type inspect match-any CM-WEB
+ match protocol http
+ match protocol https
+ match protocol dns
+class-map type inspect match-any CM-BASIC
+ match protocol tcp
+ match protocol udp
+ match protocol icmp
+class-map type inspect match-all CM-WEB-FROM-LAN
+ match class-map CM-WEB
+ match access-group name ACL-LAN-SAMPLE
+class-map type inspect match-all CM-MGMT
+ match access-group 110
+ match protocol ssh
+class-map type inspect match-any CM-V6
+ match access-group name ACL6-SAMPLE
+class-map type inspect match-any CM-ROUTER
+ match protocol icmp
+ match protocol ntp
+ match access-group name ACL-LAN-SAMPLE
+class-map type inspect match-any CM-P2P
+ match protocol edonkey signature
+class-map type inspect http match-any CM-HTTP-L7
+ match request method post
+!
+policy-map type inspect http PM-HTTP-L7
+ class type inspect http CM-HTTP-L7
+  reset
+policy-map type inspect PM-IN-OUT
+ class type inspect CM-WEB-FROM-LAN
+  inspect PMAP-SAMPLE
+  police rate 8000000 burst 16000
+ class type inspect CM-BASIC
+  inspect
+ class type inspect CM-V6
+  pass log
+ class type inspect CM-P2P
+  drop
+ class class-default
+  drop log
+policy-map type inspect PM-OUT-SELF
+ class type inspect CM-MGMT
+  pass
+ class class-default
+policy-map type inspect PM-SELF-OUT
+ class type inspect CM-ROUTER
+  inspect
+ class class-default
+  pass
+policy-map type inspect PM-L7-SAMPLE
+ class type inspect CM-WEB
+  inspect
+  service-policy http PM-HTTP-L7
+!
+zone security INSIDE
+ description sample lan side
+zone security OUTSIDE
+zone security DMZ
+ description sample servers
+zone security default
+!
+zone-pair security ZP-IN-OUT source INSIDE destination OUTSIDE
+ description sample lan to wan
+ service-policy type inspect PM-IN-OUT
+zone-pair security ZP-OUT-SELF source OUTSIDE destination self
+ service-policy type inspect PM-OUT-SELF
+zone-pair security ZP-SELF-OUT source self destination OUTSIDE
+ description sample router to wan
+ service-policy type inspect PM-SELF-OUT
+zone-pair security ZP-DMZ-OUT source DMZ destination OUTSIDE
+zone-pair security ZP-DEF-OUT source default destination OUTSIDE
+ service-policy type inspect PM-IN-OUT
+!
+interface GigabitEthernet0/0
+ description sample wan
+ ip address 192.0.2.1 255.255.255.252
+ zone-member security OUTSIDE
+!
+interface GigabitEthernet0/1
+ description sample lan
+ ip address 198.51.100.1 255.255.255.0
+ ipv6 address 2001:DB8:0:1::1/64
+ zone-member security INSIDE
+!
+interface GigabitEthernet0/1.20
+ encapsulation dot1Q 20
+ ip address 198.51.100.129 255.255.255.128
+ zone-member security INSIDE
+!
+interface GigabitEthernet0/2
+ description sample servers
+ ip address 203.0.113.1 255.255.255.0
+ zone-member security DMZ
+!
+interface Tunnel10
+ description sample tunnel
+ ip address 192.0.2.9 255.255.255.252
+ zone-member security OUTSIDE
+!
+ip access-list extended ACL-LAN-SAMPLE
+ permit ip 198.51.100.0 0.0.0.255 any
+!
+access-list 110 permit tcp 203.0.113.0 0.0.0.255 any eq 22
+!
+ipv6 access-list ACL6-SAMPLE
+ permit ipv6 2001:DB8:0:1::/64 any
+!
+end

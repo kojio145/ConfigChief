@@ -1,0 +1,61 @@
+!
+hostname rt-z04
+!
+ip inspect audit-trail
+ip inspect alert-off
+ip inspect log drop-pkt
+ip inspect dns-timeout 7
+ip inspect max-incomplete low 300
+ip inspect max-incomplete high 400
+ip inspect one-minute low 500
+ip inspect one-minute high 600
+ip inspect udp idle-time 45
+ip inspect tcp idle-time 2400
+ip inspect tcp finwait-time 8
+ip inspect tcp synwait-time 25
+ip inspect tcp max-incomplete host 60 block-time 2
+ip inspect tcp window-scale-enforcement loose
+ip inspect tcp block-non-session
+ip inspect udp idle-time 30 vrf VRF-SAMPLE
+ip inspect name FW-SAMPLE tcp
+ip inspect name FW-SAMPLE udp timeout 60
+ip inspect name FW-SAMPLE icmp alert off audit-trail on
+ip inspect name FW-SAMPLE ftp audit-trail on timeout 3600
+ip inspect name FW-SELF tcp alert on router-traffic timeout 900
+ip inspect name FW-SELF udp router-traffic
+ip inspect name FW-SELF http java-list 10
+ip inspect name FW-SELF parameter max-sessions 500 tcp
+ip inspect name FW-SELF h323 router-traffic
+ip inspect name FW-DMZ smtp audit-trail on
+ip inspect name FW-DMZ dns
+ip inspect name FW-DMZ ntp timeout 30
+!
+interface GigabitEthernet0/0
+ description sample wan
+ ip address 192.0.2.5 255.255.255.252
+ ip access-group ACL-WAN-IN-SAMPLE in
+ ip inspect FW-SAMPLE out
+ ip inspect FW-SELF in
+ ip inspect FW-SAMPLE in redundancy stateful HSRP-SAMPLE
+!
+interface GigabitEthernet0/1
+ description sample lan
+ ip address 198.51.100.1 255.255.255.0
+ ip inspect FW-SAMPLE in
+!
+interface GigabitEthernet0/2
+ description sample servers
+ ip address 203.0.113.1 255.255.255.0
+ ip inspect FW-DMZ in
+ ip inspect FW-DMZ out
+!
+interface GigabitEthernet0/3
+ description sample branch
+ ip address 198.51.100.129 255.255.255.128
+ ip inspect FW-SAMPLE in
+!
+ip access-list extended ACL-WAN-IN-SAMPLE
+ permit icmp any any echo-reply
+ deny ip any any
+!
+end

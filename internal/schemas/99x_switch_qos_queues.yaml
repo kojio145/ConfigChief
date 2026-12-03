@@ -1,0 +1,16 @@
+table: switch_qos_queues
+title: {ja: スイッチの QoS の待ち行列, en: Switch QoS queues}
+since: M32
+key: [device, direction, queue_set, queue]
+columns:
+  - {name: device, title: {ja: 機器, en: Device}, type: ref, ref: devices.hostname, required: true, note: {ja: "ホスト名。* は全機器、@グループ名 はそのグループの機器", en: "Host name. * = every device, @group = the devices of the group"}}
+  - {name: direction, title: {ja: 向き, en: Direction}, type: enum, values: [input, output], required: true, note: {ja: "input = 受信の待ち行列（機器に 1 組・2 つ）、output = 出力の待ち行列の組（ポートが組を選ぶ。1 組に 4 つ）", en: "input = the ingress queues (one set of two in the device), output = a queue set of the egress queues (a port picks one; four in a set)"}}
+  - {name: queue_set, title: {ja: 待ち行列の組, en: Queue set}, type: int, min: 1, max: 2, note: {ja: "出力だけ。受信は空", en: "Output only; empty for input"}}
+  - {name: queue, title: {ja: 待ち行列, en: Queue}, type: int, min: 1, max: 4, required: true}
+  - {name: buffer_percent, title: {ja: バッファの割合（%）, en: Buffer (%)}, type: int, min: 0, max: 100, note: {ja: "組の待ち行列のすべてにそろえて書く", en: "Written for every queue of the set"}}
+  - {name: drop1_percent, title: {ja: 捨て始める段 1（%）, en: Drop threshold 1 (%)}, type: int, min: 1, max: 3200, note: {ja: "待ち行列のバッファに対する割合。段 2 と組で書く", en: "Of the buffer of the queue; written with threshold 2"}}
+  - {name: drop2_percent, title: {ja: 捨て始める段 2（%）, en: Drop threshold 2 (%)}, type: int, min: 1, max: 3200}
+  - {name: reserved_percent, title: {ja: 確保するバッファ（%）, en: Reserved (%)}, type: int, min: 1, max: 100, note: {ja: "出力だけ。段 1・2・最大と組で書く", en: "Output only; written with the thresholds and the maximum"}}
+  - {name: max_percent, title: {ja: 使えるバッファの最大（%）, en: Maximum (%)}, type: int, min: 1, max: 3200, note: {ja: "出力だけ", en: "Output only"}}
+  - {name: weight, title: {ja: 帯域の比, en: Weight}, type: int, min: 1, max: 100, note: {ja: "受信だけ。2 つの待ち行列にそろえて書く", en: "Input only; written for both queues"}}
+  - {name: priority_percent, title: {ja: 優先の帯域（%）, en: Priority bandwidth (%)}, type: int, min: 0, max: 40, note: {ja: "受信だけ。値のある待ち行列を優先して送る（1 つだけ）。0 = 優先の待ち行列を使わない", en: "Input only. The queue with a value is served first (one only). 0 = no priority queue"}}

@@ -1,0 +1,38 @@
+table: fw_parameters
+title: {ja: ファイアウォールの検査の設定, en: Firewall inspect parameters}
+since: M32
+key: [device, kind, name]
+columns:
+  - {name: device, title: {ja: 機器, en: Device}, type: ref, ref: devices.hostname, required: true, note: {ja: "ホスト名。* は全機器、@グループ名 はそのグループの機器", en: "Host name. * = every device, @group = the devices of the group"}}
+  - {name: kind, title: {ja: 種類, en: Kind}, type: enum, values: [map, device, classic], required: true, note: {ja: "map = 名前を付けた設定（ポリシーの inspect が指す）、device = 機器全体の設定、classic = 古い検査（CBAC）の全体の設定", en: "map = a named set (named by inspect of a policy), device = of the whole device, classic = the global settings of the old inspection (CBAC)"}}
+  - {name: name, title: {ja: 名前, en: Name}, type: string, note: {ja: "map の行は要る（global = 全体に効く設定、default = 既定の設定）。classic の行は VRF の名前（空 = VRF の外の全体）。device の行は空（V-344）", en: "Needed on a map row (global = for all, default = the defaults). On a classic row the name of a VRF (empty = outside the VRFs). Empty on a device row (V-344)"}}
+  - {name: alert, title: {ja: 警告を出す, en: Alert}, type: bool, note: {ja: "攻撃らしい通信を見つけたときの知らせ", en: "The messages on what looks like an attack"}}
+  - {name: audit_trail, title: {ja: 通信の記録を出す, en: Audit trail}, type: bool, note: {ja: "検査した通信の始まりと終わりの記録", en: "The record of the start and the end of the inspected sessions"}}
+  - {name: log_dropped, title: {ja: 捨てた通信を記録する, en: Log dropped packets}, type: bool}
+  - {name: dns_timeout, title: {ja: DNS の待ち時間（秒）, en: DNS timeout (s)}, type: int, min: 1}
+  - {name: icmp_idle, title: {ja: ICMP の無通信で消す時間（秒）, en: ICMP idle time (s)}, type: int, min: 1, max: 2147483}
+  - {name: udp_idle, title: {ja: UDP の無通信で消す時間（秒）, en: UDP idle time (s)}, type: int, min: 1, max: 2147483}
+  - {name: tcp_idle, title: {ja: TCP の無通信で消す時間（秒）, en: TCP idle time (s)}, type: int, min: 1, max: 2147483}
+  - {name: tcp_finwait, title: {ja: TCP の終了を待つ時間（秒）, en: TCP FIN wait time (s)}, type: int, min: 1, max: 2147483}
+  - {name: tcp_synwait, title: {ja: TCP の確立を待つ時間（秒）, en: TCP SYN wait time (s)}, type: int, min: 1, max: 2147483}
+  - {name: max_incomplete_low, title: {ja: 確立前の通信の数（消すのをやめる）, en: Half-open sessions low}, type: int, min: 1, note: {ja: "確立前の通信がこの数まで減ったら、消すのをやめる。「消し始める」と組で書く", en: "Stop deleting half-open sessions at this number. Written with the high value"}}
+  - {name: max_incomplete_high, title: {ja: 確立前の通信の数（消し始める）, en: Half-open sessions high}, type: int, min: 1}
+  - {name: one_minute_low, title: {ja: 1 分の新しい通信の数（消すのをやめる）, en: One-minute sessions low}, type: int, min: 1}
+  - {name: one_minute_high, title: {ja: 1 分の新しい通信の数（消し始める）, en: One-minute sessions high}, type: int, min: 1}
+  - {name: tcp_host_max_incomplete, title: {ja: 1 つの宛先への確立前の TCP の数, en: Half-open TCP per host}, type: int, min: 1, max: 2147483647}
+  - {name: tcp_host_block_time, title: {ja: 超えた宛先を止める時間（分）, en: Block time (min)}, type: int, min: 0, note: {ja: "「1 つの宛先への確立前の TCP の数」と組で書く", en: "Written with the half-open TCP per host"}}
+  - {name: sessions_max, title: {ja: 通信の数の上限, en: Maximum sessions}, type: int, min: 1, max: 2147483647, note: {ja: "map の行だけ", en: "On a map row only"}}
+  - {name: tcp_window_scale_loose, title: {ja: TCP のウィンドウスケールを厳しく見ない, en: Loose TCP window scale check}, type: bool}
+  - {name: zone_mismatch_drop, title: {ja: ゾーンの組が合わない通信を捨てる, en: Drop on zone mismatch}, type: bool, note: {ja: "map・device の行だけ", en: "On a map or device row only"}}
+  - {name: tcp_idle_ageout, title: {ja: TCP の無通信で消す時間（攻撃のとき・秒）, en: TCP idle ageout (s)}, type: int, min: 1, max: 2147483, note: {ja: "確立前の通信が多いとき（攻撃のとき）に縮める時間。map の行だけ", en: "The shorter time while there are many half-open sessions (under attack). On a map row only"}}
+  - {name: tcp_finwait_ageout, title: {ja: TCP の終了を待つ時間（攻撃のとき・秒）, en: TCP FIN wait ageout (s)}, type: int, min: 1, max: 2147483}
+  - {name: tcp_synwait_ageout, title: {ja: TCP の確立を待つ時間（攻撃のとき・秒）, en: TCP SYN wait ageout (s)}, type: int, min: 1, max: 2147483}
+  - {name: udp_idle_ageout, title: {ja: UDP の無通信で消す時間（攻撃のとき・秒）, en: UDP idle ageout (s)}, type: int, min: 1, max: 2147483}
+  - {name: icmp_idle_ageout, title: {ja: ICMP の無通信で消す時間（攻撃のとき・秒）, en: ICMP idle ageout (s)}, type: int, min: 1, max: 2147483}
+  - {name: log_summary, title: {ja: 捨てた通信のまとめを記録する, en: Log summary}, type: bool, note: {ja: "map の行だけ", en: "On a map row only"}}
+  - {name: log_summary_flows, title: {ja: まとめる通信の数, en: Log summary flows}, type: int, min: 1, note: {ja: "空 = 機器の既定（16）", en: "Empty = the default of the device (16)"}}
+  - {name: log_summary_interval, title: {ja: まとめを記録する間隔（秒）, en: Log summary interval (s)}, type: int, min: 1}
+  - {name: sessions_rate_high, title: {ja: 決めた時間の新しい通信の数（消し始める）, en: Session rate high}, type: int, min: 1, note: {ja: "「1 分の新しい通信の数」の時間を決めて書く形。map の行だけ", en: "The one-minute numbers with a time of their own. On a map row only"}}
+  - {name: sessions_rate_low, title: {ja: 決めた時間の新しい通信の数（消すのをやめる）, en: Session rate low}, type: int, min: 1}
+  - {name: sessions_rate_time, title: {ja: 新しい通信の数を数える時間（秒）, en: Session rate time (s)}, type: int, min: 1, max: 2147483, note: {ja: "「決めた時間の新しい通信の数」と組で書く", en: "Written with the session rate"}}
+  - {name: tcp_block_non_session, title: {ja: 検査していない TCP を捨てる, en: Block non-session TCP}, type: bool, note: {ja: "古い検査（classic）の行だけ。検査中の通信でない TCP（SYN の無いもの）を捨てる", en: "On a classic row only. Drops the TCP packets (without SYN) of no inspected session"}}

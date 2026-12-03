@@ -1,0 +1,13 @@
+table: bgp_vpn_neighbors
+title: {ja: BGP VPN ネイバー, en: BGP VPN neighbors}
+since: M32
+key: [device, family, neighbor]
+columns:
+  - {name: device, title: {ja: 機器, en: Device}, type: ref, ref: devices.hostname, required: true, note: {ja: "ホスト名。* は全機器、@グループ名 はそのグループの機器", en: "Host name. * = every device, @group = the devices of the group"}}
+  - {name: family, title: {ja: 種類, en: Family}, type: enum, values: [vpnv4, vpnv6], required: true, note: {ja: "vpnv4 = VRF の IPv4 の経路、vpnv6 = VRF の IPv6 の経路を、ラベルを付けて交換する", en: "vpnv4 = the IPv4 routes of VRFs, vpnv6 = their IPv6 routes, exchanged with labels"}}
+  - {name: neighbor, title: {ja: ネイバーアドレス, en: Neighbor}, type: ip4, required: true, note: {ja: "BGP ネイバーの表の、VRF が空の行のアドレス。行があれば、そのネイバーと VPN の経路を交換する", en: "The address of a row of BGP neighbors without a VRF. A row here switches the exchange of VPN routes on"}}
+  - {name: send_community, title: {ja: 送るコミュニティ, en: Send community}, type: enum, values: [standard, extended, both], note: {ja: "standard = コミュニティ、extended = 拡張コミュニティ（ルートターゲット）、both = 両方", en: "standard = communities, extended = extended communities (route targets), both = both"}}
+  - {name: next_hop_self, title: {ja: ネクストホップを自分にする, en: Next hop self}, type: bool}
+  - {name: route_reflector_client, title: {ja: ルートリフレクタのクライアント, en: Route reflector client}, type: bool}
+  - {name: filter_in, title: {ja: 受信の経路制御, en: Route map in}, type: string, note: {ja: "経路制御の方針の名前", en: "The name of a route policy"}}
+  - {name: filter_out, title: {ja: 送信の経路制御, en: Route map out}, type: string, note: {ja: "経路制御の方針の名前", en: "The name of a route policy"}}

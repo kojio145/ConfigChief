@@ -1,0 +1,27 @@
+#
+ version 7.1.070, Release 1201
+#
+ sysname sw-q32
+#
+ stp global enable
+#
+vlan 10
+#
+interface GigabitEthernet1/0/1
+ port link-type access
+ port access vlan 10
+ poe enable
+ poe priority high
+#
+interface GigabitEthernet1/0/2
+ port link-type access
+ port access vlan 10
+ poe enable
+ poe max-power 12000
+#
+interface GigabitEthernet1/0/3
+ port link-type access
+ port access vlan 10
+ undo poe enable
+#
+return

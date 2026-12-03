@@ -153,3 +153,97 @@
 {% elif s.port_security_max != '' or s.port_security_violation or s.port_security == false or s.port_security_sticky != '' %}
 {{ fail(what ~ ': ポートセキュリティの「覚える MAC の数」「違反のときの動作」は、「ポートセキュリティ」が有効のときだけ書けます（無効は、行がないのと同じです。セルを空にしてください）') }}
 {% endif %}
+{# ---- the rest of a port (M32; README, "M32 で書くようにした行") ---- #}
+{% if s.stp_link_type %}
+ stp point-to-point {{ 'force-true' if s.stp_link_type == 'point_to_point' else 'force-false' }}
+{% endif %}
+{% if s.protected == true %}
+ port-isolate enable group 1
+{% elif s.protected == false %}
+{{ fail(what ~ ': 「保護ポート」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）') }}
+{% endif %}
+{% if s.arp_inspection_trust == true %}
+ arp detection trust
+{% elif s.arp_inspection_trust == false %}
+{{ fail(what ~ ': 「ARP 検査の信頼ポート」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）') }}
+{% endif %}
+{% if s.arp_inspection_unlimited == true %}
+{% if s.arp_inspection_rate != '' %}
+{{ fail(what ~ ': 「ARP の受信の上限（毎秒）」と「上限なし」は、どちらか 1 つを書きます') }}
+{% endif %}
+ undo arp rate-limit
+{% elif s.arp_inspection_rate != '' %}
+{% if s.arp_inspection_rate < 5 %}
+{{ fail(what ~ ': ARP の受信の上限 ' ~ s.arp_inspection_rate ~ ' は、QX では書けません（毎秒 5 個からです）') }}
+{% endif %}
+ arp rate-limit {{ s.arp_inspection_rate }}
+{% endif %}
+{% if s.ip_source_guard %}
+ ip verify source ip-address{{ ' mac-address' if s.ip_source_guard == 'ip_mac' else '' }}
+{% endif %}
+{# 802.1X and MAC authentication: on a port only. #}
+{% if s.auth_port_control %}
+{% if agg %}
+{{ fail(what ~ ': 802.1X は、LAG の IF には書けません（ポートに書いてください）') }}
+{% endif %}
+ dot1x
+{% if s.auth_port_control != 'auto' %}
+ dot1x port-control {{ 'authorized-force' if s.auth_port_control == 'force_authorized' else 'unauthorized-force' }}
+{% endif %}
+{% if s.auth_host_mode == 'multi_host' %}
+ dot1x port-method portbased
+{% elif s.auth_host_mode in ['multi_auth', 'single_host'] %}
+ dot1x port-method macbased
+{% if s.auth_host_mode == 'single_host' %}
+ dot1x max-user 1
+{% endif %}
+{% elif s.auth_host_mode %}
+{{ fail(what ~ ': 「認証する端末の数」の ' ~ s.auth_host_mode ~ ' は、QX では書けません（single_host = 1 台だけ、multi_host = 1 台が通れば全部、multi_auth = 1 台ずつ、のどれかにしてください）') }}
+{% endif %}
+{% if s.auth_periodic == true %}
+ dot1x re-authenticate
+{% endif %}
+{% if s.auth_reauth_period %}
+{% if s.auth_reauth_period is not digits %}
+{{ fail(what ~ ': 「認証し直す間隔」の ' ~ s.auth_reauth_period ~ ' は、QX では書けません（秒の数で書きます）') }}
+{% endif %}
+ dot1x timer reauth-period {{ s.auth_reauth_period }}
+{% endif %}
+{% elif s.auth_host_mode or s.auth_periodic != '' or s.auth_reauth_period or s.dot1x_tx_period != '' or s.dot1x_max_reauth_req != '' %}
+{{ fail(what ~ ': 「認証する端末の数」「定期的に認証し直す」「認証し直す間隔」「802.1X の要求を送り直す間隔」「802.1X の要求を送り直す回数」は、「ポートの認証（802.1X）」があるときだけ書けます') }}
+{% endif %}
+{% if s.mab == 'on' %}
+{% if agg %}
+{{ fail(what ~ ': MAC アドレスの認証は、LAG の IF には書けません（ポートに書いてください）') }}
+{% endif %}
+ mac-authentication
+{% elif s.mab %}
+{{ fail(what ~ ': 「MAC アドレスで認証する」の ' ~ s.mab ~ ' は、QX では書けません（on だけです。QX の MAC 認証は、EAP の形で送りません）') }}
+{% endif %}
+{# PoE (2026-12-03; README, "PoE"). auto is the default of a port, written
+   all the same. static is the priority that keeps power aside (critical);
+   the priority counts with "poe pd-policy priority" (switch.j2). #}
+{% if s.poe or s.poe_max != '' or s.poe_priority %}
+{% if agg %}
+{{ fail(what ~ ': PoE は、LAG の IF には書けません（ポートに書いてください）') }}
+{% endif %}
+{% if s.poe == 'never' %}
+ undo poe enable
+{% elif s.poe in ['auto', 'static'] %}
+ poe enable
+{% endif %}
+{% if s.poe_max != '' %}
+{% if s.poe == 'never' %}
+{{ fail(what ~ ': 「PoE の上限（mW）」は、給電するポート（auto・static）だけに書けます') }}
+{% endif %}
+{% if s.poe_max < 1000 or s.poe_max > 30000 or s.poe_max % 100 != 0 %}
+{{ fail(what ~ ': PoE の上限 ' ~ s.poe_max ~ ' mW は、QX では書けません（1000〜30000 mW の、100 きざみです。30000 mW を超える給電〈4 対の給電〉は、QX の資料にありません）') }}
+{% endif %}
+ poe max-power {{ s.poe_max }}
+{% endif %}
+{% if s.poe == 'static' %}
+ poe priority critical
+{% elif s.poe_priority %}
+ poe priority {{ s.poe_priority }}
+{% endif %}
+{% endif %}

@@ -1,0 +1,103 @@
+# The rest of PPP and of a dialer, appendix A 3.37 (M32; made-up values):
+# the options of PPP on a Dialer, a Virtual-Template, a serial port and a
+# Multilink bundle; a dialer that stays connected; Dialer Watch; a PPPoE
+# server of its own.
+tables:
+  devices:
+    - hostname: rt-p02
+      vendor: cisco_ios
+  interfaces:
+    - {name: Loopback0, enabled: true, ipv4: 192.0.2.1/32}
+    - {name: GigabitEthernet0/0/0, enabled: true}
+    - {name: GigabitEthernet0/0/1, enabled: true}
+    - {name: GigabitEthernet0/0/2, enabled: true}
+    - {name: GigabitEthernet0/0/3, enabled: true}
+    - {name: Serial0/1/0, enabled: true}
+    - {name: Multilink1, enabled: true, ipv4: 198.51.100.1/30}
+    - {name: Virtual-Template2, enabled: true, ipv4: "unnumbered:Loopback0", mtu: 1492}
+    - {name: Virtual-Template3, enabled: true, ipv4: "unnumbered:Loopback0", mtu: 1492}
+    - {name: Dialer1, enabled: true, ipv4: negotiated, mtu: 1454, ip_mtu: 1454, tcp_mss: 1414}
+    - {name: Dialer2, enabled: true, ipv4: negotiated}
+    - {name: Dialer3, enabled: true, ipv4: negotiated}
+  acls:
+    - {name: 110, type: extended}
+  acl_entries:
+    - {acl: 110, seq: 10, action: permit, protocol: ip, src: 198.51.100.0/24, dst: any}
+  pppoe:
+    - {name: Dialer1, physical_if: GigabitEthernet0/0/0, logical_if: Dialer1, username: example-user-a@example.com, password: dummy-ppp-sample-a, dial_trigger: ip}
+    - {name: Dialer2, physical_if: GigabitEthernet0/0/1, logical_if: Dialer2, username: example-user-b@example.com, password: dummy-ppp-sample-b, on_demand: true, service_name: sample-svc, dial_trigger: 110}
+    - {name: Dialer3, physical_if: GigabitEthernet0/0/2, logical_if: Dialer3, username: example-user-c@example.com, password: dummy-ppp-sample-c, auth: pap}
+  ppp_options:
+    - {if_name: Serial0/1/0, encap_ppp: true, multilink: true, multilink_group: 1}
+    - if_name: Multilink1
+      multilink: true
+      multilink_group: 1
+      multilink_links_min: 1
+      multilink_links_max: 2
+      multilink_fragment_delay: 20
+      multilink_interleave: true
+      multilink_endpoint: hostname
+      multilink_mrru_local: 1524
+      multilink_mrru_remote: 1500
+      timeout_multilink_link_add: 30
+      timeout_multilink_link_remove: 60
+    - if_name: Virtual-Template2
+      auth_methods: [ms-chap, chap]
+      auth_list: sample-list
+      mtu_adaptive: proxy
+      timeout_aaa: inbound
+      timeout_authentication: 15
+      timeout_idle: 600
+      max_bad_auth: 3
+      lcp_delay: 3
+      lcp_delay_ms: 250
+      lcp_delay_random: 5
+      lcp_delay_discard: true
+      lcp_predictive: true
+      lcp_fast_start: false
+      ipcp_address: [required, unique]
+    - {if_name: Virtual-Template3, mtu_adaptive: "on"}
+    - if_name: Dialer1
+      persistent: true
+      auth_methods: [pap, chap]
+      auth_callin: true
+      ipcp_dns: request_accept
+      ipcp_mask: request
+      ipcp_default_route: true
+      ipcp_address: [accept]
+      mtu_adaptive: "on"
+      lcp_delay: 2
+      timeout_retry: 3
+      timeout_ncp: 30
+      max_configure: 20
+      max_failure: 10
+      max_terminate: 3
+    - if_name: Dialer2
+      persistent: true
+      persistent_initial_delay: 20
+      watch_group: 2
+      auth_methods: [chap]
+      auth_optional: true
+      chap_refuse: callin
+      pap_refuse: true
+      ipcp_dns: request
+      ipcp_wins: reject
+      ipcp_default_route: true
+    - {if_name: Dialer3, dial_string: "5550100", dial_string_class: sample-class, persistent: true, persistent_delay: 10, ipcp_dns: accept, chap_refuse: all}
+  dialer_watch_groups:
+    - {group: 1, routes: [203.0.113.0/24, 203.0.113.128/25], initial_check_delay: 60, delay_connect: 10, delay_disconnect: 30}
+    - {group: 2, routes: [198.51.100.128/25], vrf: vrf-sample}
+  pppoe_servers:
+    - name: bba-sample-b
+      virtual_template: Virtual-Template3
+      access_ifs: [GigabitEthernet0/0/3]
+      ac_name: ac-sample-01
+      sessions_max: 200
+      sessions_max_threshold: 150
+      sessions_per_mac: 2
+      sessions_per_vlan: 50
+      sessions_per_vlan_inner: 10
+      auth: chap
+      pool_start: 198.51.100.96
+      pool_end: 198.51.100.127
+      dns_servers: [192.0.2.53, 192.0.2.54]

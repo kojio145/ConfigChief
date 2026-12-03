@@ -1,0 +1,293 @@
+# The zone-based policy firewall and the old inspection, CBAC (M32;
+# appendix A 3.33, spec 14.34.1). Syntax: cmdref, "ゾーンのファイアウォール
+# （M32）" (Security Command Reference A to C, D to L, M to R, S to Z, and
+# Security Configuration Guide: Zone-Based Policy Firewall).
+# The lines under an interface ("zone-member security", "ip inspect <name>
+# in|out") stand in import/20_interfaces.yaml.
+#
+# Not read (they stay unknown; README, "ゾーンのファイアウォール"): the
+# parameter maps of other types than inspect and regex, and the rarer lines
+# of the README.
+rules:
+  # ---- zones ----
+  # "default" is the zone of the interfaces put in no zone; "self" has no
+  # line.
+  - id: zfw.zone
+    match: '^zone security (?P<zn>\S+)$'
+    row: {table: fw_zones, key: {name: "{{ zn }}"}}
+    children:
+      - id: zfw.zone.description
+        match: '^description (?P<v>.+)$'
+        set: {description: "{{ v }}"}
+
+  # ---- zone pairs ----
+  - id: zfw.pair
+    match: '^zone-pair security (?P<zp>\S+) source (?P<src>\S+) destination (?P<dst>\S+)$'
+    row: {table: fw_zone_pairs, key: {name: "{{ zp }}"}}
+    set: {source: "{{ src }}", destination: "{{ dst }}"}
+    children:
+      - id: zfw.pair.description
+        match: '^description (?P<v>.+)$'
+        set: {description: "{{ v }}"}
+      - id: zfw.pair.policy
+        match: '^service-policy type inspect (?P<pm>\S+)$'
+        set: {policy: "{{ pm }}"}
+
+  # ---- classes (Layer 3 and 4) ----
+  # The reference writes one of match-any and match-all on every line: a
+  # line without them is not read. A class of an application has one more
+  # word before them and is not read.
+  - id: zfw.class
+    match: '^class-map type inspect match-(?P<m>any|all) (?P<cname>\S+)$'
+    row: {table: fw_classes, key: {name: "{{ cname }}"}}
+    set: {match: "{{ m }}"}
+    children:
+      # The name alone: the forms with a parameter map or "signature" stay
+      # unknown.
+      - id: zfw.class.protocol
+        match: '^match protocol (?P<v>\S+)$'
+        row: {table: fw_class_matches, key: {class: "{{ parent.cname }}", seq: "{{ (rows('fw_class_matches', class=parent.cname) | length + 1) * 10 }}"}}
+        set: {protocol: "{{ v }}"}
+      - id: zfw.class.acl
+        match: '^match access-group (?:name (?P<an>\S+)|(?P<n>\d+))$'
+        row: {table: fw_class_matches, key: {class: "{{ parent.cname }}", seq: "{{ (rows('fw_class_matches', class=parent.cname) | length + 1) * 10 }}"}}
+        set: {acl: "{{ an if an else n }}"}
+      - id: zfw.class.class_ref
+        match: '^match class-map (?P<v>\S+)$'
+        row: {table: fw_class_matches, key: {class: "{{ parent.cname }}", seq: "{{ (rows('fw_class_matches', class=parent.cname) | length + 1) * 10 }}"}}
+        set: {class_ref: "{{ v }}"}
+
+  # ---- policies (Layer 3 and 4) ----
+  # A policy has a row per class; "class-default" is "default" in the
+  # dataset. A class with no action under it keeps the action empty.
+  - id: zfw.policy
+    match: '^policy-map type inspect (?P<pname>\S+)$'
+    children:
+      - id: zfw.policy.class
+        match: '^class (?:type inspect (?P<cls>\S+)|(?P<dflt>class-default))$'
+        row:
+          table: fw_policies
+          key:
+            policy: "{{ parent.pname }}"
+            class: "{{ 'default' if dflt else cls }}"
+        set: {seq: "{{ (rows('fw_policies', policy=parent.pname) | length + 1) * 10 }}"}
+        children:
+          - id: zfw.policy.inspect
+            match: '^inspect(?: (?P<pm>\S+))?$'
+            set: {action: inspect, parameter: "{{ pm }}"}
+          - id: zfw.policy.pass
+            match: '^pass(?P<lg> log)?$'
+            set: {action: pass, log: "{{ 'true' if lg else '' }}"}
+          - id: zfw.policy.drop
+            match: '^drop(?P<lg> log)?$'
+            set: {action: drop, log: "{{ 'true' if lg else '' }}"}
+          - id: zfw.policy.police
+            match: '^police rate (?P<r>\d+)(?: burst (?P<b>\d+))?$'
+            set: {police_rate: "{{ r }}", police_burst: "{{ b }}"}
+          # The policy of an application put on the class (SEC-SZ
+          # service-policy (policy-map)); the name of the application is
+          # that of the policy.
+          - id: zfw.policy.app_policy
+            match: '^service-policy (?P<app>[a-z][a-z0-9]*) (?P<pm>\S+)$'
+            set: {app_policy: "{{ pm }}"}
+
+  # ---- the application (Layer 7) inspection (2026-12-02, the second part
+  # of M32; SEC-AC class-map type inspect, SEC-MR policy-map type inspect
+  # and parameter-map type regex, SEC-SZ service-policy (policy-map),
+  # ZBF-15MT "Configuring Layer 7 Protocol-Specific Firewall Policies") ----
+  # A class of an application has its name before match-any|match-all
+  # (http, smtp, imap, pop3, sip, h323, sunrpc, aol, msnmsgr and so on). Its
+  # conditions differ from one application to another: the words after
+  # "match" are kept as they are (an application condition).
+  - id: zfw.class.app
+    match: '^class-map type inspect (?P<app>[a-z][a-z0-9]*) match-(?P<m>any|all) (?P<cname>\S+)$'
+    row: {table: fw_classes, key: {name: "{{ cname }}"}}
+    set: {match: "{{ m }}", app: "{{ app }}"}
+    children:
+      - id: zfw.class.app.match
+        match: '^match (?P<v>.+)$'
+        row: {table: fw_class_matches, key: {class: "{{ parent.cname }}", seq: "{{ (rows('fw_class_matches', class=parent.cname) | length + 1) * 10 }}"}}
+        set: {app_match: "{{ v }}"}
+  # A policy of an application: its classes, and under them allow, reset and
+  # log.
+  - id: zfw.policy.app
+    match: '^policy-map type inspect (?P<app>[a-z][a-z0-9]*) (?P<pname>\S+)$'
+    children:
+      - id: zfw.policy.app.class
+        match: '^class (?:type inspect [a-z][a-z0-9]* (?P<cls>\S+)|(?P<dflt>class-default))$'
+        row:
+          table: fw_policies
+          key:
+            policy: "{{ parent.pname }}"
+            class: "{{ 'default' if dflt else cls }}"
+        set: {seq: "{{ (rows('fw_policies', policy=parent.pname) | length + 1) * 10 }}", app: "{{ parent.app }}"}
+        children:
+          - id: zfw.policy.app.allow
+            match: '^allow$'
+            set: {action: allow}
+          - id: zfw.policy.app.reset
+            match: '^reset$'
+            set: {action: reset}
+          - id: zfw.policy.app.log
+            match: '^log$'
+            set: {log: true}
+  # The expressions an application condition names ("... regex <name>").
+  - id: zfw.regex
+    match: '^parameter-map type regex (?P<rn>\S+)$'
+    children:
+      - id: zfw.regex.pattern
+        match: '^pattern (?P<v>.+)$'
+        row: {table: fw_regex, key: {name: "{{ parent.rn }}", seq: "{{ (rows('fw_regex', name=parent.rn) | length + 1) * 10 }}"}}
+        set: {pattern: "{{ v }}"}
+
+  # ---- inspect parameters ----
+  # "global" and "default" are names of the reference; a user-defined name
+  # stands in the same place.
+  - id: zfw.param
+    match: '^parameter-map type inspect (?P<pmn>\S+)$'
+    row: {table: fw_parameters, key: {kind: map, name: "{{ pmn }}"}}
+    children:
+      - id: zfw.param.alert
+        match: '^alert (?P<v>on|off)$'
+        set: {alert: "{{ 'true' if v == 'on' else 'false' }}"}
+      - id: zfw.param.audit
+        match: '^audit-trail (?P<v>on|off)$'
+        set: {audit_trail: "{{ 'true' if v == 'on' else 'false' }}"}
+      # "log dropped-packets" alone is the form of IOS XE.
+      - id: zfw.param.log_dropped
+        match: '^log dropped-packets(?: (?P<v>enable|disable))?$'
+        set: {log_dropped: "{{ 'false' if v == 'disable' else 'true' }}"}
+      - id: zfw.param.dns
+        match: '^dns-timeout (?P<n>\d+)$'
+        set: {dns_timeout: "{{ n }}"}
+      # The heading of the reference says "idle-timeout", its examples
+      # "idle-time": both are read.
+      - id: zfw.param.icmp
+        match: '^icmp idle-time(?:out)? (?P<n>\d+)(?: ageout-time (?P<a>\d+))?$'
+        set: {icmp_idle: "{{ n }}", icmp_idle_ageout: "{{ a }}"}
+      - id: zfw.param.udp
+        match: '^udp idle-time (?P<n>\d+)(?: ageout-time (?P<a>\d+))?$'
+        set: {udp_idle: "{{ n }}", udp_idle_ageout: "{{ a }}"}
+      - id: zfw.param.tcp_idle
+        match: '^tcp idle-time (?P<n>\d+)(?: ageout-time (?P<a>\d+))?$'
+        set: {tcp_idle: "{{ n }}", tcp_idle_ageout: "{{ a }}"}
+      - id: zfw.param.tcp_finwait
+        match: '^tcp finwait-time (?P<n>\d+)(?: ageout-time (?P<a>\d+))?$'
+        set: {tcp_finwait: "{{ n }}", tcp_finwait_ageout: "{{ a }}"}
+      - id: zfw.param.tcp_synwait
+        match: '^tcp synwait-time (?P<n>\d+)(?: ageout-time (?P<a>\d+))?$'
+        set: {tcp_synwait: "{{ n }}", tcp_synwait_ageout: "{{ a }}"}
+      - id: zfw.param.max_incomplete
+        match: '^max-incomplete (?P<w>low|high) (?P<n>\d+)$'
+        set: {"max_incomplete_{{ w }}": "{{ n }}"}
+      - id: zfw.param.one_minute
+        match: '^one-minute (?P<w>low|high) (?P<n>\d+)$'
+        set: {"one_minute_{{ w }}": "{{ n }}"}
+      - id: zfw.param.tcp_host
+        match: '^tcp max-incomplete host (?P<n>\d+)(?: block-time (?P<b>\d+))?$'
+        set: {tcp_host_max_incomplete: "{{ n }}", tcp_host_block_time: "{{ b }}"}
+      - id: zfw.param.sessions
+        match: '^sessions maximum (?P<n>\d+)$'
+        set: {sessions_max: "{{ n }}"}
+      - id: zfw.param.window_scale
+        match: '^tcp window-scale-enforcement loose$'
+        set: {tcp_window_scale_loose: true}
+      - id: zfw.param.zone_mismatch
+        match: '^zone-mismatch drop$'
+        set: {zone_mismatch_drop: true}
+      # SEC-DL log (parameter-map type), SEC-SZ sessions rate (2026-12-02,
+      # the second part of M32).
+      - id: zfw.param.log_summary
+        match: '^log summary(?: flows (?P<f>\d+))?(?: time-interval (?P<i>\d+))?$'
+        set: {log_summary: true, log_summary_flows: "{{ f }}", log_summary_interval: "{{ i }}"}
+      - id: zfw.param.sessions_rate
+        match: '^sessions rate (?P<w>high|low) (?P<n>\d+) time (?P<d>\d+)$'
+        set: {"sessions_rate_{{ w }}": "{{ n }}", sessions_rate_time: "{{ d }}"}
+
+  # The global parameter map of IOS XE: only the lines below are read.
+  - id: zfw.param.device
+    match: '^parameter-map type inspect-global$'
+    row: {table: fw_parameters, key: {kind: device, name: ""}}
+    children:
+      - id: zfw.param.device.alert
+        match: '^alert (?P<v>on|off)$'
+        set: {alert: "{{ 'true' if v == 'on' else 'false' }}"}
+      - id: zfw.param.device.log_dropped
+        match: '^log dropped-packets$'
+        set: {log_dropped: true}
+      - id: zfw.param.device.zone_mismatch
+        match: '^zone-mismatch drop$'
+        set: {zone_mismatch_drop: true}
+
+  # ---- the old inspection (CBAC) ----
+  # A protocol of a set of inspection rules. The forms of a single protocol
+  # (HTTP with a Java list or the URL filter, SMTP with max-data, RPC, the
+  # fragments, appfw, "parameter max-sessions") stay unknown.
+  - id: zfw.cbac.rule
+    match: '^ip inspect name (?P<iname>\S+)(?: parameter max-sessions (?P<ms>\d+))? (?P<proto>[a-z0-9][a-z0-9-]*)(?: java-list (?P<jl>\d+))?(?: alert (?P<al>on|off))?(?: audit-trail (?P<au>on|off))?(?P<rt> router-traffic)?(?: timeout (?P<to>\d+))?$'
+    when: "proto not in ['parameter', 'rpc', 'fragment', 'appfw'] and not (rt and proto not in ['tcp', 'udp', 'h323']) and not (jl and proto != 'http')"
+    row: {table: fw_inspect_rules, key: {name: "{{ iname }}", protocol: "{{ proto }}"}}
+    set:
+      java_list: "{{ jl }}"
+      max_sessions: "{{ ms }}"
+      alert: "{{ ('true' if al == 'on' else 'false') if al else '' }}"
+      audit_trail: "{{ ('true' if au == 'on' else 'false') if au else '' }}"
+      router_traffic: "{{ 'true' if rt else '' }}"
+      timeout: "{{ to }}"
+
+  # The global settings of CBAC: one row of the kind "classic", and one for
+  # each VRF a line names (its name is that of the VRF).
+  - id: zfw.cbac.audit
+    match: '^ip inspect audit-trail(?: vrf (?P<vrf>\S+))?$'
+    row: {table: fw_parameters, key: {kind: classic, name: "{{ vrf }}"}}
+    set: {audit_trail: true}
+  - id: zfw.cbac.alert_off
+    match: '^ip inspect alert-off(?: vrf (?P<vrf>\S+))?$'
+    row: {table: fw_parameters, key: {kind: classic, name: "{{ vrf }}"}}
+    set: {alert: false}
+  - id: zfw.cbac.log_dropped
+    match: '^ip inspect log drop-pkt$'
+    row: {table: fw_parameters, key: {kind: classic, name: ""}}
+    set: {log_dropped: true}
+  - id: zfw.cbac.dns
+    match: '^ip inspect dns-timeout (?P<n>\d+)(?: vrf (?P<vrf>\S+))?$'
+    row: {table: fw_parameters, key: {kind: classic, name: "{{ vrf }}"}}
+    set: {dns_timeout: "{{ n }}"}
+  - id: zfw.cbac.udp
+    match: '^ip inspect udp idle-time (?P<n>\d+)(?: vrf (?P<vrf>\S+))?$'
+    row: {table: fw_parameters, key: {kind: classic, name: "{{ vrf }}"}}
+    set: {udp_idle: "{{ n }}"}
+  - id: zfw.cbac.tcp_idle
+    match: '^ip inspect tcp idle-time (?P<n>\d+)(?: vrf (?P<vrf>\S+))?$'
+    row: {table: fw_parameters, key: {kind: classic, name: "{{ vrf }}"}}
+    set: {tcp_idle: "{{ n }}"}
+  - id: zfw.cbac.tcp_finwait
+    match: '^ip inspect tcp finwait-time (?P<n>\d+)(?: vrf (?P<vrf>\S+))?$'
+    row: {table: fw_parameters, key: {kind: classic, name: "{{ vrf }}"}}
+    set: {tcp_finwait: "{{ n }}"}
+  - id: zfw.cbac.tcp_synwait
+    match: '^ip inspect tcp synwait-time (?P<n>\d+)(?: vrf (?P<vrf>\S+))?$'
+    row: {table: fw_parameters, key: {kind: classic, name: "{{ vrf }}"}}
+    set: {tcp_synwait: "{{ n }}"}
+  - id: zfw.cbac.max_incomplete
+    match: '^ip inspect max-incomplete (?P<w>low|high) (?P<n>\d+)(?: vrf (?P<vrf>\S+))?$'
+    row: {table: fw_parameters, key: {kind: classic, name: "{{ vrf }}"}}
+    set: {"max_incomplete_{{ w }}": "{{ n }}"}
+  - id: zfw.cbac.one_minute
+    match: '^ip inspect one-minute (?P<w>low|high) (?P<n>\d+)(?: vrf (?P<vrf>\S+))?$'
+    row: {table: fw_parameters, key: {kind: classic, name: "{{ vrf }}"}}
+    set: {"one_minute_{{ w }}": "{{ n }}"}
+  - id: zfw.cbac.tcp_host
+    match: '^ip inspect tcp max-incomplete host (?P<n>\d+) block-time (?P<b>\d+)(?: vrf (?P<vrf>\S+))?$'
+    row: {table: fw_parameters, key: {kind: classic, name: "{{ vrf }}"}}
+    set: {tcp_host_max_incomplete: "{{ n }}", tcp_host_block_time: "{{ b }}"}
+  # SEC-DL ip inspect tcp block-non-session (2026-12-02, the second part of
+  # M32).
+  - id: zfw.cbac.block_non_session
+    match: '^ip inspect tcp block-non-session(?: vrf (?P<vrf>\S+))?$'
+    row: {table: fw_parameters, key: {kind: classic, name: "{{ vrf }}"}}
+    set: {tcp_block_non_session: true}
+  - id: zfw.cbac.window_scale
+    match: '^ip inspect tcp window-scale-enforcement loose$'
+    row: {table: fw_parameters, key: {kind: classic, name: ""}}
+    set: {tcp_window_scale_loose: true}

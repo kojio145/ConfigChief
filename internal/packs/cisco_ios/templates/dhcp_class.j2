@@ -1,0 +1,28 @@
+{# DHCP classes, told apart by the relay information (M32; appendix A 3.37;
+   IP Addressing Command Reference, "ip dhcp class"). The pools name them
+   (dhcp_class_pool.j2). #}
+{% for c in t.dhcp_classes %}
+{% if ' ' in c.name %}
+{{ fail('DHCP のクラス ' ~ c.name ~ ' の名前に空白があります') }}
+{% endif %}
+ip dhcp class {{ c.name }}
+{% if c.relay_info %}
+ relay agent information
+{% for h in c.relay_info %}
+{% set body = h[:-1] if h[-1:] == '*' else h %}
+{% set hx = namespace(bad=false) %}
+{% for ch in body | lower %}
+{% if ch not in '0123456789abcdef' %}
+{% set hx.bad = true %}
+{% endif %}
+{% endfor %}
+{% if hx.bad or not body %}
+{{ fail('DHCP のクラス ' ~ c.name ~ ' の中継情報の形「' ~ h ~ '」は書けません（16 進の文字と、末尾の * だけです）') }}
+{% endif %}
+  relay-information hex {{ h | lower }}
+{% endfor %}
+{% endif %}
+{% endfor %}
+{% if t.dhcp_classes %}
+!
+{% endif %}

@@ -1,0 +1,364 @@
+{# The zone-based policy firewall and the old inspection, CBAC (M32;
+   appendix A 3.33; Security Command Reference, Security Configuration
+   Guide: Zone-Based Policy Firewall). Before the interfaces that are put
+   into the zones (if_fw.j2). Parameter maps, classes, policies, zones and
+   zone pairs, in the order one names the other. #}
+{% for p in t.fw_parameters %}
+{% if p.kind == 'map' %}
+{% set what = 'ファイアウォールの検査の設定 ' ~ p.name %}
+parameter-map type inspect {{ p.name | required('ファイアウォールの検査の設定（種類 map）の名前') }}
+{% if p.log_dropped == true %}
+ log dropped-packets enable
+{% elif p.log_dropped == false %}
+ log dropped-packets disable
+{% endif %}
+{% if p.audit_trail != '' %}
+ audit-trail {{ 'on' if p.audit_trail == true else 'off' }}
+{% endif %}
+{% if p.alert != '' %}
+ alert {{ 'on' if p.alert == true else 'off' }}
+{% endif %}
+{% if p.max_incomplete_low != '' %}
+ max-incomplete low {{ p.max_incomplete_low }}
+{% endif %}
+{% if p.max_incomplete_high != '' %}
+ max-incomplete high {{ p.max_incomplete_high }}
+{% endif %}
+{% if p.one_minute_low != '' %}
+ one-minute low {{ p.one_minute_low }}
+{% endif %}
+{% if p.one_minute_high != '' %}
+ one-minute high {{ p.one_minute_high }}
+{% endif %}
+{% if p.udp_idle != '' %}
+ udp idle-time {{ p.udp_idle }}{{ ' ageout-time ' ~ p.udp_idle_ageout if p.udp_idle_ageout != '' else '' }}
+{% elif p.udp_idle_ageout != '' %}
+{{ fail(what ~ ': 攻撃のときの時間（ageout-time）は、ふだんの時間と組で書きます') }}
+{% endif %}
+{% if p.icmp_idle != '' %}
+ icmp idle-time {{ p.icmp_idle }}{{ ' ageout-time ' ~ p.icmp_idle_ageout if p.icmp_idle_ageout != '' else '' }}
+{% elif p.icmp_idle_ageout != '' %}
+{{ fail(what ~ ': 攻撃のときの時間（ageout-time）は、ふだんの時間と組で書きます') }}
+{% endif %}
+{% if p.dns_timeout != '' %}
+ dns-timeout {{ p.dns_timeout }}
+{% endif %}
+{% if p.tcp_idle != '' %}
+ tcp idle-time {{ p.tcp_idle }}{{ ' ageout-time ' ~ p.tcp_idle_ageout if p.tcp_idle_ageout != '' else '' }}
+{% elif p.tcp_idle_ageout != '' %}
+{{ fail(what ~ ': 攻撃のときの時間（ageout-time）は、ふだんの時間と組で書きます') }}
+{% endif %}
+{% if p.tcp_finwait != '' %}
+ tcp finwait-time {{ p.tcp_finwait }}{{ ' ageout-time ' ~ p.tcp_finwait_ageout if p.tcp_finwait_ageout != '' else '' }}
+{% elif p.tcp_finwait_ageout != '' %}
+{{ fail(what ~ ': 攻撃のときの時間（ageout-time）は、ふだんの時間と組で書きます') }}
+{% endif %}
+{% if p.tcp_synwait != '' %}
+ tcp synwait-time {{ p.tcp_synwait }}{{ ' ageout-time ' ~ p.tcp_synwait_ageout if p.tcp_synwait_ageout != '' else '' }}
+{% elif p.tcp_synwait_ageout != '' %}
+{{ fail(what ~ ': 攻撃のときの時間（ageout-time）は、ふだんの時間と組で書きます') }}
+{% endif %}
+{% if p.tcp_host_max_incomplete != '' %}
+ tcp max-incomplete host {{ p.tcp_host_max_incomplete }}{{ ' block-time ' ~ p.tcp_host_block_time if p.tcp_host_block_time != '' else '' }}
+{% elif p.tcp_host_block_time != '' %}
+{{ fail(what ~ ': 「超えた宛先を止める時間（分）」は、「1 つの宛先への確立前の TCP の数」と組で書きます') }}
+{% endif %}
+{% if p.sessions_max != '' %}
+ sessions maximum {{ p.sessions_max }}
+{% endif %}
+{% for w in ['high', 'low'] %}
+{% if p['sessions_rate_' ~ w] != '' %}
+ sessions rate {{ w }} {{ p['sessions_rate_' ~ w] }} time {{ p.sessions_rate_time | required(what ~ ' の「新しい通信の数を数える時間（秒）」（「決めた時間の新しい通信の数」と組で書きます）') }}
+{% endif %}
+{% endfor %}
+{% if p.sessions_rate_time != '' and p.sessions_rate_high == '' and p.sessions_rate_low == '' %}
+{{ fail(what ~ ': 「新しい通信の数を数える時間（秒）」は、「決めた時間の新しい通信の数」と組で書きます') }}
+{% endif %}
+{% if p.log_summary == true %}
+ log summary{{ ' flows ' ~ p.log_summary_flows if p.log_summary_flows != '' else '' }}{{ ' time-interval ' ~ p.log_summary_interval if p.log_summary_interval != '' else '' }}
+{% elif p.log_summary == false or p.log_summary_flows != '' or p.log_summary_interval != '' %}
+{{ fail(what ~ ': 「捨てた通信のまとめを記録する」は有効か空で書きます（まとめる通信の数・間隔は、有効のときだけ）') }}
+{% endif %}
+{% if p.tcp_block_non_session != '' %}
+{{ fail(what ~ ': 「検査していない TCP を捨てる」は、古い検査（classic）の行だけに書けます') }}
+{% endif %}
+{% if p.tcp_window_scale_loose == true %}
+ tcp window-scale-enforcement loose
+{% elif p.tcp_window_scale_loose == false %}
+{{ fail(what ~ ': 「TCP のウィンドウスケールを厳しく見ない」は、有効か空で書きます（無効は機器の既定なので、行を書きません）') }}
+{% endif %}
+{% if p.zone_mismatch_drop == true %}
+ zone-mismatch drop
+{% elif p.zone_mismatch_drop == false %}
+{{ fail(what ~ ': 「ゾーンの組が合わない通信を捨てる」は、有効か空で書きます（無効は機器の既定なので、行を書きません）') }}
+{% endif %}
+{% elif p.kind == 'device' %}
+{# The global parameter map of IOS XE: only what the pack reads of it. #}
+{% set what = 'ファイアウォールの検査の設定（種類 device）' %}
+{% if p.name %}
+{{ fail(what ~ ': 名前は書けません（名前を付けた設定は、種類を map にします）') }}
+{% endif %}
+parameter-map type inspect-global
+{% if p.log_dropped == true %}
+ log dropped-packets
+{% elif p.log_dropped == false %}
+{{ fail(what ~ ': 「捨てた通信を記録する」は、有効か空で書きます') }}
+{% endif %}
+{% if p.alert != '' %}
+ alert {{ 'on' if p.alert == true else 'off' }}
+{% endif %}
+{% if p.zone_mismatch_drop == true %}
+ zone-mismatch drop
+{% elif p.zone_mismatch_drop == false %}
+{{ fail(what ~ ': 「ゾーンの組が合わない通信を捨てる」は、有効か空で書きます') }}
+{% endif %}
+{% endif %}
+{% endfor %}
+{% if t.fw_parameters | selectattr('kind', 'ne', 'classic') | list %}
+!
+{% endif %}
+{# The regular expressions an application condition names. #}
+{% set rx = namespace(names=[]) %}
+{% for r in t.fw_regex | sort(attribute='seq') %}
+{% if r.name not in rx.names %}
+{% set rx.names = rx.names + [r.name] %}
+parameter-map type regex {{ r.name }}
+{% for q in t.fw_regex | sort(attribute='seq') %}
+{% if q.name == r.name %}
+ pattern {{ q.pattern | required('ファイアウォールの正規表現 ' ~ q.name ~ ' の ' ~ q.seq ~ ' 番の正規表現') }}
+{% endif %}
+{% endfor %}
+{% endif %}
+{% endfor %}
+{% if t.fw_regex %}
+!
+{% endif %}
+{# A class that names another class comes after it. #}
+{% set done = namespace(names=[]) %}
+{% for turn in [1, 2, 3, 4] %}
+{% for c in t.fw_classes %}
+{% if c.name not in done.names %}
+{% set wait = namespace(v=false) %}
+{% for m in t.fw_class_matches %}
+{% if m.class == c.name and m.class_ref and m.class_ref != c.name and m.class_ref not in done.names and turn < 4 and (t.fw_classes | selectattr('name', 'equalto', m.class_ref) | list) %}
+{% set wait.v = true %}
+{% endif %}
+{% endfor %}
+{% if not wait.v %}
+{% set done.names = done.names + [c.name] %}
+class-map type inspect {{ c.app ~ ' ' if c.app else '' }}match-{{ c.match | required('ファイアウォールのクラス ' ~ c.name ~ ' の合わせ方') }} {{ c.name }}
+{% for m in t.fw_class_matches | sort(attribute='seq') %}
+{% if m.class == c.name %}
+{% set what = 'ファイアウォールのクラス ' ~ c.name ~ ' の ' ~ m.seq ~ ' 番の条件' %}
+{% set kinds = (1 if m.protocol else 0) + (1 if m.acl else 0) + (1 if m.class_ref else 0) + (1 if m.app_match else 0) %}
+{% if kinds != 1 %}
+{{ fail(what ~ ': 条件（プロトコル・ACL・ほかのクラス・アプリケーションの条件）は 1 行に 1 つだけ書きます') }}
+{% elif (m.app_match != '') != (c.app != '') %}
+{{ fail(what ~ (': アプリケーションのクラスの条件は「アプリケーションの条件」に書きます' if c.app else ': 「アプリケーションの条件」は、アプリケーションのクラスだけに書けます')) }}
+{% elif m.app_match %}
+ match {{ m.app_match }}
+{% elif m.protocol %}
+ match protocol {{ m.protocol }}
+{% elif m.acl %}
+ match access-group {{ m.acl if m.acl is digits else 'name ' ~ m.acl }}
+{% else %}
+ match class-map {{ m.class_ref }}
+{% endif %}
+{% endif %}
+{% endfor %}
+{% endif %}
+{% endif %}
+{% endfor %}
+{% endfor %}
+{% for m in t.fw_class_matches %}
+{% if not (t.fw_classes | selectattr('name', 'equalto', m.class) | list) %}
+{{ fail('ファイアウォールの見分け方の条件: クラス ' ~ m.class ~ ' が、シート「ファイアウォールの見分け方」にありません') }}
+{% endif %}
+{% endfor %}
+{% if t.fw_classes %}
+!
+{% endif %}
+{# The policies of the applications first: a class of a policy of a zone
+   pair names them. #}
+{% set seen = namespace(names=[]) %}
+{% for kind in ['app', 'zone'] %}
+{% for first in t.fw_policies %}
+{% if first.policy not in seen.names and (first.app != '') == (kind == 'app') %}
+{% set seen.names = seen.names + [first.policy] %}
+{% for r in t.fw_policies %}
+{% if r.policy == first.policy and r.app != first.app %}
+{{ fail('ファイアウォールのポリシー ' ~ r.policy ~ ': 行ごとに「アプリケーション」が違います（1 つのポリシーの行は、どれも同じアプリケーションか、どれも空にします）') }}
+{% endif %}
+{% endfor %}
+policy-map type inspect {{ first.app ~ ' ' if first.app else '' }}{{ first.policy }}
+{# The classes in their order; "default" is always the last one. #}
+{% for pass in ['named', 'default'] %}
+{% for r in t.fw_policies | sort(attribute='seq') %}
+{% if r.policy == first.policy and (r.class == 'default') == (pass == 'default') %}
+{% set what = 'ファイアウォールのポリシー ' ~ r.policy ~ ' のクラス ' ~ r.class %}
+{% set capp = (t.fw_classes | selectattr('name', 'equalto', r.class) | map(attribute='app') | first) if r.class != 'default' else '' %}
+ class {{ 'class-default' if r.class == 'default' else 'type inspect ' ~ ((capp or r.app) ~ ' ' if r.app else '') ~ r.class }}
+{% if r.app %}
+{# An application policy: allow or reset, and log. #}
+{% if r.action and r.action not in ['allow', 'reset'] %}
+{{ fail(what ~ ': アプリケーションのポリシーの動作は allow・reset です') }}
+{% elif r.parameter or r.police_rate != '' or r.police_burst != '' or r.app_policy %}
+{{ fail(what ~ ': 「検査の設定」「絞る速さ」「絞るバースト」「アプリケーションの検査のポリシー」は、アプリケーションのポリシーには書けません') }}
+{% endif %}
+{% if r.action %}
+  {{ r.action }}
+{% endif %}
+{% if r.log == true %}
+  log
+{% endif %}
+{% elif r.action in ['allow', 'reset'] %}
+{{ fail(what ~ ': 動作 ' ~ r.action ~ ' は、アプリケーションのポリシーだけに書けます') }}
+{% elif r.action == 'inspect' %}
+{% if r.log == true %}
+{{ fail(what ~ ': 「記録する」は、動作が pass・drop のときだけ書けます（inspect の記録は、検査の設定の「通信の記録を出す」です）') }}
+{% endif %}
+  inspect{{ ' ' ~ r.parameter if r.parameter else '' }}
+{% if r.police_rate != '' %}
+  police rate {{ r.police_rate }}{{ ' burst ' ~ r.police_burst if r.police_burst != '' else '' }}
+{% elif r.police_burst != '' %}
+{{ fail(what ~ ': 「絞るバースト」は、「絞る速さ」と組で書きます') }}
+{% endif %}
+{% if r.app_policy %}
+{% set papp = t.fw_policies | selectattr('policy', 'equalto', r.app_policy) | map(attribute='app') | select | first %}
+  service-policy {{ papp | required(what ~ ' の「アプリケーションの検査のポリシー」' ~ r.app_policy ~ 'のアプリケーション（そのポリシーの行がシート「ファイアウォールのポリシー」に無いか、アプリケーションが空です）') }} {{ r.app_policy }}
+{% endif %}
+{% else %}
+{% if r.parameter or r.police_rate != '' or r.police_burst != '' or r.app_policy %}
+{{ fail(what ~ ': 「検査の設定」「絞る速さ」「絞るバースト」「アプリケーションの検査のポリシー」は、動作が inspect のときだけ書けます') }}
+{% endif %}
+{% if r.action %}
+  {{ r.action }}{{ ' log' if r.log == true else '' }}
+{% elif r.log == true %}
+{{ fail(what ~ ': 「記録する」は、動作（pass・drop）と一緒に書きます') }}
+{% endif %}
+{% endif %}
+{% endif %}
+{% endfor %}
+{% endfor %}
+{% endif %}
+{% endfor %}
+{% endfor %}
+{% if t.fw_policies %}
+!
+{% endif %}
+{% for z in t.fw_zones %}
+zone security {{ z.name }}
+{% if z.description %}
+ description {{ z.description }}
+{% endif %}
+{% for x in z.interfaces %}
+{% if not (t.interfaces | selectattr('name', 'equalto', x) | list) %}
+{{ fail('ファイアウォールのゾーン ' ~ z.name ~ ' の IF ' ~ x ~ ' が、インタフェースの表にありません') }}
+{% endif %}
+{% endfor %}
+{% endfor %}
+{% for z in t.fw_zone_pairs %}
+zone-pair security {{ z.name }} source {{ z.source | required('ゾーンの組 ' ~ z.name ~ ' の送信元のゾーン') }} destination {{ z.destination | required('ゾーンの組 ' ~ z.name ~ ' の宛先のゾーン') }}
+{% if z.description %}
+ description {{ z.description }}
+{% endif %}
+{% if z.policy %}
+ service-policy type inspect {{ z.policy }}
+{% endif %}
+{% endfor %}
+{% if t.fw_zones or t.fw_zone_pairs %}
+!
+{% endif %}
+{# ---- the old inspection (CBAC) ---- #}
+{% for p in t.fw_parameters %}
+{% if p.kind == 'classic' %}
+{% set what = 'ファイアウォールの検査の設定（種類 classic' ~ ('・VRF ' ~ p.name if p.name else '') ~ '）' %}
+{# The name of a classic row is a VRF: the lines that take one end in it. #}
+{% set vrf = ' vrf ' ~ p.name if p.name else '' %}
+{% if p.name and (p.log_dropped != '' or p.tcp_window_scale_loose != '') %}
+{{ fail(what ~ ': 「捨てた通信を記録する」「TCP のウィンドウスケールを厳しく見ない」は、VRF ごとには書けません（名前の無い行に書きます）') }}
+{% endif %}
+{% for c in ['tcp_idle_ageout', 'tcp_finwait_ageout', 'tcp_synwait_ageout', 'udp_idle_ageout', 'icmp_idle_ageout', 'icmp_idle', 'log_summary', 'log_summary_flows', 'log_summary_interval', 'sessions_rate_high', 'sessions_rate_low', 'sessions_rate_time', 'sessions_max', 'zone_mismatch_drop'] %}
+{% if p[c] != '' %}
+{{ fail(what ~ ': 列 ' ~ c ~ ' は、古い検査の全体の設定にはありません') }}
+{% endif %}
+{% endfor %}
+{% if p.audit_trail == true %}
+ip inspect audit-trail{{ vrf }}
+{% elif p.audit_trail == false %}
+{{ fail(what ~ ': 「通信の記録を出す」は、有効か空で書きます（無効は機器の既定なので、行を書きません）') }}
+{% endif %}
+{% if p.alert == false %}
+ip inspect alert-off{{ vrf }}
+{% elif p.alert == true %}
+{{ fail(what ~ ': 「警告を出す」は、無効か空で書きます（有効は機器の既定なので、行を書きません）') }}
+{% endif %}
+{% if p.log_dropped == true %}
+ip inspect log drop-pkt
+{% elif p.log_dropped == false %}
+{{ fail(what ~ ': 「捨てた通信を記録する」は、有効か空で書きます') }}
+{% endif %}
+{% if p.dns_timeout != '' %}
+ip inspect dns-timeout {{ p.dns_timeout }}{{ vrf }}
+{% endif %}
+{% if p.max_incomplete_low != '' %}
+ip inspect max-incomplete low {{ p.max_incomplete_low }}{{ vrf }}
+{% endif %}
+{% if p.max_incomplete_high != '' %}
+ip inspect max-incomplete high {{ p.max_incomplete_high }}{{ vrf }}
+{% endif %}
+{% if p.one_minute_low != '' %}
+ip inspect one-minute low {{ p.one_minute_low }}{{ vrf }}
+{% endif %}
+{% if p.one_minute_high != '' %}
+ip inspect one-minute high {{ p.one_minute_high }}{{ vrf }}
+{% endif %}
+{% if p.udp_idle != '' %}
+ip inspect udp idle-time {{ p.udp_idle }}{{ vrf }}
+{% endif %}
+{% if p.tcp_idle != '' %}
+ip inspect tcp idle-time {{ p.tcp_idle }}{{ vrf }}
+{% endif %}
+{% if p.tcp_finwait != '' %}
+ip inspect tcp finwait-time {{ p.tcp_finwait }}{{ vrf }}
+{% endif %}
+{% if p.tcp_synwait != '' %}
+ip inspect tcp synwait-time {{ p.tcp_synwait }}{{ vrf }}
+{% endif %}
+{% if p.tcp_host_max_incomplete != '' %}
+ip inspect tcp max-incomplete host {{ p.tcp_host_max_incomplete }} block-time {{ p.tcp_host_block_time | required('古い検査の「超えた宛先を止める時間（分）」（「1 つの宛先への確立前の TCP の数」と組で書きます。止めないなら 0）') }}{{ vrf }}
+{% elif p.tcp_host_block_time != '' %}
+{{ fail(what ~ ': 「超えた宛先を止める時間（分）」は、「1 つの宛先への確立前の TCP の数」と組で書きます') }}
+{% endif %}
+{% if p.tcp_block_non_session == true %}
+ip inspect tcp block-non-session{{ vrf }}
+{% elif p.tcp_block_non_session == false %}
+{{ fail(what ~ ': 「検査していない TCP を捨てる」は、有効か空で書きます') }}
+{% endif %}
+{% if p.tcp_window_scale_loose == true %}
+ip inspect tcp window-scale-enforcement loose
+{% elif p.tcp_window_scale_loose == false %}
+{{ fail(what ~ ': 「TCP のウィンドウスケールを厳しく見ない」は、有効か空で書きます') }}
+{% endif %}
+{% endif %}
+{% endfor %}
+{% for r in t.fw_inspect_rules %}
+{% set what = '古い検査の規則 ' ~ r.name ~ ' の ' ~ r.protocol %}
+{% if r.router_traffic == true and r.protocol not in ['tcp', 'udp', 'h323'] %}
+{{ fail(what ~ ': 「機器自身の通信も検査する」は、tcp・udp・h323 の行だけに書けます') }}
+{% elif r.router_traffic == false %}
+{{ fail(what ~ ': 「機器自身の通信も検査する」は、有効か空で書きます') }}
+{% endif %}
+{% if r.java_list and r.protocol != 'http' %}
+{{ fail(what ~ ': 「Java を許す送信元の ACL」は、http の行だけに書けます') }}
+{% endif %}
+ip inspect name {{ r.name }}{{ ' parameter max-sessions ' ~ r.max_sessions if r.max_sessions != '' else '' }} {{ r.protocol }}{{ ' java-list ' ~ r.java_list if r.java_list else '' }}{{ (' alert ' ~ ('on' if r.alert == true else 'off')) if r.alert != '' else '' }}{{ (' audit-trail ' ~ ('on' if r.audit_trail == true else 'off')) if r.audit_trail != '' else '' }}{{ ' router-traffic' if r.router_traffic == true else '' }}{{ ' timeout ' ~ r.timeout if r.timeout != '' else '' }}
+{% endfor %}
+{% for b in t.fw_inspect_bindings %}
+{% if not (t.interfaces | selectattr('name', 'equalto', b.if_name) | list) %}
+{{ fail('古い検査の適用: IF ' ~ b.if_name ~ ' が、インタフェースの表にありません') }}
+{% endif %}
+{% endfor %}
+{% if t.fw_inspect_rules or (t.fw_parameters | selectattr('kind', 'equalto', 'classic') | list) %}
+!
+{% endif %}

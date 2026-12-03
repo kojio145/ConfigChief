@@ -5,7 +5,7 @@ key: [device, if_name]
 columns:
   - {name: device, title: {ja: 機器, en: Device}, type: ref, ref: devices.hostname, required: true, note: {ja: "ホスト名。* は全機器、@グループ名 はそのグループの機器", en: "Host name. * = every device, @group = the devices of the group"}}
   - {name: if_name, title: {ja: IF 名, en: Interface}, type: ifname, required: true, note: {ja: "ポート、または LAG の IF", en: "A port, or the interface of a LAG"}}
-  - {name: mode, title: {ja: モード, en: Mode}, type: enum, values: [access, trunk, dynamic_auto, dynamic_desirable, routed, hybrid, pvlan_host, pvlan_promiscuous], note: {ja: "access = 1 つの VLAN にタグなしで入る。trunk = 複数の VLAN をタグ付きで通す。routed = L3 のポートとして使う。空 = 機器の既定", en: "access = in one VLAN, untagged. trunk = several VLANs, tagged. routed = used as a layer-3 port. Empty = what the device does by default"}}
+  - {name: mode, title: {ja: モード, en: Mode}, type: enum, values: [access, trunk, dynamic_auto, dynamic_desirable, routed, hybrid, pvlan_host, pvlan_promiscuous, dot1q_tunnel, pvlan_trunk_promiscuous, pvlan_trunk_secondary], note: {ja: "access = 1 つの VLAN にタグなしで入る。trunk = 複数の VLAN をタグ付きで通す。routed = L3 のポートとして使う。空 = 機器の既定", en: "access = in one VLAN, untagged. trunk = several VLANs, tagged. routed = used as a layer-3 port. Empty = what the device does by default"}}
   - {name: access_vlan, title: {ja: アクセス VLAN, en: Access VLAN}, type: int, min: 1, max: 4094}
   - {name: native_vlan, title: {ja: ネイティブ VLAN, en: Native VLAN}, type: int, min: 1, max: 4094, note: {ja: "トランクでタグを付けずに通す VLAN。空 = 機器の既定（ふつう 1）", en: "The VLAN a trunk carries without a tag. Empty = the default of the device (usually 1)"}}
   - {name: allowed_vlans, title: {ja: 許可 VLAN, en: Allowed VLANs}, type: "list<string>", note: {ja: "トランクで通す VLAN。例 10,20,30-40。all = すべて、none = なし。空 = 機器の既定（ふつう すべて）", en: "The VLANs a trunk carries, e.g. 10,20,30-40. all, none. Empty = the default of the device (usually all)"}}
@@ -48,3 +48,83 @@ columns:
   - {name: udld, title: {ja: 片方向リンクの検出（UDLD）, en: UDLD}, type: enum, values: [enable, aggressive, disable], note: {ja: "enable・aggressive = このポートで使う。disable = 全体の設定を、このポートでは止める", en: "enable, aggressive = on this port. disable = the global setting is off on this port"}}
   - {name: dhcp_snooping_rate, title: {ja: DHCP の受信の上限（毎秒）, en: DHCP snooping rate limit (pps)}, type: int, min: 1}
   - {name: arp_inspection_trust, title: {ja: ARP 検査の信頼ポート, en: ARP inspection trust}, type: bool}
+  - {name: trunk_pruning_vlans, title: {ja: VTP で刈り込んでよい VLAN, en: Pruning-eligible VLANs}, type: "list<string>", note: {ja: "トランクで、VTP プルーニングの対象にする VLAN。10,20,30-40 の形。空 = 機器の既定（すべて）", en: "The VLANs VTP pruning may take off this trunk: 10,20,30-40. Empty = the default (all)"}}
+  - {name: block_unicast, title: {ja: 宛先の分からないユニキャストを流さない, en: Block unknown unicast}, type: bool}
+  - {name: block_multicast, title: {ja: 宛先の分からないマルチキャストを流さない, en: Block unknown multicast}, type: bool}
+  - {name: poe, title: {ja: PoE の給電, en: PoE}, type: enum, values: [auto, never, static], note: {ja: "auto = つながった機器を見つけたら給電する。never = 給電しない。static = 先に電力を取っておく。空 = 機器の既定（auto）", en: "auto = power once a device is found. never = no power. static = power kept aside beforehand. Empty = the default (auto)"}}
+  - {name: poe_max, title: {ja: PoE の上限（mW）, en: PoE maximum (mW)}, type: int, min: 1, note: {ja: "給電の上限。auto・static のときだけ", en: "The most power given. auto and static only"}}
+  - {name: poe_priority, title: {ja: PoE の優先度, en: PoE priority}, type: enum, values: [high, low], note: {ja: "電源が足りないとき、low のポートから止める。空 = 機器の既定（low）", en: "Short of power, the low ports stop first. Empty = the default (low)"}}
+  - {name: poe_police, title: {ja: PoE の使いすぎを止める, en: PoE policing}, type: bool, note: {ja: "使っている電力が上限を超えたら、給電を止める（「使いすぎを記録だけする」なら止めない）", en: "Power is cut when the device takes more than the maximum (unless it is only logged)"}}
+  - {name: ip_source_guard, title: {ja: 送信元の確かめ（IP ソースガード）, en: IP source guard}, type: enum, values: [ip, ip_mac], note: {ja: "DHCP スヌーピングで覚えた組と違う送信元を捨てる。ip = IP アドレスを見る。ip_mac = IP アドレスと MAC アドレスを見る", en: "Drops packets whose source is not what DHCP snooping learnt. ip = the IP address. ip_mac = the IP and the MAC address"}}
+  - {name: arp_inspection_rate, title: {ja: ARP の受信の上限（毎秒）, en: ARP inspection rate limit (pps)}, type: int, min: 1, max: 2048, note: {ja: "空 = 機器の既定（信頼しないポートは 15）", en: "Empty = the default (15 on an untrusted port)"}}
+  - {name: arp_inspection_burst, title: {ja: ARP の上限を見る長さ（秒）, en: ARP inspection burst interval (s)}, type: int, min: 1, max: 15}
+  - {name: arp_inspection_unlimited, title: {ja: ARP の受信の上限なし, en: ARP inspection no limit}, type: bool, note: {ja: "有効 = 上限を設けない（受信の上限と一緒には書かない）", en: "true = no limit (not with the rate limit)"}}
+  - {name: auth_port_control, title: {ja: ポートの認証（802.1X）, en: Port authentication}, type: enum, values: [auto, force_authorized, force_unauthorized], note: {ja: "auto = 認証が通るまで通さない。force_authorized = いつも通す。force_unauthorized = いつも通さない", en: "auto = closed until authenticated. force_authorized = always open. force_unauthorized = always closed"}}
+  - {name: auth_host_mode, title: {ja: 認証する端末の数, en: Authentication host mode}, type: enum, values: [single_host, multi_host, multi_auth, multi_domain], note: {ja: "single_host = 1 台。multi_host = 1 台が通れば全部。multi_auth = 1 台ずつ。multi_domain = データ 1 台と電話 1 台。空 = 機器の既定（single_host）", en: "single_host = one. multi_host = all once one passes. multi_auth = each one. multi_domain = one data and one voice. Empty = the default (single_host)"}}
+  - {name: auth_order, title: {ja: 認証を試す順, en: Authentication order}, type: "list<enum>", values: [dot1x, mab, webauth], note: {ja: "例 dot1x,mab", en: "e.g. dot1x,mab"}}
+  - {name: auth_priority, title: {ja: 認証の優先順, en: Authentication priority}, type: "list<enum>", values: [dot1x, mab, webauth]}
+  - {name: auth_periodic, title: {ja: 定期的に認証し直す, en: Periodic reauthentication}, type: bool}
+  - {name: auth_reauth_period, title: {ja: 認証し直す間隔, en: Reauthentication period}, type: string, note: {ja: "秒か server（認証サーバが決める）。空 = 機器の既定（3600 秒）", en: "Seconds, or server (the server tells). Empty = the default (3600 s)"}}
+  - {name: auth_open, title: {ja: 認証の前も通す（オープン）, en: Open authentication}, type: bool}
+  - {name: auth_violation, title: {ja: 認証の数を超えたときの動作, en: Authentication violation}, type: enum, values: [protect, replace, restrict, shutdown], note: {ja: "空 = 機器の既定（shutdown）", en: "Empty = the default (shutdown)"}}
+  - {name: mab, title: {ja: MAC アドレスで認証する（MAB）, en: MAC authentication bypass}, type: enum, values: ["on", eap], note: {ja: "on = 使う。eap = EAP で問い合わせる", en: "on = used. eap = asked with EAP"}}
+  - {name: dot1x_pae, title: {ja: 802.1X の役, en: 802.1X PAE}, type: enum, values: [authenticator, supplicant, both], note: {ja: "authenticator = 端末を認証する側", en: "authenticator = the side that authenticates the hosts"}}
+  - {name: dot1x_tx_period, title: {ja: 802.1X の要求を送り直す間隔（秒）, en: 802.1X tx period (s)}, type: int, min: 1, max: 65535}
+  - {name: dot1x_max_reauth_req, title: {ja: 802.1X の要求を送り直す回数, en: 802.1X max reauth requests}, type: int, min: 1, max: 10}
+  # ---- M32 (appendix A 3.37): 802.1X, the new form (access-session) and the rest of the old one ----
+  - {name: auth_policy, title: {ja: 認証の進め方のポリシー, en: Authentication control policy}, type: string, note: {ja: "「認証の進め方」の表のポリシー名（Cisco の service-policy type control subscriber）。書いた IF は、認証の行を新しい形（access-session）で書く", en: "A policy of the table of authentication control policies (Cisco: service-policy type control subscriber). The interface gets its authentication lines in the new form (access-session)"}}
+  - {name: auth_control_direction, title: {ja: 認証前に止める向き, en: Authentication control direction}, type: enum, values: [both, in], note: {ja: "both = 送受とも止める（既定）。in = 受信だけ止める（端末を起こせる）", en: "both = both ways (the default). in = only what comes in (the host can be woken)"}}
+  - {name: auth_fail_vlan, title: {ja: 認証に失敗した端末の VLAN, en: Authentication failure VLAN}, type: int, min: 1, max: 4094, note: {ja: "古い形だけ（新しい形はポリシーに書く）", en: "The old form only (the new form puts it in the policy)"}}
+  - {name: auth_fail_retry, title: {ja: 失敗のあと認証し直す回数, en: Retries after a failure}, type: int, min: 0, max: 5}
+  - {name: auth_fail_next_method, title: {ja: 失敗したら次の方式を試す, en: Next method on failure}, type: bool}
+  - {name: auth_dead_vlan, title: {ja: 認証サーバが止まったときの VLAN, en: VLAN when the server is dead}, type: int, min: 1, max: 4094, note: {ja: "新しく来た端末をこの VLAN に入れる（古い形だけ）", en: "New hosts go into this VLAN (the old form only)"}}
+  - {name: auth_dead_reinit_vlan, title: {ja: 認証サーバが止まったとき入れ直す VLAN, en: VLAN to reinitialize in when the server is dead}, type: int, min: 1, max: 4094, note: {ja: "認証済みの端末も含めてこの VLAN に入れ直す（古い形だけ）", en: "Every host, authorized ones too, goes into this VLAN again (the old form only)"}}
+  - {name: auth_dead_voice, title: {ja: 認証サーバが止まったら音声 VLAN を許す, en: Voice VLAN when the server is dead}, type: bool}
+  - {name: auth_alive_reinit, title: {ja: 認証サーバが戻ったら認証し直す, en: Reinitialize when the server is alive}, type: bool}
+  - {name: auth_noresponse_vlan, title: {ja: 802.1X に答えない端末の VLAN, en: Guest VLAN}, type: int, min: 1, max: 4094}
+  - {name: auth_webauth_fallback, title: {ja: Web 認証に切り替えるときのプロファイル, en: Web authentication fallback}, type: string}
+  - {name: auth_restart, title: {ja: 認証をやり直すまでの時間（秒）, en: Authentication restart (s)}, type: int, min: 1, max: 65535}
+  - {name: auth_inactivity, title: {ja: 無通信で認証を切る時間, en: Authentication inactivity}, type: string, note: {ja: "秒か server（認証サーバが決める）", en: "Seconds or server (the server decides)"}}
+  - {name: auth_linksec, title: {ja: リンクの暗号化（MACsec）の方針, en: Link security policy}, type: enum, values: [must_secure, must_not_secure, should_secure]}
+  - {name: auth_template_sticky, title: {ja: 端末が離れてもインタフェースのテンプレートを残す, en: Interface template sticky}, type: bool}
+  - {name: auth_autoconf_off, title: {ja: 自動の設定（Autoconf）を使わない, en: Autoconf disabled}, type: bool}
+  - {name: dot1x_auth_period, title: {ja: 802.1X の応答を待つ時間（サプリカント・秒）, en: 802.1X auth period (s)}, type: int, min: 1, max: 65535}
+  - {name: dot1x_held_period, title: {ja: 802.1X の失敗のあと送り直すまでの時間（サプリカント・秒）, en: 802.1X held period (s)}, type: int, min: 1, max: 65535}
+  - {name: dot1x_quiet_period, title: {ja: 802.1X の失敗のあと待つ時間（秒）, en: 802.1X quiet period (s)}, type: int, min: 1, max: 65535}
+  - {name: dot1x_ratelimit_period, title: {ja: 802.1X の開始の要求を無視する時間（秒）, en: 802.1X rate limit period (s)}, type: int, min: 1, max: 65535}
+  - {name: dot1x_server_timeout, title: {ja: 認証サーバの応答を待つ時間（秒）, en: 802.1X server timeout (s)}, type: int, min: 1, max: 65535}
+  - {name: dot1x_start_period, title: {ja: 802.1X の開始を送り直す間隔（サプリカント・秒）, en: 802.1X start period (s)}, type: int, min: 1, max: 65535}
+  - {name: dot1x_supp_timeout, title: {ja: 端末の応答を待つ時間（秒）, en: 802.1X supplicant timeout (s)}, type: int, min: 1, max: 65535}
+  - {name: dot1x_max_req, title: {ja: 802.1X の要求を送る回数（応答なし）, en: 802.1X max requests}, type: int, min: 1, max: 10}
+  - {name: dot1x_credentials, title: {ja: 802.1X で名乗る資格情報の名前, en: 802.1X credentials}, type: string, note: {ja: "このポートが端末として認証を受けるとき（サプリカント）", en: "When this port is authenticated itself (supplicant)"}}
+  - {name: ip_device_tracking_max, title: {ja: 追跡する端末のアドレスの上限, en: IP device tracking maximum}, type: int, min: 1, max: 10}
+  - {name: fhs_device_tracking_policy, title: {ja: 機器追跡のポリシー, en: Device tracking policy}, type: string, note: {ja: "「端末の守りのポリシー」の種類 device_tracking の名前", en: "A first-hop security policy of the kind device_tracking"}}
+  - {name: fhs_ra_guard_policy, title: {ja: RA ガードのポリシー, en: RA guard policy}, type: string}
+  - {name: fhs_ipv6_snooping_policy, title: {ja: IPv6 スヌーピングのポリシー, en: IPv6 snooping policy}, type: string}
+  - {name: fhs_dhcpv6_guard_policy, title: {ja: DHCPv6 ガードのポリシー, en: DHCPv6 guard policy}, type: string}
+  - {name: port_security_max_access, title: {ja: 覚える MAC の数（アクセス VLAN）, en: Maximum MAC addresses (access VLAN)}, type: int, min: 1}
+  - {name: port_security_max_voice, title: {ja: 覚える MAC の数（音声 VLAN）, en: Maximum MAC addresses (voice VLAN)}, type: int, min: 1}
+  - {name: ip_source_guard_tracking, title: {ja: 送信元の確かめで固定のアドレスも覚える, en: IP source guard tracking}, type: bool, note: {ja: "「送信元の確かめ」と一緒に書く", en: "With IP source guard"}}
+  - {name: priority_extend_trust, title: {ja: 電話の先の PC の優先度をそのまま使う, en: Trust the priority behind the phone}, type: bool, note: {ja: "IP 電話につないだ PC から来るフレームの CoS を信頼する（「電話の先の PC の CoS」と一緒には書かない）", en: "The CoS of the frames from the PC behind an IP phone is trusted (not with the CoS behind the phone)"}}
+  - {name: priority_extend_cos, title: {ja: 電話の先の PC の CoS, en: CoS behind the phone}, type: int, min: 0, max: 7, note: {ja: "IP 電話につないだ PC から来るフレームに付け直す CoS", en: "The CoS given to the frames from the PC behind an IP phone"}}
+  - {name: autostate_exclude, title: {ja: VLAN の IF の上げ下げに数えない, en: Excluded from autostate}, type: bool, note: {ja: "このポートが上がっていても、VLAN の IF を上げる理由にしない（ミラーの先のポートなど）", en: "The port does not keep the VLAN interfaces up (a mirror destination ...)"}}
+  - {name: backup_if, title: {ja: 予備のポート（Flex Link）, en: Backup interface (Flex Link)}, type: ifname, note: {ja: "このポートが落ちたら、代わりに通信するポート", en: "The port that takes over when this one goes down"}}
+  - {name: pvlan_trunk_allowed, title: {ja: プライベート VLAN のトランクで通す VLAN, en: Private VLAN trunk allowed VLANs}, type: "list<string>", note: {ja: "モードが pvlan_trunk_promiscuous・pvlan_trunk_secondary のポートで、ふつうの VLAN として通す VLAN", en: "On a private VLAN trunk, the ordinary VLANs it carries"}}
+  - {name: pvlan_trunk_native, title: {ja: プライベート VLAN のトランクのネイティブ VLAN, en: Private VLAN trunk native VLAN}, type: int, min: 1, max: 4094}
+  - {name: pvlan_trunk_pairs, title: {ja: プライベート VLAN のトランクの組, en: Private VLAN trunk pairs}, type: "list<string>", note: {ja: "プライマリ:セカンダリ の形（例 100:101）。pvlan_trunk_secondary はプライマリ 1 つにセカンダリ 1 つ、pvlan_trunk_promiscuous はプライマリ 1 つにセカンダリをいくつも書ける（100:101 と 100:102 の 2 つの値）", en: "primary:secondary (e.g. 100:101). A secondary trunk takes one secondary for a primary; a promiscuous trunk several (two values 100:101 and 100:102)"}}
+  - {name: igmp_tcn_flood, title: {ja: 構成が変わったらマルチキャストを流す, en: IGMP TCN flood}, type: bool, note: {ja: "空 = 機器の既定（流す）。無効 = 流さない", en: "Empty = the default (on). false = off"}}
+  - {name: link_state_group, title: {ja: リンク状態の連動の番号（ポート）, en: Link state group}, type: int, min: 1, max: 10}
+  - {name: link_state_role, title: {ja: リンク状態の連動の役, en: Link state role}, type: enum, values: [upstream, downstream], note: {ja: "upstream = 上り（落ちたら下りを落とす）。downstream = 下り（上りに合わせて落ちる）", en: "upstream = when it goes down, the downstream ports follow. downstream = follows the upstream ports"}}
+  - {name: auto_qos, title: {ja: 自動の QoS, en: Auto QoS}, type: "list<enum>", values: [voip_cisco_phone, voip_cisco_softphone, voip_trust, trust_cos, trust_dscp, video_cts, video_ip_camera, video_media_player], note: {ja: "機器が QoS の設定を自動で作る（Cisco の auto qos。作られた class-map・policy-map は QoS の表に入る）", en: "The device makes the QoS settings itself (Cisco auto qos; the class maps and policy maps it makes stand in the QoS tables)"}}
+  - {name: poe_ha, title: {ja: 電源が戻ったらすぐ給電する（Fast PoE）, en: Fast PoE}, type: bool, note: {ja: "電源が切れて戻ったとき、機器が起動しきる前に給電を始める。「再起動の間も給電を続ける」と組で使う", en: "Power is given as soon as the power comes back, before the software is up. Used with Perpetual PoE"}}
+  - {name: poe_perpetual, title: {ja: 再起動の間も給電を続ける（Perpetual PoE）, en: Perpetual PoE}, type: bool, note: {ja: "reload で機器を再起動する間も、給電を止めない", en: "Power is not cut while the device restarts by reload"}}
+  - {name: poe_four_pair, title: {ja: 4 対で給電する, en: Four-pair PoE forced}, type: bool}
+  - {name: poe_consumption, title: {ja: PoE の見込みの電力（mW）, en: PoE consumption (mW)}, type: int, min: 4000, max: 30000, note: {ja: "つながる機器が使う電力として、電源の割り当てに見込む値（機器の申告より優先する）。空 = 機器の申告・クラスで決める", en: "The power budgeted for the device on the port, over what it announces. Empty = by what it announces"}}
+  - {name: poe_police_log, title: {ja: PoE の使いすぎを記録だけする, en: PoE policing logs only}, type: bool, note: {ja: "「PoE の使いすぎを止める」で、上限を超えても給電を止めず、記録だけ出す", en: "With PoE policing, the power stays on and a log is written"}}
+checks:
+  - id: V-381
+    when: "row.auth_policy and (row.auth_fail_vlan | string != '' or row.auth_fail_retry | string != '' or row.auth_fail_next_method | string != '' or row.auth_dead_vlan | string != '' or row.auth_dead_reinit_vlan | string != '' or row.auth_dead_voice | string != '' or row.auth_alive_reinit | string != '' or row.auth_noresponse_vlan | string != '' or row.auth_webauth_fallback or row.auth_restart | string != '' or row.auth_inactivity or row.auth_linksec or row.auth_order or row.auth_priority or row.auth_violation)"
+    message: {ja: "認証の進め方のポリシーがあるポートに、ポリシーの中に書く値（失敗・サーバ停止のときの VLAN、試す順、数を超えたときの動作など）があります", en: "A port with an authentication control policy has values that belong in the policy (VLANs on failure or a dead server, order, violation ...)"}
+  - id: V-385
+    when: "(row.link_state_group | string != '' and not row.link_state_role) or (row.priority_extend_trust in [true, 'true'] and row.priority_extend_cos | string != '')"
+    message: {ja: "リンク状態の連動の番号に役（upstream・downstream）が無いか、電話の先の PC の優先度を「そのまま使う」と「CoS」の両方で書いています", en: "A link state group without a role, or both trust and a CoS behind the phone"}

@@ -1,0 +1,27 @@
+# Cellular modems (LTE), a line that dials without PPPoE, the older NetFlow
+# and the DHCP classes, which this pack has no line for (M32; made-up
+# values): each value is told as unused (G-602), none is dropped without a
+# word.
+tables:
+  devices:
+    - hostname: qx-l01
+      vendor: nec_qx
+  interfaces:
+    - {name: GigabitEthernet1/0/1, enabled: true}
+  switchports:
+    - {if_name: GigabitEthernet1/0/1, mode: access, access_vlan: 10}
+  vlans:
+    - {vlan_id: 10}
+  cellular_modems:
+    - {controller: 0/1/0, data_profile: 1, attach_profile: 1, failover_timer: 5}
+  cellular_profiles:
+    - {controller: 0/1/0, profile_id: 1, apn: apn-a.example.com, auth: none, pdn_type: ipv4}
+  ppp_options:
+    - {if_name: GigabitEthernet1/0/1, idle_timeout: 0, dial_trigger: ip, dial_trigger_ipv6: true, pulse_time: 1}
+  netflow_settings:
+    - {version: "9", active_timeout: 1}
+  netflow_destinations:
+    - {address: 192.0.2.50, port: 2055}
+  dhcp_classes:
+    - {name: SAMPLE-CLASS-A, relay_info: ["0106*"]}
+findings: [G-602, G-614]

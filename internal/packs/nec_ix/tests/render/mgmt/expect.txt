@@ -1,0 +1,28 @@
+hostname ix-m01
+!
+ssh-server ip enable
+telnet-server ip enable
+!
+aaa enable
+radius host ip 192.0.2.21 acct-port 1813 auth-port 1812 retransmit 2 source Loopback0.0 timeout 3 key 0 dummy-sample-radius-key
+radius host ip 192.0.2.22 acct-port 1646 auth-port 1645 source Loopback0.0 key 1 dummySampleEncrypted
+aaa group server radius RAD-SAMPLE ip 192.0.2.22
+aaa group server radius RAD-SAMPLE ip 192.0.2.21
+aaa accounting exec default start-stop local group RAD-SAMPLE
+aaa accounting system default stop-only group radius
+aaa authentication login LIST-SAMPLE-CON local-case local
+aaa authentication login LIST-SAMPLE-VTY group radius local
+aaa authentication login default group RAD-SAMPLE local
+aaa authentication ppp default group radius
+aaa authorization exec default group RAD-SAMPLE local
+terminal authentication LIST-SAMPLE-CON
+ssh-server authentication LIST-SAMPLE-VTY
+telnet-server authentication LIST-SAMPLE-VTY
+!
+ntp master 8
+syslog id hostname
+http-server ip enable
+!
+interface Loopback0.0
+  ip address 192.0.2.1/32
+!

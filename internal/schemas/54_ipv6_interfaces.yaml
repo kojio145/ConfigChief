@@ -46,3 +46,5 @@ columns:
   - {name: dhcp_address_prefix, title: {ja: 端末へ配るアドレスのプレフィックス, en: DHCPv6 address prefixes}, type: "list<net6>", note: {ja: "端末へ DHCPv6 でアドレスを配る（Cisco）", en: "Hands out addresses to the hosts by DHCPv6 (Cisco)"}}
   - {name: policy_route, title: {ja: IPv6 のポリシールーティング, en: IPv6 policy route}, type: string, note: {ja: "この IF に入ってくる IPv6 の通信に当てる経路制御の方針の名前", en: "The route policy for the IPv6 packets that come in here"}}
   - {name: tcp_mss, title: {ja: IPv6 の TCP MSS 調整, en: IPv6 TCP MSS adjust}, type: int, also: [auto], note: {ja: "数か auto（MTU から機器が決める。NEC IX）", en: "A number, or auto (the device takes it from the MTU; NEC IX)"}}
+  - {name: icmp_redirects, title: {ja: ICMPv6 リダイレクトを送る, en: ICMPv6 redirects}, type: bool, note: {ja: "空 = 機器の既定（送る）", en: "Empty = the default of the device (on)"}}
+  - {name: icmp_unreachables, title: {ja: ICMPv6 到達不能を送る, en: ICMPv6 unreachables}, type: bool, note: {ja: "空 = 機器の既定（送る）", en: "Empty = the default of the device (on)"}}

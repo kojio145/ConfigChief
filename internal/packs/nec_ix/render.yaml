@@ -13,13 +13,18 @@ sections:
   - {id: ospf,       template: ospf.j2}
   - {id: bgp,        template: bgp.j2}
   - {id: rip,        template: rip.j2}          # RIP and RIPng (appendix A 3.27)
+  - {id: eigrp,      template: eigrp.j2}        # EIGRP: none in the series (appendix A 3.28), stops without a model
+  - {id: zone_fw,    template: zone_fw.j2}      # the zone-based firewall and CBAC: none in the series (appendix A 3.33), stops without a model
   - {id: ipv6,       template: ipv6.j2}         # IPv6: routes, lists, OSPFv3, RA prefixes and DHCPv6
   - {id: tracking,   template: tracking.j2}
   - {id: ipsec,      template: ipsec.j2}
   - {id: extra,      slot: extra}
   - {id: services,   template: services.j2}
+  - {id: snmp3,      template: snmp3.j2}        # SNMPv3: views, groups, users, destinations (appendix A 3.34)
   - {id: remote,     template: remote.j2}
+  - {id: mgmt,       template: mgmt.j2}         # AAA, RADIUS, ntp master, syslog id, the web console (appendix A 3.29)
   - {id: pppoe,      template: pppoe.j2}
   - {id: l2tp,       template: l2tp.j2}         # the PPP profile of an LNS, the list of a LAC
   - {id: dhcp,       template: dhcp.j2}
   - {id: interfaces, template: interfaces.j2}
+  - {id: kron,       template: kron.j2}         # scheduled commands: command lists and the scheduler (appendix B 12.4.2)

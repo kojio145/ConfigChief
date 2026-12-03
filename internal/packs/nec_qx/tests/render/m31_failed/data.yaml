@@ -1,0 +1,21 @@
+# What NEC QX does with the rest of the switches, security and services
+# (appendix A 3.32, M31; made-up values): an entry with an object group
+# stops with its reason; what the pack does not write is told as unused.
+tables:
+  devices:
+    - {hostname: sw-q09, vendor: nec_qx}
+  interfaces:
+    - {name: GigabitEthernet1/0/1, enabled: true}
+  switchports:
+    - {if_name: GigabitEthernet1/0/1, mode: access, access_vlan: 10, poe: auto, ip_source_guard: ip}
+  vlans:
+    - {vlan_id: 10}
+  object_groups:
+    - {name: OG-Q-NET, kind: network}
+  object_group_entries:
+    - {group: OG-Q-NET, seq: 10, address: 192.0.2.0/25}
+  acls:
+    - {name: "3001", type: extended}
+  acl_entries:
+    - {acl: "3001", seq: 10, action: permit, protocol: ip, src_group: OG-Q-NET, dst: any}
+findings: [G-614, G-601, G-602, G-602, G-602]

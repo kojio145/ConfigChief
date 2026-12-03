@@ -10,3 +10,4 @@ columns:
   - {name: prefix, title: {ja: 範囲, en: Prefix}, type: net4, required: true}
   - {name: ge, title: {ja: 長さの下限（ge）, en: ge}, type: int, min: 0, max: 32}
   - {name: le, title: {ja: 長さの上限（le）, en: le}, type: int, min: 0, max: 32}
+  - {name: description, title: {ja: "説明", en: "Description"}, type: string, note: {ja: "リストの説明。リストの最初の行に書く", en: "The description of the list, on its first row"}}

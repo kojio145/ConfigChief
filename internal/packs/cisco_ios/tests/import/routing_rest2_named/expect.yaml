@@ -1,0 +1,57 @@
+tables:
+  acl_entries:
+    - {acl: 31, seq: 10, action: permit, src: "198.18.0.0/16"}
+    - {acl: 32, seq: 10, action: permit, src: any}
+    - {acl: 33, seq: 10, action: permit, src: "233.252.0.128/25"}
+  acls:
+    - {name: 31, type: standard}
+    - {name: 32, type: standard}
+    - {name: 33, type: standard}
+  bgp_neighbors:
+    - {neighbor: "192.0.2.22", ipv4_unicast: false, remote_as: 64496}
+    - {neighbor: "192.0.2.23", orf_prefix_list: send, remote_as: 64497}
+    - {neighbor: "192.0.2.21", remote_as: 64496, update_source: Loopback0}
+  bgp_networks:
+    - {prefix: "198.18.30.0/24"}
+  bgp_processes:
+    - {asn: 64496, router_id: "192.0.2.12"}
+  bgp_vpn_neighbors:
+    - {family: vpnv4, neighbor: "192.0.2.22", filter_out: RM-SAMPLE-V, send_community: standard}
+  eigrp_interfaces:
+    - {family: ipv4, if_name: GigabitEthernet0/0, hello: 10, neighbors: ["198.18.30.2"]}
+    - {family: ipv4, if_name: GigabitEthernet0/1}
+  eigrp_offsets:
+    - {family: ipv4, direction: in, if_name: GigabitEthernet0/0, acl: 31, offset: 10}
+    - {family: ipv4, direction: out, acl: 0, offset: 5}
+  eigrp_processes:
+    - {family: ipv4, as_number: 64501, event_log_size: 2000, log_neighbor_warnings: 10, max_hops: 50, metric_weights: [1, 0, 1, 0, 0, 0], name: SAMPLE-NAMED, rib_scale: 100}
+  eigrp_redistribute:
+    - {family: ipv4, source: connected, filter_out_acl: 32}
+  eigrp_summary_metrics:
+    - {family: ipv4, prefix: "198.18.0.0/16", bandwidth: 10000, delay: 10, distance: 20, load: 1, mtu: 1500, reliability: 255}
+    - {family: ipv4, prefix: "198.19.0.0/16", distance: 30}
+  extcommunity_lists:
+    - {name: ECL-SAMPLE-S, seq: 10, action: deny, soo: ["64496:97"], type: standard}
+  interfaces:
+    - {name: Loopback0, enabled: true, ipv4: "192.0.2.12/32", kind: loopback}
+    - {name: GigabitEthernet0/0, enabled: true, ipv4: "198.18.30.1/24", kind: physical, mpls_ip: true, pim_mode: sparse_dense}
+    - {name: GigabitEthernet0/1, enabled: true, ipv4: "198.18.31.1/24", kind: physical}
+  route_policies:
+    - {name: RM-SAMPLE-V, seq: 10, action: permit}
+  routing_settings:
+    - {mpls_ip: false, multicast_distributed: true, multicast_routing: true, pim_ssm: 33}
+  tracks:
+    - {id: 1, target: GigabitEthernet0/0, type: interface}
+    - {id: 2, target: GigabitEthernet0/1, type: interface}
+    - {id: 3, list_rule: weight, member_weights: ["2:30"], members: [1, 2], threshold_down: 10, type: list}
+    - {id: 4, list_rule: percentage, members: [1, 2], threshold_up: 60, type: list}
+  vrfs:
+    - {name: VRF-E, rd: "64496:50"}
+unknown:
+  - "maximum routes 200 75 reinstall 60"
+  - "neighbor 198.18.99.2 GigabitEthernet0/9"
+  - "neighbor PG-SAMPLE send-label"
+  - "neighbor 192.0.2.23 send-label explicit-null"
+  - "match ip route-source prefix-list PL-SAMPLE-A"
+  - "set ip next-hop 203.0.113.9 peer-address"
+ignored_min: 8

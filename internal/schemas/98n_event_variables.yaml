@@ -1,0 +1,8 @@
+table: event_variables
+title: {ja: 手順が使う変数, en: Event manager variables}
+since: M32
+key: [device, name]
+columns:
+  - {name: device, title: {ja: 機器, en: Device}, type: ref, ref: devices.hostname, required: true, note: {ja: "ホスト名。* は全機器、@グループ名 はそのグループの機器", en: "Host name. * = every device, @group = the devices of the group"}}
+  - {name: name, title: {ja: "変数名", en: "Variable"}, type: string, required: true}
+  - {name: value, title: {ja: "値", en: "Value"}, type: string, required: true}

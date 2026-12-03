@@ -56,6 +56,36 @@ rules:
             append:
               rt_import: "{{ rt if dir != 'export' else '' }}"
               rt_export: "{{ rt if dir != 'import' else '' }}"
+          # The route policy of what comes in (IP Routing: BGP Command
+          # Reference, "import map": under "ip vrf", or under the address
+          # family of "vrf definition"). "export map" is not read (not found
+          # in the references read).
+          - id: vrf.import_map
+            match: '^import map (?P<map>\S+)$'
+            set: {import_map: "{{ map }}"}
+          # The rest of a VRF (appendix A 3.36; MPLS Command Reference,
+          # "export map map-name", "maximum routes limit {warning-only |
+          # warn-threshold [reinstall reinstall-threshold]}"). The form with
+          # "reinstall" stays unknown.
+          - id: vrf.export_map
+            match: '^export map (?P<map>\S+)$'
+            set: {export_map: "{{ map }}"}
+          - id: vrf.max_routes
+            match: '^maximum routes (?P<n>\d+) (?:(?P<w>warning-only)|(?P<thr>\d+))$'
+            set: {max_routes: "{{ n }}", max_routes_threshold: "{{ thr }}", max_routes_warning_only: "{{ 'true' if w else '' }}"}
+      # IPv6 in the VRF, with its own route targets.
+      - id: vrf.af6
+        match: '^address-family ipv6$'
+        set: {ipv6: true}
+        children:
+          - id: vrf.af6.rt
+            match: '^route-target (?P<dir>export|import|both) (?P<rt>\S+)$'
+            append:
+              rt6_import: "{{ rt if dir != 'export' else '' }}"
+              rt6_export: "{{ rt if dir != 'import' else '' }}"
+          - id: vrf.af6.end
+            match: '^exit-address-family$'
+            ignore: 終わりの印
       - id: vrf.af.end
         match: '^exit-address-family$'
         ignore: 終わりの印
@@ -76,12 +106,75 @@ rules:
         match: '^area (?P<area>\S+) (?P<kind>stub|nssa)(?P<nosum> no-summary)?$'
         row: {table: ospf_areas, key: {process_id: "{{ pid }}", area: "{{ area }}"}}
         set: {type: "{{ ('totally_' if nosum else '') ~ kind }}"}
+      # The options of an NSSA (OSPF Command Reference, "area nssa": "area
+      # area-id nssa [no-redistribution] [default-information-originate
+      # [metric] [metric-type]] [no-summary] [nssa-only]"). "nssa-only" and
+      # "area nssa translate" stay unknown.
+      - id: ospf.area.nssa.options
+        match: '^area (?P<area>\S+) nssa(?P<nored> no-redistribution)?(?P<dio> default-information-originate(?: metric (?P<metric>\d+))?(?: metric-type (?P<mtype>[12]))?)?(?P<nosum> no-summary)?$'
+        when: "nored or dio"
+        row: {table: ospf_areas, key: {process_id: "{{ pid }}", area: "{{ area }}"}}
+        set: {type: "{{ 'totally_nssa' if nosum else 'nssa' }}", nssa_no_redistribution: "{{ 'true' if nored else '' }}", nssa_default_originate: "{{ 'true' if dio else '' }}", nssa_default_metric: "{{ metric }}", nssa_default_metric_type: "{{ mtype }}"}
+      - id: ospf.area.default_cost
+        match: '^area (?P<area>\S+) default-cost (?P<n>\d+)$'
+        row: {table: ospf_areas, key: {process_id: "{{ pid }}", area: "{{ area }}"}}
+        set: {default_cost: "{{ n }}"}
+      - id: ospf.area.auth
+        match: '^area (?P<area>\S+) authentication(?P<md5> message-digest)?$'
+        row: {table: ospf_areas, key: {process_id: "{{ pid }}", area: "{{ area }}"}}
+        set: {auth: "{{ 'md5' if md5 else 'simple' }}"}
+      - id: ospf.area.filter
+        match: '^area (?P<area>\S+) filter-list prefix (?P<list>\S+) (?P<dir>in|out)$'
+        row: {table: ospf_areas, key: {process_id: "{{ pid }}", area: "{{ area }}"}}
+        set: {"filter_{{ dir }}": "{{ list }}"}
+      # External routes summed up ("summary-address {ip-address mask} [not-advertise]
+      # [tag tag] [nssa-only]"); "nssa-only" stays unknown.
+      - id: ospf.summary
+        match: '^summary-address (?P<ip>\d+\.\d+\.\d+\.\d+) (?P<mask>\d+\.\d+\.\d+\.\d+)(?P<na> not-advertise)?(?: tag (?P<tag>\d+))?$'
+        emit:
+          - table: ospf_summaries
+            key: {process_id: "{{ pid }}", prefix: "{{ ip | with_mask(mask) | network }}"}
+            set: {advertise: "{{ 'false' if na else '' }}", tag: "{{ tag }}"}
+      # SPF and LSA throttling (milliseconds). The device shows the LSA line
+      # with or without "all" ("timers throttle lsa all" in the command
+      # reference).
+      - id: ospf.throttle.spf
+        match: '^timers throttle spf (?P<a>\d+) (?P<b>\d+) (?P<c>\d+)$'
+        set: {spf_start: "{{ a }}", spf_hold: "{{ b }}", spf_max: "{{ c }}"}
+      - id: ospf.throttle.lsa
+        match: '^timers throttle lsa(?: all)? (?P<a>\d+) (?P<b>\d+) (?P<c>\d+)$'
+        set: {lsa_start: "{{ a }}", lsa_hold: "{{ b }}", lsa_max: "{{ c }}"}
+      # Only the plain forms of "on-startup": with "external-lsa",
+      # "summary-lsa" or "include-stub" the line stays unknown.
+      - id: ospf.max_metric.startup
+        match: '^max-metric router-lsa on-startup (?:(?P<s>\d+)|(?P<bgp>wait-for-bgp))$'
+        set: {max_metric_on_startup: "{{ s }}", max_metric_wait_bgp: "{{ 'true' if bgp else '' }}"}
+      # "nsf" alone is the older name of "nsf cisco" (OSPF Command Reference,
+      # "nsf (OSPF)").
+      - id: ospf.nsf
+        match: '^nsf(?: (?P<kind>ietf|cisco))?$'
+        set: {graceful_restart: "{{ kind if kind else 'cisco' }}"}
+      - id: ospf.nsf.helper_off
+        match: '^nsf ietf helper disable$'
+        set: {gr_helper: false}
+      - id: ospf.bfd_all
+        match: '^bfd all-interfaces$'
+        set: {bfd_all: true}
+      - id: ospf.rfc1583
+        match: '^(?P<no>no )?compatible rfc1583$'
+        set: {rfc1583_compatible: "{{ 'false' if no else 'true' }}"}
+      - id: ospf.vrf_lite
+        match: '^capability vrf-lite$'
+        set: {vrf_lite: true}
+      - id: ospf.default_metric
+        match: '^default-metric (?P<n>\d+)$'
+        set: {redist_default_metric: "{{ n }}"}
       - id: ospf.area.range
-        match: '^area (?P<area>\S+) range (?P<ip>\d+\.\d+\.\d+\.\d+) (?P<mask>\d+\.\d+\.\d+\.\d+)(?: (?P<adv>advertise|not-advertise))?$'
+        match: '^area (?P<area>\S+) range (?P<ip>\d+\.\d+\.\d+\.\d+) (?P<mask>\d+\.\d+\.\d+\.\d+)(?: (?P<adv>advertise|not-advertise))?(?: cost (?P<cost>\d+))?$'
         row:
           table: ospf_ranges
           key: {process_id: "{{ pid }}", area: "{{ area }}", prefix: "{{ ip | with_mask(mask) | network }}"}
-        set: {advertise: "{{ 'true' if adv == 'advertise' else ('false' if adv == 'not-advertise' else '') }}"}
+        set: {advertise: "{{ 'true' if adv == 'advertise' else ('false' if adv == 'not-advertise' else '') }}", cost: "{{ cost }}"}
       # The changes of the neighbours are logged by default (up and down);
       # the plain line says what the device does anyway and sets no value.
       - id: ospf.log_adjacency
@@ -151,6 +244,34 @@ rules:
           - table: x_ospf_net
             key: {process_id: "{{ pid }}", prefix: "{{ addr | with_wildcard(wc) | network }}"}
             set: {area: "{{ area }}", vrf: "{{ vrf }}"}
+      # ---- The rest of a process (appendix A 3.36; OSPF Command
+      # Reference: "timers lsa arrival milliseconds", "timers pacing flood |
+      # lsa-group | retransmission", "nsf cisco [helper [disable]]", "nsf
+      # ietf [restart-interval seconds]", "ttl-security all-interfaces [hops
+      # hop-count]", "prefix-suppression"; MPLS Command Reference: "mpls ldp
+      # sync", "mpls ldp autoconfig [area area-id]"). "enforce global",
+      # "strict-lsa-checking" and the autoconfig of one area stay unknown. ----
+      - id: ospf.lsa_arrival
+        match: '^timers lsa arrival (?P<ms>\d+)$'
+        set: {lsa_arrival: "{{ ms }}"}
+      - id: ospf.pacing
+        match: '^timers pacing (?P<what>flood|lsa-group|retransmission) (?P<n>\d+)$'
+        set: {"pacing_{{ what | replace('-', '_') }}": "{{ n }}"}
+      - id: ospf.nsf.restart_interval
+        match: '^nsf ietf restart-interval (?P<s>\d+)$'
+        set: {graceful_restart: ietf, gr_restart_interval: "{{ s }}"}
+      - id: ospf.nsf.cisco_helper_off
+        match: '^nsf cisco helper disable$'
+        set: {gr_cisco_helper: false}
+      - id: ospf.ttl_security
+        match: '^ttl-security all-interfaces(?: hops (?P<n>\d+))?$'
+        set: {ttl_security: true, ttl_security_hops: "{{ n }}"}
+      - id: ospf.prefix_suppression
+        match: '^prefix-suppression$'
+        set: {prefix_suppression: true}
+      - id: ospf.mpls_ldp
+        match: '^mpls ldp (?P<what>sync|autoconfig)$'
+        set: {"mpls_ldp_{{ what }}": true}
 
   # ---- BGP ----
   # The lines of a neighbor, "network" and "redistribute" stand in three
@@ -181,6 +302,87 @@ rules:
       - id: bgp.default_local_preference
         match: '^bgp default local-preference (?P<n>\d+)$'
         set: {default_local_preference: "{{ n }}"}
+      # What the device does for the whole BGP (BGP Command Reference: "bgp
+      # bestpath compare-routerid", "bgp bestpath med confed
+      # [missing-as-worst]", "bgp bestpath med missing-as-worst", "bgp
+      # always-compare-med", "bgp deterministic-med", "bgp graceful-restart
+      # [restart-time | stalepath-time]", "bgp cluster-id", "bgp confederation
+      # identifier", "bgp confederation peers", "bgp fast-external-fallover",
+      # "bgp maxas-limit", "timers bgp keepalive holdtime [min-holdtime]").
+      - id: bgp.bestpath.flag
+        match: '^bgp (?P<flag>bestpath compare-routerid|bestpath med missing-as-worst|bestpath med confed|always-compare-med|deterministic-med)$'
+        set: {"{{ flag | replace('bestpath ', 'bestpath_') | replace('med ', 'med_') | replace('-', '_') }}": true}
+      - id: bgp.bestpath.med_both
+        match: '^bgp bestpath med confed missing-as-worst$'
+        set: {bestpath_med_confed: true, bestpath_med_missing_as_worst: true}
+      - id: bgp.graceful_restart
+        match: '^bgp graceful-restart$'
+        set: {graceful_restart: true}
+      - id: bgp.graceful_restart.time
+        match: '^bgp graceful-restart (?P<what>restart-time|stalepath-time) (?P<n>\d+)$'
+        set: {"gr_{{ what | replace('-time', '') }}_time": "{{ n }}"}
+      - id: bgp.cluster_id
+        match: '^bgp cluster-id (?P<id>\S+)$'
+        set: {cluster_id: "{{ id }}"}
+      - id: bgp.confed.id
+        match: '^bgp confederation identifier (?P<n>\d+)$'
+        set: {confed_id: "{{ n }}"}
+      - id: bgp.confed.peers
+        match: '^bgp confederation peers (?P<list>\d+(?: \d+)*)$'
+        append: {confed_peers: "{{ list }}"}
+      - id: bgp.fast_external_fallover.off
+        match: '^no bgp fast-external-fallover$'
+        set: {fast_external_fallover: false}
+      - id: bgp.maxas_limit
+        match: '^bgp maxas-limit (?P<n>\d+)$'
+        set: {maxas_limit: "{{ n }}"}
+      - id: bgp.timers.min
+        match: '^timers bgp (?P<ka>\d+) (?P<hold>\d+) (?P<min>\d+)$'
+        set: {keepalive: "{{ ka }}", holdtime: "{{ hold }}", min_holdtime: "{{ min }}"}
+
+      # ---- The rest of the whole BGP (appendix A 3.36; BGP Command
+      # Reference: "bgp default ipv4-unicast", "bgp scan-time
+      # scanner-interval", "bgp bestpath as-path ignore"). "bgp scan-time
+      # import" and "bgp bestpath as-path multipath-relax" (not in the
+      # reference) stay unknown. ----
+      - id: bgp.default_ipv4_unicast.off
+        match: '^no bgp default ipv4-unicast$'
+        set: {default_ipv4_unicast: false}
+      - id: bgp.scan_time
+        match: '^bgp scan-time (?P<n>\d+)$'
+        set: {scan_time: "{{ n }}"}
+      - id: bgp.bestpath.as_path_ignore
+        match: '^bgp bestpath as-path ignore$'
+        set: {bestpath_as_path_ignore: true}
+      # ---- VPN routes (appendix A 3.36; BGP Command Reference,
+      # "address-family vpnv4 [multicast | unicast]"; IPv6 Command Reference,
+      # "address-family vpnv6 [unicast | multicast]"). A neighbor gets its
+      # row with "activate" (the device writes that line first); a line of a
+      # neighbor that is not activated stays unknown. ----
+      - id: bgp.vpn
+        match: '^address-family (?P<fam>vpnv4|vpnv6)(?: unicast)?$'
+        children:
+          - id: bgp.vpn.activate
+            match: '^neighbor (?P<addr>\d+\.\d+\.\d+\.\d+) activate$'
+            row: {table: bgp_vpn_neighbors, key: {family: "{{ fam }}", neighbor: "{{ addr }}"}}
+          - id: bgp.vpn.send_community
+            match: '^neighbor (?P<addr>\d+\.\d+\.\d+\.\d+) send-community(?: (?P<kind>standard|extended|both))?$'
+            when: "rows('bgp_vpn_neighbors', family=fam, neighbor=addr) | length > 0"
+            row: {table: bgp_vpn_neighbors, key: {family: "{{ fam }}", neighbor: "{{ addr }}"}}
+            set: {send_community: "{{ kind if kind else 'standard' }}"}
+          - id: bgp.vpn.flag
+            match: '^neighbor (?P<addr>\d+\.\d+\.\d+\.\d+) (?P<flag>next-hop-self|route-reflector-client)$'
+            when: "rows('bgp_vpn_neighbors', family=fam, neighbor=addr) | length > 0"
+            row: {table: bgp_vpn_neighbors, key: {family: "{{ fam }}", neighbor: "{{ addr }}"}}
+            set: {"{{ flag | replace('-', '_') }}": true}
+          - id: bgp.vpn.route_map
+            match: '^neighbor (?P<addr>\d+\.\d+\.\d+\.\d+) route-map (?P<map>\S+) (?P<dir>in|out)$'
+            when: "rows('bgp_vpn_neighbors', family=fam, neighbor=addr) | length > 0"
+            row: {table: bgp_vpn_neighbors, key: {family: "{{ fam }}", neighbor: "{{ addr }}"}}
+            set: {"filter_{{ dir }}": "{{ map }}"}
+          - id: bgp.vpn.end
+            match: '^exit-address-family$'
+            ignore: 終わりの印
 
       # A line that only holds other lines.
       - id: bgp.af
@@ -220,10 +422,16 @@ rules:
             row: {table: bgp_neighbors, key: {vrf: "{{ vrf }}", neighbor: "{{ addr }}"}}
             set: {update_source: "{{ ifn | ifname }}"}
           # The IPv4 address family is on for every neighbour by default
-          # (BGP Command Reference, "neighbor activate"): the line says what
-          # the device does anyway and sets no value.
+          # (BGP Command Reference, "neighbor activate"), unless the process
+          # says "no bgp default ipv4-unicast": the line is kept aside, and a
+          # neighbor of such a process without it gets "ipv4_unicast: false"
+          # (rt3.bgp.inactive in 33_routing_rest2.yaml).
           - id: bgp.neighbor.activate
             match: '^neighbor (?P<addr>\d+\.\d+\.\d+\.\d+) activate$'
+            emit:
+              - table: x_bgp_act
+                key: {vrf: "{{ vrf }}@", neighbor: "{{ addr }}"}
+                set: {seen: "true"}
           - id: bgp.neighbor.shutdown
             match: '^neighbor (?P<addr>\d+\.\d+\.\d+\.\d+) shutdown$'
             row: {table: bgp_neighbors, key: {vrf: "{{ vrf }}", neighbor: "{{ addr }}"}}
@@ -441,6 +649,114 @@ rules:
               - table: x_bgp_pg
                 key: {name: "{{ pg }}"}
                 set: {advertisement_interval: "{{ n }}"}
+          # ---- The rest of a neighbor (appendix A 3.31; BGP Command
+          # Reference: "neighbor local-as", "neighbor next-hop-self [all]",
+          # "neighbor remove-private-as [all [replace-as]]", "neighbor
+          # transport", "neighbor ttl-security", "neighbor timers ... [min-holdtime]",
+          # "neighbor fall-over", "neighbor advertise-map", "neighbor
+          # disable-connected-check"; "allowas-in" and "as-override" are
+          # named by the lists of the peer policy templates and by the
+          # examples). "allowas-in" without a number is 3 (the default of the
+          # device), and is written back with the number. The same lines of a
+          # peer group go aside like the ones above. ----
+          - id: bgp.neighbor.flag
+            match: '^neighbor (?P<addr>\d+\.\d+\.\d+\.\d+) (?P<flag>as-override|disable-connected-check|fall-over bfd|fall-over)$'
+            row: {table: bgp_neighbors, key: {vrf: "{{ vrf }}", neighbor: "{{ addr }}"}}
+            set: {"{{ flag | replace('-', '_') | replace(' ', '_') }}": "true"}
+          - id: bgp.neighbor.next_hop_self_all
+            match: '^neighbor (?P<addr>\d+\.\d+\.\d+\.\d+) next-hop-self all$'
+            row: {table: bgp_neighbors, key: {vrf: "{{ vrf }}", neighbor: "{{ addr }}"}}
+            set: {next_hop_self: "true", next_hop_self_all: "true"}
+          - id: bgp.neighbor.passive
+            match: '^neighbor (?P<addr>\d+\.\d+\.\d+\.\d+) transport connection-mode passive$'
+            row: {table: bgp_neighbors, key: {vrf: "{{ vrf }}", neighbor: "{{ addr }}"}}
+            set: {passive: "true"}
+          - id: bgp.neighbor.ttl_security
+            match: '^neighbor (?P<addr>\d+\.\d+\.\d+\.\d+) ttl-security hops (?P<n>\d+)$'
+            row: {table: bgp_neighbors, key: {vrf: "{{ vrf }}", neighbor: "{{ addr }}"}}
+            set: {ttl_security_hops: "{{ n }}"}
+          - id: bgp.neighbor.timers3
+            match: '^neighbor (?P<addr>\d+\.\d+\.\d+\.\d+) timers (?P<ka>\d+) (?P<hold>\d+) (?P<min>\d+)$'
+            row: {table: bgp_neighbors, key: {vrf: "{{ vrf }}", neighbor: "{{ addr }}"}}
+            set: {keepalive: "{{ ka }}", holdtime: "{{ hold }}", min_holdtime: "{{ min }}"}
+          - id: bgp.neighbor.local_as
+            match: '^neighbor (?P<addr>\d+\.\d+\.\d+\.\d+) local-as (?P<asn>\d+)(?P<np> no-prepend(?P<ra> replace-as(?P<da> dual-as)?)?)?$'
+            row: {table: bgp_neighbors, key: {vrf: "{{ vrf }}", neighbor: "{{ addr }}"}}
+            set: {local_as: "{{ asn }}", local_as_no_prepend: "{{ 'true' if np else '' }}", local_as_replace_as: "{{ 'true' if ra else '' }}", local_as_dual_as: "{{ 'true' if da else '' }}"}
+          - id: bgp.neighbor.allowas_in
+            match: '^neighbor (?P<addr>\d+\.\d+\.\d+\.\d+) allowas-in(?: (?P<n>\d+))?$'
+            row: {table: bgp_neighbors, key: {vrf: "{{ vrf }}", neighbor: "{{ addr }}"}}
+            set: {allowas_in: "{{ n if n else '3' }}"}
+          - id: bgp.neighbor.remove_private_as
+            match: '^neighbor (?P<addr>\d+\.\d+\.\d+\.\d+) remove-private-as(?P<all> all(?P<rep> replace-as)?)?$'
+            row: {table: bgp_neighbors, key: {vrf: "{{ vrf }}", neighbor: "{{ addr }}"}}
+            set: {remove_private_as: "{{ 'replace' if rep else ('all' if all else 'private_only') }}"}
+          - id: bgp.neighbor.advertise_map
+            match: '^neighbor (?P<addr>\d+\.\d+\.\d+\.\d+) advertise-map (?P<am>\S+) (?P<kind>exist-map|non-exist-map) (?P<cm>\S+)$'
+            row: {table: bgp_neighbors, key: {vrf: "{{ vrf }}", neighbor: "{{ addr }}"}}
+            set: {advertise_map: "{{ am }}", "advertise_{{ kind | replace('-map', '') | replace('-', '_') }}_map": "{{ cm }}"}
+          - id: bgp.pg.flag
+            match: '^neighbor (?P<pg>[A-Za-z][\w.-]*) (?P<flag>as-override|disable-connected-check|fall-over bfd|fall-over)$'
+            emit:
+              - table: x_bgp_pg
+                key: {name: "{{ pg }}"}
+                set: {"{{ flag | replace('-', '_') | replace(' ', '_') }}": "true"}
+          - id: bgp.pg.next_hop_self_all
+            match: '^neighbor (?P<pg>[A-Za-z][\w.-]*) next-hop-self all$'
+            emit:
+              - table: x_bgp_pg
+                key: {name: "{{ pg }}"}
+                set: {next_hop_self: "true", next_hop_self_all: "true"}
+          - id: bgp.pg.passive
+            match: '^neighbor (?P<pg>[A-Za-z][\w.-]*) transport connection-mode passive$'
+            emit:
+              - table: x_bgp_pg
+                key: {name: "{{ pg }}"}
+                set: {passive: "true"}
+          - id: bgp.pg.ttl_security
+            match: '^neighbor (?P<pg>[A-Za-z][\w.-]*) ttl-security hops (?P<n>\d+)$'
+            emit:
+              - table: x_bgp_pg
+                key: {name: "{{ pg }}"}
+                set: {ttl_security_hops: "{{ n }}"}
+          - id: bgp.pg.timers3
+            match: '^neighbor (?P<pg>[A-Za-z][\w.-]*) timers (?P<ka>\d+) (?P<hold>\d+) (?P<min>\d+)$'
+            emit:
+              - table: x_bgp_pg
+                key: {name: "{{ pg }}"}
+                set: {keepalive: "{{ ka }}", holdtime: "{{ hold }}", min_holdtime: "{{ min }}"}
+          - id: bgp.pg.local_as
+            match: '^neighbor (?P<pg>[A-Za-z][\w.-]*) local-as (?P<asn>\d+)(?P<np> no-prepend(?P<ra> replace-as(?P<da> dual-as)?)?)?$'
+            emit:
+              - table: x_bgp_pg
+                key: {name: "{{ pg }}"}
+                set: {local_as: "{{ asn }}", local_as_no_prepend: "{{ 'true' if np else '' }}", local_as_replace_as: "{{ 'true' if ra else '' }}", local_as_dual_as: "{{ 'true' if da else '' }}"}
+          - id: bgp.pg.allowas_in
+            match: '^neighbor (?P<pg>[A-Za-z][\w.-]*) allowas-in(?: (?P<n>\d+))?$'
+            emit:
+              - table: x_bgp_pg
+                key: {name: "{{ pg }}"}
+                set: {allowas_in: "{{ n if n else '3' }}"}
+          - id: bgp.pg.remove_private_as
+            match: '^neighbor (?P<pg>[A-Za-z][\w.-]*) remove-private-as(?P<all> all(?P<rep> replace-as)?)?$'
+            emit:
+              - table: x_bgp_pg
+                key: {name: "{{ pg }}"}
+                set: {remove_private_as: "{{ 'replace' if rep else ('all' if all else 'private_only') }}"}
+          - id: bgp.pg.advertise_map
+            match: '^neighbor (?P<pg>[A-Za-z][\w.-]*) advertise-map (?P<am>\S+) (?P<kind>exist-map|non-exist-map) (?P<cm>\S+)$'
+            emit:
+              - table: x_bgp_pg
+                key: {name: "{{ pg }}"}
+                set: {advertise_map: "{{ am }}", "advertise_{{ kind | replace('-map', '') | replace('-', '_') }}_map": "{{ cm }}"}
+          # The address family of a peer group is switched on like that of a
+          # neighbor (on by default for IPv4): the line sets no value.
+          - id: bgp.pg.activate
+            match: '^neighbor (?P<pg>[A-Za-z][\w.-]*) activate$'
+            emit:
+              - table: x_bgp_pg
+                key: {name: "{{ pg }}"}
+                set: {activate: "true"}
           # Without "mask" the network is one of a class (the tech note 19345
           # of the README: "Networks that fall on a major net boundary do
           # not need to have a mask included"). An address that is not the
@@ -451,21 +767,89 @@ rules:
             when: "(o | int) >= 1 and (o | int) <= 223 and (o | int) != 127"
             row: {table: bgp_networks, key: {vrf: "{{ vrf }}", prefix: "{{ net }}/{{ 8 if (o | int) < 128 else (16 if (o | int) < 192 else 24) }}"}}
           - id: bgp.aggregate
-            match: '^aggregate-address (?P<net>\d+\.\d+\.\d+\.\d+) (?P<mask>\d+\.\d+\.\d+\.\d+)(?P<as> as-set)?(?P<only> summary-only)?$'
+            match: '^aggregate-address (?P<net>\d+\.\d+\.\d+\.\d+) (?P<mask>\d+\.\d+\.\d+\.\d+)(?P<as> as-set)?(?P<only> summary-only)?(?: suppress-map (?P<sm>\S+))?(?: advertise-map (?P<am>\S+))?(?: attribute-map (?P<atm>\S+))?$'
             row: {table: bgp_aggregates, key: {vrf: "{{ vrf }}", prefix: "{{ net | with_mask(mask) | network }}"}}
-            set: {as_set: "{{ 'true' if as else '' }}", summary_only: "{{ 'true' if only else '' }}"}
+            set: {as_set: "{{ 'true' if as else '' }}", summary_only: "{{ 'true' if only else '' }}", suppress_map: "{{ sm }}", advertise_map: "{{ am }}", attribute_map: "{{ atm }}"}
           # What the process does with its own routes: the row is the one
           # the place has open (the global table, or the VRF).
           - id: bgp.distance
             match: '^distance bgp (?P<e>\d+) (?P<i>\d+) (?P<l>\d+)$'
             set: {distance_ebgp: "{{ e }}", distance_ibgp: "{{ i }}", distance_local: "{{ l }}"}
           - id: bgp.network
-            match: '^network (?P<net>\d+\.\d+\.\d+\.\d+) mask (?P<mask>\d+\.\d+\.\d+\.\d+)$'
+            match: '^network (?P<net>\d+\.\d+\.\d+\.\d+) mask (?P<mask>\d+\.\d+\.\d+\.\d+)(?: route-map (?P<map>\S+))?$'
             row: {table: bgp_networks, key: {vrf: "{{ vrf }}", prefix: "{{ net | with_mask(mask) | network }}"}}
+            set: {filter: "{{ map }}"}
           - id: bgp.redistribute
-            match: '^redistribute (?P<src>connected|static|rip|ospf (?P<opid>\d+))(?: metric (?P<metric>\d+)| route-map (?P<map>\S+))*$'
+            match: '^redistribute (?P<src>connected|static|rip|ospf (?P<opid>\d+))(?: metric (?P<metric>\d+)| route-map (?P<map>\S+)| match(?P<om>(?: internal| external [12]| nssa-external [12])+))*$'
+            when: "not om or opid"
             row: {table: bgp_redistribute, key: {vrf: "{{ vrf }}", source: "{{ 'ospf' if src is startingwith('ospf') else src }}"}}
             set: {metric: "{{ metric }}", filter: "{{ map }}", process_id: "{{ opid }}"}
+            append: {ospf_match: "{{ om | replace('nssa-external ', 'nssa_external_') | replace('external ', 'external_') }}"}
+          # What the process does with its routes, for the global table or a
+          # VRF (BGP Command Reference: "bgp dampening [half-life reuse
+          # suppress max-suppress-time]", "table-map route-map-name [filter]",
+          # "maximum-paths ibgp", "default-information originate",
+          # "default-metric"; "maximum-paths" in the IP Routing
+          # Protocol-Independent Command Reference).
+          - id: bgp.dampening
+            match: '^bgp dampening(?: (?P<h>\d+) (?P<r>\d+) (?P<su>\d+) (?P<mx>\d+))?$'
+            set: {dampening: true, dampening_half_life: "{{ h }}", dampening_reuse: "{{ r }}", dampening_suppress: "{{ su }}", dampening_max_suppress: "{{ mx }}"}
+          - id: bgp.table_map
+            match: '^table-map (?P<map>\S+)(?P<f> filter)?$'
+            set: {table_map: "{{ map }}", table_map_filter: "{{ 'true' if f else '' }}"}
+          - id: bgp.maximum_paths
+            match: '^maximum-paths (?P<n>\d+)$'
+            set: {max_paths: "{{ n }}"}
+          - id: bgp.maximum_paths.ibgp
+            match: '^maximum-paths ibgp (?P<n>\d+)$'
+            set: {max_paths_ibgp: "{{ n }}"}
+          - id: bgp.default_originate
+            match: '^default-information originate$'
+            set: {default_originate: true}
+          - id: bgp.default_metric
+            match: '^default-metric (?P<n>\d+)$'
+            set: {redist_default_metric: "{{ n }}"}
+          # ---- The rest of a neighbor and of the routes (appendix A 3.36;
+          # BGP Command Reference: "no neighbor activate", "neighbor
+          # capability orf prefix-list [receive | send | both]", "neighbor
+          # unsuppress-map", "neighbor transport path-mtu-discovery
+          # [disable]", "neighbor soo", "network ip-address backdoor",
+          # "maximum-paths eibgp number-of-paths"; MPLS Command Reference:
+          # "neighbor send-label"). The same lines of a peer group, "send-label
+          # explicit-null", "maximum-paths eibgp ... import" and a backdoor
+          # network with a mask (not in the reference) stay unknown. ----
+          - id: bgp.neighbor.activate.off
+            match: '^no neighbor (?P<addr>\d+\.\d+\.\d+\.\d+) activate$'
+            row: {table: bgp_neighbors, key: {vrf: "{{ vrf }}", neighbor: "{{ addr }}"}}
+            set: {ipv4_unicast: false}
+          - id: bgp.neighbor.send_label
+            match: '^neighbor (?P<addr>\d+\.\d+\.\d+\.\d+) send-label$'
+            row: {table: bgp_neighbors, key: {vrf: "{{ vrf }}", neighbor: "{{ addr }}"}}
+            set: {send_label: true}
+          - id: bgp.neighbor.orf
+            match: '^neighbor (?P<addr>\d+\.\d+\.\d+\.\d+) capability orf prefix-list (?P<mode>send|receive|both)$'
+            row: {table: bgp_neighbors, key: {vrf: "{{ vrf }}", neighbor: "{{ addr }}"}}
+            set: {orf_prefix_list: "{{ mode }}"}
+          - id: bgp.neighbor.unsuppress_map
+            match: '^neighbor (?P<addr>\d+\.\d+\.\d+\.\d+) unsuppress-map (?P<map>\S+)$'
+            row: {table: bgp_neighbors, key: {vrf: "{{ vrf }}", neighbor: "{{ addr }}"}}
+            set: {unsuppress_map: "{{ map }}"}
+          - id: bgp.neighbor.pmtud
+            match: '^neighbor (?P<addr>\d+\.\d+\.\d+\.\d+) transport path-mtu-discovery(?P<dis> disable)?$'
+            row: {table: bgp_neighbors, key: {vrf: "{{ vrf }}", neighbor: "{{ addr }}"}}
+            set: {path_mtu_discovery: "{{ 'false' if dis else 'true' }}"}
+          - id: bgp.neighbor.soo
+            match: '^neighbor (?P<addr>\d+\.\d+\.\d+\.\d+) soo (?P<v>[\w:.]+)$'
+            row: {table: bgp_neighbors, key: {vrf: "{{ vrf }}", neighbor: "{{ addr }}"}}
+            set: {soo: "{{ v }}"}
+          - id: bgp.network.backdoor
+            match: '^network (?P<net>(?P<o>\d+)\.\d+\.\d+\.\d+) backdoor$'
+            when: "(o | int) >= 1 and (o | int) <= 223 and (o | int) != 127"
+            row: {table: bgp_networks, key: {vrf: "{{ vrf }}", prefix: "{{ net }}/{{ 8 if (o | int) < 128 else (16 if (o | int) < 192 else 24) }}"}}
+            set: {backdoor: true}
+          - id: bgp.maximum_paths.eibgp
+            match: '^maximum-paths eibgp (?P<n>\d+)$'
+            set: {max_paths_eibgp: "{{ n }}"}
 
       # ---- IPv6 (appendix A 3.23): the session of a neighbor stands under
       # "router bgp", what it does with IPv6 routes under "address-family
@@ -625,6 +1009,23 @@ derive:
       weight: "{{ g.weight if row.weight == '' else '' }}"
       route_reflector_client: "{{ g.route_reflector_client if row.route_reflector_client == '' else '' }}"
       advertisement_interval: "{{ g.advertisement_interval if row.advertisement_interval == '' else '' }}"
+      as_override: "{{ g.as_override if row.as_override == '' else '' }}"
+      disable_connected_check: "{{ g.disable_connected_check if row.disable_connected_check == '' else '' }}"
+      fall_over_bfd: "{{ g.fall_over_bfd if row.fall_over_bfd == '' else '' }}"
+      fall_over: "{{ g.fall_over if row.fall_over == '' else '' }}"
+      next_hop_self_all: "{{ g.next_hop_self_all if row.next_hop_self_all == '' else '' }}"
+      passive: "{{ g.passive if row.passive == '' else '' }}"
+      ttl_security_hops: "{{ g.ttl_security_hops if row.ttl_security_hops == '' else '' }}"
+      min_holdtime: "{{ g.min_holdtime if row.min_holdtime == '' else '' }}"
+      local_as: "{{ g.local_as if row.local_as == '' else '' }}"
+      local_as_no_prepend: "{{ g.local_as_no_prepend if row.local_as_no_prepend == '' else '' }}"
+      local_as_replace_as: "{{ g.local_as_replace_as if row.local_as_replace_as == '' else '' }}"
+      local_as_dual_as: "{{ g.local_as_dual_as if row.local_as_dual_as == '' else '' }}"
+      allowas_in: "{{ g.allowas_in if row.allowas_in == '' else '' }}"
+      remove_private_as: "{{ g.remove_private_as if row.remove_private_as == '' else '' }}"
+      advertise_map: "{{ g.advertise_map if row.advertise_map == '' else '' }}"
+      advertise_exist_map: "{{ g.advertise_exist_map if row.advertise_exist_map == '' else '' }}"
+      advertise_non_exist_map: "{{ g.advertise_non_exist_map if row.advertise_non_exist_map == '' else '' }}"
   # An IPv6 neighbor gets its row when it has its AS number and its address
   # family is on ("activate"): the template writes both lines for every row.
   - id: bgp.n6.fill
@@ -672,6 +1073,16 @@ derive:
       auth_type: "{{ oi.auth_type }}"
       auth_key_id: "{{ oi.auth_key_id }}"
       auth_key: "{{ oi.auth_key }}"
+      auth_key_chain: "{{ oi.auth_key_chain }}"
+      bfd: "{{ oi.bfd }}"
+      mtu_ignore: "{{ oi.mtu_ignore }}"
+      retransmit: "{{ oi.retransmit }}"
+      transmit_delay: "{{ oi.transmit_delay }}"
+      database_filter_out: "{{ oi.database_filter_out }}"
+      demand_circuit: "{{ oi.demand_circuit }}"
+      flood_reduction: "{{ oi.flood_reduction }}"
+      ttl_security: "{{ oi.ttl_security }}"
+      ttl_security_hops: "{{ oi.ttl_security_hops }}"
 
   - id: hsrp.version
     for: fhrp

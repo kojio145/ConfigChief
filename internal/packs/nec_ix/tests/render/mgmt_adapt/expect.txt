@@ -1,0 +1,16 @@
+hostname ix-m02
+!
+ssh-server ip enable
+!
+aaa enable
+radius host ip 192.0.2.23 acct-port 1646 auth-port 1645 source Loopback0.0 key 0 dummy-sample-radius-key-3
+radius host ip 192.0.2.21 acct-port 1646 auth-port 1645 source Loopback0.0 key 0 dummy-sample-radius-key
+aaa group server radius RAD-SAMPLE ip 192.0.2.21
+aaa group server radius RAD-SAMPLE ip 192.0.2.23
+aaa authentication login default group RAD-SAMPLE local
+!
+syslog id hostname
+!
+interface Loopback0.0
+  ip address 192.0.2.1/32
+!

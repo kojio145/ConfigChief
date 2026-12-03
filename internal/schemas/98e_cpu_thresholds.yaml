@@ -1,0 +1,15 @@
+table: cpu_thresholds
+title: {ja: CPU 使用率の知らせ, en: CPU thresholds}
+since: M32
+key: [device, type]
+columns:
+  - {name: device, title: {ja: 機器, en: Device}, type: ref, ref: devices.hostname, required: true, note: {ja: "ホスト名。* は全機器、@グループ名 はそのグループの機器", en: "Host name. * = every device, @group = the devices of the group"}}
+  - {name: type, title: {ja: "対象", en: "Type"}, type: enum, values: [total, process, interrupt], required: true, note: {ja: "total = 全体、process = プロセス、interrupt = 割り込み", en: "total, process or interrupt"}}
+  - {name: rising, title: {ja: "上がったと知らせる使用率（%）", en: "Rising threshold (%)"}, type: int, min: 1, max: 100, required: true}
+  - {name: rising_interval, title: {ja: "上がったと見る時間（秒）", en: "Rising interval (s)"}, type: int, min: 5, max: 86400, required: true}
+  - {name: falling, title: {ja: "下がったと知らせる使用率（%）", en: "Falling threshold (%)"}, type: int, min: 1, max: 100, note: {ja: "次の列と一緒に書く", en: "Written with the next column"}}
+  - {name: falling_interval, title: {ja: "下がったと見る時間（秒）", en: "Falling interval (s)"}, type: int, min: 5, max: 86400}
+checks:
+  - id: V-352
+    when: "(row.falling != '') != (row.falling_interval != '')"
+    message: {ja: "「下がったと知らせる使用率」と「下がったと見る時間」は、一緒に書きます", en: "The falling threshold and its interval go together"}

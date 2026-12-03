@@ -9,3 +9,5 @@ columns:
   - {name: severity, title: {ja: 重要度, en: Severity}, type: enum, values: [emergencies, alerts, critical, errors, warnings, notifications, informational, debugging], note: {ja: "この重要度以上を送る", en: "This level and above are sent"}}
   - {name: source_if, title: {ja: 送信元 IF, en: Source interface}, type: ifname}
   - {name: vrf, title: {ja: VRF, en: VRF}, type: ref, ref: vrfs.name}
+  - {name: transport, title: {ja: 送り方, en: Transport}, type: enum, values: [udp, tcp], note: {ja: "空 = 機器の既定（udp）", en: "Empty = the default (udp)"}}
+  - {name: port, title: {ja: ポート, en: Port}, type: int, min: 1, max: 65535, note: {ja: "「送り方」と一緒に書く。空 = 機器の既定（udp 514、tcp 601）", en: "Written with the transport. Empty = the default (udp 514, tcp 601)"}}

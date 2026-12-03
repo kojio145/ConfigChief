@@ -1,0 +1,10 @@
+table: ssh_public_keys
+title: {ja: SSH の公開鍵, en: SSH public keys}
+since: M32
+key: [device, user]
+columns:
+  - {name: device, title: {ja: 機器, en: Device}, type: ref, ref: devices.hostname, required: true, note: {ja: "ホスト名。* は全機器、@グループ名 はそのグループの機器", en: "Host name. * = every device, @group = the devices of the group"}}
+  - {name: user, title: {ja: "ユーザ名", en: "User"}, type: string, required: true}
+  - {name: key_type, title: {ja: "鍵の種類", en: "Key type"}, type: string, required: true, note: {ja: "ssh-rsa など", en: "ssh-rsa ..."}}
+  - {name: key_hash, title: {ja: "鍵の指紋", en: "Key hash"}, type: string, required: true, note: {ja: "公開鍵の指紋（16 進）。機器は、鍵そのものを入れても指紋にして保存する", en: "The fingerprint of the key (hex); the device keeps the hash even when the key itself was typed"}}
+  - {name: comment, title: {ja: "鍵の名前", en: "Key name"}, type: string}

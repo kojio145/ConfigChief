@@ -117,6 +117,7 @@ func crossSites(t *testing.T, dir string, ways []site) {
 			if err != nil {
 				t.Fatal(err)
 			}
+			setTargetVersions(t, e, "nec_ix", testTargetVersion)
 			if a := b.Applied; len(a.Undecided)+len(a.Dropped)+len(a.Cleared)+len(a.Clashes)+len(b.Problems) != 0 {
 				t.Fatalf("the mapping: %+v, problems %v", a, b.Problems)
 			}

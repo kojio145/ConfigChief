@@ -9,3 +9,16 @@ columns:
   - {name: sources_both, title: {ja: 写す元（両方向）, en: Sources (both directions)}, type: "list<ifname>"}
   - {name: sources_rx, title: {ja: 写す元（受信）, en: Sources (received)}, type: "list<ifname>"}
   - {name: sources_tx, title: {ja: 写す元（送信）, en: Sources (sent)}, type: "list<ifname>"}
+  - {name: source_vlans, title: {ja: 写す元の VLAN（両方向）, en: Source VLANs (both)}, type: "list<string>"}
+  - {name: source_vlans_rx, title: {ja: 写す元の VLAN（受信）, en: Source VLANs (received)}, type: "list<string>"}
+  - {name: source_vlans_tx, title: {ja: 写す元の VLAN（送信）, en: Source VLANs (sent)}, type: "list<string>"}
+  - {name: source_remote_vlan, title: {ja: 遠隔ミラーで受ける VLAN, en: Source remote VLAN}, type: int, min: 2, max: 4094, note: {ja: "別のスイッチから遠隔ミラー用の VLAN で運ばれた通信を写す", en: "Copies what comes from another switch on a remote SPAN VLAN"}}
+  - {name: destination_remote_vlan, title: {ja: 遠隔ミラーで送る VLAN, en: Destination remote VLAN}, type: int, min: 2, max: 4094, note: {ja: "写した通信を遠隔ミラー用の VLAN で別のスイッチへ運ぶ（写す先の IF の代わり）", en: "Carries the copies to another switch on a remote SPAN VLAN (instead of a destination port)"}}
+  - {name: filter_vlans, title: {ja: 写す VLAN を絞る, en: Filter VLANs}, type: "list<string>", note: {ja: "トランクの写す元から、この VLAN の通信だけを写す", en: "Only these VLANs are copied from trunk source ports"}}
+  - {name: destination_encap, title: {ja: 写す先で付けるタグ, en: Destination encapsulation}, type: enum, values: [replicate, dot1q], note: {ja: "replicate = 元のタグのまま。dot1q = 802.1Q のタグを付ける。空 = タグなし", en: "replicate = as the source. dot1q = 802.1Q tags. Empty = untagged"}}
+  - {name: destination_ingress, title: {ja: 写す先のポートで受けた通信の扱い, en: Destination ingress}, type: enum, values: [dot1q, untagged], note: {ja: "写す先のポートにつないだ機器からの通信も通す（測定器の応答など）。dot1q = タグ付きで受ける。untagged = タグなしで受ける", en: "Lets the device on the destination port send (dot1q = tagged, untagged = untagged)"}}
+  - {name: destination_ingress_vlan, title: {ja: 写す先のポートで受けた通信の VLAN, en: Destination ingress VLAN}, type: int, min: 1, max: 4094}
+checks:
+  - id: V-384
+    when: "row.filter_vlans and (row.source_vlans or row.source_vlans_rx or row.source_vlans_tx)"
+    message: {ja: "写す元の VLAN と「写す VLAN を絞る」は一緒に書けません", en: "Source VLANs and VLAN filtering do not go together"}

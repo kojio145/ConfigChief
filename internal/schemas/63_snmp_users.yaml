@@ -11,8 +11,10 @@ columns:
   - {name: write_view, title: {ja: 書けるビュー, en: Write view}, type: string, note: {ja: "空 = 書き込みを許さない", en: "Empty = no write access"}}
   - {name: notify_view, title: {ja: 通知のビュー, en: Notify view}, type: string}
   - {name: group_acl, title: {ja: グループの接続元の制限, en: ACL of the group}, type: ref, ref: acls.name}
-  - {name: auth, title: {ja: 認証の方式, en: Authentication}, type: enum, values: [md5, sha]}
+  - {name: auth, title: {ja: 認証の方式, en: Authentication}, type: enum, values: [md5, sha, sha256, sha384, sha512]}
   - {name: auth_key, title: {ja: 認証のパスワード, en: Authentication password}, type: secret}
-  - {name: priv, title: {ja: 暗号化の方式, en: Privacy}, type: enum, values: [des, 3des, aes128]}
+  - {name: priv, title: {ja: 暗号化の方式, en: Privacy}, type: enum, values: [des, 3des, aes128, aes192, aes256]}
   - {name: priv_key, title: {ja: 暗号化のパスワード, en: Privacy password}, type: secret}
   - {name: acl, title: {ja: 接続元の制限, en: ACL}, type: ref, ref: acls.name}
+  - {name: version, title: {ja: 版, en: Version}, type: enum, values: ["1", 2c, "3"], note: {ja: "空 = 3。版 1・2c のユーザは、グループに入れる名前だけ", en: "Empty = 3. A user of version 1 or 2c is only a name put into a group"}}
+  - {name: ipv6_acl, title: {ja: 接続元の制限（IPv6）, en: IPv6 ACL}, type: string}

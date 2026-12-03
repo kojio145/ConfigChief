@@ -1,0 +1,99 @@
+table: mgmt_settings
+title: {ja: 管理の全体設定, en: Management settings}
+since: M32
+key: [device]
+columns:
+  - {name: device, title: {ja: 機器, en: Device}, type: ref, ref: devices.hostname, required: true, note: {ja: "ホスト名。* は全機器、@グループ名 はそのグループの機器", en: "Host name. * = every device, @group = the devices of the group"}}
+  - {name: login_block_seconds, title: {ja: "ログインを止める時間（秒）", en: "Login block time (s)"}, type: int, min: 1, note: {ja: "ログインの失敗が続いたとき、ログインを受け付けない時間。下の 2 つと一緒に書く", en: "How long logins are refused after repeated failures; written with the next two"}}
+  - {name: login_block_attempts, title: {ja: "ログインを止める失敗の回数", en: "Login block attempts"}, type: int, min: 1}
+  - {name: login_block_within, title: {ja: "失敗を数える時間（秒）", en: "Login block within (s)"}, type: int, min: 1}
+  - {name: login_quiet_acl, title: {ja: "止めている間も通す接続元", en: "Login quiet-mode ACL"}, type: string, note: {ja: "ログインを止めている間も、ここに当たる接続元は通す（ACL の名前か番号）", en: "Sources that may still log in during the block (the name or number of an ACL)"}}
+  - {name: login_delay, title: {ja: "ログインの試しの間隔（秒）", en: "Login delay (s)"}, type: int, min: 1, max: 10}
+  - {name: login_log_failure, title: {ja: "ログインの失敗を記録する", en: "Log failed logins"}, type: bool}
+  - {name: login_log_success, title: {ja: "ログインの成功を記録する", en: "Log successful logins"}, type: bool}
+  - {name: password_min_length, title: {ja: "パスワードの最短の長さ", en: "Minimum password length"}, type: int, min: 0, max: 16}
+  - {name: auth_failure_rate, title: {ja: "記録するログイン失敗の回数", en: "Authentication failure rate"}, type: int, min: 2, max: 1024, note: {ja: "この回数の失敗で記録を出し、ログインを少し止める", en: "After this many failures a message is logged and logins wait"}}
+  - {name: enable_algorithm, title: {ja: "特権パスワードのハッシュの方式", en: "Enable secret algorithm"}, type: enum, values: [md5, sha256, scrypt], note: {ja: "平文で書いた特権パスワードを、機器がどの方式でハッシュにするか", en: "How the device hashes an enable secret written in plain text"}}
+  - {name: ssh_server_encryption, title: {ja: "SSH サーバの暗号方式", en: "SSH server encryption"}, type: "list<string>", note: {ja: "使う順。機器の語（aes256-ctr など）", en: "In the order of use; words of the device (aes256-ctr ...)"}}
+  - {name: ssh_server_mac, title: {ja: "SSH サーバの改ざん検出の方式", en: "SSH server MAC"}, type: "list<string>"}
+  - {name: ssh_server_kex, title: {ja: "SSH サーバの鍵交換の方式", en: "SSH server key exchange"}, type: "list<string>"}
+  - {name: ssh_server_hostkey, title: {ja: "SSH サーバのホスト鍵の方式", en: "SSH server host key"}, type: "list<string>"}
+  - {name: ssh_server_publickey, title: {ja: "SSH サーバが受ける公開鍵の方式", en: "SSH server public key"}, type: "list<string>"}
+  - {name: ssh_server_authentication, title: {ja: "SSH サーバの認証の順", en: "SSH server authentication"}, type: "list<enum>", values: [publickey, keyboard, password], note: {ja: "publickey = 公開鍵、keyboard = 対話、password = パスワード", en: "publickey, keyboard (interactive), password"}}
+  - {name: ssh_client_encryption, title: {ja: "SSH クライアントの暗号方式", en: "SSH client encryption"}, type: "list<string>"}
+  - {name: ssh_client_mac, title: {ja: "SSH クライアントの改ざん検出の方式", en: "SSH client MAC"}, type: "list<string>"}
+  - {name: ssh_dh_min_size, title: {ja: "SSH の鍵交換の最小の長さ（ビット）", en: "SSH DH minimum size"}, type: int}
+  - {name: ssh_logging, title: {ja: "SSH の出来事を記録する", en: "SSH logging events"}, type: bool}
+  - {name: ssh_keypair, title: {ja: "SSH に使う RSA 鍵の名前", en: "SSH RSA key pair"}, type: string}
+  - {name: ssh_dscp, title: {ja: "SSH の通信の DSCP", en: "SSH DSCP"}, type: int, min: 0, max: 63}
+  - {name: ssh_line_ports, title: {ja: "SSH で線につなぐポート", en: "SSH ports to lines"}, type: "list<string>", note: {ja: "「ポート:線のグループ」。そのポートへの SSH を、同じ番号の「線のグループ」の線につなぐ（例 2001:1）", en: "port:rotary group; SSH to the port lands on the lines of that group (e.g. 2001:1)"}}
+  - {name: http_idle_timeout, title: {ja: "Web の管理: 無通信で切る時間（秒）", en: "HTTP idle timeout (s)"}, type: int, min: 1, note: {ja: "下の 2 つと一緒に書く", en: "Written with the next two"}}
+  - {name: http_life_timeout, title: {ja: "Web の管理: つなぎの最長の時間（秒）", en: "HTTP life timeout (s)"}, type: int, min: 1}
+  - {name: http_max_requests, title: {ja: "Web の管理: 1 つのつなぎの要求の上限", en: "HTTP requests per connection"}, type: int, min: 1}
+  - {name: http_max_connections, title: {ja: "Web の管理: 同時のつなぎの上限", en: "HTTP max connections"}, type: int, min: 1}
+  - {name: https_ciphers, title: {ja: "Web の管理（HTTPS）の暗号方式", en: "HTTPS cipher suites"}, type: "list<string>", note: {ja: "機器の語（aes-256-cbc-sha など）", en: "Words of the device (aes-256-cbc-sha ...)"}}
+  - {name: https_trustpoint, title: {ja: "Web の管理（HTTPS）の証明書の置き場所", en: "HTTPS trustpoint"}, type: string, note: {ja: "「証明書の置き場所」の名前", en: "The name of a trustpoint"}}
+  - {name: http_client_source_if, title: {ja: "HTTP クライアントの送信元 IF", en: "HTTP client source interface"}, type: ifname}
+  - {name: http_port, title: {ja: "Web の管理（HTTP）のポート", en: "HTTP port"}, type: int, min: 1, max: 65535}
+  - {name: https_port, title: {ja: "Web の管理（HTTPS）のポート", en: "HTTPS port"}, type: int, min: 1, max: 65535}
+  - {name: http_path, title: {ja: "Web の管理のファイルの置き場所", en: "HTTP path"}, type: string}
+  - {name: http_session_idle_timeout, title: {ja: "Web の管理: 画面の無操作で切る時間（秒）", en: "HTTP session idle timeout (s)"}, type: int, min: 1}
+  - {name: https_client_auth, title: {ja: "Web の管理（HTTPS）で相手の証明書を確かめる", en: "HTTPS client authentication"}, type: bool}
+  - {name: http_modules, title: {ja: "Web の管理（HTTP）で動かす機能", en: "HTTP active session modules"}, type: string, note: {ja: "all = 全部、none = なし、ほかは機能の一覧の名前", en: "all, none, or the name of a list of modules"}}
+  - {name: https_modules, title: {ja: "Web の管理（HTTPS）で動かす機能", en: "HTTPS active session modules"}, type: string}
+  - {name: snmp_engine_id, title: {ja: "SNMP のエンジン ID", en: "SNMP engine ID"}, type: string, note: {ja: "この機器のエンジン ID（16 進）。空 = 機器が決める", en: "The local engine ID (hex). Empty = made by the device"}}
+  - {name: snmp_ifindex_persist, title: {ja: "IF の番号（ifIndex）を再起動の後も変えない", en: "SNMP ifIndex persist"}, type: bool}
+  - {name: snmp_packet_size, title: {ja: "SNMP のパケットの最大の大きさ（バイト）", en: "SNMP packet size"}, type: int, min: 484}
+  - {name: snmp_queue_length, title: {ja: "SNMP 通知の待ち行列の長さ", en: "SNMP trap queue length"}, type: int, min: 1}
+  - {name: snmp_trap_timeout, title: {ja: "SNMP 通知を送り直す間隔（秒）", en: "SNMP trap timeout (s)"}, type: int, min: 1}
+  - {name: snmp_chassis_id, title: {ja: "SNMP のシャーシの名前", en: "SNMP chassis ID"}, type: string}
+  - {name: snmp_system_shutdown, title: {ja: "SNMP からの再起動を許す", en: "SNMP system shutdown"}, type: bool}
+  - {name: snmp_inform_source_if, title: {ja: "SNMP の確認付き通知の送信元 IF", en: "SNMP inform source interface"}, type: ifname}
+  - {name: snmp_trap_link_ietf, title: {ja: "リンクの通知を標準（IETF）の形にする", en: "SNMP link traps in the IETF form"}, type: bool}
+  - {name: snmp_manager, title: {ja: "SNMP のマネージャとして動く", en: "SNMP manager"}, type: bool}
+  - {name: snmp_tftp_acl, title: {ja: "SNMP が使う TFTP サーバの制限", en: "SNMP TFTP server list"}, type: string, note: {ja: "ACL の名前か番号", en: "The name or the number of an ACL"}}
+  - {name: snmp_dscp, title: {ja: "SNMP の通信の DSCP", en: "SNMP DSCP"}, type: int, min: 0, max: 63}
+  - {name: snmp_inform_retries, title: {ja: "SNMP の確認付き通知を送り直す回数", en: "SNMP inform retries"}, type: int, min: 0}
+  - {name: snmp_inform_timeout, title: {ja: "SNMP の確認付き通知の返事を待つ時間（秒）", en: "SNMP inform timeout (s)"}, type: int, min: 0}
+  - {name: snmp_inform_pending, title: {ja: "SNMP の確認付き通知の返事待ちの上限", en: "SNMP inform pending"}, type: int, min: 1}
+  - {name: snmp_contexts, title: {ja: "SNMP のコンテキスト", en: "SNMP contexts"}, type: "list<string>"}
+  - {name: log_userinfo, title: {ja: "特権モードに入った人を記録する", en: "Logging userinfo"}, type: bool}
+  - {name: log_count, title: {ja: "ログの種類ごとの数を数える", en: "Logging count"}, type: bool}
+  - {name: log_queue_limit, title: {ja: "ログの待ち行列の上限", en: "Logging queue limit"}, type: int, min: 1}
+  - {name: log_history_size, title: {ja: "SNMP で読めるログの履歴の数", en: "Logging history size"}, type: int, min: 0, max: 500}
+  - {name: log_history_level, title: {ja: "SNMP の履歴に残す重要度", en: "Logging history level"}, type: enum, values: [emergencies, alerts, critical, errors, warnings, notifications, informational, debugging]}
+  - {name: log_enabled, title: {ja: "ログの仕組みを使う", en: "Logging on"}, type: bool, note: {ja: "無効 = コンソール以外へのログを全部止める。空 = 機器の既定（使う）", en: "false = no logging but to the console. Empty = the default (on)"}}
+  - {name: log_message_counters, title: {ja: "ログに通し番号を付ける種類", en: "Logging message counters"}, type: "list<enum>", values: [debug, log, syslog], note: {ja: "debug・log・syslog（転送するログ）", en: "debug, log, syslog (the forwarded messages)"}}
+  - {name: log_source_vrf_ifs, title: {ja: "ログ転送の送信元 IF（VRF ごと）", en: "Logging source interfaces by VRF"}, type: "list<string>", note: {ja: "「VRF:IF」。その VRF の転送先へ送るときの送信元", en: "VRF:interface; the source towards the servers of that VRF"}}
+  - {name: log_buginf, title: {ja: "デバッグの表示を機器内ログにも出す", en: "Logging buginf"}, type: bool}
+  - {name: log_esm_config, title: {ja: "ログのフィルタからの設定変更を許す", en: "Logging ESM config"}, type: bool}
+  - {name: log_reload_level, title: {ja: "再起動のときに残すログの重要度", en: "Logging reload level"}, type: enum, values: [emergencies, alerts, critical, errors, warnings, notifications, informational, debugging]}
+  - {name: log_reload_limit, title: {ja: "再起動のときに残すログの数", en: "Logging reload message limit"}, type: int, min: 1}
+  - {name: ntp_logging, title: {ja: "NTP の出来事を記録する", en: "NTP logging"}, type: bool}
+  - {name: ntp_max_associations, title: {ja: "NTP の相手の数の上限", en: "NTP max associations"}, type: int, min: 1}
+  - {name: ntp_maxdistance, title: {ja: "NTP で時刻を合わせる距離の上限", en: "NTP max distance"}, type: int, min: 1, max: 16}
+  - {name: ntp_panic_update, title: {ja: "時刻が大きく外れたら合わせない", en: "NTP panic update"}, type: bool}
+  - {name: ntp_orphan, title: {ja: "親の時刻が無いときに名乗る階層", en: "NTP orphan stratum"}, type: int, min: 1, max: 16}
+  - {name: ntp_broadcastdelay, title: {ja: "NTP のブロードキャストの遅れの見積もり（マイクロ秒）", en: "NTP broadcast delay (us)"}, type: int, min: 1}
+  - {name: ntp_passive, title: {ja: "設定していない相手からの対等の同期を受ける", en: "NTP passive"}, type: bool}
+  - {name: archive_log, title: {ja: "設定の変更を記録する", en: "Configuration change log"}, type: bool}
+  - {name: archive_log_size, title: {ja: "設定の変更の記録の数", en: "Configuration log size"}, type: int, min: 1, max: 1000}
+  - {name: archive_log_notify, title: {ja: "設定の変更を syslog に出す", en: "Configuration log to syslog"}, type: bool}
+  - {name: archive_log_notify_format, title: {ja: "syslog に出す形", en: "Configuration log syslog format"}, type: enum, values: [plaintext, xml]}
+  - {name: archive_log_hidekeys, title: {ja: "設定の変更の記録でパスワードを伏せる", en: "Hide keys in the configuration log"}, type: bool}
+  - {name: archive_write_memory, title: {ja: "設定を保存するたびに控えを取る", en: "Archive on write memory"}, type: bool}
+  - {name: file_prompt, title: {ja: "ファイル操作の確認", en: "File prompt"}, type: enum, values: [alert, noisy, quiet], note: {ja: "quiet = 聞かない、alert = 壊す操作だけ聞く、noisy = 全部聞く", en: "quiet = no questions, alert = for destructive operations, noisy = always"}}
+  - {name: file_verify_auto, title: {ja: "ソフトウェアを自動で確かめる", en: "File verify auto"}, type: bool}
+  - {name: clock_save_interval, title: {ja: "時刻を保存する間隔（時間）", en: "Clock save interval (h)"}, type: int, min: 8, max: 24}
+  - {name: clock_initialize_nvram, title: {ja: "起動のときに保存した時刻から始める", en: "Clock initialize from NVRAM"}, type: bool}
+  - {name: local_auth_max_fail, title: {ja: "ユーザを締め出すログインの失敗の回数", en: "Local authentication max-fail"}, type: int, min: 1, note: {ja: "機器のユーザがこの回数ログインに失敗すると、そのユーザを締め出す（権限 15 のユーザは締め出さない）。空 = 締め出さない", en: "A local user is locked out after this many failed logins (not a user of privilege 15). Empty = never"}}
+checks:
+  - id: V-351
+    when: "(row.login_block_seconds != '' or row.login_block_attempts != '' or row.login_block_within != '') and (row.login_block_seconds == '' or row.login_block_attempts == '' or row.login_block_within == '')"
+    message: {ja: "「ログインを止める時間」「失敗の回数」「失敗を数える時間」は、3 つ一緒に書きます", en: "The block time, the attempts and the time they are counted in go together"}
+  - id: V-351
+    when: "(row.http_idle_timeout != '' or row.http_life_timeout != '' or row.http_max_requests != '') and (row.http_idle_timeout == '' or row.http_life_timeout == '' or row.http_max_requests == '')"
+    message: {ja: "Web の管理の「無通信で切る時間」「つなぎの最長の時間」「要求の上限」は、3 つ一緒に書きます", en: "The idle time, the life time and the requests of the HTTP server go together"}
+  - id: V-351
+    when: "(row.archive_log_size != '' or row.archive_log_notify != '' or row.archive_log_notify_format or row.archive_log_hidekeys != '') and not row.archive_log in [true, 'true']"
+    message: {ja: "設定の変更の記録の細かい値は、「設定の変更を記録する」が有効のときだけ書けます", en: "The details of the configuration log need the log itself"}

@@ -57,6 +57,25 @@ interface {{ i.name }}
 {% if i.duplex %}
  duplex {{ i.duplex }}
 {% endif %}
+{# The rest of the settings of an interface (appendix A 3.30). adapt.yaml
+   has made the load interval fit and taken away what this device does
+   anyway. #}
+{% if i.load_interval != '' %}
+ flow-interval {{ i.load_interval }}
+{% endif %}
+{% if i.flow_control_receive == 'on' and i.flow_control_send == 'on' %}
+ flow-control
+{% elif i.flow_control_receive or i.flow_control_send %}
+{{ fail(i.name ~ ': フロー制御の「受けたとき止まる」' ~ (i.flow_control_receive or '空') ~ '・「混んだら止めてもらう」' ~ (i.flow_control_send or '空') ~ ' は、QX では書けません（QX のフロー制御は、両方を一度に有効にする flow-control だけです。両方を on にするか、両方を空にしてください）') }}
+{% endif %}
+{% if i.directed_broadcast == true %}
+ ip forward-broadcast
+{% endif %}
+{% if i.snmp_link_trap == true %}
+ enable snmp trap updown
+{% elif i.snmp_link_trap == false %}
+ undo enable snmp trap updown
+{% endif %}
 {% for s in t.switchports %}
 {% if s.if_name == i.name and not has.routed %}
 {% include 'switchport.j2' %}
@@ -216,6 +235,7 @@ interface {{ i.name }}
 {% endif %}
 {% endif %}
 {% endfor %}
+{% include 'if_switch_qos.j2' %}
 {% for dir in ['in', 'out'] %}
 {% set acl = i.acl_in if dir == 'in' else i.acl_out %}
 {% if acl %}
@@ -289,6 +309,9 @@ interface {{ i.name }}
 {% if o.network_type %}
  ospf network-type {{ o.network_type | lex('ospf_network') }}
 {% endif %}
+{% if o.auth_type == 'key_chain' %}
+{{ fail(o.if_name ~ ' の OSPF: 認証 key_chain（キーチェーン）は書けません（QX の OSPF の認証は、IF に鍵を書く形だけです。認証を md5 にし、鍵番号と鍵をこの行に書いてください）') }}
+{% endif %}
 {% if o.auth_type in ['simple', 'md5', 'hmac_md5'] %}
 {% set k = o.auth_key | required('OSPF の認証の鍵') %}
 {% set k = k if k is startingwith('cipher ') else 'plain ' ~ k %}
@@ -300,6 +323,7 @@ interface {{ i.name }}
 {% endif %}
 {% endif %}
 {% endfor %}
+{% include 'if_m32.j2' %}
 #
 {% endif %}
 {% endfor %}

@@ -1,0 +1,276 @@
+{# 802.1X in the new form (IBNS 2.0), device tracking, the guards of IPv6
+   hosts and the RADIUS settings of the device (M32; appendix A 3.37;
+   README, "802.1X の新しい形・機器追跡・IPv6 の守り（M32）"). Before the
+   interfaces, which name the policies. #}
+{% set dx = namespace(line=false, seen=[], evs=[], cls=[]) %}
+{% for g in t.auth_settings %}
+{% set dx.line = true %}
+{% if g.mac_move == 'permit' %}
+authentication mac-move permit
+{% elif g.mac_move == 'deny' %}
+access-session mac-move deny
+{% endif %}
+{% if g.accounting_filter_list %}
+access-session accounting attributes filter-list list {{ g.accounting_filter_list }}
+{% endif %}
+{% for flag in [['dot1x_critical_eapol', 'dot1x critical eapol', 'サーバが止まったとき端末に成功を伝える'], ['ip_device_tracking', 'ip device tracking', '端末のアドレスを追跡する'], ['device_tracking_polling', 'device-tracking tracking', '追跡する端末を定期的に確かめる'], ['device_tracking_auto_source', 'device-tracking tracking auto-source', '確かめの送信元を自動で決める'], ['radius_framed_ip', 'radius-server attribute 8 include-in-access-req', 'RADIUS の要求に端末のアドレスを入れる'], ['radius_class', 'radius-server attribute 25 access-request include', 'RADIUS の要求に Class を入れる']] %}
+{% if g[flag[0]] == true %}
+{{ flag[1] }}
+{% elif g[flag[0]] == false %}
+{{ fail('認証と機器追跡の全体設定の「' ~ flag[2] ~ '」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）') }}
+{% endif %}
+{% endfor %}
+{% if g.dot1x_critical_recovery_delay != '' %}
+dot1x critical recovery delay {{ g.dot1x_critical_recovery_delay }}
+{% endif %}
+{% if g.auth_critical_recovery_delay != '' %}
+authentication critical recovery delay {{ g.auth_critical_recovery_delay }}
+{% endif %}
+{% if g.dot1x_test_timeout != '' %}
+dot1x test timeout {{ g.dot1x_test_timeout }}
+{% endif %}
+{% if g.radius_service_type %}
+radius-server attribute 6 {{ g.radius_service_type | replace('_', '-') }}
+{% endif %}
+{% if g.radius_mac_format %}
+radius-server attribute 31 mac format {{ g.radius_mac_format | replace('_', ' ') }}{{ '-case' if g.radius_mac_format is endingwith('er') else '' }}
+{% endif %}
+{% if g.radius_nas_port_detail == 'on' %}
+radius-server attribute 31 send nas-port-detail
+{% elif g.radius_nas_port_detail == 'mac_only' %}
+radius-server attribute 31 send nas-port-detail mac-only
+{% endif %}
+{% if g.radius_dead_seconds != '' or g.radius_dead_tries != '' %}
+radius-server dead-criteria{{ ' time ' ~ g.radius_dead_seconds if g.radius_dead_seconds != '' else '' }}{{ ' tries ' ~ g.radius_dead_tries if g.radius_dead_tries != '' else '' }}
+{% endif %}
+{% if g.radius_dead_time != '' %}
+radius-server deadtime {{ g.radius_dead_time }}
+{% endif %}
+{% for w in g.radius_vsa_send %}
+radius-server vsa send{{ '' if w == 'all' else ' ' ~ w }}
+{% endfor %}
+{% endfor %}
+{% for x in t.service_templates %}
+{% set dx.line = true %}
+service-template {{ x.name }}
+{% if x.description %}
+ description {{ x.description }}
+{% endif %}
+{% if x.vlan != '' %}
+ vlan {{ x.vlan }}
+{% endif %}
+{% if x.voice_vlan == true %}
+ voice vlan
+{% elif x.voice_vlan == false %}
+{{ fail('サービスのテンプレート ' ~ x.name ~ ' の「音声 VLAN を許す」の「無効」は書けません（セルを空にしてください）') }}
+{% endif %}
+{% if x.acl %}
+ access-group {{ x.acl }}
+{% endif %}
+{% if x.inactivity_minutes != '' %}
+ inactivity-timer {{ x.inactivity_minutes }}{{ ' probe' if x.inactivity_probe == true else '' }}
+{% elif x.inactivity_probe == true %}
+{{ fail('サービスのテンプレート ' ~ x.name ~ ': 「切る前に端末を確かめる」は「無通信で切る時間」と一緒に書きます') }}
+{% endif %}
+{% if x.absolute_minutes != '' %}
+ absolute-timer {{ x.absolute_minutes }}
+{% endif %}
+{% if x.linksec %}
+ linksec policy {{ x.linksec | replace('_', '-') }}
+{% endif %}
+{% endfor %}
+{% for x in t.fhs_policies %}
+{% set dx.line = true %}
+{% set what = '端末の守りのポリシー ' ~ x.name ~ '（' ~ x.kind ~ '）' %}
+{% set roles = {'device_tracking': ['node', 'switch'], 'ipv6_snooping': ['node', 'switch'], 'ra_guard': ['host', 'monitor', 'router', 'switch'], 'dhcpv6_guard': ['client', 'server']}[x.kind] %}
+{% set protos = {'device_tracking': ['arp', 'dhcp4', 'dhcp6', 'ndp'], 'ipv6_snooping': ['dhcp', 'ndp'], 'ra_guard': [], 'dhcpv6_guard': []}[x.kind] %}
+{% if x.device_role and not x.device_role in roles %}
+{{ fail(what ~ ': 「つながる機器の役」' ~ x.device_role ~ ' は、この種類では書けません（' ~ roles | join('・') ~ '）') }}
+{% endif %}
+{% for p in x.protocols_off %}
+{% if not p in protos %}
+{{ fail(what ~ ': 「見ないプロトコル」' ~ p ~ ' は、この種類では書けません') }}
+{% endif %}
+{% endfor %}
+{% if x.kind in ['ra_guard', 'dhcpv6_guard'] and (x.security_level or x.tracking or x.limit_address_count != '') %}
+{{ fail(what ~ ': 「確かめ方」「端末を定期的に確かめる」「覚えるアドレスの上限」は、device_tracking・ipv6_snooping だけに書けます') }}
+{% endif %}
+{% if x.kind != 'ra_guard' and (x.managed_flag or x.other_flag or x.router_preference_max or x.hop_limit_max != '' or x.hop_limit_min != '' or x.ra_prefix_list or x.ra_acl) %}
+{{ fail(what ~ ': RA の値（フラグ・優先度・ホップ数・リスト）は、ra_guard だけに書けます') }}
+{% endif %}
+{% if x.kind != 'dhcpv6_guard' and (x.server_acl or x.reply_prefix_list or x.preference_min != '' or x.preference_max != '') %}
+{{ fail(what ~ ': DHCPv6 サーバの値（ACL・リスト・優先度）は、dhcpv6_guard だけに書けます') }}
+{% endif %}
+{{ {'device_tracking': 'device-tracking policy', 'ipv6_snooping': 'ipv6 snooping policy', 'ra_guard': 'ipv6 nd raguard policy', 'dhcpv6_guard': 'ipv6 dhcp guard policy'}[x.kind] }} {{ x.name }}
+{% if x.security_level %}
+ security-level {{ x.security_level }}
+{% endif %}
+{% for p in x.protocols_off %}
+ no protocol {{ p }}
+{% endfor %}
+{% if x.tracking %}
+ tracking {{ x.tracking }}
+{% endif %}
+{% if x.device_role %}
+ device-role {{ x.device_role }}
+{% endif %}
+{% if x.limit_address_count != '' %}
+ limit address-count {{ x.limit_address_count }}
+{% endif %}
+{% if x.managed_flag %}
+ managed-config-flag {{ x.managed_flag }}
+{% endif %}
+{% if x.other_flag %}
+ other-config-flag {{ x.other_flag }}
+{% endif %}
+{% if x.router_preference_max %}
+ router-preference maximum {{ x.router_preference_max }}
+{% endif %}
+{% if x.hop_limit_max != '' %}
+ hop-limit maximum {{ x.hop_limit_max }}
+{% endif %}
+{% if x.hop_limit_min != '' %}
+ hop-limit minimum {{ x.hop_limit_min }}
+{% endif %}
+{% if x.ra_prefix_list %}
+ match ra prefix-list {{ x.ra_prefix_list }}
+{% endif %}
+{% if x.ra_acl %}
+ match ipv6 access-list {{ x.ra_acl }}
+{% endif %}
+{% if x.server_acl %}
+ match server access-list {{ x.server_acl }}
+{% endif %}
+{% if x.reply_prefix_list %}
+ match reply prefix-list {{ x.reply_prefix_list }}
+{% endif %}
+{% if x.preference_min != '' %}
+ preference min {{ x.preference_min }}
+{% endif %}
+{% if x.preference_max != '' %}
+ preference max {{ x.preference_max }}
+{% endif %}
+{% if x.trusted_port == true %}
+ trusted-port
+{% elif x.trusted_port == false %}
+{{ fail(what ~ ' の「信頼するポート」の「無効」は書けません（セルを空にしてください）') }}
+{% endif %}
+{% endfor %}
+{% for c in t.auth_classes %}
+{% set dx.line = true %}
+class-map type control subscriber match-{{ c.match }} {{ c.name }}
+{% for m in t.auth_class_conditions | selectattr('class', 'equalto', c.name) | natural(attribute='seq') %}
+{% set what = '認証の条件 ' ~ c.name ~ ' の ' ~ m.seq ~ ' 番' %}
+{% set word = 'no-match' if m.negate == true else 'match' %}
+{% if m.kind == 'method' %}
+ {{ word }} method {{ m.method | required(what ~ ' の方式') }}
+{% elif m.kind == 'result_type' %}
+ {{ word }} result-type{{ ' method ' ~ m.method if m.method else '' }} {{ m.value | required(what ~ ' の値（結果）') }}
+{% elif m.kind == 'activated_template' %}
+ {{ word }} activated-service-template {{ m.value | required(what ~ ' の値（テンプレート）') }}
+{% elif m.kind == 'authorization_status' %}
+ {{ word }} authorization-status {{ m.value | required(what ~ ' の値（authorized か unauthorized）') }}
+{% else %}
+ {{ word }} {{ m.kind | replace('_method_priority', '') }}-method-priority {{ m.value | required(what ~ ' の値（eq 10 の形）') }}
+{% endif %}
+{% endfor %}
+{% endfor %}
+{% for m in t.auth_class_conditions %}
+{% if not (t.auth_classes | selectattr('name', 'equalto', m.class) | list) %}
+{{ fail('認証の条件の中身 ' ~ m.class ~ ' の ' ~ m.seq ~ ' 番: 「認証の条件」の表に、この名前の行がありません') }}
+{% endif %}
+{% endfor %}
+{% set dx.seen = [] %}
+{% for r in t.auth_policy_rules %}
+{% if not r.policy in dx.seen %}
+{% set dx.seen = dx.seen + [r.policy] %}
+{% endif %}
+{% endfor %}
+{% for pol in dx.seen %}
+{% set dx.line = true %}
+policy-map type control subscriber {{ pol }}
+{% set prs = t.auth_policy_rules | selectattr('policy', 'equalto', pol) | list %}
+{% set dx.evs = [] %}
+{% for r in prs %}
+{% if not r.event in dx.evs %}
+{% set dx.evs = dx.evs + [r.event] %}
+{% endif %}
+{% endfor %}
+{% for ev in dx.evs %}
+{% set ers = prs | selectattr('event', 'equalto', ev) | list %}
+{% for r in ers %}
+{% if r.event_match != ers[0].event_match %}
+{{ fail('認証の進め方 ' ~ pol ~ ' の ' ~ ev ~ ': 同じきっかけの行の「条件の見方」が違います（同じ値にします）') }}
+{% endif %}
+{% endfor %}
+ event {{ ev }}{{ ' match-' ~ ers[0].event_match if ers[0].event_match else '' }}
+{% set dx.cls = [] %}
+{% for r in ers | natural(attribute='class_seq') %}
+{% if not r.class_seq in dx.cls %}
+{% set dx.cls = dx.cls + [r.class_seq] %}
+{% endif %}
+{% endfor %}
+{% for cs in dx.cls %}
+{% set crs = ers | selectattr('class_seq', 'equalto', cs) | natural(attribute='action_seq') %}
+{% for r in crs %}
+{% if r.class != crs[0].class or r.class_run != crs[0].class_run %}
+{{ fail('認証の進め方 ' ~ pol ~ ' の ' ~ ev ~ ' の ' ~ cs ~ ' 番: 同じ条件の順番の行の「条件」「動作の進め方」が違います（同じ値にします）') }}
+{% endif %}
+{% endfor %}
+  {{ cs }} class {{ crs[0].class }}{{ ' do-' ~ (crs[0].class_run | replace('_', '-')) if crs[0].class_run else '' }}
+{% for r in crs %}
+{% set what = '認証の進め方 ' ~ pol ~ ' の ' ~ ev ~ ' の ' ~ cs ~ '-' ~ r.action_seq ~ ' 番' %}
+{% if r.action != 'authenticate' and (r.webauth_params or r.priority != '' or r.retries != '' or r.retry_time != '') %}
+{{ fail(what ~ ': Web 認証の設定・方式の優先度・やり直しの値は、動作が authenticate のときだけ書けます') }}
+{% endif %}
+{% if (r.retries != '') != (r.retry_time != '') %}
+{{ fail(what ~ ': 「やり直す回数」と「やり直すまでの待ち」は組で書きます') }}
+{% endif %}
+{% if r.action == 'authenticate' %}
+   {{ r.action_seq }} authenticate using {{ r.method | required(what ~ ' の方式') }}{{ ' parameter-map ' ~ r.webauth_params if r.webauth_params else '' }}{{ ' priority ' ~ r.priority if r.priority != '' else '' }}{{ ' retries ' ~ r.retries ~ ' retry-time ' ~ r.retry_time if r.retries != '' else '' }}
+{% elif r.action == 'terminate' %}
+   {{ r.action_seq }} terminate {{ r.method | required(what ~ ' の方式') }}
+{% elif r.action in ['activate_template', 'deactivate_template'] %}
+   {{ r.action_seq }} {{ r.action | replace('_template', '') }} service-template {{ r.template | required(what ~ ' のサービスのテンプレート') }}
+{% elif r.action in ['pause_reauth', 'resume_reauth'] %}
+   {{ r.action_seq }} {{ r.action | replace('_reauth', '') }} reauthentication
+{% elif r.action == 'restart' %}
+   {{ r.action_seq }} authentication-restart {{ r.seconds | required(what ~ ' のやり直すまでの時間') }}
+{% elif r.action == 'clear_auth_hosts' %}
+   {{ r.action_seq }} clear-authenticated-data-hosts-on-port
+{% else %}
+   {{ r.action_seq }} {{ r.action | replace('_', '-') }}
+{% endif %}
+{% if r.method and not r.action in ['authenticate', 'terminate'] %}
+{{ fail(what ~ ': 「方式」は、動作が authenticate か terminate のときだけ書けます') }}
+{% endif %}
+{% if r.template and not r.action in ['activate_template', 'deactivate_template'] %}
+{{ fail(what ~ ': 「サービスのテンプレート」は、動作が activate_template か deactivate_template のときだけ書けます') }}
+{% endif %}
+{% if r.seconds != '' and r.action != 'restart' %}
+{{ fail(what ~ ': 「やり直すまでの時間」は、動作が restart のときだけ書けます') }}
+{% endif %}
+{% endfor %}
+{% endfor %}
+{% endfor %}
+{% endfor %}
+{% for v in t.vlan_fhs %}
+{% set dx.line = true %}
+{% set _ = [v.vlans] | ranges('VLAN の端末の守り ' ~ v.vlans ~ ' の VLAN') %}
+vlan configuration {{ v.vlans }}
+{% if v.ra_guard_policy %}
+ ipv6 nd raguard attach-policy {{ v.ra_guard_policy }}
+{% endif %}
+{% if v.ipv6_snooping_policy %}
+ ipv6 snooping attach-policy {{ v.ipv6_snooping_policy }}
+{% endif %}
+{% if v.dhcpv6_guard_policy %}
+ ipv6 dhcp guard attach-policy {{ v.dhcpv6_guard_policy }}
+{% endif %}
+{% if v.device_tracking_policy %}
+ device-tracking attach-policy {{ v.device_tracking_policy }}
+{% endif %}
+{% endfor %}
+{% if dx.line %}
+!
+{% endif %}

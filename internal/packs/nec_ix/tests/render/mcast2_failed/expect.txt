@@ -1,0 +1,9 @@
+hostname ix-m42
+!
+ip multicast-routing
+ip pim rp-address 192.0.2.40
+vrrp enable
+!
+interface GigaEthernet0.0
+  ip address 203.0.113.42/24
+  ip pim sparse-mode

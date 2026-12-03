@@ -1,0 +1,12 @@
+table: key_chains
+title: {ja: キーチェーン, en: Key chains}
+since: M31
+key: [device, name, key_id]
+columns:
+  - {name: device, title: {ja: 機器, en: Device}, type: ref, ref: devices.hostname, required: true, note: {ja: "ホスト名。* は全機器、@グループ名 はそのグループの機器", en: "Host name. * = every device, @group = the devices of the group"}}
+  - {name: name, title: {ja: 名前, en: Name}, type: string, required: true, note: {ja: "OSPF・冗長化などの認証から、この名前で指す", en: "Named by the authentication of OSPF, of the redundancy groups and others"}}
+  - {name: key_id, title: {ja: 鍵番号, en: Key ID}, type: int, min: 0, max: 2147483647, required: true}
+  - {name: key_string, title: {ja: 鍵, en: Key string}, type: secret}
+  - {name: accept_lifetime, title: {ja: 受け付ける期間, en: Accept lifetime}, type: string, note: {ja: "「始め 終わり」。時刻は 00:00:00 Jan 1 2026 の形、終わりは時刻か infinite か「duration 秒」。空 = いつでも", en: "\"start end\". A time is like 00:00:00 Jan 1 2026; the end is a time, infinite or \"duration <seconds>\". Empty = always"}}
+  - {name: send_lifetime, title: {ja: 送る期間, en: Send lifetime}, type: string, note: {ja: "受け付ける期間と同じ形。空 = いつでも", en: "As the accept lifetime. Empty = always"}}
+  - {name: algorithm, title: {ja: 認証の方式, en: Cryptographic algorithm}, type: enum, values: [hmac_sha_1, hmac_sha_256, aes_128_cmac], note: {ja: "空 = 使う側（OSPF など）が決める", en: "Empty = decided by the user of the chain (OSPF and others)"}}

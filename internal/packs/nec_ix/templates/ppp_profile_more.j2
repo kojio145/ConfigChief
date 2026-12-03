@@ -1,0 +1,25 @@
+{# The rest of PPP in a profile of PPPoE (M32; appendix A 3.37). Included
+   from pppoe.j2 with the row "p". How often and how long PPP tries (CRM
+   7-10 to 7-12: "lcp config-retry", "lcp nak-retry", "lcp terminate-retry",
+   1 to 100; "lcp retry-timer", 200 to 30000 ms). The other values of the
+   sheet have no line here: adapt.yaml takes those the device does by
+   itself, the rest are told as unused (G-602). #}
+{% for o in t.ppp_options %}
+{% if o.if_name == p.logical_if %}
+{% set what = 'PPP の細かい設定 ' ~ o.if_name %}
+{% for k in [['max_configure', 'lcp config-retry', '設定の求めを送る回数'], ['max_failure', 'lcp nak-retry', '設定の断りを送る回数'], ['max_terminate', 'lcp terminate-retry', '切断の求めを送る回数']] %}
+{% if o[k[0]] != '' %}
+{% if o[k[0]] | int > 100 %}
+{{ fail(what ~ ' の「' ~ k[2] ~ '」' ~ o[k[0]] ~ ' は書けません（NEC IX は 1〜100 です）') }}
+{% endif %}
+  {{ k[1] }} {{ o[k[0]] }}
+{% endif %}
+{% endfor %}
+{% if o.timeout_retry != '' %}
+{% if o.timeout_retry | int < 1 or o.timeout_retry | int > 30 %}
+{{ fail(what ~ ' の「応答を待って送り直すまでの時間（秒）」' ~ o.timeout_retry ~ ' は書けません（NEC IX は 0.2〜30 秒です。1〜30 にしてください）') }}
+{% endif %}
+  lcp retry-timer {{ o.timeout_retry | int * 1000 }}
+{% endif %}
+{% endif %}
+{% endfor %}

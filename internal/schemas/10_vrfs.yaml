@@ -9,3 +9,12 @@ columns:
   - {name: description, title: {ja: 説明, en: Description}, type: string}
   - {name: rt_import, title: {ja: 取り込むルートターゲット, en: Route targets (import)}, type: "list<string>", note: {ja: "64496:100 の形。Cisco と NEC QX", en: "64496:100. Cisco and NEC QX"}}
   - {name: rt_export, title: {ja: 付けるルートターゲット, en: Route targets (export)}, type: "list<string>", note: {ja: "64496:100 の形。Cisco と NEC QX", en: "64496:100. Cisco and NEC QX"}}
+  - {name: import_map, title: {ja: 取り込む経路の方針, en: Import map}, type: string, note: {ja: "VRF に取り込む経路を絞る・値を付ける経路制御の方針。Cisco だけ", en: "The route policy that filters or sets the routes taken into the VRF. Cisco only"}}
+  - {name: ipv6, title: {ja: IPv6 も使う, en: IPv6}, type: bool, note: {ja: "有効 = この VRF で IPv6 の経路も持つ（Cisco の address-family ipv6）", en: "On = the VRF holds IPv6 routes too (address-family ipv6 of Cisco)"}}
+  - {name: rt6_import, title: {ja: 取り込むルートターゲット（IPv6）, en: "Route targets (import, IPv6)"}, type: "list<string>", note: {ja: "64496:100 の形。Cisco だけ", en: "64496:100. Cisco only"}}
+  - {name: rt6_export, title: {ja: 付けるルートターゲット（IPv6）, en: "Route targets (export, IPv6)"}, type: "list<string>", note: {ja: "64496:100 の形。Cisco だけ", en: "64496:100. Cisco only"}}
+  - {name: export_map, title: {ja: "出す経路の方針", en: "Export map"}, type: string, note: {ja: "VRF から出す経路に値を付ける経路制御の方針の名前。Cisco だけ", en: "The route policy for the routes the VRF exports. Cisco only"}}
+  - {name: max_routes, title: {ja: "経路数の上限", en: "Maximum routes"}, type: int, min: 1, max: 4294967295, note: {ja: "VRF に入れる経路の数の上限。Cisco だけ", en: "The limit of the routes of the VRF. Cisco only"}}
+  - {name: max_routes_threshold, title: {ja: "上限の警告を出す割合（%）", en: "Maximum routes threshold (%)"}, type: int, min: 1, max: 100, note: {ja: "この割合で警告を出し、上限を超えた経路は入れない。「上限は警告だけ」とどちらか 1 つ", en: "Warn at this share; routes over the limit are refused. This or warning only"}}
+  - {name: max_routes_warning_only, title: {ja: "上限は警告だけ", en: "Maximum routes warning only"}, type: bool, note: {ja: "上限を超えても経路を入れ、警告だけ出す", en: "Routes over the limit are taken, with a warning"}}
+  - {name: multicast_routing, title: {ja: "マルチキャストを転送する", en: "Multicast routing"}, type: bool, note: {ja: "この VRF で IP マルチキャストを転送する。Cisco だけ", en: "Forward IP multicast in this VRF. Cisco only"}}

@@ -1,0 +1,31 @@
+{# The zone-based firewall and the old inspection, CBAC (appendix A 3.33).
+   The series has neither (README, "ゾーンのファイアウォール"): adapt.yaml
+   ("zfw.*", the plan zfw_plan.j2) turns them into the filters of the
+   interfaces and the dynamic lists, and takes the rows out. What is left
+   here is what the plan could not turn (it told why, G-601), or rows the
+   data has besides: they stop the generation.
+
+   Written: the timers of the dynamic filter of the whole device (CRM 24-7,
+   "ip access-list dynamic timer"), from the row of the kind "device" of the
+   inspect settings. The other columns of that row are not of the series
+   (G-602). #}
+{% if t.fw_zones or t.fw_zone_pairs or t.fw_classes or t.fw_class_matches or t.fw_policies or t.fw_inspect_rules or t.fw_inspect_bindings or t.fw_regex or (t.fw_parameters | rejectattr('kind', 'eq', 'device') | list) %}
+{{ fail('ゾーンのファイアウォール・古い検査（CBAC）の行が残っています（シート「ファイアウォールのゾーン」「ゾーンの組」「ファイアウォールの見分け方」「ファイアウォールの見分け方の条件」「ファイアウォールのポリシー」「ファイアウォールの検査の設定」「古い検査の規則（CBAC）」「古い検査の適用（CBAC）」「ファイアウォールの正規表現」）。NEC IX のフィルタへの置き換えができなかった理由は、ほかの指摘（G-601）にあります') }}
+{% endif %}
+{% set wrote = namespace(v=false) %}
+{% for p in t.fw_parameters %}
+{% if p.kind == 'device' and p.name == '' %}
+{% for col, word in [['tcp_synwait', 'tcp-syn-timeout'], ['tcp_finwait', 'tcp-fin-timeout'], ['tcp_idle', 'tcp-idle-time'], ['udp_idle', 'udp-idle-time'], ['dns_timeout', 'dns-timeout'], ['icmp_idle', 'icmp-timeout']] %}
+{% if p[col] != '' %}
+{% if p[col] > 259200 %}
+{{ fail('ファイアウォールの検査の設定（機器全体）の「' ~ col ~ '」' ~ p[col] ~ ' 秒は、NEC IX の動的フィルタの時間の上限（259200 秒）を超えています') }}
+{% endif %}
+{% set wrote.v = true %}
+ip access-list dynamic timer {{ word }} {{ p[col] }}
+{% endif %}
+{% endfor %}
+{% endif %}
+{% endfor %}
+{% if wrote.v %}
+!
+{% endif %}

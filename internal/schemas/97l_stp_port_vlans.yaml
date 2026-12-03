@@ -1,0 +1,17 @@
+# The cost and the priority of a port for some VLANs or MST instances
+# (appendix A 3.37; M32).
+table: stp_port_vlans
+title: {ja: ポートの VLAN ごとのスパニングツリー, en: STP of a port per VLAN}
+since: M32
+key: [device, if_name, kind, ids]
+columns:
+  - {name: device, title: {ja: 機器, en: Device}, type: ref, ref: devices.hostname, required: true, note: {ja: "ホスト名。* は全機器、@グループ名 はそのグループの機器", en: "Host name. * = every device, @group = the devices of the group"}}
+  - {name: if_name, title: {ja: IF 名, en: Interface}, type: ifname, required: true}
+  - {name: kind, title: {ja: 木の種類, en: Kind}, type: enum, values: [vlan, mst], required: true, note: {ja: "vlan = VLAN ごとの木（PVST）。mst = MST のインスタンス", en: "vlan = a tree per VLAN (PVST). mst = an MST instance"}}
+  - {name: ids, title: {ja: VLAN・インスタンス, en: VLANs or instances}, type: string, required: true, note: {ja: "番号。まとめて書くときは 10,20,30-40", en: "A number, or several: 10,20,30-40"}}
+  - {name: cost, title: {ja: パスコスト, en: Path cost}, type: int, min: 1}
+  - {name: port_priority, title: {ja: ポートの優先度, en: Port priority}, type: int, min: 0, max: 240, note: {ja: "16 刻み", en: "In steps of 16"}}
+checks:
+  - id: V-382
+    when: "row.cost | string == '' and row.port_priority | string == ''"
+    message: {ja: "「パスコスト」と「ポートの優先度」のどちらもありません", en: "Neither a cost nor a priority"}

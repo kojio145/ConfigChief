@@ -1,0 +1,10 @@
+{# Flexible NetFlow on an interface (M31; appendix A 3.32). Included from
+   interfaces.j2 with the row "i". #}
+{% for m in t.flow_monitors %}
+{% if i.name in m.if_input %}
+ ip flow monitor {{ m.name }} input
+{% endif %}
+{% if i.name in m.if_output %}
+ ip flow monitor {{ m.name }} output
+{% endif %}
+{% endfor %}

@@ -1,0 +1,23 @@
+{# The lines of the platform under an interface (M32; appendix A 3.35).
+   Included from interfaces.j2 with the row "i": MOP, and the rows of
+   platform_lines of this interface, as they are, in their order. #}
+{% if i.mop_enabled == true %}
+ mop enabled
+{% elif i.mop_enabled == false %}
+ no mop enabled
+{% endif %}
+{% if i.mop_sysid == true %}
+ mop sysid
+{% elif i.mop_sysid == false %}
+ no mop sysid
+{% endif %}
+{% for a in t.platform_lines | natural(attribute='seq') %}
+{% if a.vendor == 'cisco_ios' and a.if_name == i.name and not a.section %}
+ {{ a.line }}
+{% for b in t.platform_lines | natural(attribute='seq') %}
+{% if b.vendor == 'cisco_ios' and b.if_name == i.name and b.section == a.line %}
+  {{ b.line }}
+{% endif %}
+{% endfor %}
+{% endif %}
+{% endfor %}

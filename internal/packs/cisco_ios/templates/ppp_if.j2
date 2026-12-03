@@ -1,0 +1,219 @@
+{# The rest of PPP and of a dialer on an interface (M32; appendix A 3.37).
+   Included from interfaces.j2 with the row "i". Syntax: cmdref, "PPP・Dialer
+   の残り（M32）". #}
+{# A PPPoE server of its own: its ports, and its Virtual-Template (where the
+   callers get their addresses, what they are asked for, the DNS servers
+   they are told). ppp_global.j2 writes the group and the pool. #}
+{% for s in t.pppoe_servers %}
+{% if i.name in s.access_ifs %}
+ pppoe enable group {{ s.name }}
+{% endif %}
+{% if i.name == s.virtual_template %}
+{% if s.pool_start or s.pool_end %}
+ peer default ip address pool pppoe-{{ s.name }}
+{% endif %}
+{% if s.auth %}
+ ppp authentication {{ s.auth | lex('ppp_auth') }}
+{% endif %}
+{% if s.dns_servers | length > 2 %}
+{{ fail('PPPoE の受け口 ' ~ s.name ~ ' の配る DNS サーバは 2 つまでです') }}
+{% elif s.dns_servers %}
+ ppp ipcp dns {{ s.dns_servers | join(' ') }}
+{% endif %}
+{% endif %}
+{% endfor %}
+{% for o in t.ppp_options %}
+{% if o.if_name == i.name %}
+{% set what = 'PPP の細かい設定 ' ~ o.if_name %}
+{# What the other sheets already write on this interface. #}
+{% set own = namespace(pppoe=false, auth=false) %}
+{% for p in t.pppoe %}
+{% if p.logical_if == i.name %}
+{% set own.pppoe = true %}
+{% if p.auth %}
+{% set own.auth = true %}
+{% endif %}
+{% endif %}
+{% endfor %}
+{% for g in t.l2tp_groups %}
+{% if i.name in g.logical_ifs and g.auth %}
+{% set own.auth = true %}
+{% endif %}
+{% endfor %}
+{% for s in t.pppoe_servers %}
+{% if i.name == s.virtual_template and s.auth %}
+{% set own.auth = true %}
+{% endif %}
+{% endfor %}
+{% if o.encap_ppp == true and not own.pppoe %}
+ encapsulation ppp
+{% endif %}
+{% if o.in_band == true %}
+ dialer in-band
+{% endif %}
+{% if o.dial_string %}
+{% if ' ' in o.dial_string or ':' in o.dial_string or ' ' in o.dial_string_class %}
+{{ fail(what ~ ' の「かける番号」か「かける番号のクラス」に、空白かコロンがあります') }}
+{% endif %}
+ dialer string {{ o.dial_string }}{{ ' class ' ~ o.dial_string_class if o.dial_string_class else '' }}
+{% elif o.dial_string_class %}
+{{ fail(what ~ ': 「かける番号のクラス」は、「かける番号」を書いたときだけ書けます') }}
+{% endif %}
+{# One of the three forms (command reference, "dialer persistent"). #}
+{% set pn = (1 if o.persistent_delay != '' else 0) + (1 if o.persistent_initial_delay != '' else 0) + (1 if o.persistent_max_attempts != '' else 0) %}
+{% if pn > 1 or (pn == 1 and o.persistent != true) %}
+{{ fail(what ~ ': つなぎ直しの待ち・起動のあとの待ち・回数の上限は、「つなぎっぱなしにする」が有効のときに、どれか 1 つだけ書けます') }}
+{% elif o.persistent == true %}
+ dialer persistent{{ ' delay ' ~ o.persistent_delay if o.persistent_delay != '' else '' }}{{ ' delay initial ' ~ o.persistent_initial_delay if o.persistent_initial_delay != '' else '' }}{{ ' max-attempts ' ~ o.persistent_max_attempts if o.persistent_max_attempts != '' else '' }}
+{% endif %}
+{% if o.watch_group != '' %}
+ dialer watch-group {{ o.watch_group }}
+{% endif %}
+{# M32: a line that dials without PPPoE (a cellular modem and the like).
+   The lists are numbered after those of PPPoE, in the order of the rows
+   (ppp_global.j2 writes them). #}
+{% if own.pppoe and (o.idle_timeout != '' or o.dial_trigger or o.dial_trigger_ipv6 == true) %}
+{{ fail(what ~ ': PPPoE の IF の「無通信で切る時間」「つなぐきっかけの通信」は、PPPoE のシートに書きます') }}
+{% endif %}
+{% if o.idle_timeout != '' %}
+ dialer idle-timeout {{ o.idle_timeout }}
+{% endif %}
+{% if o.dial_trigger or o.dial_trigger_ipv6 == true %}
+{% set dg = namespace(n=0, mine=0) %}
+{% for p in t.pppoe %}
+{% if p.dial_trigger %}
+{% set dg.n = dg.n + 1 %}
+{% endif %}
+{% endfor %}
+{% for q in t.ppp_options %}
+{% if q.dial_trigger or q.dial_trigger_ipv6 == true %}
+{% set dg.n = dg.n + 1 %}
+{% if q.if_name == o.if_name %}
+{% set dg.mine = dg.n %}
+{% endif %}
+{% endif %}
+{% endfor %}
+ dialer-group {{ dg.mine }}
+{% elif o.dial_trigger_ipv6 == false %}
+{{ fail(what ~ ' の「IPv6 の通信でもつなぐ」の「無効」は書けません（セルを空にしてください）') }}
+{% endif %}
+{% if o.pulse_time != '' %}
+ pulse-time {{ o.pulse_time }}
+{% endif %}
+{# "ppp authentication" is one line: the methods of this sheet, or the
+   method of the sheet of PPPoE, of L2TP or of the PPPoE servers. #}
+{% set an = (1 if o.auth_callin == true else 0) + (1 if o.auth_optional == true else 0) + (1 if o.auth_list else 0) %}
+{% if o.auth_methods %}
+{% if own.auth %}
+{{ fail(what ~ ': 「相手に求める認証（順）」と、PPPoE・L2TP・PPPoE の受け口のシートの認証方式の、両方があります（Cisco の ppp authentication は 1 行です。どちらかを空にしてください）') }}
+{% endif %}
+{% if an > 1 or ' ' in o.auth_list or o.auth_list in ['callin', 'optional', 'one-time', 'if-needed'] %}
+{{ fail(what ~ ': 「かかってきたときだけ認証を求める」「認証の方式リスト」「相手が認証を断ってもつなぐ」は、Cisco では 1 つだけ書けます（方式リストの名前に、空白と callin などの語は使えません）') }}
+{% endif %}
+ ppp authentication {{ o.auth_methods | join(' ') }}{{ ' callin' if o.auth_callin == true else '' }}{{ ' optional' if o.auth_optional == true else '' }}{{ ' ' ~ o.auth_list if o.auth_list else '' }}
+{% elif an > 0 %}
+{{ fail(what ~ ': 認証の細かい指定は、「相手に求める認証（順）」を書いたときだけ書けます') }}
+{% endif %}
+{% if o.chap_refuse %}
+ ppp chap refuse{{ ' callin' if o.chap_refuse == 'callin' else '' }}
+{% endif %}
+{% if o.pap_refuse == true %}
+ ppp pap refuse
+{% endif %}
+{% if o.ipcp_dns %}
+ ppp ipcp dns {{ o.ipcp_dns | replace('_', ' ') }}
+{% endif %}
+{% if o.ipcp_wins %}
+ ppp ipcp wins {{ o.ipcp_wins | replace('_', ' ') }}
+{% endif %}
+{% if o.ipcp_mask %}
+ ppp ipcp mask {{ o.ipcp_mask }}
+{% endif %}
+{% if o.ipcp_default_route == true %}
+ ppp ipcp route default
+{% endif %}
+{% for a in o.ipcp_address %}
+ ppp ipcp address {{ a }}
+{% endfor %}
+{% if o.mtu_adaptive %}
+ ppp mtu adaptive{{ ' proxy' if o.mtu_adaptive == 'proxy' else '' }}
+{% endif %}
+{% if o.lcp_delay != '' %}
+ ppp lcp delay {{ o.lcp_delay }}{{ ' ' ~ o.lcp_delay_ms if o.lcp_delay_ms != '' else '' }}{{ ' random ' ~ o.lcp_delay_random if o.lcp_delay_random != '' else '' }}{{ ' discard' if o.lcp_delay_discard == true else '' }}
+{% elif o.lcp_delay_ms != '' or o.lcp_delay_random != '' or o.lcp_delay_discard == true %}
+{{ fail(what ~ ': LCP の待ちの端数・ばらつき・捨てる は、「LCP を始めるまでの待ち（秒）」を書いたときだけ書けます') }}
+{% endif %}
+{% if o.lcp_fast_start == true %}
+ ppp lcp fast-start
+{% elif o.lcp_fast_start == false %}
+ no ppp lcp fast-start
+{% endif %}
+{% if o.lcp_predictive == true %}
+ ppp lcp predictive
+{% endif %}
+{% if o.timeout_aaa %}
+ ppp timeout aaa{{ ' inbound' if o.timeout_aaa == 'inbound' else '' }}
+{% endif %}
+{% if o.timeout_authentication != '' %}
+ ppp timeout authentication {{ o.timeout_authentication }}
+{% endif %}
+{% if o.timeout_idle != '' %}
+ ppp timeout idle {{ o.timeout_idle }}
+{% endif %}
+{% if o.timeout_ncp != '' %}
+ ppp timeout ncp {{ o.timeout_ncp }}
+{% endif %}
+{% if o.timeout_retry != '' %}
+ ppp timeout retry {{ o.timeout_retry }}
+{% endif %}
+{% if o.max_bad_auth != '' %}
+ ppp max-bad-auth {{ o.max_bad_auth }}
+{% endif %}
+{% if o.max_configure != '' %}
+ ppp max-configure {{ o.max_configure }}
+{% endif %}
+{% if o.max_failure != '' %}
+ ppp max-failure {{ o.max_failure }}
+{% endif %}
+{% if o.max_terminate != '' %}
+ ppp max-terminate {{ o.max_terminate }}
+{% endif %}
+{% if o.multilink == true %}
+ ppp multilink
+{% endif %}
+{% if o.multilink_group != '' %}
+ ppp multilink group {{ o.multilink_group }}
+{% endif %}
+{% if o.multilink_links_min != '' %}
+ ppp multilink links minimum {{ o.multilink_links_min }}
+{% endif %}
+{% if o.multilink_links_max != '' %}
+ ppp multilink links maximum {{ o.multilink_links_max }}
+{% endif %}
+{% if o.multilink_fragment_delay != '' %}
+ ppp multilink fragment delay {{ o.multilink_fragment_delay }}
+{% endif %}
+{% if o.multilink_interleave == true %}
+ ppp multilink interleave
+{% endif %}
+{% if o.multilink_endpoint %}
+{% set ep = o.multilink_endpoint | split(' ') %}
+{% if not ((ep | length == 1 and ep[0] in ['hostname', 'none']) or (ep | length == 2 and ep[0] in ['ip', 'mac', 'phone', 'string'] and ep[1])) %}
+{{ fail(what ~ ' の「束で名乗る値」「' ~ o.multilink_endpoint ~ '」は書けません（hostname、none、ip <アドレス>、mac <IF>、phone <番号>、string <文字> のどれかです）') }}
+{% endif %}
+ ppp multilink endpoint {{ o.multilink_endpoint }}
+{% endif %}
+{% if o.multilink_mrru_local != '' %}
+ ppp multilink mrru local {{ o.multilink_mrru_local }}
+{% endif %}
+{% if o.multilink_mrru_remote != '' %}
+ ppp multilink mrru remote {{ o.multilink_mrru_remote }}
+{% endif %}
+{% if o.timeout_multilink_link_add != '' %}
+ ppp timeout multilink link add {{ o.timeout_multilink_link_add }}
+{% endif %}
+{% if o.timeout_multilink_link_remove != '' %}
+ ppp timeout multilink link remove {{ o.timeout_multilink_link_remove }}
+{% endif %}
+{% endif %}
+{% endfor %}

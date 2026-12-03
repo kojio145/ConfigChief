@@ -1,0 +1,92 @@
+{# Object groups (M31; appendix A 3.32; Security Configuration Guide,
+   "Object Groups for ACLs"). Before the access lists that name them. A
+   nested group is written before the group that holds it. #}
+{% set og = namespace(done=[]) %}
+{% for round in range(t.object_groups | length) %}
+{% for g in t.object_groups %}
+{% if g.name not in og.done %}
+{% set wait = namespace(v=false) %}
+{% for x in t.object_group_entries %}
+{% if x.group == g.name and x.nested and x.nested not in og.done %}
+{% set wait.v = true %}
+{% endif %}
+{% endfor %}
+{% if not wait.v %}
+{% set og.done = og.done + [g.name] %}
+{% set what = 'オブジェクトグループ ' ~ g.name %}
+object-group {{ g.kind | required(what ~ ' の種類') }} {{ g.name }}
+{% if g.description %}
+ description {{ g.description }}
+{% endif %}
+{% for x in t.object_group_entries %}
+{% if x.group == g.name %}
+{% set at = what ~ ' の ' ~ x.seq ~ ' 番' %}
+{% if x.nested %}
+{% for k in t.object_groups %}
+{% if k.name == x.nested and k.kind != g.kind %}
+{{ fail(at ~ ': 中に入れるグループ ' ~ x.nested ~ ' の種類が違います（同じ種類のグループだけを入れられます）') }}
+{% endif %}
+{% endfor %}
+ group-object {{ x.nested }}
+{% elif g.kind == 'network' %}
+{% set a = x.address | required(at ~ ' のアドレス') %}
+{% if x.protocol or x.src_port or x.dst_port or x.icmp_type %}
+{{ fail(at ~ ': network のグループには、プロトコル・ポート・ICMP の種類を書けません') }}
+{% endif %}
+{% if a is cidr %}
+ {{ a | ip }} {{ a | mask }}
+{% elif (a ~ '/32') is cidr %}
+ host {{ a }}
+{% elif '-' in a and (a | split('-') | length) == 2 %}
+ range {{ a | replace('-', ' ') }}
+{% else %}
+{{ fail(at ~ ' のアドレス「' ~ a ~ '」は書けません（192.0.2.10、192.0.2.32/27、192.0.2.100-192.0.2.110 の形で書きます）') }}
+{% endif %}
+{% else %}
+{% set p = x.protocol | required(at ~ ' のプロトコル') %}
+{% if x.address %}
+{{ fail(at ~ ': service のグループには、アドレスを書けません') }}
+{% endif %}
+{% if p in ['tcp', 'udp', 'tcp-udp'] %}
+{% set pt = namespace(s='', d='') %}
+{% for side in ['s', 'd'] %}
+{% set v = x.src_port if side == 's' else x.dst_port %}
+{% set w = '' %}
+{% if v %}
+{% set nums = v | replace('>', '') | replace('<', '') | replace('!', '') | split('-') %}
+{% for one in nums %}
+{% if not (one is digits) %}
+{{ fail(at ~ ' のポート「' ~ v ~ '」は書けません（80、1000-2000、>1023、<1024 の形で、番号で書きます）') }}
+{% endif %}
+{% endfor %}
+{% set w = ('range ' if '-' in v else ('gt ' if '>' in v else ('lt ' if '<' in v else ('neq ' if '!' in v else 'eq ')))) ~ (nums | join(' ')) %}
+{% endif %}
+{% if side == 's' %}
+{% set pt.s = ' source ' ~ w if w else '' %}
+{% else %}
+{% set pt.d = ' ' ~ w if w else '' %}
+{% endif %}
+{% endfor %}
+ {{ p }}{{ pt.s }}{{ pt.d }}
+{% elif x.src_port or x.dst_port %}
+{{ fail(at ~ ': ポートは、プロトコルが tcp・udp・tcp-udp の行にだけ書けます') }}
+{% elif p == 'icmp' %}
+ icmp{{ ' ' ~ x.icmp_type if x.icmp_type else '' }}
+{% elif x.icmp_type %}
+{{ fail(at ~ ': ICMP の種類は、プロトコルが icmp の行にだけ書けます') }}
+{% else %}
+ {{ 'ahp' if p == 'ah' else p }}
+{% endif %}
+{% endif %}
+{% endif %}
+{% endfor %}
+!
+{% endif %}
+{% endif %}
+{% endfor %}
+{% endfor %}
+{% for g in t.object_groups %}
+{% if g.name not in og.done %}
+{{ fail('オブジェクトグループ ' ~ g.name ~ ': 中に入れるグループが無いか、互いに入れ合っています') }}
+{% endif %}
+{% endfor %}

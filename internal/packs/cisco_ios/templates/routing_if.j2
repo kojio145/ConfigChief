@@ -1,0 +1,143 @@
+{# The rest of OSPF and the BFD of an interface (appendix A 3.31; OSPF
+   Command Reference; IP Routing: Protocol-Independent Command Reference
+   "bfd", "bfd template", "bfd echo"). Included by interfaces.j2 for the
+   interface i. #}
+{% for o in t.ospf_interfaces %}
+{% if o.if_name == i.name %}
+{% set what = i.name ~ ' の OSPF' %}
+{% if o.auth_type == 'key_chain' %}
+ ip ospf authentication key-chain {{ o.auth_key_chain | required(what ~ ' の認証のキーチェーン') }}
+{% elif o.auth_key_chain %}
+{{ fail(what ~ ' の認証のキーチェーンは、認証が key_chain のときだけ書けます') }}
+{% endif %}
+{% if o.bfd == true %}
+ ip ospf bfd
+{% endif %}
+{% if o.mtu_ignore == true %}
+ ip ospf mtu-ignore
+{% endif %}
+{% if o.retransmit != '' %}
+ ip ospf retransmit-interval {{ o.retransmit }}
+{% endif %}
+{% if o.transmit_delay != '' %}
+ ip ospf transmit-delay {{ o.transmit_delay }}
+{% endif %}
+{% if o.database_filter_out == true %}
+ ip ospf database-filter all out
+{% endif %}
+{# The rest (appendix A 3.36; OSPF Command Reference, "ip ospf
+   demand-circuit", "ip ospf flood-reduction", "ip ospf ttl-security [hops
+   hop-count | disable]"). #}
+{% if o.demand_circuit == true %}
+ ip ospf demand-circuit
+{% endif %}
+{% if o.flood_reduction == true %}
+ ip ospf flood-reduction
+{% endif %}
+{% if o.ttl_security == true %}
+ ip ospf ttl-security{{ ' hops ' ~ o.ttl_security_hops if o.ttl_security_hops != '' else '' }}
+{% elif o.ttl_security_hops != '' %}
+{{ fail(what ~ ': 「TTL で確かめる距離（ホップ数）」は、「TTL で隣との距離を確かめる」が有効の行にだけ書けます') }}
+{% elif o.ttl_security == false %}
+ ip ospf ttl-security disable
+{% endif %}
+{% endif %}
+{% endfor %}
+{% for b in t.bfd_interfaces %}
+{% if b.if_name == i.name %}
+{% set what = i.name ~ ' の BFD' %}
+{% if b.template and (b.interval != '' or b.min_rx != '' or b.multiplier != '') %}
+{{ fail(what ~ ': 間隔とひな形は、どちらか 1 つだけ書けます') }}
+{% elif b.template %}
+ bfd template {{ b.template }}
+{% elif b.interval != '' or b.min_rx != '' or b.multiplier != '' %}
+ bfd interval {{ b.interval | required(what ~ ' の送る間隔（3 つは組で書きます）') }} min_rx {{ b.min_rx | required(what ~ ' の受ける間隔（3 つは組で書きます）') }} multiplier {{ b.multiplier | required(what ~ ' の断とみなす回数（3 つは組で書きます）') }}
+{% endif %}
+{% if b.echo == false %}
+ no bfd echo
+{% endif %}
+{% endif %}
+{% endfor %}
+{# The rest of routing on an interface (appendix A 3.36): MPLS (MPLS Command
+   Reference, "mpls ip", "mpls label protocol", "mpls mtu"), PIM sparse
+   mode, and what HSRP does for the whole interface (First Hop Redundancy
+   Protocols Command Reference, "standby use-bia", "standby delay minimum
+   [reload]"). #}
+{% if i.mpls_ip == true %}
+ mpls ip
+{% endif %}
+{% if i.mpls_label_protocol %}
+ mpls label protocol {{ i.mpls_label_protocol }}
+{% endif %}
+{% if i.mpls_mtu != '' %}
+ mpls mtu {{ i.mpls_mtu }}
+{% endif %}
+{% if i.pim_mode == 'sparse_dense' %}
+ ip pim sparse-dense-mode
+{% elif i.pim_mode %}
+ ip pim {{ i.pim_mode }}-mode
+{% endif %}
+{# IGMP (IP Multicast: IGMP Configuration Guide, "ip igmp version", "ip igmp
+   join-group group-address", "ip igmp static-group {* | group-address}",
+   "ip igmp access-group access-list"). #}
+{% if i.igmp_version != '' %}
+ ip igmp version {{ i.igmp_version }}
+{% endif %}
+{% for g in i.igmp_join_groups %}
+ ip igmp join-group {{ g }}
+{% endfor %}
+{% for g in i.igmp_static_groups %}
+ ip igmp static-group {{ g }}
+{% endfor %}
+{% if i.igmp_access_group %}
+ ip igmp access-group {{ i.igmp_access_group }}
+{% endif %}
+{# The rest of PIM and IGMP, second round (appendix A 3.36; Cisco IOS IP
+   Multicast Command Reference, "ip pim dr-priority", "ip pim
+   query-interval", "ip pim neighbor-filter", "ip pim bsr-border", "ip pim
+   passive", "ip multicast boundary access-list [filter-autorp | in | out]",
+   "ip igmp query-interval", "ip igmp query-max-response-time", "ip igmp
+   limit number [except access-list]"). The notice of the IGMP version is of
+   NEC IX: adapt.yaml takes it away before this. #}
+{% if i.pim_dr_priority != '' %}
+ ip pim dr-priority {{ i.pim_dr_priority }}
+{% endif %}
+{% if i.pim_query_interval != '' %}
+ ip pim query-interval {{ i.pim_query_interval }}
+{% endif %}
+{% if i.pim_neighbor_filter %}
+ ip pim neighbor-filter {{ i.pim_neighbor_filter }}
+{% endif %}
+{% if i.pim_bsr_border == true %}
+ ip pim bsr-border
+{% endif %}
+{% if i.pim_passive == true %}
+ ip pim passive
+{% endif %}
+{% if i.multicast_boundary %}
+ ip multicast boundary {{ i.multicast_boundary }}{{ ' ' ~ i.multicast_boundary_option | replace('_', '-') if i.multicast_boundary_option else '' }}
+{% elif i.multicast_boundary_option %}
+{{ fail(i.name ~ ': 「マルチキャストの境目の効かせ方」は、「マルチキャストの境目（ACL）」がある行にだけ書けます') }}
+{% endif %}
+{% if i.igmp_query_interval != '' %}
+{% if i.igmp_query_interval | int > 18000 %}
+{{ fail(i.name ~ ': IGMP の問い合わせの間隔 ' ~ i.igmp_query_interval ~ ' 秒は、Cisco には書けません（1〜18000 秒）') }}
+{% endif %}
+ ip igmp query-interval {{ i.igmp_query_interval }}
+{% endif %}
+{% if i.igmp_query_max_response_time != '' %}
+ ip igmp query-max-response-time {{ i.igmp_query_max_response_time }}
+{% endif %}
+{% if i.igmp_limit != '' %}
+ ip igmp limit {{ i.igmp_limit }}{{ ' except ' ~ i.igmp_limit_except_acl if i.igmp_limit_except_acl else '' }}
+{% elif i.igmp_limit_except_acl %}
+{{ fail(i.name ~ ': 「IGMP の上限に数えないグループ（ACL）」は、「IGMP で受け付けるグループの数の上限」がある行にだけ書けます') }}
+{% endif %}
+{% if i.hsrp_use_bia == true %}
+ standby use-bia
+{% endif %}
+{% if i.hsrp_delay_minimum != '' %}
+ standby delay minimum {{ i.hsrp_delay_minimum }}{{ ' reload ' ~ i.hsrp_delay_reload if i.hsrp_delay_reload != '' else '' }}
+{% elif i.hsrp_delay_reload != '' %}
+{{ fail(i.name ~ ': 「起動後に HSRP を始めるまでの待ち」は、「HSRP を始めるまでの待ち」がある行にだけ書けます') }}
+{% endif %}

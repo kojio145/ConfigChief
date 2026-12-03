@@ -4602,15 +4602,20 @@ async function readCase() {
       ];
     }
     const todo = v.findings.filter((f) => f.state === "open" || f.state === "fix").length;
-    const tabs = [
-      ["devices", `機器（${v.devices.length}）`],
+    // The tabs in two groups: where a person acts, and what is only to be
+    // read (spec 14.32).
+    const act = [
       ["findings", `指摘（未承認 ${todo} / 全 ${v.findings.length}）`],
-      ["checks", `チェック項目（${v.checks.rows.length}）`],
       ["approvals", `承認（${v.approvals.length}）`],
+    ];
+    const look = [
+      ["devices", `機器（${v.devices.length}）`],
+      ["checks", `チェック項目（${v.checks.rows.length}）`],
       ["changes", "変更"],
     ];
-    if (v.rewrite) tabs.splice(1, 0, ["rewrite", "書き換え"]);
+    if (v.rewrite) look.splice(1, 0, ["rewrite", "書き換え結果"]);
     if (rs.tab === "rewrite" && !v.rewrite) rs.tab = "devices";
+    const pickTab = (x) => { rs.tab = x; render(); };
     const out = [
       h("h1", null, "生成とチェック"),
       genCard(),
@@ -4634,11 +4639,48 @@ async function readCase() {
             v.changes.has ? button("変更一覧を Excel で開く", () => show(v.changes.report.xlsx)) : null,
             v.changes.has ? button("変更一覧をブラウザで開く", () => show(v.changes.report.html)) : null,
             button("出力フォルダを開く", () => show(v.dir))))),
-      h("div", { class: "row", id: "tabs" }, seg(tabs, rs.tab, (x) => { rs.tab = x; render(); })),
     ];
     const draw = { devices: resultDevices, findings: resultFindings, checks: () => tableView(v.checks, { id: "result/checks", hide: ["単位", "指摘の件数"] }), approvals: resultApprovals, changes: resultChanges, rewrite: resultRewrite };
-    out.push(draw[rs.tab](v));
+    // The tabs and what they show are in one frame: the tabs change only
+    // what is in it (spec 14.32).
+    out.push(h("div", { class: "tab-box", id: "tab-box" },
+      h("div", { class: "row tab-groups", id: "tabs" },
+        h("span", { class: "tab-group" }, h("span", { class: "tab-group-name" }, "対応する"), seg(act, rs.tab, pickTab)),
+        h("span", { class: "tab-group" }, h("span", { class: "tab-group-name" }, "見るだけ"), seg(look, rs.tab, pickTab))),
+      tabGuide(v, rs.tab),
+      draw[rs.tab](v)));
     return out;
+  }
+
+  // TAB_GUIDE tells of each tab of the result what it is for, what can be
+  // done in it, and where to go to change things (spec 14.32).
+  const TAB_GUIDE = {
+    findings: { act: true, what: "チェックで見つかった問題です。", can: "意図したものはここで承認できます。値はここでは直りません。", fix: ["edit"] },
+    approvals: { act: true, what: "この案件で承認した指摘の一覧です。", can: "ここで承認を取り消せます。承認を付けるのは「指摘」のタブです。", fix: ["findings"] },
+    devices: { what: "機器ごとの生成の結果と、作ったコンフィグです。", can: "コンフィグを見る・コピーするだけです。機器を押すと、その機器の指摘を出します。", fix: ["edit"] },
+    rewrite: { what: "旧コンフィグの全行が、新でどうなったか（パラメータブックのどこへ入り、新コンフィグの何行目になったか）です。入れ忘れの読み合わせに使います。", can: "ここではコンフィグもパラメータブックも書き換えません。", fix: ["edit", "extra", "judge", "findings"] },
+    checks: { what: "今回のチェックの項目と、行わなかった理由です。", can: "見るだけです。", fix: ["checks"] },
+    changes: { what: "前の生成から、コンフィグとパラメータブックで変わったところです。", can: "見るだけです。", fix: ["edit"] },
+  };
+
+  function tabGuide(v, tab) {
+    const g = TAB_GUIDE[tab];
+    if (!g) return null;
+    const rs = st.res;
+    const act = g.act && !v.draft;
+    const migration = !(st.cas && st.cas.kind === "新規");
+    const to = {
+      edit: () => button(tab === "rewrite" ? "値: 表で編集" : "表で編集", () => openEdit(null), { class: "link", id: "guide-edit" }),
+      extra: () => button("新のパックが書けない行: 追加コンフィグ", () => go("extra"), { class: "link", id: "guide-extra" }),
+      judge: () => (migration ? button("読めなかった行: 判定を付ける", () => { st.jdg.source = "old"; go("judge"); }, { class: "link", id: "guide-judge" }) : null),
+      findings: () => button(tab === "rewrite" ? "承認: 指摘を見る" : "指摘を見る", () => { rs.tab = "findings"; render(); }, { class: "link", id: "guide-findings" }),
+      checks: () => (st.cks ? null : button("チェックの設定", openChecks, { class: "link", id: "guide-checks" })),
+    };
+    const fix = g.fix.map((k) => to[k]()).filter(Boolean);
+    return h("div", { class: cls("tab-guide", act ? "act" : "look"), id: "tab-guide" },
+      h("p", null, h("span", { class: cls("tag", act ? "tab-act" : "tab-look") }, act ? "ここで操作できる" : "見るだけ"), " ", g.what),
+      h("p", { class: "dim small" }, g.act && v.draft ? "下書きのチェックでは承認できません。" : g.can),
+      fix.length ? h("div", { class: "row tab-fix" }, h("span", { class: "dim small" }, "直すときは:"), fix) : null);
   }
 
   // The notes on how to read the reports: folded with the counts on the
@@ -4743,7 +4785,7 @@ async function readCase() {
         tips: { "エラー": "未承認のエラーの数", "警告": "未承認の警告の数", "理由": "コンフィグを生成しなかった理由" } }));
   }
 
-  // resultRewrite is the tab 書き換え: every line of the old configurations
+  // resultRewrite is the tab 書き換え結果: every line of the old configurations
   // with where it went (spec 10.4, 13.4).
   function resultRewrite(v) {
     const rs = st.res;
@@ -4765,8 +4807,10 @@ async function readCase() {
     if (!x.has) return h("p", { class: "dim" }, "この案件には書き換えレポートがありません（旧コンフィグがあり、「新旧対照表（機器）」に新ホスト名を書いた更改の案件で出ます）。");
     const pick = (field) => (val) => { rw[field] = val; load(); };
     return h("div", null,
-      lead("旧コンフィグのすべての行を、どれか 1 つの区分に入れ、旧の行 → 行き先（パラメータブックの表と列）→ 新の行を並べます。読み合わせと入れ忘れの確認に使います。「自動で書き換えた」「無視」以外の行を見てください。", "dim small"),
-      h("div", { class: "row" },
+      lead("「自動で書き換えた」「無視」以外の行を見てください。旧コンフィグのすべての行を、どれか 1 つの区分に入れ、旧の行 → 行き先（パラメータブックの表と列）→ 新の行を並べています。", "dim small"),
+      h("div", { class: "row", id: "rewrite-kinds" },
+        // すべて first: the filter by a kind is taken off with it (spec 14.32).
+        button(`すべて（${x.total}）`, () => pick("kind")(""), { class: rw.kind ? null : "on", id: "rewrite-all" }),
         x.kinds.map((k) => button(`${k.word}（${k.count}）`, () => pick("kind")(rw.kind === k.id ? "" : k.id), { class: rw.kind === k.id ? "on" : null })),
         select([["", "すべての旧機器"]].concat(x.devices.map((d) => [d.device, d.device + (d.mark ? "（見る行あり）" : "")])), rw.device, pick("device")),
         x.report && x.report.xlsx ? button("書き換えレポートを Excel で開く", () => show(x.report.xlsx)) : null),

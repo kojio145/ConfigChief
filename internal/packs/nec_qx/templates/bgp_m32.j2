@@ -1,0 +1,42 @@
+{# The rest of BGP in the view of the instance (M32; README, "M32 で書く
+   ようにした行"; appendix B 12.4.6). "p" is the process. #}
+{% if p.always_compare_med == true %}
+ compare-different-as-med
+{% endif %}
+{% if p.deterministic_med == true %}
+ bestroute compare-med
+{% endif %}
+{% if p.bestpath_med_confed == true %}
+ bestroute med-confederation
+{% endif %}
+{% if p.always_compare_med == false or p.deterministic_med == false or p.bestpath_med_confed == false %}
+{{ fail('BGP: MED の比べ方（別の AS の経路・AS ごと・コンフェデレーションの中）の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）') }}
+{% endif %}
+{% if p.graceful_restart == true %}
+ graceful-restart
+{% if p.gr_restart_time != '' %}
+{% if p.gr_restart_time < 3 or p.gr_restart_time > 600 %}
+{{ fail('BGP: 「再起動を待つ時間（秒）」の ' ~ p.gr_restart_time ~ ' は、QX では書けません（3〜600 秒です）') }}
+{% endif %}
+ graceful-restart timer restart {{ p.gr_restart_time }}
+{% endif %}
+{% elif p.graceful_restart == false or p.gr_restart_time != '' %}
+{{ fail('BGP: 「再起動を待つ時間（秒）」は、グレースフルリスタートが有効のときだけ書けます（無効は、行がないのと同じです。セルを空にしてください）') }}
+{% endif %}
+{% if p.confed_id != '' %}
+ confederation id {{ p.confed_id }}
+{% endif %}
+{% if p.confed_peers %}
+ confederation peer-as {{ p.confed_peers | join(' ') }}
+{% endif %}
+{% for n in t.bgp_neighbors %}
+{% if n.fall_over_bfd == true %}
+ peer {{ n.neighbor }} bfd
+{% endif %}
+{% if n.as_override == true %}
+ peer {{ n.neighbor }} substitute-as
+{% endif %}
+{% if n.advertisement_interval != '' %}
+ peer {{ n.neighbor }} route-update-interval {{ n.advertisement_interval }}
+{% endif %}
+{% endfor %}

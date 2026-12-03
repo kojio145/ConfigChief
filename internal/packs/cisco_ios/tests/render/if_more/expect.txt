@@ -1,0 +1,103 @@
+hostname rt-i02
+!
+ipv6 unicast-routing
+!
+interface Dialer1
+ ip address negotiated
+ keepalive 30
+ encapsulation ppp
+ dialer pool 1
+ dialer idle-timeout 300
+ ppp authentication chap callin
+ ppp chap hostname user01@example.com
+ ppp chap password Example-Pass-1
+ no shutdown
+!
+interface GigabitEthernet0/0/0
+ description sample-wan
+ ip address 198.51.100.1 255.255.255.252
+ ipv6 address 2001:db8:0:1::1/64
+ delay 100
+ load-interval 60
+ carrier-delay msec 500
+ no keepalive
+ no ip redirects
+ no ip unreachables
+ no logging event link-status
+ no snmp trap link-status
+ negotiation auto
+ ip verify unicast source reachable-via any allow-default
+ ip virtual-reassembly in
+ ip flow ingress
+ ip flow egress
+ ip nbar protocol-discovery
+ ip accounting output-packets
+ ip accounting access-violations
+ hold-queue 1024 in
+ hold-queue 2048 out
+ media-type sfp
+ no ipv6 redirects
+ no ipv6 unreachables
+ no shutdown
+!
+interface GigabitEthernet0/0/1
+ ip address 203.0.113.1 255.255.255.0
+ ip helper-address vrf SAMPLE-A 192.0.2.10
+ ip helper-address vrf SAMPLE-A 192.0.2.11
+ carrier-delay 2
+ keepalive 20
+ ip mask-reply
+ ip directed-broadcast
+ ip local-proxy-arp
+ no ip route-cache
+ ip route-cache same-interface
+ ip route-cache policy
+ no ip mroute-cache
+ no negotiation auto
+ ip verify unicast source reachable-via rx allow-self-ping 101
+ arp timeout 600
+ no shutdown
+!
+interface GigabitEthernet0/0/2
+ ip address dhcp client-id GigabitEthernet0/0/2
+ ip helper-address global 192.0.2.12
+ no ip route-cache cef
+ shutdown
+!
+interface GigabitEthernet0/0/3
+ pppoe enable group global
+ pppoe-client dial-pool-number 1
+ no shutdown
+!
+interface GigabitEthernet1/0/1
+ logging event link-status
+ snmp trap link-status
+ no mdix auto
+ ip virtual-reassembly in
+ ip virtual-reassembly out
+ media-type auto-select
+ flowcontrol receive on
+ flowcontrol send off
+ no shutdown
+!
+interface Loopback0
+ ip address 192.0.2.2 255.255.255.255
+ no shutdown
+!
+interface Tunnel1
+ ip address 192.0.2.5 255.255.255.252
+ tunnel source GigabitEthernet0/0/0
+ tunnel destination 203.0.113.9
+ tunnel path-mtu-discovery
+ tunnel tos 32
+ tunnel ttl 64
+ tunnel checksum
+ tunnel sequence-datagrams
+ no shutdown
+!
+interface Vlan10
+ ip address 198.51.100.65 255.255.255.192
+ no autostate
+ no shutdown
+!
+end

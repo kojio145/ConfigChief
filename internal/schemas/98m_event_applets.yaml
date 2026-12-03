@@ -1,0 +1,11 @@
+table: event_applets
+title: {ja: 出来事で動く手順, en: Event applets}
+since: M32
+key: [device, name, seq]
+columns:
+  - {name: device, title: {ja: 機器, en: Device}, type: ref, ref: devices.hostname, required: true, note: {ja: "ホスト名。* は全機器、@グループ名 はそのグループの機器", en: "Host name. * = every device, @group = the devices of the group"}}
+  - {name: name, title: {ja: "名前", en: "Applet"}, type: string, required: true}
+  - {name: seq, title: {ja: "順番", en: "Order"}, type: int, min: 1, required: true, order_only: true}
+  - {name: statement, title: {ja: "行", en: "Statement"}, type: string, required: true, note: {ja: "手順の 1 行（メーカーの書き方のまま。例 event syslog pattern SAMPLE、action 1.0 cli command enable）", en: "A line of the applet as the vendor writes it"}}
+  - {name: options, title: {ja: "手順の指定", en: "Applet options"}, type: string, note: {ja: "名前の後ろに付ける指定（authorization bypass など）。順番 1 の行に書く", en: "What goes after the name (authorization bypass ...); written on the row of order 1"}}
+  - {name: vendor, title: {ja: 書き方のメーカー, en: Syntax of}, type: string, required: true, note: {ja: "行の書き方のメーカーパックの ID（cisco_ios など）。同じメーカーへはそのまま書き、別のメーカーへは直せるものだけ直して書く", en: "The ID of the vendor pack whose syntax the line is in (cisco_ios ...)"}}

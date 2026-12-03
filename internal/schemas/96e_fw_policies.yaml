@@ -1,0 +1,16 @@
+table: fw_policies
+title: {ja: ファイアウォールのポリシー, en: Firewall policies}
+since: M32
+key: [device, policy, class]
+columns:
+  - {name: device, title: {ja: 機器, en: Device}, type: ref, ref: devices.hostname, required: true, note: {ja: "ホスト名。* は全機器、@グループ名 はそのグループの機器", en: "Host name. * = every device, @group = the devices of the group"}}
+  - {name: policy, title: {ja: ポリシー名, en: Policy}, type: string, required: true}
+  - {name: class, title: {ja: クラス名, en: Class}, type: ref, ref: fw_classes.name, also: [default], required: true, note: {ja: "ファイアウォールの見分け方のクラス名か、default（どのクラスにも当たらない通信）", en: "A firewall class, or default (the traffic of no class)"}}
+  - {name: seq, title: {ja: 順番, en: Sequence}, type: int, required: true, note: {ja: "ポリシーの中でクラスを見る順（小さい順）。default は最後", en: "The order of the classes in the policy (smallest first). default is the last"}}
+  - {name: action, title: {ja: 動作, en: Action}, type: enum, values: [inspect, pass, drop, allow, reset], note: {ja: "inspect = 通して戻りの通信も通す（状態を見る）、pass = この向きだけ通す、drop = 捨てる。空 = 動作を書かない（捨てる）。アプリケーションのポリシーでは allow = 通す、reset = TCP の接続を切る", en: "inspect = pass and let the replies back (stateful), pass = pass in this direction only, drop = discard. Empty = no action written (dropped). In an application policy: allow = pass, reset = reset the TCP connection"}}
+  - {name: log, title: {ja: 記録する, en: Log}, type: bool, note: {ja: "pass・drop の通信をログに残す（V-344）", en: "Log the passed or dropped packets (pass and drop only; V-344)"}}
+  - {name: parameter, title: {ja: 検査の設定, en: Inspect parameters}, type: ref, ref: fw_parameters.name, note: {ja: "inspect で使う「ファイアウォールの検査の設定」の名前。空 = 機器の既定（V-344）", en: "The inspect parameters used by inspect. Empty = the defaults of the device (V-344)"}}
+  - {name: police_rate, title: {ja: 絞る速さ（bps）, en: Police rate (bps)}, type: int, min: 8000, max: 128000000000, note: {ja: "inspect の通信の上限（V-344）", en: "The limit of the inspected traffic (V-344)"}}
+  - {name: police_burst, title: {ja: 絞るバースト（バイト）, en: Police burst (bytes)}, type: int, min: 1000, max: 2000000000}
+  - {name: app, title: {ja: アプリケーション, en: Application}, type: string, note: {ja: "空 = ゾーンの組に当てるポリシー（L3/L4）。http・smtp・im など = その通信の中身を見るポリシー（アプリケーションの検査。動作は allow・reset と「記録する」）", en: "Empty = a policy of a zone pair (Layer 3 and 4). http, smtp, im and so on = a policy that looks into that traffic (the application inspection; the actions allow and reset, and log)"}}
+  - {name: app_policy, title: {ja: アプリケーションの検査のポリシー, en: Application policy}, type: ref, ref: fw_policies.policy, note: {ja: "inspect のクラスに当てる、アプリケーションのポリシーの名前（V-344）", en: "The application policy put on an inspect class (V-344)"}}

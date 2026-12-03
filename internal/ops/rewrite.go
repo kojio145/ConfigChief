@@ -2,6 +2,7 @@ package ops
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -276,7 +277,7 @@ func verdictOf(j *Judged) (string, bool) {
 
 // The checks of the generation that put an old line in a kind.
 var (
-	modelRules  = map[string]bool{"G-607": true}
+	modelRules  = map[string]bool{"G-607": true, "G-615": true}
 	cannotRules = map[string]bool{"G-601": true, "G-602": true, "G-603": true, "G-606": true}
 )
 
@@ -434,6 +435,9 @@ func (e *Env) rewriteOf(o *GenerateOutcome) *Rewrite {
 		}
 		if hit(gen[newHost], modelRules) {
 			v.kind, v.reason = RwModel, "新機種が対応していない機能です"
+			if slices.Contains(v.rules, "G-615") && !slices.Contains(v.rules, "G-607") {
+				v.reason = "新機器の OS の版に無い機能です（G-615）"
+			}
 			return v
 		}
 		// unused puts on the finding of G-602 of the row (or of the whole

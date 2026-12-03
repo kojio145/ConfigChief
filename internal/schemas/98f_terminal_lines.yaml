@@ -1,0 +1,53 @@
+table: terminal_lines
+title: {ja: 端末の線の設定, en: Terminal lines}
+since: M32
+key: [device, line]
+columns:
+  - {name: device, title: {ja: 機器, en: Device}, type: ref, ref: devices.hostname, required: true, note: {ja: "ホスト名。* は全機器、@グループ名 はそのグループの機器", en: "Host name. * = every device, @group = the devices of the group"}}
+  - {name: line, title: {ja: "線", en: "Line"}, type: enum, values: [console, aux, vty], required: true, note: {ja: "console = コンソール、aux = 補助ポート、vty = 遠隔ログインの線（全部の範囲に同じ設定）", en: "console, aux (the auxiliary port), vty = the virtual lines (the same setting on every range)"}}
+  - {name: session_timeout, title: {ja: "通信が無いと切る時間（分）", en: "Session timeout (min)"}, type: int, min: 0}
+  - {name: session_timeout_output, title: {ja: "出力も通信として数える", en: "Session timeout counts output"}, type: bool}
+  - {name: absolute_timeout, title: {ja: "使っていても切る時間（分）", en: "Absolute timeout (min)"}, type: int, min: 0}
+  - {name: privilege_level, title: {ja: "ログインしたときの権限の段", en: "Privilege level"}, type: int, min: 0, max: 15}
+  - {name: transport_output, title: {ja: "外へつなげる方式", en: "Transport output"}, type: "list<string>", note: {ja: "この線から外へつなぐときに使える方式（none・all・telnet・ssh など。機器の語）", en: "What may be used to connect out of the line (none, all, telnet, ssh ...: words of the device)"}}
+  - {name: transport_preferred, title: {ja: "語を打ったときに試す方式", en: "Transport preferred"}, type: string, note: {ja: "none = コマンドでない語をホスト名として試さない", en: "none = a word that is no command is not tried as a host name"}}
+  - {name: transport_input, title: {ja: "受ける方式（コンソール・補助ポート）", en: "Transport input (console, aux)"}, type: "list<string>", note: {ja: "遠隔ログインの線は「遠隔ログイン」の表の「許可する方式」に書く", en: "For the virtual lines use the protocols of the remote access table"}}
+  - {name: escape_character, title: {ja: "中断の文字", en: "Escape character"}, type: string, note: {ja: "文字コードの数か、break・default・none・soft", en: "A character code, or break, default, none, soft"}}
+  - {name: length, title: {ja: "画面の行数", en: "Length"}, type: int, min: 0, max: 512, note: {ja: "0 = 止めずに流す", en: "0 = no pausing"}}
+  - {name: width, title: {ja: "画面の桁数", en: "Width"}, type: int, min: 0, max: 512}
+  - {name: history_size, title: {ja: "コマンドの履歴の数", en: "History size"}, type: int, min: 0, max: 256}
+  - {name: exec, title: {ja: "シェルを動かす", en: "EXEC"}, type: bool, note: {ja: "無効 = この線でログインさせない（出る方向だけに使う）", en: "false = no login on the line (outgoing use only)"}}
+  - {name: exec_banner, title: {ja: "ログインの後のバナーを出す", en: "EXEC banner"}, type: bool}
+  - {name: motd_banner, title: {ja: "接続したときのバナーを出す", en: "MOTD banner"}, type: bool}
+  - {name: login_timeout, title: {ja: "ログインの入力を待つ時間（秒）", en: "Login response timeout (s)"}, type: int, min: 0, max: 300}
+  - {name: idle_timeout, title: {ja: "無操作切断（分。補助ポート）", en: "Idle timeout (min; aux)"}, type: int, min: 0, note: {ja: "コンソールは「機器」、遠隔ログインの線は「遠隔ログイン」の表に書く", en: "For the console use the devices table, for the virtual lines the remote access table"}}
+  - {name: idle_timeout_sec, title: {ja: "無操作切断（秒の端数。補助ポート）", en: "Idle timeout (extra s; aux)"}, type: int, min: 0, max: 59}
+  - {name: auth, title: {ja: "認証（コンソール・補助ポート）", en: "Authentication (console, aux)"}, type: enum, values: [local, password], note: {ja: "local = 機器のユーザ、password = 回線パスワード。遠隔ログインの線は「遠隔ログイン」の表に書く", en: "local = the users of the device, password = the line password. For the virtual lines use the remote access table"}}
+  - {name: password, title: {ja: "回線パスワード（コンソール・補助ポート）", en: "Line password (console, aux)"}, type: secret, note: {ja: "機器が暗号化した形は「7 <値>」", en: "The encrypted form of the device is 7 and the value"}}
+  - {name: acl_vrf_also, title: {ja: "接続元の制限を VRF からの接続にも当てる", en: "Source ACL for VRFs too"}, type: bool}
+  - {name: acl_out, title: {ja: "外へつなぐ先の制限", en: "Outgoing ACL"}, type: string}
+  - {name: acl_in, title: {ja: "接続元の制限（補助ポート）", en: "Source ACL (aux)"}, type: string}
+  - {name: ipv6_acl_in, title: {ja: "接続元の制限（IPv6）", en: "IPv6 source ACL"}, type: string}
+  - {name: ipv6_acl_out, title: {ja: "外へつなぐ先の制限（IPv6）", en: "IPv6 outgoing ACL"}, type: string}
+  - {name: rotary, title: {ja: "線のグループ", en: "Rotary group"}, type: int, min: 1, max: 127}
+  - {name: session_limit, title: {ja: "同時に開けるつなぎの数", en: "Session limit"}, type: int, min: 0}
+  - {name: autocommand, title: {ja: "ログインしたら自動で打つコマンド", en: "Autocommand"}, type: string}
+  - {name: lockable, title: {ja: "端末を一時的に閉じられる", en: "Lockable"}, type: bool}
+  - {name: terminal_type, title: {ja: "端末の種類", en: "Terminal type"}, type: string}
+  - {name: international, title: {ja: "8 ビットの文字（漢字など）を通す", en: "International"}, type: bool}
+  - {name: netmask_format, title: {ja: "マスクの見せ方", en: "Netmask format"}, type: enum, values: [bit-count, decimal, hexadecimal]}
+  - {name: speed, title: {ja: "速さ（bps）", en: "Speed (bps)"}, type: int, min: 0}
+  - {name: stopbits, title: {ja: "ストップビット", en: "Stop bits"}, type: enum, values: ["1", "1.5", "2"]}
+  - {name: databits, title: {ja: "データのビット数", en: "Data bits"}, type: enum, values: ["5", "6", "7", "8"]}
+  - {name: parity, title: {ja: "パリティ", en: "Parity"}, type: enum, values: ["none", even, odd, space, mark]}
+  - {name: flowcontrol, title: {ja: "フロー制御", en: "Flow control"}, type: enum, values: [hardware]}
+checks:
+  - id: V-353
+    when: "row.line == 'vty' and (row.idle_timeout != '' or row.idle_timeout_sec != '' or row.auth or row.password or row.transport_input or row.acl_in)"
+    message: {ja: "遠隔ログインの線の無操作切断・認証・回線パスワード・受ける方式・接続元の制限は、「遠隔ログイン」の表に書きます", en: "The idle timeout, the login, the password, the protocols and the source ACL of the virtual lines belong to the remote access table"}
+  - id: V-353
+    when: "row.line == 'console' and (row.idle_timeout != '' or row.idle_timeout_sec != '')"
+    message: {ja: "コンソールの無操作切断は、「機器」の表に書きます", en: "The idle timeout of the console belongs to the devices table"}
+  - id: V-353
+    when: "row.session_timeout_output in [true, 'true'] and row.session_timeout == ''"
+    message: {ja: "「出力も通信として数える」は、「通信が無いと切る時間」と一緒に書きます", en: "Counting output needs the session timeout"}

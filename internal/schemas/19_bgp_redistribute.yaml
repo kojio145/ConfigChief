@@ -9,3 +9,4 @@ columns:
   - {name: metric, title: {ja: メトリック, en: Metric}, type: int}
   - {name: filter, title: {ja: 経路制御の条件, en: Filter}, type: string, note: {ja: "経路制御の方針の表の名前。方針を追加コンフィグに書くときは、その名前", en: "A name of the table of route policies, or of a policy written in the extra config"}}
   - {name: process_id, title: {ja: OSPF のプロセス番号, en: OSPF process}, type: int, note: {ja: "再配布の元が ospf のとき。空なら、同じ VRF にちょうど 1 つあるプロセス", en: "For the source ospf. Empty = the one process of the same VRF"}}
+  - {name: ospf_match, title: {ja: 再配布する OSPF の経路の種類, en: OSPF route types}, type: "list<enum>", values: [internal, external_1, external_2, nssa_external_1, nssa_external_2], note: {ja: "再配布の元が ospf のとき。空 = 機器の既定（Cisco はエリア内・エリア間だけ）", en: "For the source ospf. Empty = the default of the device (Cisco: intra-area and inter-area only)"}}

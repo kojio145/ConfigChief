@@ -1,0 +1,67 @@
+#
+ sysname sw-q23
+#
+ clock timezone JST add 9
+#
+local-user admin class manage
+ password simple Example-Local-1
+ service-type ssh terminal
+ authorization-attribute user-role network-admin
+#
+ip vpn-instance vpn-mgmt
+ route-distinguisher 64496:9
+#
+acl basic 2000
+ rule 0 permit source 192.0.2.123 0
+#
+acl basic 2001
+ rule 0 permit source 192.0.2.0 0.0.0.127
+#
+interface LoopBack0
+ ip address 192.0.2.250 255.255.255.255
+#
+interface LoopBack1
+ ip address 192.0.2.251 255.255.255.255
+#
+ clock summer-time JDT 2:00 March last Sunday 3:00 October last Sunday 1
+ info-center source default console level warning
+ info-center source default monitor deny
+ info-center synchronous
+ ssh server authentication-timeout 90
+ ssh server authentication-retries 2
+ scp server enable
+ ftp client source interface LoopBack0
+ tftp client source interface LoopBack0
+ ntp-service refclock-master 6
+ ntp-service peer acl 2000
+ ntp-service synchronization acl 2001
+#
+ radius nas-ip 192.0.2.250
+#
+radius scheme RAD-LAN
+ primary authentication 192.0.2.23 1812 key simple dummy-sample-radius-3 vpn-instance vpn-mgmt
+ primary accounting 192.0.2.23 1813 key simple dummy-sample-radius-3 vpn-instance vpn-mgmt
+#
+radius scheme RAD-SAMPLE
+ primary authentication 192.0.2.21 1812 key simple dummy-sample-radius-1
+ primary accounting 192.0.2.21 1813 key simple dummy-sample-radius-1
+ secondary authentication 192.0.2.22 1645 key cipher $c$3$sampleSampleSampleSampleSample
+ timer response-timeout 5
+ nas-ip 192.0.2.251
+ user-name-format without-domain
+#
+domain system
+ accounting lan-access none
+ accounting login radius-scheme RAD-SAMPLE
+ authentication lan-access radius-scheme RAD-LAN
+ authentication login radius-scheme RAD-SAMPLE local
+ authorization login radius-scheme RAD-SAMPLE local
+ authorization lan-access radius-scheme RAD-LAN none
+#
+ ssh server enable
+#
+line vty 0 63
+ authentication-mode scheme
+ protocol inbound ssh
+#
+return

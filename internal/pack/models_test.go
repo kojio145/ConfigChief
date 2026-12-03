@@ -109,3 +109,53 @@ func TestModelsNames(t *testing.T) {
 		}
 	}
 }
+
+// The series of models.yaml (appendix B 6.1, series): named by the ID or a
+// title in any case; an ID that is empty or twice and an unsupported row
+// without a table are errors of the load, an unknown table and an
+// expression that cannot be read are problems of the lint.
+func TestModelsSeries(t *testing.T) {
+	load := func(models string) (*Pack, error) {
+		return Load(fstest.MapFS{
+			"pack.yaml":            {Data: []byte(read(t, "pack.yaml"))},
+			"import/10_rules.yaml": {Data: []byte(read(t, "import/10_rules.yaml"))},
+			"models.yaml":          {Data: []byte(models)},
+		})
+	}
+	p, err := load("series:\n  - id: SAMPLE-L2\n    title: {ja: 見本の L2 シリーズ, en: Sample L2 series}\n    unsupported:\n      - {name: OSPF, table: ospf_processes, hint: スタティック経路で}\n      - {name: L3 のポート, table: switchports, when: \"row.mode == 'routed'\"}\n  - id: SAMPLE-L3\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, want := range map[string]string{"SAMPLE-L2": "SAMPLE-L2", " sample-l2 ": "SAMPLE-L2", "見本の L2 シリーズ": "SAMPLE-L2", "sample l2 series": "SAMPLE-L2", "sample-l3": "SAMPLE-L3", "SAMPLE": "", "": ""} {
+		got := ""
+		if s := p.SeriesOf(name); s != nil {
+			got = s.ID
+		}
+		if got != want {
+			t.Errorf("SeriesOf(%q) = %q, want %q", name, got, want)
+		}
+	}
+	if s := p.SeriesOf("SAMPLE-L2"); len(s.Unsupported) != 2 || s.Unsupported[0].Hint == "" {
+		t.Errorf("unsupported: %+v", s.Unsupported)
+	}
+	sc, err := schemas.Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res := Lint(p, sc); len(res.Problems) != 0 {
+		t.Errorf("lint: %v", res.Problems)
+	}
+	if _, err := load("series:\n  - id: a\n  - id: A\n"); err == nil || !strings.Contains(err.Error(), "series") {
+		t.Errorf("an ID twice: %v", err)
+	}
+	if _, err := load("series:\n  - id: a\n    unsupported: [{name: x}]\n"); err == nil || !strings.Contains(err.Error(), "unsupported") {
+		t.Errorf("unsupported without a table: %v", err)
+	}
+	p, err = load("series:\n  - id: a\n    unsupported: [{name: x, table: no_such_table}, {name: y, table: switchports, when: \"row.mode ==\"}]\n")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if txt := strings.Join(Lint(p, sc).Problems, "\n"); !strings.Contains(txt, "no_such_table") || !strings.Contains(txt, "when") {
+		t.Errorf("lint: %v", txt)
+	}
+}

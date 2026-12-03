@@ -5,7 +5,7 @@ key: [device, name]
 columns:
   - {name: device, title: {ja: 機器, en: Device}, type: ref, ref: devices.hostname, required: true, note: {ja: "ホスト名。* は全機器、@グループ名 はそのグループの機器", en: "Host name. * = every device, @group = the devices of the group"}}
   - {name: name, title: {ja: 名前, en: Name}, type: string, required: true}
-  - {name: network, title: {ja: ネットワーク, en: Network}, type: net4, required: true}
+  - {name: network, title: {ja: ネットワーク, en: Network}, type: net4, note: {ja: "固定で配るプールでは空（V-330）", en: "Empty in a pool of a manual binding (V-330)"}}
   - {name: range_start, title: {ja: 配る範囲の先頭, en: Range start}, type: ip4}
   - {name: range_end, title: {ja: 配る範囲の末尾, en: Range end}, type: ip4}
   - {name: excluded, title: {ja: 配らないアドレス, en: Excluded}, type: "list<string>", note: {ja: "192.0.2.1-192.0.2.10 の形。複数はカンマで区切る", en: "Like 192.0.2.1-192.0.2.10. Separate with commas"}}
@@ -14,3 +14,14 @@ columns:
   - {name: dns_servers, title: {ja: DNS サーバ, en: DNS servers}, type: "list<ip4>"}
   - {name: domain, title: {ja: ドメイン名, en: Domain name}, type: string}
   - {name: lease, title: {ja: 貸し出し時間, en: Lease}, type: string, note: {ja: "1d、12h、90m、100s の形か、infinite（無期限）", en: "Like 1d, 12h, 90m or 100s, or infinite"}}
+  - {name: netbios_servers, title: {ja: NetBIOS（WINS）サーバ, en: NetBIOS name servers}, type: "list<ip4>"}
+  - {name: netbios_node_type, title: {ja: NetBIOS のノードの種類, en: NetBIOS node type}, type: enum, values: [b-node, p-node, m-node, h-node]}
+  - {name: next_servers, title: {ja: 起動のサーバ（next-server）, en: Next servers}, type: "list<ip4>", note: {ja: "端末が起動のファイルを取りに行くサーバ", en: "The servers the clients take the boot file from"}}
+  - {name: bootfile, title: {ja: 起動のファイル名, en: Boot file}, type: string}
+  - {name: host, title: {ja: 固定で配るアドレス, en: Manual binding}, type: cidr4, note: {ja: "1 台に決まったアドレスを配るプール（ネットワークの代わりに書く）。192.0.2.77/24 の形", en: "A pool that gives one host its address (instead of the network): 192.0.2.77/24"}}
+  - {name: hardware_address, title: {ja: 固定で配る相手の MAC アドレス, en: Hardware address}, type: string, note: {ja: "0000.5e00.5303 の形", en: "Like 0000.5e00.5303"}}
+  - {name: client_id, title: {ja: 固定で配る相手のクライアント ID, en: Client identifier}, type: string, note: {ja: "0100.005e.0053.01 の形（機器の書き方のまま）", en: "Like 0100.005e.0053.01 (as the device writes it)"}}
+checks:
+  - id: V-330
+    when: "(not row.network and not row.host) or (row.network and row.host)"
+    message: {ja: "「ネットワーク」か「固定で配るアドレス」のどちらか 1 つを書きます", en: "Write either the network or the manual binding"}

@@ -1,0 +1,76 @@
+hostname rt-m21
+!
+ip multicast-routing distributed
+mpls label protocol ldp
+mpls ldp router-id Loopback0 force
+mpls ldp explicit-null
+mpls ldp graceful-restart
+mpls ldp session protection
+mpls ldp igp sync holddown 10000
+mpls ldp holdtime 60
+no mpls ip propagate-ttl forwarded
+!
+interface GigabitEthernet0/0
+ ip address 203.0.113.21 255.255.255.0
+ mpls ip
+ ip pim sparse-dense-mode
+ ip igmp version 2
+ ip igmp join-group 233.252.0.1
+ ip igmp join-group 233.252.0.2
+ no shutdown
+!
+interface GigabitEthernet0/1
+ ip address 198.51.100.21 255.255.255.0
+ ip pim sparse-mode
+ ip igmp version 3
+ ip igmp static-group 233.252.0.10
+ ip igmp static-group 233.252.0.11
+ ip igmp access-group 31
+ no shutdown
+!
+interface GigabitEthernet0/2
+ ip address 198.51.100.149 255.255.255.252
+ ip pim dense-mode
+ ip igmp static-group *
+ no shutdown
+!
+interface Loopback0
+ ip address 192.0.2.21 255.255.255.255
+ ip pim sparse-mode
+ no shutdown
+!
+interface Tunnel0
+ ip address 198.18.30.1 255.255.255.252
+ ip pim sparse-mode
+ tunnel source GigabitEthernet0/0
+ tunnel destination 203.0.113.22
+ no shutdown
+!
+ip pim autorp listener
+ip pim bsr-candidate Loopback0 24 10
+ip pim rp-candidate Loopback0 group-list 30 priority 5
+ip pim send-rp-announce Loopback0 scope 16 group-list 30
+ip pim send-rp-discovery Loopback0 scope 16
+ip msdp originator-id Loopback0
+ip mroute 198.18.40.0 255.255.255.0 203.0.113.22
+ip mroute 198.18.41.0 255.255.255.0 Tunnel0 10
+ip msdp peer 192.0.2.22 connect-source Loopback0 remote-as 64497
+ip msdp description 192.0.2.22 sample msdp peer
+ip msdp mesh-group MG-SAMPLE 192.0.2.22
+ip msdp sa-filter in 192.0.2.22 list 130
+ip msdp sa-filter out 192.0.2.22 list 131
+ip msdp peer 192.0.2.23
+!
+ip access-list standard 30
+ permit 233.252.0.0 0.0.0.255
+!
+ip access-list standard 31
+ permit 233.252.0.0 0.0.0.127
+!
+ip access-list extended 130
+ permit ip any 233.252.0.0 0.0.0.255
+!
+ip access-list extended 131
+ permit ip any 233.252.0.0 0.0.0.255
+!
+end

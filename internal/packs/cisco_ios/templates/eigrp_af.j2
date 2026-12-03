@@ -1,0 +1,113 @@
+{# EIGRP (appendix A 3.28): the lines of an address family (the router, the
+   stub, the interfaces). Included from eigrp.j2 with p (the row), ind (the
+   indent) and named (the named mode). #}
+{% set what = 'EIGRP（' ~ p.family ~ ('・VRF ' ~ p.vrf if p.vrf else '') ~ '）' %}
+{% if p.enabled == false %}
+{{ ind }}shutdown
+{% elif p.enabled == true %}
+{{ ind }}no shutdown
+{% endif %}
+{% if not named %}
+{% if p.passive_default == true %}
+{{ ind }}passive-interface default
+{% endif %}
+{% for r in t.eigrp_interfaces %}
+{% if r.family == p.family %}
+{% set n = namespace(vrf='') %}
+{% for i in t.interfaces %}
+{% if i.name == r.if_name %}
+{% set n.vrf = i.vrf %}
+{% endif %}
+{% endfor %}
+{% if n.vrf == p.vrf %}
+{% if r.passive == true and p.passive_default != true %}
+{{ ind }}passive-interface {{ r.if_name }}
+{% elif r.passive == false and p.passive_default == true %}
+{{ ind }}no passive-interface {{ r.if_name }}
+{% elif r.passive != '' %}
+{{ fail(r.if_name ~ ' の EIGRP: 「受動」が' ~ ('有効' if r.passive == true else '無効') ~ 'で、シート「EIGRP」の「既定を受動にする」と同じ動きです。クラシックの書き方には、この組の行がありません（「受動」を空にしてください）') }}
+{% endif %}
+{% endif %}
+{% endif %}
+{% endfor %}
+{% endif %}
+{# IPv4 runs on the interfaces a network line covers: one line for the
+   address of each interface that has a row. #}
+{% if p.family == 'ipv4' %}
+{% for r in t.eigrp_interfaces %}
+{% if r.family == 'ipv4' %}
+{% for i in t.interfaces %}
+{% if i.name == r.if_name and i.vrf == p.vrf %}
+{% if i.ipv4 is cidr %}
+{{ ind }}network {{ i.ipv4 | ip }} 0.0.0.0
+{% else %}
+{{ fail('EIGRP インタフェース ' ~ r.if_name ~ ': Cisco の EIGRP（IPv4）は、IF のアドレスが入るネットワーク（network の行）で IF を選びます。IF に固定の IPv4 アドレスが要ります') }}
+{% endif %}
+{% endif %}
+{% endfor %}
+{% endif %}
+{% endfor %}
+{% endif %}
+{% if p.router_id %}
+{{ ind }}eigrp router-id {{ p.router_id }}
+{% endif %}
+{% if 'receive_only' in p.stub %}
+{% if p.stub | length > 1 %}
+{{ fail(what ~ ': スタブの receive_only（何も広告しない）は、ほかの値と並べられません') }}
+{% endif %}
+{{ ind }}eigrp stub receive-only
+{% elif p.stub %}
+{{ ind }}eigrp stub {{ p.stub | join(' ') }}
+{% endif %}
+{% if p.log_neighbor_changes == false %}
+{{ ind }}no eigrp log-neighbor-changes
+{% elif p.log_neighbor_changes == true %}
+{{ ind }}eigrp log-neighbor-changes
+{% endif %}
+{# The rest (appendix A 3.36; EIGRP Command Reference, "neighbor (EIGRP)",
+   "metric weights", "metric rib-scale", "eigrp log-neighbor-warnings",
+   "nsf"; Protocol-Independent Command Reference, "distribute-list ...
+   gateway"). #}
+{% set v4 = p.family == 'ipv4' %}
+{% for r in t.eigrp_interfaces %}
+{% if r.family == p.family and r.neighbors | length > 0 %}
+{% set n = namespace(vrf='') %}
+{% for i in t.interfaces %}
+{% if i.name == r.if_name %}
+{% set n.vrf = i.vrf %}
+{% endif %}
+{% endfor %}
+{% if n.vrf == p.vrf %}
+{% if not v4 %}
+{{ fail(r.if_name ~ ' の EIGRP for IPv6: 静的ネイバーは ipv4 の行にだけ書けます（IPv6 の書き方を確かめていません）') }}
+{% endif %}
+{% for a in r.neighbors %}
+{{ ind }}neighbor {{ a }} {{ r.if_name }}
+{% endfor %}
+{% endif %}
+{% endif %}
+{% endfor %}
+{% if p.filter_in_gateway %}
+{% if not v4 %}
+{{ fail(what ~ ': 「受信フィルタ（広告したルータのプレフィックスリスト）」は ipv4 の行にだけ書けます') }}
+{% endif %}
+{{ ind }}distribute-list gateway {{ p.filter_in_gateway }} in
+{% endif %}
+{% if p.metric_weights | length > 0 %}
+{% if not (p.metric_weights | length == 5 or (p.metric_weights | length == 6 and named)) %}
+{{ fail(what ~ ': 「メトリックの重み（K 値）」は K1〜K5 の 5 つ（名前付きの書き方は K6 までの 6 つも可）を並べます') }}
+{% endif %}
+{{ ind }}metric weights 0 {{ p.metric_weights | join(' ') }}
+{% endif %}
+{% if p.rib_scale != '' %}
+{% if not named %}
+{{ fail(what ~ ': 「経路表に入れるときのメトリックの割る数」は、名前付きの書き方の行にだけ書けます') }}
+{% endif %}
+{{ ind }}metric rib-scale {{ p.rib_scale }}
+{% endif %}
+{% if p.log_neighbor_warnings != '' %}
+{{ ind }}eigrp log-neighbor-warnings {{ p.log_neighbor_warnings }}
+{% endif %}
+{% if p.nsf == true %}
+{{ ind }}nsf
+{% endif %}

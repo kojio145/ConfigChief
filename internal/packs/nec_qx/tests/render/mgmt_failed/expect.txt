@@ -1,0 +1,4 @@
+#
+ sysname sw-m02
+#
+return

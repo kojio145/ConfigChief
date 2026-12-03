@@ -1,0 +1,5 @@
+hostname sw-p13
+!
+diagnostic bootup level minimal
+!
+end

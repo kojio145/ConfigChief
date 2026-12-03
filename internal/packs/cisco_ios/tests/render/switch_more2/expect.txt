@@ -1,0 +1,73 @@
+hostname sw-p03
+!
+ip dhcp snooping
+ip dhcp snooping vlan 10-20
+ip arp inspection vlan 10-20
+!
+vlan 10
+!
+vlan 20
+!
+ip dhcp snooping information option allow-untrusted
+ip dhcp snooping database flash:snoop.db
+ip arp inspection validate src-mac ip
+mac address-table notification change
+mac address-table notification mac-move
+dot1x system-auth-control
+mac address-table notification change interval 5
+mac address-table notification change history-size 100
+no spanning-tree etherchannel guard misconfig
+no errdisable detect cause gbic-invalid
+no errdisable detect cause loopback
+mac address-table static 0000.5e00.5302 vlan 10 interface GigabitEthernet1/0/5
+mac address-table static 0000.5e00.5304 vlan 20 drop
+!
+interface GigabitEthernet1/0/1
+ switchport access vlan 10
+ switchport mode access
+ switchport block unicast
+ switchport block multicast
+ power inline static max 30000
+ power inline port priority high
+ power inline police
+ ip verify source
+ ip arp inspection limit rate 100 burst interval 2
+ authentication host-mode multi-auth
+ authentication open
+ authentication order dot1x mab
+ authentication priority dot1x mab
+ authentication port-control auto
+ authentication periodic
+ authentication timer reauthenticate server
+ authentication violation restrict
+ mab
+ dot1x pae authenticator
+ dot1x timeout tx-period 10
+ dot1x max-reauth-req 3
+ no shutdown
+!
+interface GigabitEthernet1/0/2
+ switchport access vlan 20
+ switchport mode access
+ power inline never
+ ip verify source mac-check
+ ip arp inspection limit none
+ authentication timer reauthenticate 7200
+ mab eap
+ no shutdown
+!
+interface GigabitEthernet1/0/5
+ switchport access vlan 10
+ switchport mode access
+ power inline auto max 15400
+ no shutdown
+!
+interface GigabitEthernet1/0/48
+ switchport trunk allowed vlan 10,20
+ switchport mode trunk
+ ip dhcp snooping trust
+ ip arp inspection trust
+ switchport trunk pruning vlan 10-20
+ no shutdown
+!
+end

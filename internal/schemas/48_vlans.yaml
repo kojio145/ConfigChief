@@ -12,3 +12,4 @@ columns:
   - {name: remote_span, title: {ja: 遠隔ミラー用, en: Remote SPAN}, type: bool, note: {ja: "ポートミラーの通信を、別のスイッチへ運ぶための VLAN", en: "A VLAN that carries mirrored traffic to another switch"}}
   - {name: private_vlan, title: {ja: プライベート VLAN の種類, en: Private VLAN type}, type: enum, values: [primary, isolated, community]}
   - {name: private_vlan_secondaries, title: {ja: プライベート VLAN のセカンダリ, en: Private VLAN secondaries}, type: "list<string>", note: {ja: "primary の VLAN に結び付けるセカンダリの VLAN。例 501-503", en: "The secondary VLANs of a primary one, e.g. 501-503"}}
+  - {name: svi_pvlan_secondaries, title: {ja: VLAN の IF に写すセカンダリ, en: Secondaries mapped to the VLAN interface}, type: "list<string>", note: {ja: "プライマリの VLAN の IF（Vlan<番号>）で、L3 の通信を受けるセカンダリの VLAN。例 101-102", en: "The secondary VLANs whose traffic the interface of the primary VLAN routes. e.g. 101-102"}}

@@ -1,0 +1,144 @@
+!
+version 17.9
+service timestamps debug datetime msec
+service timestamps log datetime msec
+service tcp-keepalives-in
+service tcp-keepalives-out
+service sequence-numbers
+service password-encryption
+!
+hostname rt-m01
+!
+boot-start-marker
+boot system flash:sample-image-a.bin
+boot system flash:sample-image-b.bin
+boot-end-marker
+!
+vrf definition VRF-SAMPLE-MGMT
+ !
+ address-family ipv4
+ exit-address-family
+!
+logging buffered 32768 informational
+logging rate-limit 100 except errors
+logging console warnings
+no logging monitor
+logging origin-id hostname
+enable secret 9 $9$dummySampleSalt$dummySampleHashValueForTestsOnly0
+!
+aaa new-model
+!
+aaa group server tacacs+ TAC-SAMPLE
+ server name TAC-SAMPLE-1
+ server name TAC-SAMPLE-2
+ server-private 192.0.2.13 timeout 7 key 7 dummy7sample1A2B
+ ip vrf forwarding VRF-SAMPLE-MGMT
+ ip tacacs source-interface Loopback0
+!
+aaa group server radius RAD-SAMPLE
+ server name RAD-SAMPLE-1
+!
+aaa authentication login default group TAC-SAMPLE local
+aaa authentication login LIST-SAMPLE-CON local
+aaa authentication enable default group TAC-SAMPLE enable
+aaa authentication dot1x default group RAD-SAMPLE
+aaa authorization console
+aaa authorization config-commands
+aaa authorization exec default group TAC-SAMPLE local if-authenticated
+aaa authorization commands 15 default group TAC-SAMPLE local if-authenticated
+aaa accounting exec default start-stop group TAC-SAMPLE
+aaa accounting commands 15 default start-stop group TAC-SAMPLE
+aaa accounting network default start-stop broadcast group RAD-SAMPLE
+aaa accounting system default start-stop group tacacs+
+!
+aaa session-id common
+clock timezone JST 9 0
+clock summer-time JDT recurring last Sun Mar 2:00 last Sun Oct 3:00 60
+clock calendar-valid
+!
+no ip domain lookup
+ip domain lookup source-interface Loopback0
+ip domain name example.com
+ip name-server 192.0.2.53
+!
+username admin privilege 15 secret 9 $9$dummySampleSalt$dummySampleHashValueForTestsOnly1
+!
+archive
+ path flash:sample-archive
+ maximum 5
+ time-period 1440
+!
+interface Loopback0
+ ip address 192.0.2.1 255.255.255.255
+!
+interface GigabitEthernet0/0
+ ip address 198.51.100.1 255.255.255.0
+!
+ip http server
+ip http authentication local
+ip http secure-server
+ip http access-class ipv4 ACL-SAMPLE-HTTP
+ip ftp source-interface Loopback0
+ip tftp source-interface Loopback0
+ip scp server enable
+ip ssh time-out 60
+ip ssh authentication-retries 2
+ip ssh source-interface Loopback0
+ip ssh version 2
+ip tacacs source-interface Loopback0
+ip radius source-interface Loopback0
+!
+ip access-list standard ACL-SAMPLE-HTTP
+ permit 192.0.2.0 0.0.0.255
+ip access-list standard ACL-SAMPLE-VTY
+ permit 192.0.2.0 0.0.0.255
+!
+logging host 192.0.2.50
+snmp-server community dummy-sample-ro RO
+snmp-server enable traps snmp linkdown linkup
+snmp-server enable traps config
+!
+tacacs server TAC-SAMPLE-1
+ address ipv4 192.0.2.11
+ key 7 dummy7sample3C4D
+ timeout 5
+tacacs server TAC-SAMPLE-2
+ address ipv4 192.0.2.12
+ key 0 dummy-sample-key-2
+ port 4949
+ single-connection
+tacacs-server host 192.0.2.14 key 0 dummy-sample-key-4
+tacacs-server key 0 dummy-sample-key-all
+!
+radius server RAD-SAMPLE-1
+ address ipv4 192.0.2.21 auth-port 1812 acct-port 1813
+ key 0 dummy-sample-radius-key
+ timeout 3
+ retransmit 2
+!
+line con 0
+ exec-timeout 15 0
+ logging synchronous
+ login authentication LIST-SAMPLE-CON
+line vty 0 4
+ access-class ACL-SAMPLE-VTY in
+ exec-timeout 10 0
+ logging synchronous
+ transport input ssh
+line vty 5 15
+ access-class ACL-SAMPLE-VTY in
+ exec-timeout 10 0
+ logging synchronous
+ transport input ssh
+!
+ntp authentication-key 1 md5 dummy7sample5E6F 7
+ntp authenticate
+ntp trusted-key 1
+ntp source Loopback0
+ntp access-group peer ACL-SAMPLE-NTP
+ntp access-group serve-only ACL-SAMPLE-NTP2
+ntp master 6
+ntp update-calendar
+ntp server 192.0.2.123 key 1 prefer
+!
+end

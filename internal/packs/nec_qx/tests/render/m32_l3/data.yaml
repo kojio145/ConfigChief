@@ -1,0 +1,104 @@
+# The rest of routing on NEC QX (made-up values; spec 14.34.6, appendix B
+# 12.4.6): OSPF (timers, graceful restart, summaries of external routes,
+# the rest of an area and of an interface), BGP (MED, graceful restart,
+# confederation, load balancing, the rest of a peer, summary routes), BFD
+# on an interface, VRRP with a second address and an interval in
+# centiseconds, a tracked next hop of policy-based routing, the import
+# policy of a VPN instance. Written as the command manual says and read
+# back the same.
+tables:
+  devices:
+    - {hostname: sw-q22, vendor: nec_qx}
+  vlans:
+    - {vlan_id: 10}
+    - {vlan_id: 20}
+  vrfs:
+    - {name: vpn-a, rd: "64496:1", import_map: RP-IMPORT}
+  interfaces:
+    - {name: Vlan-interface10, enabled: true, vlan_id: 10, ipv4: 192.0.2.1/25, policy_route: PBR-A}
+    - {name: Vlan-interface20, enabled: true, vlan_id: 20, ipv4: 192.0.2.129/25, vrf: vpn-a}
+  acls:
+    - {name: "3001", type: extended}
+  acl_entries:
+    - {acl: "3001", seq: 0, action: permit, protocol: ip, src: 192.0.2.0/25, dst: any}
+  prefix_lists:
+    - {name: PL-A, seq: 10, action: permit, prefix: 198.51.100.0/24}
+  as_path_lists:
+    - {name: "10", seq: 10, action: permit, regex: "^64497_"}
+  tracks:
+    - {id: "1", type: interface, target: Vlan-interface20}
+  route_policies:
+    - {name: PBR-A, seq: 10, action: permit, match_acl: ["3001"], set_next_hop_tracked: ["192.0.2.2:1", "192.0.2.3:1"]}
+    - {name: RP-IMPORT, seq: 10, action: permit}
+  ipv6_routes:
+    - {prefix: "2001:db8:1::/48", next_hop: "2001:db8::2", tag: 100}
+  bfd_interfaces:
+    - {if_name: Vlan-interface10, interval: 300, min_rx: 300, multiplier: 3, echo: true}
+  fhrp:
+    - {if_name: Vlan-interface10, group: 1, protocol: vrrp, version: 3, virtual_ip: 192.0.2.126, virtual_ip_secondary: [192.0.2.125], priority: 110, preempt: true, advert_interval_ms: 250}
+  ospf_processes:
+    - process_id: 1
+      router_id: 192.0.2.1
+      redist_default_metric: 20
+      rfc1583_compatible: false
+      max_metric: true
+      graceful_restart: ietf
+      gr_helper: false
+      spf_start: 50
+      spf_hold: 200
+      spf_max: 5000
+      lsa_start: 10
+      lsa_hold: 100
+      lsa_max: 5000
+      distance_intra: 110
+      distance_inter: 110
+      distance_external: 160
+    - {process_id: 2, vrf: vpn-a, vrf_lite: true}
+  ospf_interfaces:
+    - {process_id: 1, if_name: Vlan-interface10, area: "0", bfd: true, mtu_ignore: false, retransmit: 10, transmit_delay: 2}
+    - {process_id: 2, if_name: Vlan-interface20, area: "0"}
+  ospf_areas:
+    - {process_id: 1, area: "1", type: totally_nssa, nssa_default_originate: true, nssa_no_redistribution: true, default_cost: 5, filter_in: PL-A, filter_out: PL-A}
+  ospf_ranges:
+    - {process_id: 1, area: "1", prefix: 198.51.100.0/24, advertise: true, cost: 30}
+  ospf_summaries:
+    - {process_id: 1, prefix: 203.0.113.0/24, tag: 7}
+    - {process_id: 1, prefix: 198.18.0.0/24, advertise: false}
+  bgp_processes:
+    - asn: 64496
+      router_id: 192.0.2.1
+      always_compare_med: true
+      deterministic_med: true
+      bestpath_med_confed: true
+      graceful_restart: true
+      gr_restart_time: 120
+      confed_id: 64500
+      confed_peers: [64501, 64502]
+      max_paths: 4
+      max_paths_ibgp: 2
+      dampening: true
+      default_local_preference: 200
+      redist_default_metric: 50
+      default_originate: true
+      distance_ebgp: 20
+      distance_ibgp: 200
+      distance_local: 200
+      cluster_id: "192.0.2.1"
+  bgp_neighbors:
+    - neighbor: 192.0.2.2
+      remote_as: 64497
+      fall_over_bfd: true
+      as_override: true
+      advertisement_interval: 5
+      allowas_in: 2
+      remove_private_as: private_only
+      weight: 100
+      send_ext_community: true
+      as_path_filter_in: "10"
+      max_prefix: 1000
+      max_prefix_threshold: 80
+      max_prefix_restart: 5
+    - {neighbor: 192.0.2.3, remote_as: 64496, route_reflector_client: true, max_prefix: 500, max_prefix_action: warning_only}
+  bgp_aggregates:
+    - {prefix: 203.0.113.0/24, summary_only: true, as_set: true}
+    - {prefix: 198.51.100.0/24, suppress_map: RP-IMPORT}

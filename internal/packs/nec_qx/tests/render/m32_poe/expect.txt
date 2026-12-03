@@ -1,0 +1,38 @@
+#
+ sysname sw-q31
+#
+ stp global enable
+ poe pd-policy priority
+#
+vlan 10
+#
+interface GigabitEthernet1/0/1
+ port link-type access
+ port access vlan 10
+ poe enable
+ poe priority high
+#
+interface GigabitEthernet1/0/2
+ port link-type access
+ port access vlan 10
+ poe enable
+ poe max-power 15400
+ poe priority low
+#
+interface GigabitEthernet1/0/3
+ port link-type access
+ port access vlan 10
+ poe enable
+ poe max-power 30000
+ poe priority critical
+#
+interface GigabitEthernet1/0/4
+ port link-type access
+ port access vlan 10
+ undo poe enable
+#
+interface GigabitEthernet1/0/5
+ port link-type access
+ port access vlan 10
+#
+return

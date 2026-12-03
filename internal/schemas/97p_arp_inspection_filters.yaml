@@ -1,0 +1,10 @@
+# ARP access lists that ARP inspection uses on VLANs (appendix A 3.37; M32).
+table: arp_inspection_filters
+title: {ja: ARP 検査の ACL, en: ARP inspection filters}
+since: M32
+key: [device, vlans]
+columns:
+  - {name: device, title: {ja: 機器, en: Device}, type: ref, ref: devices.hostname, required: true, note: {ja: "ホスト名。* は全機器、@グループ名 はそのグループの機器", en: "Host name. * = every device, @group = the devices of the group"}}
+  - {name: vlans, title: {ja: VLAN, en: VLANs}, type: string, required: true, note: {ja: "番号。まとめて書くときは 10,20,30-40", en: "A VLAN ID, or several: 10,20,30-40"}}
+  - {name: acl, title: {ja: ARP の ACL, en: ARP ACL}, type: string, required: true}
+  - {name: static, title: {ja: ACL に無いものは捨てる, en: Static}, type: bool, note: {ja: "有効 = ACL の終わりの暗黙の拒否で捨てる（DHCP スヌーピングの組を見ない）", en: "true = the implicit deny at the end drops (the DHCP bindings are not looked at)"}}

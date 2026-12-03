@@ -1,0 +1,13 @@
+# EIGRP (appendix A 3.28; made-up values): the series has no EIGRP. Without
+# the model of the device the generation stops and says what to do.
+tables:
+  devices:
+    - hostname: ix-w21
+      vendor: nec_ix
+  interfaces:
+    - {name: GigaEthernet0.0, enabled: true, ipv4: 192.0.2.1/30}
+  eigrp_processes:
+    - {family: ipv4, as_number: 64496}
+  eigrp_interfaces:
+    - {family: ipv4, if_name: GigaEthernet0.0}
+findings: [G-601]

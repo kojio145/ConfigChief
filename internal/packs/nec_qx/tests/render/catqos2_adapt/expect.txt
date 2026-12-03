@@ -1,0 +1,41 @@
+#
+ sysname sw-q29
+#
+ undo stp global enable
+#
+interface Bridge-Aggregation1
+ port link-type access
+#
+interface GigabitEthernet1/0/1
+ speed 100
+ port link-type access
+ poe enable
+ qos lr outbound cir 50000
+ qos gts queue 1 cir 33328
+#
+interface GigabitEthernet1/0/2
+ speed auto
+ port link-type access
+ poe enable
+ qos lr outbound cir 15000
+#
+interface GigabitEthernet1/0/3
+ port link-type access
+ qos lr outbound cir 50000
+ qos wrr weight
+ qos wrr 0 group sp
+ qos gts queue 1 cir 12496
+#
+interface GigabitEthernet1/0/4
+ port link-type access
+#
+interface GigabitEthernet1/0/5
+ port link-type access
+ qos lr outbound cir 300000
+ qos gts queue 3 cir 142856
+#
+interface Ten-GigabitEthernet1/0/25
+ port link-type access
+ qos lr outbound cir 9000000
+#
+return

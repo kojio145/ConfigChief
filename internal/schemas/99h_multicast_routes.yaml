@@ -1,0 +1,10 @@
+table: multicast_routes
+title: {ja: マルチキャストの静的な経路, en: Static multicast routes}
+since: M32
+key: [device, source]
+columns:
+  - {name: device, title: {ja: 機器, en: Device}, type: ref, ref: devices.hostname, required: true, note: {ja: "ホスト名。* は全機器、@グループ名 はそのグループの機器", en: "Host name. * = every device, @group = the devices of the group"}}
+  - {name: source, title: {ja: 送信元の範囲, en: Source}, type: net4, required: true, note: {ja: "この範囲から来るマルチキャストを、下の向きから受けたものとして扱う（RPF の確かめに使う。ユニキャストの経路表より先に見る）", en: "Multicast from this range is taken as coming from the RPF neighbor or interface below (checked before the unicast routes)"}}
+  - {name: rpf_address, title: {ja: 受ける相手のアドレス, en: RPF neighbor}, type: ip4, note: {ja: "「受ける IF」とどちらか 1 つ", en: "This or the RPF interface"}}
+  - {name: rpf_if, title: {ja: 受ける IF, en: RPF interface}, type: ifname, note: {ja: "「受ける相手のアドレス」とどちらか 1 つ", en: "This or the RPF neighbor"}}
+  - {name: distance, title: {ja: 優先度（distance）, en: Distance}, type: int, min: 0, max: 255, note: {ja: "空 = 機器の既定（0）", en: "Empty = the default (0)"}}

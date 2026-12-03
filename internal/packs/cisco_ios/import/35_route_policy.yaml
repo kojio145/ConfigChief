@@ -140,6 +140,64 @@ rules:
       - id: rp.set.default_interface
         match: '^set default interface (?P<ifs>[A-Za-z]\S*(?: [A-Za-z]\S*)*)$'
         append: {set_default_interface: "{{ ifs }}"}
+      # ---- The rest (appendix A 3.31; Protocol-Independent Command
+      # Reference: "match length minimum-length maximum-length", "set ip
+      # next-hop verify-availability [next-hop-address sequence track
+      # object]", "set ip next-hop recursive [global | vrf] ip-address"; BGP
+      # Command Reference: "match source-protocol source-protocol
+      # [autonomous-system-number]"). A tracked next hop is kept as
+      # "<address>:<track>" in the order of its sequence number (the number
+      # itself is not kept: it is written back as 10, 20 …). The form without
+      # an address (checked by CDP) and "recursive" with "global" or "vrf"
+      # stay unknown. ----
+      - id: rp.match.length
+        match: '^match length (?P<min>\d+) (?P<max>\d+)$'
+        set: {match_length_min: "{{ min }}", match_length_max: "{{ max }}"}
+      - id: rp.match.source_protocol
+        match: '^match source-protocol (?P<proto>connected|static|rip|ospf \d+|bgp \d+|eigrp \d+)$'
+        append: {match_source_protocol: "{{ proto | replace(' ', ':') }}"}
+      - id: rp.set.next_hop.tracked
+        match: '^set ip next-hop verify-availability (?P<nh>\d+\.\d+\.\d+\.\d+) (?P<seq>\d+) track (?P<t>\d+)$'
+        append: {set_next_hop_tracked: "{{ nh }}:{{ t }}"}
+      - id: rp.set.next_hop.recursive
+        match: '^set ip next-hop recursive (?P<nh>\d+\.\d+\.\d+\.\d+)$'
+        set: {set_next_hop_recursive: "{{ nh }}"}
+      # ---- The rest (appendix A 3.36; BGP Command Reference: "match
+      # extcommunity", "match local-preference value", "set ip next-hop
+      # ... [peer-address]"; Protocol-Independent Command Reference: "match
+      # ip route-source"; EIGRP Command Reference: "set metric bandwidth
+      # delay reliability loading mtu"; MPLS Command Reference: "set vrf
+      # vrf-name"; Quality of Service Solutions Command Reference: "set ip
+      # precedence [number | name]", "set ip tos [tos-bit-value | ...]"). The
+      # prefix lists of "match ip route-source", "set global", the
+      # description of an entry, "set ip df", "set ip dscp" and "set as-path
+      # prepend last-as" (none of them in the references read) stay
+      # unknown. ----
+      - id: rp.match.extcommunity
+        match: '^match extcommunity (?P<lists>\S+(?: \S+)*)$'
+        append: {match_extcommunity_list: "{{ lists }}"}
+      - id: rp.match.local_preference
+        match: '^match local-preference (?P<n>\d+)$'
+        set: {match_local_preference: "{{ n }}"}
+      - id: rp.match.route_source
+        match: '^match ip route-source (?P<lists>\S+(?: \S+)*)$'
+        when: "'prefix-list' not in (lists | split(' ')) and 'redistribution-source' not in (lists | split(' '))"
+        append: {match_route_source_acl: "{{ lists }}"}
+      - id: rp.set.vrf
+        match: '^set vrf (?P<v>\S+)$'
+        set: {set_vrf: "{{ v }}"}
+      - id: rp.set.next_hop.peer_address
+        match: '^set ip next-hop peer-address$'
+        set: {set_next_hop_peer_address: true}
+      - id: rp.set.metric.eigrp
+        match: '^set metric (?P<v>\d+ \d+ \d+ \d+ \d+)$'
+        append: {set_metric_eigrp: "{{ v }}"}
+      - id: rp.set.ip_precedence
+        match: '^set ip precedence (?P<v>\S+)$'
+        set: {set_ip_precedence: "{{ v }}"}
+      - id: rp.set.ip_tos
+        match: '^set ip tos (?P<v>\S+)$'
+        set: {set_ip_tos: "{{ v }}"}
 
   # The packets the device itself sends.
   - id: rp.self

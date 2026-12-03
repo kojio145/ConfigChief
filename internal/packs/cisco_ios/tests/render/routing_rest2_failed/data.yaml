@@ -1,0 +1,50 @@
+# The rest of routing, second round (appendix A 3.36, spec 14.34.4): what
+# the Cisco pack cannot write, each with its reason. Made-up values.
+tables:
+  devices:
+    - {hostname: rt-r13, vendor: cisco_ios}
+  vrfs:
+    - {name: VRF-F, rd: "64496:60", max_routes: 100}
+    - {name: VRF-G, rd: "64496:70", max_routes_threshold: 80}
+  interfaces:
+    - {name: GigabitEthernet0/0, enabled: true, ipv4: 203.0.113.1/24, hsrp_delay_reload: 60}
+  routing_settings:
+    - {mpls_ldp_router_id_force: true}
+  tracks:
+    - {id: "1", type: interface, target: GigabitEthernet0/0}
+    - {id: "2", type: list, list_rule: weight, members: ["1"], member_weights: ["9:20"]}
+    - {id: "3", type: tcp, target: 203.0.113.11}
+    - {id: "4", type: http, target: www.example.com}
+    - {id: "5", type: dns, target: www.example.com}
+    - {id: "6", type: list, list_rule: all_up, members: ["1"], threshold_up: 50}
+  fhrp:
+    - {if_name: GigabitEthernet0/0, group: 1, protocol: hsrp, virtual_ip: 203.0.113.254, track: "1", track_decrement: 10, track_shutdown: true}
+    - {if_name: GigabitEthernet0/0, group: 2, protocol: vrrp, virtual_ip: 203.0.113.253, follow: HSRP-SAMPLE}
+  ospf_processes:
+    - {process_id: 1, router_id: 192.0.2.13, gr_restart_interval: 180, ttl_security_hops: 2}
+  ospf_interfaces:
+    - {process_id: 1, if_name: GigabitEthernet0/0, area: "0", ttl_security_hops: 3}
+  bgp_processes:
+    - {vrf: "", asn: 64496, max_paths_eibgp: 2}
+    - {vrf: VRF-F, asn: 64496, scan_time: 30, default_ipv4_unicast: false}
+  bgp_neighbors:
+    - {vrf: "", neighbor: 203.0.113.2, remote_as: 64497, soo: "64496:99"}
+  bgp_networks:
+    - {vrf: "", prefix: 198.18.12.0/25, backdoor: true}
+  bgp_vpn_neighbors:
+    - {family: vpnv4, neighbor: 203.0.113.9, send_community: extended}
+  eigrp_processes:
+    - {family: ipv4, vrf: "", as_number: 64500, metric_weights: [1, 0, 1], rib_scale: 100}
+  eigrp_interfaces:
+    - {family: ipv4, if_name: GigabitEthernet0/0}
+  eigrp_summary_metrics:
+    - {family: ipv4, vrf: "", prefix: 198.18.0.0/16, bandwidth: 10000}
+  prefix_lists:
+    - {name: PL-SAMPLE-A, seq: 5, action: permit, prefix: 198.51.100.0/24}
+    - {name: PL-SAMPLE-A, seq: 10, action: permit, prefix: 203.0.113.0/24, description: on the second row}
+  extcommunity_lists:
+    - {name: "100", seq: 10, action: permit, type: standard, rt: ["64496:30"]}
+    - {name: ECL-SAMPLE, seq: 10, action: permit, type: expanded, rt: ["64496:30"]}
+  route_policies:
+    - {name: RM-SAMPLE-A, seq: 10, action: permit, set_next_hop: [203.0.113.9], set_next_hop_peer_address: true, set_metric: 10, set_metric_eigrp: [10000, 10, 255]}
+findings: [G-601, G-606, V-113]

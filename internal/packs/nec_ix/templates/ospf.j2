@@ -8,6 +8,14 @@ ip router ospf {{ p.process_id }}
 {% if p.router_id %}
   router-id {{ p.router_id }}
 {% endif %}
+{# RFC 1583 (appendix A 3.31; CRM p.10-27): only the line that switches it
+   on. "Off" is the absence of the line. #}
+{% if p.rfc1583_compatible == true %}
+  compatible rfc1583
+{% endif %}
+{% if p.redist_default_metric != '' %}
+  default-metric {{ p.redist_default_metric }}
+{% endif %}
 {% if p.distance_intra != '' or p.distance_inter != '' or p.distance_external != '' %}
   distance{{ ' external ' ~ p.distance_external if p.distance_external != '' else '' }}{{ ' inter-area ' ~ p.distance_inter if p.distance_inter != '' else '' }}{{ ' intra-area ' ~ p.distance_intra if p.distance_intra != '' else '' }}
 {% endif %}

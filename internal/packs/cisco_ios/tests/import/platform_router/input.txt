@@ -1,0 +1,130 @@
+Building configuration...
+
+Current configuration : 2184 bytes
+!
+! Last configuration change at 09:15:22 JST Tue Dec 1 2026 by admin
+! NVRAM config last updated at 09:20:01 JST Tue Dec 1 2026 by admin
+!
+version 15.7
+service timestamps debug datetime msec
+service timestamps log datetime msec
+no service password-encryption
+service unsupported-transceiver
+!
+hostname rt-p01
+!
+boot-start-marker
+boot-end-marker
+!
+!
+memory-size iomem 10
+!
+ip cef
+no ipv6 cef
+!
+ip tftp blocksize 8192
+!
+multilink bundle-name authenticated
+!
+cts logging verbose
+aqm-register-fnf
+!
+license udi pid SAMPLE-RT/K9 sn DUMMY00001A
+license accept end user agreement
+license boot module sample-rt technology-package securityk9
+license boot module sample-rt technology-package datak9
+!
+redundancy
+!
+mmi polling-interval 60
+no mmi auto-configure
+no mmi pvc
+mmi snmp-timeout 180
+!
+voice-card 0
+ dspfarm
+ dsp services dspfarm
+!
+voice service voip
+ allow-connections h323 to sip
+ allow-connections sip to sip
+!
+interface Embedded-Service-Engine0/0
+ no ip address
+ shutdown
+!
+interface GigabitEthernet0/0
+ description sample WAN
+ ip address 203.0.113.2 255.255.255.252
+ duplex auto
+ speed auto
+ no mop enabled
+!
+interface GigabitEthernet0/1
+ no ip address
+ shutdown
+ duplex auto
+ speed auto
+ no mop enabled
+ no mop sysid
+!
+interface Async3
+ no ip address
+!
+interface Wlan-GigabitEthernet0/0
+ description sample internal switch port to the access point
+ no ip address
+!
+interface wlan-ap0
+ description sample management port of the access point
+ no ip address
+ shutdown
+!
+interface Cellular0
+ no ip address
+ shutdown
+!
+interface Vlan1
+ no ip address
+!
+ip forward-protocol nd
+!
+control-plane
+!
+mgcp behavior rsip-range tgcp-only
+mgcp behavior comedia-role none
+mgcp behavior comedia-check-media-src disable
+mgcp behavior comedia-sdp-force disable
+!
+mgcp profile default
+!
+gatekeeper
+ shutdown
+!
+sccp local GigabitEthernet0/0
+sccp ccm 203.0.113.20 identifier 1 version 7.0
+sccp
+!
+sccp ccm group 1
+ associate ccm 1 priority 1
+!
+dspfarm profile 6 mtp
+ codec g711ulaw
+ maximum sessions software 10
+ associate application SCCP
+!
+dial-peer voice 10 voip
+ destination-pattern 5...
+ session target ipv4:203.0.113.20
+ codec g711ulaw
+!
+wsma agent exec
+ profile httplistener
+!
+wsma profile listener httplistener
+ transport http
+!
+scheduler max-task-time 5000
+exception data-corruption buffer truncate
+!
+end

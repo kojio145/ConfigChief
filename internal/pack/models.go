@@ -1,6 +1,7 @@
 package pack
 
 import (
+	"fmt"
 	"regexp"
 	"sort"
 	"strconv"
@@ -25,9 +26,95 @@ type Model struct {
 }
 
 // Unsupported is a function a model does not have: the rows of a table
-// (those for which When is true; all if When is empty) use it.
+// (those for which When is true; all if When is empty) use it. Hint, if
+// any, says what to do instead (put behind the finding).
 type Unsupported struct {
-	Name, Table, When string
+	Name, Table, When, Hint string
+}
+
+// Since is a function the pack writes that came with a version of the
+// software of the vendor (models.yaml, since; appendix B 6.1): the rows of
+// Table use it whose Column has a value (any row if Column is empty) and
+// for which When is true (any if When is empty).
+type Since struct {
+	Name, Version, Table, Column, When string
+}
+
+// Series is a series of the models of the vendor (models.yaml, series;
+// appendix B 6.1), apart from the shape of the ports: a device names it in
+// the column target_series of the devices table, by its ID or a title.
+// Unsupported are what the series does not have (G-607).
+type Series struct {
+	ID          string
+	Title       map[string]string
+	Unsupported []Unsupported
+}
+
+// SeriesOf gives the series a device names (its ID or one of its titles;
+// spaces around and upper and lower case do not matter), or nil.
+func (p *Pack) SeriesOf(name string) *Series {
+	name = strings.TrimSpace(name)
+	if p == nil || name == "" {
+		return nil
+	}
+	for _, s := range p.Series {
+		if strings.EqualFold(s.ID, name) {
+			return s
+		}
+		for _, t := range s.Title {
+			if strings.EqualFold(strings.TrimSpace(t), name) {
+				return s
+			}
+		}
+	}
+	return nil
+}
+
+// VersionNumbers gives the numbers of a version, left to right: the runs
+// of digits ("Ver.10.4.16" gives 10, 4, 16). None: the text has no number.
+func VersionNumbers(v string) []int {
+	var out []int
+	n, in := 0, false
+	for _, c := range v + " " {
+		if c >= '0' && c <= '9' {
+			if n < 1_000_000 {
+				n = n*10 + int(c-'0')
+			}
+			in = true
+			continue
+		}
+		if in {
+			out = append(out, n)
+		}
+		n, in = 0, false
+	}
+	return out
+}
+
+// CompareVersions compares two versions by their numbers from the left; a
+// number that one of them does not have counts as 0 ("10.4" is "10.4.0").
+// It gives -1, 0 or 1, and false if either has no number.
+func CompareVersions(a, b string) (int, bool) {
+	x, y := VersionNumbers(a), VersionNumbers(b)
+	if len(x) == 0 || len(y) == 0 {
+		return 0, false
+	}
+	for i := 0; i < len(x) || i < len(y); i++ {
+		var p, q int
+		if i < len(x) {
+			p = x[i]
+		}
+		if i < len(y) {
+			q = y[i]
+		}
+		switch {
+		case p < q:
+			return -1, true
+		case p > q:
+			return 1, true
+		}
+	}
+	return 0, true
 }
 
 // Port is a physical port of a model.
@@ -56,7 +143,19 @@ type modelsY struct {
 		ParentIf string `yaml:"parent_if"`
 		LocalVID string `yaml:"local_access_vlan"`
 	} `yaml:"names"`
-	Traits   Traits `yaml:"traits"`
+	Traits Traits `yaml:"traits"`
+	Since  []struct {
+		Name    string `yaml:"name"`
+		Version string `yaml:"version"`
+		Table   string `yaml:"table"`
+		Column  string `yaml:"column"`
+		When    string `yaml:"when"`
+	} `yaml:"since"`
+	Series []struct {
+		ID          string            `yaml:"id"`
+		Title       map[string]string `yaml:"title"`
+		Unsupported []unsupportedY    `yaml:"unsupported"`
+	} `yaml:"series"`
 	Families []struct {
 		ID    string `yaml:"id"`
 		Title string `yaml:"title"`
@@ -69,12 +168,15 @@ type modelsY struct {
 		Logical     map[string]string `yaml:"logical"`
 		Limits      map[string]int    `yaml:"limits"`
 		OtherNames  []string          `yaml:"other_names"`
-		Unsupported []struct {
-			Name  string `yaml:"name"`
-			Table string `yaml:"table"`
-			When  string `yaml:"when"`
-		} `yaml:"unsupported"`
+		Unsupported []unsupportedY    `yaml:"unsupported"`
 	} `yaml:"models"`
+}
+
+type unsupportedY struct {
+	Name  string `yaml:"name"`
+	Table string `yaml:"table"`
+	When  string `yaml:"when"`
+	Hint  string `yaml:"hint"`
 }
 
 var (
@@ -93,6 +195,36 @@ func (l *loader) models() {
 	}
 	l.ifNames(y.Names.VlanOf, y.Names.ParentIf)
 	l.p.Traits = y.Traits
+	for i, v := range y.Since {
+		where := fmt.Sprintf("models.yaml since %d 番目", i+1)
+		if strings.TrimSpace(v.Name) == "" || strings.TrimSpace(v.Table) == "" || strings.TrimSpace(v.Version) == "" {
+			l.errf("%s: since の行には name・version・table を書きます", where)
+			continue
+		}
+		if len(VersionNumbers(v.Version)) == 0 {
+			l.errf("%s: version「%s」に数がありません（例 \"10.4\"）", where, v.Version)
+			continue
+		}
+		l.p.Since = append(l.p.Since, Since{Name: v.Name, Version: v.Version, Table: v.Table, Column: v.Column, When: v.When})
+	}
+	seenSeries := map[string]bool{}
+	for i, v := range y.Series {
+		id := strings.ToLower(strings.TrimSpace(v.ID))
+		if id == "" || seenSeries[id] {
+			l.errf("models.yaml series %d 番目: id「%s」が空か、重なっています", i+1, v.ID)
+			continue
+		}
+		seenSeries[id] = true
+		out := &Series{ID: strings.TrimSpace(v.ID), Title: v.Title}
+		for _, u := range v.Unsupported {
+			if strings.TrimSpace(u.Name) == "" || strings.TrimSpace(u.Table) == "" {
+				l.errf("models.yaml series %s: unsupported の行には name と table を書きます", v.ID)
+				continue
+			}
+			out.Unsupported = append(out.Unsupported, Unsupported{Name: u.Name, Table: u.Table, When: u.When, Hint: u.Hint})
+		}
+		l.p.Series = append(l.p.Series, out)
+	}
 	if y.Names.LocalVID != "" {
 		if re := l.re("models.yaml names.local_access_vlan", y.Names.LocalVID); re != nil {
 			if l.p.Names == nil {
@@ -123,7 +255,7 @@ func (l *loader) models() {
 				l.errf("%s: unsupported の行には name と table を書きます", where)
 				continue
 			}
-			out.Unsupported = append(out.Unsupported, Unsupported{Name: u.Name, Table: u.Table, When: u.When})
+			out.Unsupported = append(out.Unsupported, Unsupported{Name: u.Name, Table: u.Table, When: u.When, Hint: u.Hint})
 		}
 		names := map[string]bool{}
 		for _, p := range m.Ports {

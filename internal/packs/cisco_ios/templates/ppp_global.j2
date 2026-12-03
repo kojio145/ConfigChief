@@ -1,0 +1,111 @@
+{# The rest of PPP and of a dialer, the lines of the whole device (M32;
+   appendix A 3.37). Included from l2tp.j2, before the interfaces that name
+   the groups. Syntax: cmdref, "PPP・Dialer の残り（M32）". #}
+{% set ifs = namespace(names=[]) %}
+{% for i in t.interfaces %}
+{% set ifs.names = ifs.names + [i.name] %}
+{% endfor %}
+{# The lines of this sheet stand under their interface (ppp_if.j2). #}
+{% for o in t.ppp_options %}
+{% if o.if_name not in ifs.names %}
+{{ fail('PPP の細かい設定 ' ~ o.if_name ~ ': この IF が、インタフェースの表にありません') }}
+{% endif %}
+{% endfor %}
+{# A PPPoE server of its own: the group names its Virtual-Template; the
+   pool gets its name from the group. #}
+{% for s in t.pppoe_servers %}
+{% set what = 'PPPoE の受け口 ' ~ s.name %}
+{% set vt = s.virtual_template | required(what ~ ' の受け口の IF') %}
+{% set num = vt | replace('Virtual-Template', '') %}
+{% if ' ' in s.name or ' ' in s.ac_name %}
+{{ fail(what ~ ' の名前か「名乗る名前」に、空白があります') }}
+{% elif s.name == 'global' %}
+{{ fail(what ~ ': 名前 global は、PPPoE のグループの名前に使えません（別の名前にしてください）') }}
+{% elif not vt is startingwith('Virtual-Template') or not num is digits %}
+{{ fail(what ~ ' の受け口の IF「' ~ vt ~ '」は書けません（Cisco は、PPPoE でつないできた相手を Virtual-Template で受けます。Virtual-Template1 のように書いてください）') }}
+{% elif vt not in ifs.names %}
+{{ fail(what ~ ' の受け口の IF ' ~ vt ~ ' が、インタフェースの表にありません') }}
+{% endif %}
+{% for a in s.access_ifs %}
+{% if a not in ifs.names %}
+{{ fail(what ~ ' の PPPoE を受ける IF ' ~ a ~ ' が、インタフェースの表にありません') }}
+{% endif %}
+{% endfor %}
+{% for g in t.l2tp_groups %}
+{% if g.role == 'lac' %}
+{{ fail(what ~ ': L2TP の LAC がある機器では、PPPoE を受ける IF は L2TP のシートの「PPPoE を受ける IF」に書きます（Cisco は、LAC の PPPoE のグループと見分けられません）') }}
+{% endif %}
+{% endfor %}
+bba-group pppoe {{ s.name }}
+ virtual-template {{ num }}
+{% if s.ac_name %}
+ ac name {{ s.ac_name }}
+{% endif %}
+{% if s.sessions_max != '' %}
+ sessions max limit {{ s.sessions_max }}{{ ' threshold ' ~ s.sessions_max_threshold if s.sessions_max_threshold != '' else '' }}
+{% elif s.sessions_max_threshold != '' %}
+{{ fail(what ~ ': 「通知を出すセッション数」は、「セッション数の上限」を書いたときだけ書けます') }}
+{% endif %}
+{% if s.sessions_per_mac != '' %}
+ sessions per-mac limit {{ s.sessions_per_mac }}
+{% endif %}
+{# The two limits stand on one line (command reference). #}
+{% if s.sessions_per_vlan != '' and s.sessions_per_vlan_inner != '' %}
+ sessions per-vlan limit {{ s.sessions_per_vlan }} inner {{ s.sessions_per_vlan_inner }}
+{% elif s.sessions_per_vlan != '' or s.sessions_per_vlan_inner != '' %}
+{{ fail(what ~ ': 「VLAN ごとの上限」と「内側の VLAN ごとの上限」は、組で書きます（Cisco は 1 行に両方を書きます）') }}
+{% endif %}
+!
+{% if s.pool_start or s.pool_end %}
+ip local pool pppoe-{{ s.name }} {{ s.pool_start | required(what ~ ' の払い出すアドレスの先頭') }} {{ s.pool_end | required(what ~ ' の払い出すアドレスの末尾') }}
+!
+{% endif %}
+{% endfor %}
+{# Dialer Watch: the routes, then the delays. #}
+{% for w in t.dialer_watch_groups %}
+{% if ' ' in w.vrf %}
+{{ fail('回線の見張り ' ~ w.group ~ ' の VRF に、空白があります') }}
+{% endif %}
+{% for r in w.routes %}
+dialer watch-list {{ w.group }} ip {{ r | ip }} {{ r | mask }}{{ ' vrf ' ~ w.vrf if w.vrf else '' }}
+{% endfor %}
+{% if w.initial_check_delay != '' %}
+dialer watch-list {{ w.group }} delay route-check initial {{ w.initial_check_delay }}
+{% endif %}
+{% if w.delay_connect != '' %}
+dialer watch-list {{ w.group }} delay connect {{ w.delay_connect }}
+{% endif %}
+{% if w.delay_disconnect != '' %}
+dialer watch-list {{ w.group }} delay disconnect {{ w.delay_disconnect }}
+{% endif %}
+{% endfor %}
+{% if t.dialer_watch_groups %}
+!
+{% endif %}
+{# M32: what starts a call on a line without PPPoE, numbered after the
+   lists of PPPoE (interfaces.j2) in the order of the rows. #}
+{% set dg = namespace(n=0, any=false) %}
+{% for p in t.pppoe %}
+{% if p.dial_trigger %}
+{% set dg.n = dg.n + 1 %}
+{% endif %}
+{% endfor %}
+{% for o in t.ppp_options %}
+{% if o.dial_trigger or o.dial_trigger_ipv6 == true %}
+{% set dg.n = dg.n + 1 %}
+{% set dg.any = true %}
+{% if o.dial_trigger == 'ip' %}
+dialer-list {{ dg.n }} protocol ip permit
+{% elif o.dial_trigger is digits %}
+dialer-list {{ dg.n }} protocol ip list {{ o.dial_trigger }}
+{% elif o.dial_trigger %}
+{{ fail('PPP の細かい設定 ' ~ o.if_name ~ ' の「つなぐきっかけの通信」は、ip か、番号の ACL で書きます（Cisco の dialer-list は、ACL を番号で指します）') }}
+{% endif %}
+{% if o.dial_trigger_ipv6 == true %}
+dialer-list {{ dg.n }} protocol ipv6 permit
+{% endif %}
+{% endif %}
+{% endfor %}
+{% if dg.any %}
+!
+{% endif %}

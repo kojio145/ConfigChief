@@ -1,0 +1,64 @@
+# A router of IOS as it shows itself with little set (made-up values; M32,
+# appendix A 3.35): the lines of the platform go to platform_lines as they
+# are, MOP to the interface, the product ID line is ignored. Every kind of
+# interface gets a row.
+tables:
+  platform_lines:
+    - {if_name: "", section: "", line: "service unsupported-transceiver", seq: "1"}
+    - {if_name: "", section: "", line: "memory-size iomem 10", seq: "2"}
+    - {if_name: "", section: "", line: "no ipv6 cef", seq: "3"}
+    - {if_name: "", section: "", line: "ip tftp blocksize 8192", seq: "4"}
+    - {if_name: "", section: "", line: "multilink bundle-name authenticated", seq: "5"}
+    - {if_name: "", section: "", line: "cts logging verbose", seq: "6"}
+    - {if_name: "", section: "", line: "aqm-register-fnf", seq: "7"}
+    - {if_name: "", section: "", line: "license accept end user agreement", seq: "8"}
+    - {if_name: "", section: "", line: "license boot module sample-rt technology-package securityk9", seq: "9"}
+    - {if_name: "", section: "", line: "license boot module sample-rt technology-package datak9", seq: "10"}
+    - {if_name: "", section: "", line: "redundancy", seq: "11"}
+    - {if_name: "", section: "", line: "mmi polling-interval 60", seq: "12"}
+    - {if_name: "", section: "", line: "no mmi auto-configure", seq: "13"}
+    - {if_name: "", section: "", line: "no mmi pvc", seq: "14"}
+    - {if_name: "", section: "", line: "mmi snmp-timeout 180", seq: "15"}
+    - {if_name: "", section: "", line: "voice-card 0", seq: "16"}
+    - {if_name: "", section: "voice-card 0", line: "dspfarm", seq: "17"}
+    - {if_name: "", section: "voice-card 0", line: "dsp services dspfarm", seq: "18"}
+    - {if_name: "", section: "", line: "voice service voip", seq: "19"}
+    - {if_name: "", section: "voice service voip", line: "allow-connections h323 to sip", seq: "20"}
+    - {if_name: "", section: "voice service voip", line: "allow-connections sip to sip", seq: "21"}
+    - {if_name: "", section: "", line: "ip forward-protocol nd", seq: "22"}
+    - {if_name: "", section: "", line: "mgcp behavior rsip-range tgcp-only", seq: "23"}
+    - {if_name: "", section: "", line: "mgcp behavior comedia-role none", seq: "24"}
+    - {if_name: "", section: "", line: "mgcp behavior comedia-check-media-src disable", seq: "25"}
+    - {if_name: "", section: "", line: "mgcp behavior comedia-sdp-force disable", seq: "26"}
+    - {if_name: "", section: "", line: "mgcp profile default", seq: "27"}
+    - {if_name: "", section: "", line: "gatekeeper", seq: "28"}
+    - {if_name: "", section: "gatekeeper", line: "shutdown", seq: "29"}
+    - {if_name: "", section: "", line: "sccp local GigabitEthernet0/0", seq: "30"}
+    - {if_name: "", section: "", line: "sccp ccm 203.0.113.20 identifier 1 version 7.0", seq: "31"}
+    - {if_name: "", section: "", line: "sccp", seq: "32"}
+    - {if_name: "", section: "", line: "sccp ccm group 1", seq: "33"}
+    - {if_name: "", section: "sccp ccm group 1", line: "associate ccm 1 priority 1", seq: "34"}
+    - {if_name: "", section: "", line: "dspfarm profile 6 mtp", seq: "35"}
+    - {if_name: "", section: "dspfarm profile 6 mtp", line: "codec g711ulaw", seq: "36"}
+    - {if_name: "", section: "dspfarm profile 6 mtp", line: "maximum sessions software 10", seq: "37"}
+    - {if_name: "", section: "dspfarm profile 6 mtp", line: "associate application SCCP", seq: "38"}
+    - {if_name: "", section: "", line: "dial-peer voice 10 voip", seq: "39"}
+    - {if_name: "", section: "dial-peer voice 10 voip", line: "destination-pattern 5...", seq: "40"}
+    - {if_name: "", section: "dial-peer voice 10 voip", line: "session target ipv4:203.0.113.20", seq: "41"}
+    - {if_name: "", section: "dial-peer voice 10 voip", line: "codec g711ulaw", seq: "42"}
+    - {if_name: "", section: "", line: "wsma agent exec", seq: "43"}
+    - {if_name: "", section: "wsma agent exec", line: "profile httplistener", seq: "44"}
+    - {if_name: "", section: "", line: "wsma profile listener httplistener", seq: "45"}
+    - {if_name: "", section: "wsma profile listener httplistener", line: "transport http", seq: "46"}
+    - {if_name: "", section: "", line: "scheduler max-task-time 5000", seq: "47"}
+    - {if_name: "", section: "", line: "exception data-corruption buffer truncate", seq: "48"}
+  interfaces:
+    - {name: "Embedded-Service-Engine0/0", kind: "other"}
+    - {name: "GigabitEthernet0/0", kind: "physical", mop_enabled: "false"}
+    - {name: "GigabitEthernet0/1", kind: "physical", mop_enabled: "false", mop_sysid: "false"}
+    - {name: "Async3", kind: "other"}
+    - {name: "Wlan-GigabitEthernet0/0", kind: "physical"}
+    - {name: "wlan-ap0", kind: "other"}
+    - {name: "Cellular0", kind: "physical"}
+    - {name: "Vlan1", kind: "vlan"}
+ignored_min: 5

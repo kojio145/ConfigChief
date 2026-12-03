@@ -1,0 +1,204 @@
+{# EIGRP and EIGRP for IPv6 (appendix A 3.28). A row without a name is
+   written in the classic mode (router eigrp <AS>, ipv6 router eigrp <AS>),
+   the rows of one name in the named mode under one router eigrp <name>. The
+   lines of the classic mode under an interface are in eigrp_if.j2; the
+   process lines in eigrp_af.j2 and eigrp_topo.j2. Syntax: Cisco IOS IP
+   Routing: EIGRP Command Reference, IP Routing: Protocol-Independent Command
+   Reference (README). #}
+{% for r in t.eigrp_interfaces %}
+{% set n = namespace(seen=false, vrf='', proc=false) %}
+{% for i in t.interfaces %}
+{% if i.name == r.if_name %}
+{% set n.seen = true %}
+{% set n.vrf = i.vrf %}
+{% endif %}
+{% endfor %}
+{% for p in t.eigrp_processes %}
+{% if p.family == r.family and p.vrf == n.vrf %}
+{% set n.proc = true %}
+{% endif %}
+{% endfor %}
+{% if not n.seen %}
+{{ fail('EIGRP インタフェースの IF ' ~ r.if_name ~ ' が、インタフェースの表にありません') }}
+{% elif not n.proc %}
+{{ fail('EIGRP インタフェース ' ~ r.if_name ~ '（' ~ r.family ~ '）: シート「EIGRP」に、種類が ' ~ r.family ~ '・VRF が「' ~ n.vrf ~ '」（IF の VRF）の行がありません（行を足してください）') }}
+{% endif %}
+{% endfor %}
+{% for d in t.eigrp_redistribute %}
+{% set n = namespace(proc=false) %}
+{% for p in t.eigrp_processes %}
+{% if p.family == d.family and p.vrf == d.vrf %}
+{% set n.proc = true %}
+{% endif %}
+{% endfor %}
+{% if not n.proc %}
+{{ fail('EIGRP 再配布 ' ~ d.source ~ '（' ~ d.family ~ '・VRF「' ~ d.vrf ~ '」）: シート「EIGRP」に、同じ種類・VRF の行がありません（行を足してください）') }}
+{% endif %}
+{% endfor %}
+{# The key of an interface: a key chain the pack names after it. #}
+{% for r in t.eigrp_interfaces %}
+{% if r.auth_key %}
+key chain EIGRP{{ '6' if r.family == 'ipv6' else '' }}-{{ r.if_name | ifshort | replace('/', '-') | replace('.', '-') }}
+ key {{ r.auth_key_id if r.auth_key_id != '' else 1 }}
+  key-string {{ r.auth_key }}
+!
+{% endif %}
+{% endfor %}
+{# ---- the classic mode, IPv4: the VRFs are address families under the
+   process of the global table ---- #}
+{% set g = namespace(row=false, vrfs=false) %}
+{% for p in t.eigrp_processes %}
+{% if p.family == 'ipv4' and not p.name %}
+{% if p.vrf %}
+{% set g.vrfs = true %}
+{% else %}
+{% set g.row = p %}
+{% endif %}
+{% endif %}
+{% endfor %}
+{% if g.vrfs and not g.row %}
+{{ fail('EIGRP: クラシックの書き方では、VRF の EIGRP を、全体の経路表の router eigrp <AS 番号> の下に書きます。同じ機器に、種類 ipv4・VRF が空・名前が空の行を足すか、VRF の行に「名前付きの書き方の名前」を書いてください') }}
+{% endif %}
+{% if g.row %}
+{% set p = g.row %}
+{% set ind = ' ' %}
+{% set named = false %}
+router eigrp {{ p.as_number }}
+{% for v in t.eigrp_processes %}
+{% if v.family == 'ipv4' and not v.name and v.vrf %}
+{% set p = v %}
+{% set ind = '  ' %}
+ address-family ipv4 vrf {{ p.vrf }} autonomous-system {{ p.as_number }}
+{% include 'eigrp_af.j2' %}
+{% include 'eigrp_topo.j2' %}
+ exit-address-family
+{% endif %}
+{% endfor %}
+{% set p = g.row %}
+{% set ind = ' ' %}
+{% include 'eigrp_af.j2' %}
+{% include 'eigrp_topo.j2' %}
+!
+{% endif %}
+{# ---- the classic mode, IPv6 ---- #}
+{% for p in t.eigrp_processes %}
+{% if p.family == 'ipv6' and not p.name %}
+{% if p.vrf %}
+{{ fail('EIGRP for IPv6（VRF ' ~ p.vrf ~ '）: クラシックの書き方（ipv6 router eigrp）は VRF に入れられません。「名前付きの書き方の名前」を書いてください') }}
+{% else %}
+{% set ind = ' ' %}
+{% set named = false %}
+ipv6 router eigrp {{ p.as_number }}
+{% include 'eigrp_af.j2' %}
+{% include 'eigrp_topo.j2' %}
+!
+{% endif %}
+{% endif %}
+{% endfor %}
+{# ---- the named mode: the rows of one name under one router eigrp ---- #}
+{% set names = namespace(list=[]) %}
+{% for p in t.eigrp_processes %}
+{% if p.name and p.name not in names.list %}
+{% set names.list = names.list + [p.name] %}
+{% endif %}
+{% endfor %}
+{% for nm in names.list %}
+router eigrp {{ nm }}
+{% for p in t.eigrp_processes %}
+{% if p.name == nm %}
+{% set named = true %}
+ address-family {{ p.family }}{{ ' vrf ' ~ p.vrf if p.vrf else '' }} autonomous-system {{ p.as_number }}
+{% if p.passive_default == true %}
+  af-interface default
+   passive-interface
+  exit-af-interface
+{% endif %}
+{% for r in t.eigrp_interfaces %}
+{% if r.family == p.family %}
+{% set n = namespace(vrf='') %}
+{% for i in t.interfaces %}
+{% if i.name == r.if_name %}
+{% set n.vrf = i.vrf %}
+{% endif %}
+{% endfor %}
+{% if n.vrf == p.vrf %}
+{% set what = r.if_name ~ ' の EIGRP' ~ ('' if r.family == 'ipv4' else ' for IPv6') %}
+{% if r.filter_in_prefix_list or r.filter_out_prefix_list or r.filter_in_acl or r.filter_out_acl %}
+{{ fail(what ~ ': 名前付きの書き方で IF ごとの受信・送信フィルタを書く形を、Cisco の資料で確かめていません（シート「EIGRP」の、プロセス全体のフィルタにするか、「名前付きの書き方の名前」を空にしてください）') }}
+{% endif %}
+{% if r.passive != '' or r.hello != '' or r.hold != '' or r.auth_key or r.auth_mode or r.auth_key_id != '' or r.summary or r.split_horizon != '' or r.next_hop_self != '' or r.bandwidth_percent != '' %}
+  af-interface {{ r.if_name }}
+{% if r.passive == true %}
+   passive-interface
+{% elif r.passive == false %}
+   no passive-interface
+{% endif %}
+{% if r.hello != '' %}
+   hello-interval {{ r.hello }}
+{% endif %}
+{% if r.hold != '' %}
+   hold-time {{ r.hold }}
+{% endif %}
+{% if r.auth_key %}
+   authentication mode {{ r.auth_mode | required(what ~ ' の「認証」') }}
+   authentication key-chain EIGRP{{ '6' if r.family == 'ipv6' else '' }}-{{ r.if_name | ifshort | replace('/', '-') | replace('.', '-') }}
+{% elif r.auth_mode or r.auth_key_id != '' %}
+{{ fail(what ~ ': 「認証」「認証の鍵番号」は、「認証の鍵」を書いた行にだけ書けます') }}
+{% endif %}
+{% for s in r.summary %}
+{% if (':' in s) != (r.family == 'ipv6') %}
+{{ fail(what ~ ': 「集約して送る経路」' ~ s ~ ' が、行の種類（' ~ r.family ~ '）と違います') }}
+{% elif r.family == 'ipv6' %}
+   summary-address {{ s }}
+{% else %}
+   summary-address {{ s | ip }} {{ s | mask }}
+{% endif %}
+{% endfor %}
+{% if r.split_horizon == false %}
+   no split-horizon
+{% elif r.split_horizon == true %}
+   split-horizon
+{% endif %}
+{% if r.next_hop_self == false %}
+   no next-hop-self
+{% elif r.next_hop_self == true %}
+   next-hop-self
+{% endif %}
+{% if r.bandwidth_percent != '' %}
+   bandwidth-percent {{ r.bandwidth_percent }}
+{% endif %}
+  exit-af-interface
+{% endif %}
+{% endif %}
+{% endif %}
+{% endfor %}
+{# IPv6 runs on every interface of the VRF with an IPv6 address: those
+   without a row are shut here. #}
+{% if p.family == 'ipv6' %}
+{% for i in t.interfaces %}
+{% if i.ipv6 and i.vrf == p.vrf %}
+{% set n = namespace(row=false) %}
+{% for r in t.eigrp_interfaces %}
+{% if r.family == 'ipv6' and r.if_name == i.name %}
+{% set n.row = true %}
+{% endif %}
+{% endfor %}
+{% if not n.row %}
+  af-interface {{ i.name }}
+   shutdown
+  exit-af-interface
+{% endif %}
+{% endif %}
+{% endfor %}
+{% endif %}
+  topology base
+{% set ind = '   ' %}
+{% include 'eigrp_topo.j2' %}
+  exit-af-topology
+{% set ind = '  ' %}
+{% include 'eigrp_af.j2' %}
+ exit-address-family
+{% endif %}
+{% endfor %}
+!
+{% endfor %}

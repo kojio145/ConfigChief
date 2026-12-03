@@ -1,0 +1,55 @@
+version 17.9
+hostname sw-c62
+!
+aaa new-model
+!
+aaa group server radius RAD-SAMPLE-B
+ server name RAD-SAMPLE-2
+!
+aaa authentication login default group RAD-SAMPLE-B local
+aaa authorization exec default group RAD-SAMPLE-B local
+!
+username admin privilege 15 secret 0 Example-Secret-2
+!
+spanning-tree mode rapid-pvst
+!
+vlan 20
+ name sample-phones
+!
+interface GigabitEthernet1/0/1
+ switchport access vlan 20
+ switchport mode access
+ power inline port priority high
+!
+interface GigabitEthernet1/0/2
+ switchport access vlan 20
+ switchport mode access
+ power inline auto max 15400
+ power inline police
+!
+interface GigabitEthernet1/0/3
+ switchport access vlan 20
+ switchport mode access
+ power inline static max 30000
+ power inline port priority high
+ power inline port poe-ha
+!
+interface GigabitEthernet1/0/4
+ switchport access vlan 20
+ switchport mode access
+ power inline never
+!
+interface Vlan20
+ ip address 198.51.100.11 255.255.255.0
+!
+ip ssh version 2
+ip radius source-interface Vlan20
+!
+radius server RAD-SAMPLE-2
+ address ipv4 198.51.100.21 auth-port 1812 acct-port 1813
+ key 0 dummy-sample-radius-2
+!
+line vty 0 4
+ transport input ssh
+!
+end

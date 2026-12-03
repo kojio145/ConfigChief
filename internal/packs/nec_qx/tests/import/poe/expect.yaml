@@ -1,0 +1,12 @@
+# PoE as a NEC QX switch with PoE ports shows it (made-up values; spec
+# 14.34.6, the addition of 2026-12-03): what tests/render/m32_poe writes,
+# read back to the same rows. critical is static. The description of the
+# powered device has no column and stays unknown.
+tables:
+  switchports:
+    - {if_name: GigabitEthernet1/0/1, mode: access, access_vlan: 10, poe: auto, poe_priority: high}
+    - {if_name: GigabitEthernet1/0/2, mode: access, access_vlan: 10, poe: auto, poe_max: 15400, poe_priority: low}
+    - {if_name: GigabitEthernet1/0/3, mode: access, access_vlan: 10, poe: static, poe_max: 30000}
+    - {if_name: GigabitEthernet1/0/4, mode: access, access_vlan: 10, poe: never}
+unknown:
+  - "poe pd-description sample-phone-a"

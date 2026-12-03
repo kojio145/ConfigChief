@@ -1,0 +1,11 @@
+table: kron_policies
+title: {ja: 決まった時刻に打つコマンド, en: Scheduled commands}
+since: M32
+key: [device, name, seq]
+columns:
+  - {name: device, title: {ja: 機器, en: Device}, type: ref, ref: devices.hostname, required: true, note: {ja: "ホスト名。* は全機器、@グループ名 はそのグループの機器", en: "Host name. * = every device, @group = the devices of the group"}}
+  - {name: name, title: {ja: "名前", en: "Policy list"}, type: string, required: true}
+  - {name: seq, title: {ja: "順番", en: "Order"}, type: int, min: 1, required: true, order_only: true}
+  - {name: command, title: {ja: "コマンド", en: "Command"}, type: string, required: true, note: {ja: "打つコマンド（1 行）", en: "The command (one line)"}}
+  - {name: conditional, title: {ja: "誤りが出たら止める", en: "Conditional"}, type: bool, note: {ja: "有効 = コマンドが誤りになったら、後ろを打たない。同じ名前の行で同じ値にする", en: "true = stop at the first error; the same on every row of a name"}}
+  - {name: vendor, title: {ja: 書き方のメーカー, en: Syntax of}, type: string, required: true, note: {ja: "コマンドの書き方のメーカーパックの ID（cisco_ios など）。同じメーカーへはそのまま書き、別のメーカーへは直せるものだけ直して書く", en: "The ID of the vendor pack whose syntax the command is in (cisco_ios ...)"}}

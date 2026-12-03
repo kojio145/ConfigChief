@@ -1,0 +1,156 @@
+{# EIGRP (appendix A 3.28): the lines of the routing table (in the named mode
+   under "topology base"). Included from eigrp.j2 with p, ind and named. #}
+{% set what = 'EIGRP（' ~ p.family ~ ('・VRF ' ~ p.vrf if p.vrf else '') ~ '）' %}
+{% set v4 = p.family == 'ipv4' %}
+{% if p.auto_summary == true or p.auto_summary == false %}
+{% if not v4 %}
+{{ fail(what ~ ': 「クラスの境目で集約する」は ipv4 の行だけの設定です（セルを空にしてください）') }}
+{% elif p.auto_summary == true %}
+{{ ind }}auto-summary
+{% else %}
+{{ ind }}no auto-summary
+{% endif %}
+{% endif %}
+{% set m = [p.default_metric_bandwidth, p.default_metric_delay, p.default_metric_reliability, p.default_metric_load, p.default_metric_mtu] %}
+{% if m | select('equalto', '') | list | length == 0 %}
+{{ ind }}default-metric {{ m | join(' ') }}
+{% elif m | select('equalto', '') | list | length != 5 %}
+{{ fail(what ~ ': 「再配布のメトリックの既定」は、帯域・遅延・信頼性・負荷・MTU の 5 つを組で書きます') }}
+{% endif %}
+{% if p.distance_internal != '' and p.distance_external != '' %}
+{{ ind }}distance{{ ' eigrp' if (v4 or named) else '' }} {{ p.distance_internal }} {{ p.distance_external }}
+{% elif p.distance_internal != '' or p.distance_external != '' %}
+{{ fail(what ~ ': 「優先度（内部経路）」と「優先度（外部経路）」は組で書きます（Cisco は 1 行に両方を書きます。既定は 90 と 170）') }}
+{% endif %}
+{% if p.variance != '' %}
+{{ ind }}variance {{ p.variance }}
+{% endif %}
+{% if p.maximum_paths != '' %}
+{{ ind }}maximum-paths {{ p.maximum_paths }}
+{% endif %}
+{% if p.active_time != '' %}
+{{ ind }}timers active-time {{ p.active_time }}
+{% endif %}
+{% for d in t.eigrp_redistribute %}
+{% if d.family == p.family and d.vrf == p.vrf %}
+{% set src = d.source %}
+{% if d.source == 'ospf' %}
+{% set o = namespace(pid=d.process_id, n=0) %}
+{% if o.pid == '' %}
+{% for x in (t.ospf_processes if v4 else t.ospfv3_processes) %}
+{% set o.pid = x.process_id %}
+{% set o.n = o.n + 1 %}
+{% endfor %}
+{% if o.n != 1 %}
+{{ fail(what ~ ' の再配布の元 ospf: 「元のプロセス番号」が空で、OSPF のプロセスが ' ~ o.n ~ ' つあります（番号を書いてください）') }}
+{% endif %}
+{% endif %}
+{% set src = 'ospf ' ~ o.pid %}
+{% elif d.source == 'bgp' %}
+{% set b = namespace(asn='') %}
+{% for x in t.bgp_processes %}
+{% if not b.asn or x.vrf == '' %}
+{% set b.asn = x.asn %}
+{% endif %}
+{% endfor %}
+{% if not b.asn %}
+{{ fail(what ~ ' の再配布の元 bgp は、BGP の表に行（AS 番号）が要ります') }}
+{% endif %}
+{% set src = 'bgp ' ~ b.asn %}
+{% elif d.source == 'eigrp' %}
+{% set src = 'eigrp ' ~ (d.process_id | required(what ~ ' の再配布の元 eigrp の「元のプロセス番号」（元の EIGRP の AS 番号）')) %}
+{% elif d.source == 'rip' and not v4 %}
+{{ fail(what ~ ' の再配布の元 rip: EIGRP for IPv6 へ RIPng を再配布する書き方（RIPng のプロセスの名前）は、このパックでは書きません') }}
+{% elif d.process_id != '' %}
+{{ fail(what ~ ' の再配布の元 ' ~ d.source ~ ': 「元のプロセス番号」は、再配布する経路が ospf・eigrp の行にだけ書けます') }}
+{% endif %}
+{% set dm = [d.metric_bandwidth, d.metric_delay, d.metric_reliability, d.metric_load, d.metric_mtu] %}
+{% set empty = dm | select('equalto', '') | list | length %}
+{% if empty != 0 and empty != 5 %}
+{{ fail(what ~ ' の再配布の元 ' ~ d.source ~ ': メトリックは、帯域・遅延・信頼性・負荷・MTU の 5 つを組で書きます') }}
+{% endif %}
+{{ ind }}redistribute {{ src }}{{ (' metric ' ~ (dm | join(' '))) if empty == 0 else '' }}{{ ' route-map ' ~ d.filter if d.filter else '' }}
+{% endif %}
+{% endfor %}
+{% if p.filter_in_prefix_list %}
+{{ ind }}distribute-list {{ 'prefix' if v4 else 'prefix-list' }} {{ p.filter_in_prefix_list }} in
+{% endif %}
+{% if p.filter_out_prefix_list %}
+{{ ind }}distribute-list {{ 'prefix' if v4 else 'prefix-list' }} {{ p.filter_out_prefix_list }} out
+{% endif %}
+{% if (p.filter_in_acl or p.filter_out_acl or p.filter_in_policy) and not v4 %}
+{{ fail(what ~ ': ACL・経路制御の方針の受信・送信フィルタは、ipv4 の行だけに書けます（ipv6 の行はプレフィックスリストで書いてください）') }}
+{% endif %}
+{% if p.filter_in_acl %}
+{{ ind }}distribute-list {{ p.filter_in_acl }} in
+{% endif %}
+{% if p.filter_out_acl %}
+{{ ind }}distribute-list {{ p.filter_out_acl }} out
+{% endif %}
+{% if p.filter_in_policy %}
+{{ ind }}distribute-list route-map {{ p.filter_in_policy }} in
+{% endif %}
+{# The filters of one interface: the classic mode, IPv4 only. #}
+{% for r in t.eigrp_interfaces %}
+{% if r.family == p.family and not named %}
+{% set n = namespace(vrf='') %}
+{% for i in t.interfaces %}
+{% if i.name == r.if_name %}
+{% set n.vrf = i.vrf %}
+{% endif %}
+{% endfor %}
+{% if n.vrf == p.vrf %}
+{% if (r.filter_in_prefix_list or r.filter_out_prefix_list or r.filter_in_acl or r.filter_out_acl) and not v4 %}
+{{ fail(r.if_name ~ ' の EIGRP for IPv6: IF ごとの受信・送信フィルタは、Cisco の EIGRP for IPv6（クラシック）にありません（シート「EIGRP」の、プロセス全体のフィルタにしてください）') }}
+{% endif %}
+{% if r.filter_in_prefix_list %}
+{{ ind }}distribute-list prefix {{ r.filter_in_prefix_list }} in {{ r.if_name }}
+{% endif %}
+{% if r.filter_out_prefix_list %}
+{{ ind }}distribute-list prefix {{ r.filter_out_prefix_list }} out {{ r.if_name }}
+{% endif %}
+{% if r.filter_in_acl %}
+{{ ind }}distribute-list {{ r.filter_in_acl }} in {{ r.if_name }}
+{% endif %}
+{% if r.filter_out_acl %}
+{{ ind }}distribute-list {{ r.filter_out_acl }} out {{ r.if_name }}
+{% endif %}
+{% endif %}
+{% endif %}
+{% endfor %}
+{# The rest (appendix A 3.36; EIGRP Command Reference, "offset-list
+   (EIGRP)", "metric maximum-hops", "eigrp event-log-size",
+   "summary-metric"; Protocol-Independent Command Reference,
+   "distribute-list access-list out routing-process"). #}
+{% for o in t.eigrp_offsets %}
+{% if o.family == p.family and o.vrf == p.vrf %}
+{{ ind }}offset-list {{ o.acl }} {{ o.direction }} {{ o.offset }}{{ ' ' ~ o.if_name if o.if_name else '' }}
+{% endif %}
+{% endfor %}
+{% for d in t.eigrp_redistribute %}
+{% if d.family == p.family and d.vrf == p.vrf and d.filter_out_acl %}
+{% if not v4 or d.source not in ['connected', 'static', 'rip'] %}
+{{ fail(what ~ ' の再配布 ' ~ d.source ~ ': 「送るときの絞り込み（ACL）」は、ipv4 の connected・static・rip の行にだけ書けます') }}
+{% endif %}
+{{ ind }}distribute-list {{ d.filter_out_acl }} out {{ d.source }}
+{% endif %}
+{% endfor %}
+{% if p.max_hops != '' %}
+{{ ind }}metric maximum-hops {{ p.max_hops }}
+{% endif %}
+{% if p.event_log_size != '' %}
+{{ ind }}eigrp event-log-size {{ p.event_log_size }}
+{% endif %}
+{% for m in t.eigrp_summary_metrics %}
+{% if m.family == p.family and m.vrf == p.vrf %}
+{% if not named %}
+{{ fail(what ~ ' の集約経路 ' ~ m.prefix ~ ' のメトリック: 名前付きの書き方の行にだけ書けます（シート「EIGRP」の「名前付きの書き方の名前」を書いてください）') }}
+{% endif %}
+{% set q = [m.bandwidth, m.delay, m.reliability, m.load, m.mtu] %}
+{% set empty = q | select('equalto', '') | list | length %}
+{% if empty != 0 and not (empty == 5 and m.distance != '') %}
+{{ fail(what ~ ' の集約経路 ' ~ m.prefix ~ ' のメトリック: 帯域・遅延・信頼性・負荷・MTU の 5 つを全部書くか、優先度だけを書きます') }}
+{% endif %}
+{{ ind }}summary-metric {{ m.prefix | ip }} {{ m.prefix | mask }}{{ ' ' ~ (q | join(' ')) if empty == 0 else '' }}{{ ' distance ' ~ m.distance if m.distance != '' else '' }}
+{% endif %}
+{% endfor %}

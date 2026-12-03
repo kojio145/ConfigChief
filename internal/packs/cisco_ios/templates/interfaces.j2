@@ -164,7 +164,9 @@ interface {{ i.name }}{{ ' type tunnel' if vt.tunnel else '' }}
  switchport trunk allowed vlan {{ av | join(',') }}
 {% endif %}
 {% if s.mode is startingwith('pvlan_') %}
- switchport mode private-vlan {{ s.mode | replace('pvlan_', '') }}
+ switchport mode private-vlan {{ s.mode | replace('pvlan_', '') | replace('_', ' ') }}
+{% elif s.mode == 'dot1q_tunnel' %}
+ switchport mode dot1q-tunnel
 {% elif s.mode %}
  switchport mode {{ s.mode | replace('_', ' ') }}
 {% endif %}
@@ -244,7 +246,7 @@ interface {{ i.name }}{{ ' type tunnel' if vt.tunnel else '' }}
  spanning-tree bpduguard disable
 {% endif %}
 {% include 'switchport_more.j2' %}
-{% if not (s.mode or s.trunk_encapsulation or s.access_vlan != '' or s.native_vlan != '' or s.allowed_vlans or s.nonegotiate != '' or s.voice_vlan != '' or s.port_security_max != '' or s.port_security_violation or s.port_security_sticky != '' or s.port_security != '' or s.storm_broadcast or s.storm_multicast or s.storm_unicast or s.storm_action or s.stp_edge or s.stp_bpdu_guard != '' or s.voice_vlan_mode or s.port_security_macs or s.port_security_sticky_macs or s.port_security_aging_time != '' or s.port_security_aging_type or s.port_security_aging_static != '' or s.protected != '' or s.stp_guard or s.stp_bpdu_filter != '' or s.stp_cost != '' or s.stp_port_priority != '' or s.stp_link_type or s.udld or s.dhcp_snooping_trust != '' or s.dhcp_snooping_rate != '' or s.arp_inspection_trust != '') %}
+{% if not (s.mode or s.trunk_encapsulation or s.access_vlan != '' or s.native_vlan != '' or s.allowed_vlans or s.nonegotiate != '' or s.voice_vlan != '' or s.port_security_max != '' or s.port_security_violation or s.port_security_sticky != '' or s.port_security != '' or s.storm_broadcast or s.storm_multicast or s.storm_unicast or s.storm_action or s.stp_edge or s.stp_bpdu_guard != '' or s.voice_vlan_mode or s.port_security_macs or s.port_security_sticky_macs or s.port_security_aging_time != '' or s.port_security_aging_type or s.port_security_aging_static != '' or s.protected != '' or s.stp_guard or s.stp_bpdu_filter != '' or s.stp_cost != '' or s.stp_port_priority != '' or s.stp_link_type or s.udld or s.dhcp_snooping_trust != '' or s.dhcp_snooping_rate != '' or s.arp_inspection_trust != '' or s.trunk_pruning_vlans or s.block_unicast != '' or s.block_multicast != '' or s.poe or s.poe_max != '' or s.poe_priority or s.poe_police != '' or s.ip_source_guard or s.arp_inspection_rate != '' or s.arp_inspection_burst != '' or s.arp_inspection_unlimited != '' or s.auth_port_control or s.auth_host_mode or s.auth_order or s.auth_priority or s.auth_periodic != '' or s.auth_reauth_period or s.auth_open != '' or s.auth_violation or s.mab or s.dot1x_pae or s.dot1x_tx_period != '' or s.dot1x_max_reauth_req != '' or s.auth_policy or s.auth_control_direction or s.auth_fail_vlan != '' or s.auth_fail_retry != '' or s.auth_fail_next_method != '' or s.auth_dead_vlan != '' or s.auth_dead_reinit_vlan != '' or s.auth_dead_voice != '' or s.auth_alive_reinit != '' or s.auth_noresponse_vlan != '' or s.auth_webauth_fallback or s.auth_restart != '' or s.auth_inactivity or s.auth_linksec or s.auth_template_sticky != '' or s.auth_autoconf_off != '' or s.dot1x_auth_period != '' or s.dot1x_held_period != '' or s.dot1x_quiet_period != '' or s.dot1x_ratelimit_period != '' or s.dot1x_server_timeout != '' or s.dot1x_start_period != '' or s.dot1x_supp_timeout != '' or s.dot1x_max_req != '' or s.dot1x_credentials or s.ip_device_tracking_max != '' or s.fhs_device_tracking_policy or s.fhs_ra_guard_policy or s.fhs_ipv6_snooping_policy or s.fhs_dhcpv6_guard_policy or s.port_security_max_access != '' or s.port_security_max_voice != '' or s.priority_extend_trust != '' or s.priority_extend_cos != '' or s.autostate_exclude != '' or s.backup_if or s.pvlan_trunk_allowed or s.pvlan_trunk_native != '' or s.pvlan_trunk_pairs or s.igmp_tcn_flood != '' or s.link_state_group != '' or s.link_state_role or s.auto_qos or s.poe_ha != '' or s.poe_perpetual != '' or s.poe_four_pair != '' or s.poe_consumption != '' or s.poe_police_log != '') %}
  switchport
 {% endif %}
 {% endif %}
@@ -271,6 +273,7 @@ interface {{ i.name }}{{ ' type tunnel' if vt.tunnel else '' }}
 {% endif %}
 {% endif %}
 {% endfor %}
+{% include 'if_switch_rest.j2' %}
 {% if i.bridge_group != '' and not i.name is startingwith('BVI') %}
  bridge-group {{ i.bridge_group }}
 {% endif %}
@@ -281,8 +284,13 @@ interface {{ i.name }}{{ ' type tunnel' if vt.tunnel else '' }}
  ip address {{ i.ipv4 | ip }} {{ i.ipv4 | mask }}
 {% elif i.ipv4 is startingwith('unnumbered:') %}
  ip unnumbered {{ i.ipv4 | replace('unnumbered:', '') }}
+{% elif i.ipv4 == 'dhcp' and i.dhcp_client_id %}
+ ip address dhcp client-id {{ i.dhcp_client_id }}
 {% elif i.ipv4 %}
  ip address {{ i.ipv4 }}
+{% endif %}
+{% if i.dhcp_client_id and i.ipv4 != 'dhcp' %}
+{{ fail(i.name ~ ' の「DHCP で名乗る ID（IF）」は、IPv4 アドレスが dhcp のときだけ書けます') }}
 {% endif %}
 {% for a in i.ipv4_secondary %}
  ip address {{ a | ip }} {{ a | mask }} secondary
@@ -298,8 +306,11 @@ interface {{ i.name }}{{ ' type tunnel' if vt.tunnel else '' }}
  ip access-group {{ i.acl_out }} out
 {% endif %}
 {% for a in i.dhcp_relay %}
- ip helper-address {{ a }}
+ ip helper-address {{ 'global ' if i.dhcp_relay_vrf == 'global' else ('vrf ' ~ i.dhcp_relay_vrf ~ ' ' if i.dhcp_relay_vrf else '') }}{{ a }}
 {% endfor %}
+{% if i.dhcp_relay_vrf and not i.dhcp_relay %}
+{{ fail(i.name ~ ' の「DHCP 中継先の VRF」は、「DHCP 中継先」を書いたときだけ書けます') }}
+{% endif %}
 {% if i.proxy_arp == true %}
  ip proxy-arp
 {% elif i.proxy_arp == false %}
@@ -351,6 +362,11 @@ interface {{ i.name }}{{ ' type tunnel' if vt.tunnel else '' }}
 {% elif i.lldp_receive == false %}
  no lldp receive
 {% endif %}
+{% include 'if_more.j2' %}
+{% include 'if_flow.j2' %}
+{% include 'if_switch_qos.j2' %}
+{% include 'if_platform.j2' %}
+{% include 'if_fw.j2' %}
 {% for o in t.ospf_interfaces %}
 {% if o.if_name == i.name %}
 {% set what = i.name ~ ' の OSPF' %}
@@ -364,8 +380,23 @@ interface {{ i.name }}{{ ' type tunnel' if vt.tunnel else '' }}
 {% elif o.auth_type == 'none' %}
  ip ospf authentication null
 {% endif %}
-{% if o.auth_type in ['', 'none'] and (o.auth_key or o.auth_key_id != '') %}
-{{ fail(what ~ ' に鍵がありますが、認証が simple でも md5 でもありません') }}
+{# The authentication of the area (appendix A 3.31) asks for the keys of
+   its interfaces: they are written without a line of their own. #}
+{% set aa = namespace(v='') %}
+{% for a in t.ospf_areas %}
+{% if a.process_id == o.process_id and (a.area == o.area or (a.area in ['0', '0.0.0.0'] and o.area in ['0', '0.0.0.0'])) %}
+{% set aa.v = a.auth %}
+{% endif %}
+{% endfor %}
+{% if o.auth_type == '' and aa.v == 'md5' and (o.auth_key or o.auth_key_id != '') %}
+ ip ospf message-digest-key {{ o.auth_key_id | required(what ~ ' の認証の鍵番号') }} md5 {{ o.auth_key | required(what ~ ' の認証の鍵') }}
+{% elif o.auth_type == '' and aa.v == 'simple' and o.auth_key %}
+{% if o.auth_key_id != '' %}
+{{ fail(what ~ ' の認証の鍵番号は、認証が md5 のときだけ書けます') }}
+{% endif %}
+ ip ospf authentication-key {{ o.auth_key }}
+{% elif o.auth_type in ['', 'none', 'key_chain'] and (o.auth_key or o.auth_key_id != '') %}
+{{ fail(what ~ ' に鍵がありますが、認証が simple でも md5 でもありません（キーチェーンの鍵は、キーチェーンの表に書きます）') }}
 {% elif o.auth_type == 'simple' and o.auth_key_id != '' %}
 {{ fail(what ~ ' の認証の鍵番号は、認証が md5 のときだけ書けます') }}
 {% endif %}
@@ -386,6 +417,7 @@ interface {{ i.name }}{{ ' type tunnel' if vt.tunnel else '' }}
 {% endif %}
 {% endif %}
 {% endfor %}
+{% include 'routing_if.j2' %}
 {# A tunnel: GRE is what the device does without a "tunnel mode" line. #}
 {% for u in t.tunnels %}
 {% if u.if_name == i.name %}
@@ -426,6 +458,25 @@ interface {{ i.name }}{{ ' type tunnel' if vt.tunnel else '' }}
 {% endif %}
 {% if u.keepalive_interval != '' or u.keepalive_retry != '' %}
  keepalive {{ u.keepalive_interval | required(what ~ ' の監視間隔（再送回数と組で書きます）') }} {{ u.keepalive_retry | required(what ~ ' の監視の再送回数（監視間隔と組で書きます）') }}
+{% endif %}
+{# The rest of a tunnel (appendix A 3.30). #}
+{% if u.path_mtu_discovery == true %}
+ tunnel path-mtu-discovery
+{% endif %}
+{% if u.tos != '' %}
+ tunnel tos {{ u.tos }}
+{% endif %}
+{% if u.ttl != '' %}
+ tunnel ttl {{ u.ttl }}
+{% endif %}
+{% if (u.checksum == true or u.sequence == true) and u.type != 'gre' %}
+{{ fail(what ~ ' の「GRE のチェックサム」「GRE の順番の番号」は、種類が gre のときだけ書けます') }}
+{% endif %}
+{% if u.checksum == true %}
+ tunnel checksum
+{% endif %}
+{% if u.sequence == true %}
+ tunnel sequence-datagrams
 {% endif %}
 {# IPsec on the tunnel interface: the profile of ipsec.j2. #}
 {% if u.type == 'ipsec' %}
@@ -489,6 +540,9 @@ interface {{ i.name }}{{ ' type tunnel' if vt.tunnel else '' }}
 {% endif %}
  encapsulation ppp
  dialer pool {{ pool }}
+{% if p.idle_timeout != '' %}
+ dialer idle-timeout {{ p.idle_timeout }}
+{% endif %}
 {% if p.dial_trigger %}
  dialer-group {{ trig.n }}
 {% endif %}
@@ -497,11 +551,19 @@ interface {{ i.name }}{{ ' type tunnel' if vt.tunnel else '' }}
 {% elif p.auth_both == true %}
 {{ fail(what ~ ': 「相手も認証する」は、認証方式を書いたときだけ書けます') }}
 {% endif %}
-{% if p.auth != 'pap' %}
+{# Without a method on this sheet, the methods of the sheet of PPP options
+   (ppp_if.j2 writes the line) say which of the two answers are given. #}
+{% set ans = namespace(m=p.auth) %}
+{% for o in t.ppp_options %}
+{% if o.if_name == i.name and not p.auth and ('chap' in o.auth_methods) != ('pap' in o.auth_methods) %}
+{% set ans.m = 'chap' if 'chap' in o.auth_methods else 'pap' %}
+{% endif %}
+{% endfor %}
+{% if ans.m != 'pap' %}
  ppp chap hostname {{ user }}
  ppp chap password {{ pw }}
 {% endif %}
-{% if p.auth != 'chap' %}
+{% if ans.m != 'chap' %}
  ppp pap sent-username {{ user }} password {{ pw }}
 {% endif %}
 {% endif %}
@@ -541,33 +603,33 @@ interface {{ i.name }}{{ ' type tunnel' if vt.tunnel else '' }}
  {{ g }} priority {{ f.priority }}
 {% endif %}
 {% if f.preempt == true %}
- {{ g }} preempt{{ ' delay minimum ' ~ f.preempt_delay if f.preempt_delay != '' else '' }}
-{% elif f.preempt_delay != '' %}
+{% set dl = (' minimum ' ~ f.preempt_delay if f.preempt_delay != '' else '') ~ (' reload ' ~ f.preempt_reload if f.preempt_reload != '' else '') ~ (' sync ' ~ f.preempt_sync if f.preempt_sync != '' else '') %}
+ {{ g }} preempt{{ ' delay' ~ dl if dl else '' }}
+{% elif f.preempt_delay != '' or f.preempt_reload != '' or f.preempt_sync != '' %}
 {{ fail(what ~ ' の切り戻し待ちは、切り戻しが有効のときだけ書けます') }}
 {% elif f.preempt == false %}
  no {{ g }} preempt
 {% endif %}
 {% if f.protocol == 'hsrp' %}
-{% if f.advert_interval != '' or f.hold != '' %}
+{% if (f.advert_interval != '' or f.hold != '') and (f.advert_interval_ms != '' or f.hold_ms != '') %}
+{# The intervals in milliseconds: routing_if.j2. #}
+{% elif f.advert_interval != '' or f.hold != '' %}
  {{ g }} timers {{ f.advert_interval | required(what ~ ' の Hello 間隔（Hold と組で書きます）') }} {{ f.hold | required(what ~ ' の Hold（Hello 間隔と組で書きます）') }}
 {% endif %}
 {% if f.auth_type == 'simple' %}
  {{ g }} authentication text {{ f.auth_key | required(what ~ ' の認証の鍵') }}
-{% elif f.auth_type == 'md5' %}
-{{ fail(what ~ ' の認証 md5 は、このパックでは書けません（書き方を確かめていません。追加コンフィグに書いてください）') }}
-{% elif f.auth_key %}
-{{ fail(what ~ ' に鍵がありますが、認証が simple ではありません') }}
 {% endif %}
-{% elif f.advert_interval != '' %}
+{% elif f.advert_interval != '' and f.advert_interval_ms == '' %}
  {{ g }} timers advertise {{ f.advert_interval }}
 {% endif %}
 {% if f.track %}
- {{ g }} track {{ f.track }}{{ ' decrement ' ~ f.track_decrement if f.track_decrement != '' else '' }}
+ {{ g }} track {{ f.track }}{{ ' decrement ' ~ f.track_decrement if f.track_decrement != '' else '' }}{{ ' shutdown' if f.track_shutdown == true else '' }}
 {% elif f.track_decrement != '' %}
 {{ fail(what ~ ' の減点は、回線監視を書いたときだけ書けます') }}
 {% endif %}
 {% endif %}
 {% endfor %}
+{% include 'fhrp_more.j2' %}
 {# VRRP version 3 (appendix A 3.23, "IPv6 の VRRP"; Network Services
    Configuration Guide, "VRRPv3 Protocol Support"; First Hop Redundancy
    Protocols Command Reference, "track (VRRP)"). With "fhrp version vrrp v3"
@@ -699,6 +761,7 @@ interface {{ i.name }}{{ ' type tunnel' if vt.tunnel else '' }}
 {% endif %}
 {% endif %}
 {% endfor %}
+{% include 'ppp_if.j2' %}
 {# QoS: the policy, or the parent that shapes the whole interface (qos.j2). #}
 {% for b in t.qos_bindings %}
 {% if b.if_name == i.name %}

@@ -1,0 +1,4 @@
+#
+ sysname qx-d01
+#
+return

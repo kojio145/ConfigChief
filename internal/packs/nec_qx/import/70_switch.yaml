@@ -23,6 +23,14 @@ rules:
       - id: vlan.description
         match: '^description (?P<text>.+)$'
         set: {description: "{{ text }}"}
+      # ARP attack detection in the VLAN (M32): joined into the list of
+      # the device below.
+      - id: vlan.m32.arp
+        match: '^arp detection enable$'
+        emit:
+          - table: x_arp_vlan
+            key: {vlan: "{{ id }}"}
+            set: {enabled: "true"}
 
   # ---- spanning tree ----
   # "stp enable" for the device is the form of the generation before
@@ -164,6 +172,111 @@ rules:
         key: {session: "{{ n }}", if_name: "{{ ifn | ifname }}"}
         set: {dir: monitor}
 
+  # ==== M32: the rest of layer 2 for the device (spec 14.34.6; appendix B
+  # 12.4.6). Syntax: the command manual, the chapters named on each group. ====
+  # ---- the MAC address table (MAC address table commands). The device
+  # shows an address as H-H-H; the dataset writes it with dots. An address
+  # with a group left short ("f-e2-1") stays unknown. ----
+  - id: m32.mac.static
+    match: '^mac-address static (?P<mac>[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}) interface (?P<ifn>[A-Za-z][A-Za-z-]*\d[\d/.:]*) vlan (?P<vlan>\d+)$'
+    row: {table: mac_static, key: {mac: "{{ mac | replace('-', '.') }}", vlan: "{{ vlan }}"}}
+    set: {if_name: "{{ ifn | ifname }}"}
+  - id: m32.mac.blackhole
+    match: '^mac-address blackhole (?P<mac>[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}) vlan (?P<vlan>\d+)$'
+    row: {table: mac_static, key: {mac: "{{ mac | replace('-', '.') }}", vlan: "{{ vlan }}"}}
+    set: {drop: true}
+  - id: m32.mac.aging
+    match: '^mac-address timer aging (?P<n>\d+)$'
+    row: {table: l2_settings, key: {}}
+    set: {mac_aging_time: "{{ n }}"}
+  - id: m32.mac.no_aging
+    match: '^mac-address timer no-aging$'
+    row: {table: l2_settings, key: {}}
+    set: {mac_aging_time: 0}
+  # ---- spanning tree, link aggregation ----
+  # "legacy" (the default of the device) has no word in the dataset.
+  - id: m32.stp.pathcost
+    match: '^stp pathcost-standard (?P<std>dot1d-1998|dot1t)$'
+    row: {table: l2_settings, key: {}}
+    set: {stp_pathcost_method: "{{ 'long' if std == 'dot1t' else 'short' }}"}
+  # The fields an aggregate looks at, in any order. A set of fields without
+  # a word in the dataset (and "ingress-port") stays unknown.
+  - id: m32.lag.load
+    match: '^link-aggregation global load-sharing mode (?P<list>(?:destination-ip|destination-mac|destination-port|source-ip|source-mac|source-port)(?: (?:destination-ip|destination-mac|destination-port|source-ip|source-mac|source-port))*)$'
+    row: {table: l2_settings, key: {}}
+    set: {lag_load_balance: "{{ {'destination-ip': 'dst-ip', 'destination-mac': 'dst-mac', 'destination-port': 'dst-port', 'destination-ip destination-port': 'dst-mixed-ip-port', 'source-ip': 'src-ip', 'source-mac': 'src-mac', 'source-port': 'src-port', 'source-ip source-port': 'src-mixed-ip-port', 'destination-ip source-ip': 'src-dst-ip', 'destination-mac source-mac': 'src-dst-mac', 'destination-port source-port': 'src-dst-port', 'destination-ip destination-port source-ip source-port': 'src-dst-mixed-ip-port'}[list | split(' ') | sort | join(' ')] }}"}
+  - id: m32.isolate.group
+    match: '^port-isolate group 1$'
+    emit:
+      - table: x_isolate
+        key: {}
+        set: {group: "1"}
+  # ---- ARP attack detection (ARP attack protection commands) ----
+  - id: m32.arp.validate
+    match: '^arp detection validate (?P<list>(?:dst-mac|ip|src-mac)(?: (?:dst-mac|ip|src-mac))*)$'
+    row: {table: l2_settings, key: {}}
+    append: {arp_inspection_validate: "{{ list }}"}
+  # ---- 802.1X, MAC authentication (for the device) ----
+  - id: m32.dot1x
+    match: '^dot1x$'
+    row: {table: l2_settings, key: {}}
+    set: {dot1x: true}
+  - id: m32.dot1x.tx
+    match: '^dot1x timer tx-period (?P<n>\d+)$'
+    emit:
+      - table: x_dot1x_timer
+        key: {}
+        set: {tx: "{{ n }}"}
+  # The most times a request goes to a client (2 unless it is written).
+  - id: m32.dot1x.retry
+    match: '^dot1x retry (?P<n>\d+)$'
+    emit:
+      - table: x_dot1x_timer
+        key: {}
+        set: {retry: "{{ n }}"}
+  - id: m32.mab
+    match: '^mac-authentication$'
+    emit:
+      - table: x_mab_global
+        key: {}
+        set: {enabled: "true"}
+  # ---- LLDP (LLDP commands) ----
+  - id: m32.lldp
+    match: '^lldp global enable$'
+    row: {table: l2_settings, key: {}}
+    set: {lldp: true}
+  - id: m32.lldp.timer
+    match: '^lldp timer tx-interval (?P<n>\d+)$'
+    row: {table: l2_settings, key: {}}
+    set: {lldp_timer: "{{ n }}"}
+  - id: m32.lldp.reinit
+    match: '^lldp timer reinit-delay (?P<n>\d+)$'
+    row: {table: l2_settings, key: {}}
+    set: {lldp_reinit: "{{ n }}"}
+  # The hold time is the multiplier times the interval (30 seconds unless
+  # it is set): the derive below works it out.
+  - id: m32.lldp.hold
+    match: '^lldp hold-multiplier (?P<n>\d+)$'
+    emit:
+      - table: x_lldp_hold
+        key: {}
+        set: {n: "{{ n }}"}
+  # ---- moves of MAC addresses to the log (MAC address table commands).
+  # The form with an interval stays unknown (the dataset has no interval). ----
+  - id: m32.mac.move
+    match: '^mac-address notification mac-move$'
+    row: {table: l2_settings, key: {}}
+    set: {mac_move_notification: true}
+  # ---- PoE for the device (2026-12-03): the power of the ports is shared
+  # out by their priority. Without this line the priority of a port does
+  # nothing (the derive m32.poe.priority.port). ----
+  - id: m32.poe.policy
+    match: '^poe pd-policy priority$'
+    emit:
+      - table: x_poe_policy
+        key: {}
+        set: {enabled: "true"}
+
 derive:
   # A list of VLANs on one line makes each of them.
   - id: vlan.list.each
@@ -266,3 +379,86 @@ derive:
       g: "lookup('x_lag_mode', group=l.group)"
     row: {table: lags, key: {if_name: "{{ l.if_name }}"}}
     set: {mode: "{{ 'active' if g.dynamic else 'on' }}"}
+
+  # ==== M32 (spec 14.34.6) ====
+  # ARP attack detection is switched on inside a VLAN.
+  - id: m32.arp.vlan
+    for: x_arp_vlan
+    as: x
+    when: "x.enabled"
+    row: {table: l2_settings, key: {}}
+    append: {arp_inspection_vlans: "{{ x.vlan }}"}
+  - id: m32.lldp.hold.join
+    for: x_lldp_hold
+    as: x
+    let:
+      g: "lookup('l2_settings')"
+    row: {table: l2_settings, key: {}}
+    set: {lldp_holdtime: "{{ (x.n | int) * (g.lldp_timer | int if g.lldp_timer | string != '' else 30) }}"}
+  # A protected port: a member of isolation group 1, which is there.
+  - id: m32.isolate.port
+    for: x_isolate_port
+    as: x
+    let:
+      g: "lookup('x_isolate')"
+    when: "g.group == '1' and x.group == '1'"
+    row: {table: switchports, key: {if_name: "{{ x.if_name }}"}}
+    set: {protected: true}
+  # 802.1X on a port: the control, how many clients, the reauthentication.
+  # The timer of the device goes to every port that has 802.1X.
+  - id: m32.dot1x.port
+    for: x_dot1x
+    as: x
+    let:
+      tm: "lookup('x_dot1x_timer')"
+    when: "x.enabled"
+    row: {table: switchports, key: {if_name: "{{ x.if_name }}"}}
+    set:
+      auth_port_control: "{{ 'force_authorized' if x.control == 'authorized-force' else ('force_unauthorized' if x.control == 'unauthorized-force' else 'auto') }}"
+      auth_host_mode: "{{ 'multi_host' if x.method == 'portbased' else ('single_host' if x.one else ('multi_auth' if x.method == 'macbased' else '')) }}"
+      auth_periodic: "{{ 'true' if x.reauth else '' }}"
+      auth_reauth_period: "{{ x.period }}"
+      dot1x_tx_period: "{{ tm.tx }}"
+      dot1x_max_reauth_req: "{{ tm.retry }}"
+  # MAC authentication on a port counts when it is on for the device.
+  - id: m32.mab.port
+    for: x_mab
+    as: x
+    let:
+      g: "lookup('x_mab_global')"
+    when: "x.enabled and g.enabled"
+    row: {table: switchports, key: {if_name: "{{ x.if_name }}"}}
+    set: {mab: "on"}
+  - id: m32.lacp.priority
+    for: x_lacp_priority
+    as: x
+    let:
+      l: "lookup('lags', if_name=x.if_name)"
+    when: "l.group | string != ''"
+    row: {table: lags, key: {if_name: "{{ x.if_name }}"}}
+    set: {lacp_port_priority: "{{ x.priority }}"}
+  # PoE on a port: on, off, and static for the priority critical (it keeps
+  # power aside and does not stop the port) when the device shares power
+  # by priority. The two derives give the same value to a cell they both
+  # fill. A port with the priority critical and without power keeps never.
+  - id: m32.poe.port
+    for: x_poe_port
+    as: x
+    let:
+      g: "lookup('x_poe_policy')"
+      pr: "lookup('x_poe_priority', if_name=x.if_name)"
+    row: {table: switchports, key: {if_name: "{{ x.if_name }}"}}
+    set: {poe: "{{ 'never' if x.state == 'off' else ('static' if (g.enabled == 'true' and pr.priority == 'critical') else 'auto') }}"}
+  # The priority of a port counts only when the device shares power by it:
+  # without "poe pd-policy priority" the line stays unknown.
+  - id: m32.poe.priority.port
+    for: x_poe_priority
+    as: x
+    let:
+      g: "lookup('x_poe_policy')"
+      pt: "lookup('x_poe_port', if_name=x.if_name)"
+    when: "g.enabled == 'true'"
+    row: {table: switchports, key: {if_name: "{{ x.if_name }}"}}
+    set:
+      poe: "{{ ('never' if pt.state == 'off' else 'static') if x.priority == 'critical' else ('never' if pt.state == 'off' else ('auto' if pt.state == 'on' else '')) }}"
+      poe_priority: "{{ '' if x.priority == 'critical' else x.priority }}"

@@ -24,6 +24,15 @@ rules:
       - id: ospf.router_id
         match: '^router-id (?P<id>\d+\.\d+\.\d+\.\d+)$'
         set: {router_id: "{{ id }}"}
+      # RFC 1583 (CRM p.10-27: the line switches it on; no default is named,
+      # the absence of the line is read as "not set") and the metric of
+      # redistribution (p.10-27).
+      - id: ospf.rfc1583
+        match: '^compatible rfc1583$'
+        set: {rfc1583_compatible: true}
+      - id: ospf.default_metric
+        match: '^default-metric (?P<n>\d+)$'
+        set: {redist_default_metric: "{{ n }}"}
       # The other options of "nssa" have no column.
       - id: ospf.area.type
         match: '^area (?P<area>\S+) (?P<kind>stub|nssa)(?P<nosum> no-summary)?$'
@@ -111,6 +120,15 @@ rules:
       - id: bgp.default_local_preference
         match: '^default-local-preference (?P<n>\d+)$'
         set: {default_local_preference: "{{ n }}"}
+      # The cluster ID (CRM p.10-56, BGP config mode) and the metric of
+      # redistribution (p.10-56, BGP config mode or address family mode).
+      # Neither has a value of its own for a VRF.
+      - id: bgp.cluster_id
+        match: '^cluster-id (?P<id>\S+)$'
+        set: {cluster_id: "{{ id }}"}
+      - id: bgp.default_metric
+        match: '^default-metric (?P<n>\d+)$'
+        set: {redist_default_metric: "{{ n }}"}
 
       - id: bgp.vrf
         match: '^vrf (?P<vrf>\S+)$'
@@ -141,6 +159,11 @@ rules:
             match: '^neighbor (?P<addr>\d+\.\d+\.\d+\.\d+) timers (?P<ka>\d+) (?P<hold>\d+)$'
             row: {table: bgp_neighbors, key: {vrf: "{{ vrf }}", neighbor: "{{ addr }}"}}
             set: {keepalive: "{{ ka }}", holdtime: "{{ hold }}"}
+          # Only the peer connects (CRM p.10-60: BGP config mode and BGP-VRF mode).
+          - id: bgp.neighbor.passive
+            match: '^neighbor (?P<addr>\d+\.\d+\.\d+\.\d+) passive$'
+            row: {table: bgp_neighbors, key: {vrf: "{{ vrf }}", neighbor: "{{ addr }}"}}
+            set: {passive: true}
           - id: bgp.neighbor.shutdown
             match: '^neighbor (?P<addr>\d+\.\d+\.\d+\.\d+) shutdown$'
             row: {table: bgp_neighbors, key: {vrf: "{{ vrf }}", neighbor: "{{ addr }}"}}
@@ -287,6 +310,41 @@ rules:
                 row: {table: bgp_neighbors, key: {vrf: "{{ vrf }}", neighbor: "{{ addr }}"}}
                 set: {default_originate: true}
 
+  # ---- multicast (appendix A 3.36; CRM 11: "ip multicast-routing", "ip pim
+  # rp-address RP-ADDRESS [GROUP-ADDRESS/MASKLENGTH]"). An RP of some groups
+  # only stays unknown (the table names the groups by an access list). ----
+  - id: rt3.multicast
+    match: '^ip multicast-routing$'
+    row: {table: routing_settings, key: {}}
+    set: {multicast_routing: true}
+  - id: rt3.pim.rp
+    match: '^ip pim rp-address (?P<a>\d+\.\d+\.\d+\.\d+)$'
+    row: {table: pim_rps, key: {vrf: "", address: "{{ a }}"}}
+  # The groups of an RP as a prefix, and BSR (CRM 11: "ip pim rp-address
+  # RP-ADDRESS [GROUP-ADDRESS/MASKLENGTH]", "ip pim bsr-candidate
+  # BSR-INTERFACE [priority PRIORITY] [hashlen HASHMASKLENGTH]", "ip pim
+  # rp-candidate RP-INTERFACE [priority PRIORITY] [group
+  # GROUP-ADDRESS/MASKLENGTH]").
+  - id: mc.pim.rp.group
+    match: '^ip pim rp-address (?P<a>\d+\.\d+\.\d+\.\d+) (?P<g>\d+\.\d+\.\d+\.\d+/\d+)$'
+    row: {table: pim_rps, key: {vrf: "", address: "{{ a }}"}}
+    set: {group_prefix: "{{ g | network }}"}
+  - id: mc.pim.bsr_candidate
+    match: '^ip pim bsr-candidate (?P<ifn>[A-Za-z][\w/.:-]*)(?: priority (?P<p>\d+))?(?: hashlen (?P<h>\d+))?$'
+    row: {table: routing_settings, key: {}}
+    set: {pim_bsr_candidate_if: "{{ ifn | ifname }}", pim_bsr_hash_mask: "{{ h }}", pim_bsr_priority: "{{ p }}"}
+  - id: mc.pim.rp_candidate
+    match: '^ip pim rp-candidate (?P<ifn>[A-Za-z][\w/.:-]*)(?: priority (?P<p>\d+))?(?: group (?P<g>\d+\.\d+\.\d+\.\d+/\d+))?$'
+    row: {table: routing_settings, key: {}}
+    set: {pim_rp_candidate_if: "{{ ifn | ifname }}", pim_rp_candidate_priority: "{{ p }}", pim_rp_candidate_group_prefix: "{{ g | network if g else '' }}"}
+  # The static RPs win over what BSR tells (CRM 11, "ip pim rp-override",
+  # Ver.10.4 and later): one line for every static RP; the derive at the end
+  # puts it on each row of the RPs.
+  - id: mc2.pim.rp_override
+    match: '^ip pim rp-override$'
+    row: {table: x_pim_rp_override, key: {}}
+    set: {on: true}
+
 derive:
   # A member of a peer group takes what the group sets and it does not set
   # itself. Its AS number is its own, or that of the group.
@@ -339,3 +397,15 @@ derive:
       auth_type: "{{ oi.auth_type }}"
       auth_key_id: "{{ oi.auth_key_id }}"
       auth_key: "{{ oi.auth_key }}"
+      mtu_ignore: "{{ oi.mtu_ignore }}"
+      retransmit: "{{ oi.retransmit }}"
+      transmit_delay: "{{ oi.transmit_delay }}"
+  # "ip pim rp-override" is for every static RP (rule mc2.pim.rp_override).
+  - id: mc2.pim.rp_override.rows
+    for: pim_rps
+    as: r
+    let:
+      o: "lookup('x_pim_rp_override')"
+    when: "o.on"
+    row: {table: pim_rps, key: {vrf: "{{ r.vrf }}", address: "{{ r.address }}"}}
+    set: {override: true}

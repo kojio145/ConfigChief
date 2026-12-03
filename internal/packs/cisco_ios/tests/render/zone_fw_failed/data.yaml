@@ -1,0 +1,29 @@
+# The zone-based firewall and the old inspection (appendix A 3.33; made-up
+# values): what the template stops at, each with what to write instead. A
+# parameter on a pass action, a log on inspect, a burst with no rate, a row
+# of a condition with two conditions, a block time with no number of
+# sessions, a setting written as the default of the device, router-traffic
+# on a protocol that has none, and a zone with an interface that is not in
+# the table.
+tables:
+  devices:
+    - hostname: rt-z03
+      vendor: cisco_ios
+  interfaces:
+    - {name: GigabitEthernet0/0, enabled: true, ipv4: 192.0.2.17/30}
+  fw_zones:
+    - {name: OUTSIDE, interfaces: [GigabitEthernet0/0, GigabitEthernet0/9]}
+  fw_classes:
+    - {name: CM-SAMPLE, match: any}
+  fw_class_matches:
+    - {class: CM-SAMPLE, seq: 10, protocol: tcp, acl: "101"}
+    - {class: CM-OTHER, seq: 10, protocol: udp}
+  fw_policies:
+    - {policy: PM-SAMPLE, class: CM-SAMPLE, seq: 10, action: pass, parameter: PMAP-SAMPLE}
+    - {policy: PM-SAMPLE, class: default, seq: 20, action: inspect, log: true, police_burst: 16000}
+  fw_parameters:
+    - {kind: map, name: PMAP-SAMPLE, tcp_host_block_time: 5, zone_mismatch_drop: false}
+    - {kind: classic, name: "", alert: true, tcp_host_max_incomplete: 50}
+  fw_inspect_rules:
+    - {name: FW-SAMPLE, protocol: dns, router_traffic: true}
+findings: [G-601, G-601, G-601, G-601, G-601, G-601, G-601, G-601, G-601, G-601, G-606]

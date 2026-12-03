@@ -1,0 +1,12 @@
+# The settings of the interface of a LAG (appendix A 3.37; M32).
+table: lag_interfaces
+title: {ja: LAG の IF の設定, en: LAG interface settings}
+since: M32
+key: [device, if_name]
+columns:
+  - {name: device, title: {ja: 機器, en: Device}, type: ref, ref: devices.hostname, required: true, note: {ja: "ホスト名。* は全機器、@グループ名 はそのグループの機器", en: "Host name. * = every device, @group = the devices of the group"}}
+  - {name: if_name, title: {ja: IF 名, en: Interface}, type: ifname, required: true, note: {ja: "LAG の IF（Cisco は Port-channel<番号>）", en: "The interface of the LAG (Cisco: Port-channel<n>)"}}
+  - {name: min_links, title: {ja: 使えるメンバーの最小数, en: Minimum links}, type: int, min: 2, max: 8, note: {ja: "使えるメンバーがこれより少なくなったら、LAG を落とす", en: "The LAG goes down with fewer members up"}}
+  - {name: max_bundle, title: {ja: 使うメンバーの最大数, en: Maximum bundle}, type: int, min: 1, max: 8, note: {ja: "超えた分は予備にする（LACP）", en: "The rest wait as standby (LACP)"}}
+  - {name: fast_switchover, title: {ja: 予備へすぐ切り替える, en: LACP fast switchover}, type: bool}
+  - {name: fast_switchover_dampening, title: {ja: すぐ切り替えたあとの待ち（秒）, en: Fast switchover dampening (s)}, type: int, min: 30, max: 180, note: {ja: "「予備へすぐ切り替える」と一緒に書く", en: "With fast switchover"}}

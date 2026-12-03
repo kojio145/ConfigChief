@@ -1,0 +1,15 @@
+# A limit of a queue that becomes less than 1000 kbps (made-up values; M32
+# catqos2, 2026-12-03; spec 14.34.5): QX-S5600G and QX-S5300G start at 1000
+# kbps, and 1000 lets more through than the old device: it stops (G-601).
+tables:
+  devices:
+    - {hostname: sw-q30, vendor: nec_qx}
+  interfaces:
+    - {name: GigabitEthernet1/0/1, enabled: true, speed: "10"}
+  l2_settings:
+    - {stp_enabled: false}
+  switch_qos_ports:
+    - {if_name: GigabitEthernet1/0/1, shape1: 0, shape2: 20, shape3: 0, shape4: 0}
+  switchports:
+    - {if_name: GigabitEthernet1/0/1, mode: access}
+findings: [G-601]

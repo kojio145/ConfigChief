@@ -25,6 +25,9 @@ func (x *values) l3() {
 	}
 	x.dhcp6Delegation()
 	x.rip()
+	x.eigrp() // eigrp.go
+	// The zone-based firewall and the old inspection (zonefw.go).
+	x.zoneFw()
 }
 
 // l3 runs the checks between devices.
@@ -33,6 +36,7 @@ func (c *cross) l3() {
 		c.tally.Look(id, "", 0)
 	}
 	c.ripPairs()
+	c.eigrpPairs() // eigrp.go
 }
 
 // dhcp6Delegation is V-227: the columns of what a DHCPv6 server hands out

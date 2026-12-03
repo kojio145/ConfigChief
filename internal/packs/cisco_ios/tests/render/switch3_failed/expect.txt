@@ -1,0 +1,8 @@
+hostname sw-r02
+!
+port-channel load-balance src-dst-ip
+monitor session 1 destination interface GigabitEthernet1/0/24
+!
+interface GigabitEthernet1/0/1
+ switchport mode access
+end

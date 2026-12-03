@@ -39,3 +39,46 @@ columns:
   - {name: note, title: {ja: 備考, en: Note}, type: string, generate: false, note: {ja: "生成には使わない", en: "Not used for generation"}}
   - {name: local_policy_route_v6, title: {ja: 機器自身の通信のポリシールーティング（IPv6）, en: Local policy route (IPv6)}, type: string, note: {ja: "機器が自分で出す IPv6 の通信に当てる経路制御の方針の名前", en: "The route policy for the IPv6 packets the device itself sends"}}
   - {name: vrrp_version, title: {ja: VRRP の版（IPv4）, en: VRRP version (IPv4)}, type: enum, values: ["2", "3"], note: {ja: "空 = 2。3 = 機器全体を VRRPv3 にする（Cisco の fhrp version vrrp v3。IPv6 の VRRP に要る）", en: "Empty = 2. 3 = the whole device on VRRPv3 (Cisco fhrp version vrrp v3; needed for IPv6 VRRP)"}}
+  - {name: aaa, title: {ja: AAA を使う, en: AAA}, type: bool, note: {ja: "認証・許可・記録を AAA の方式（AAA の方式の表）で行う", en: "Authentication, authorization and accounting by the AAA methods (the AAA methods table)"}}
+  - {name: aaa_session_id, title: {ja: AAA の記録の番号の付け方, en: AAA session ID}, type: enum, values: [common, unique], note: {ja: "common = 1 つのつなぎの記録に同じ番号、unique = 記録ごとに別の番号", en: "common = one number for the records of a session, unique = a number for each record"}}
+  - {name: aaa_authz_config, title: {ja: 設定のコマンドも許可を確かめる, en: Authorize config commands}, type: bool, note: {ja: "AAA の許可（対象 commands）を、設定のコマンドにも当てる", en: "The AAA authorization of commands also covers the configuration commands"}}
+  - {name: aaa_authz_console, title: {ja: コンソールも許可を確かめる, en: Authorize the console}, type: bool}
+  - {name: tacacs_source_if, title: {ja: TACACS+ の送信元 IF, en: TACACS+ source interface}, type: ifname, note: {ja: "サーバグループに送信元 IF が無いときに使う", en: "Used where the server group has no source interface"}}
+  - {name: radius_source_if, title: {ja: RADIUS の送信元 IF, en: RADIUS source interface}, type: ifname, note: {ja: "サーバグループに送信元 IF が無いときに使う", en: "Used where the server group has no source interface"}}
+  - {name: tacacs_key, title: {ja: TACACS+ の共有鍵（全体）, en: TACACS+ key (all)}, type: secret, note: {ja: "自分の鍵を持たない TACACS+ のサーバに使う", en: "For the TACACS+ servers without a key of their own"}}
+  - {name: dns_lookup, title: {ja: 名前を DNS で引く, en: DNS lookup}, type: bool, note: {ja: "無効 = 打った語をホスト名として DNS に問い合わせない", en: "Disabled = a word typed is not looked up as a host name"}}
+  - {name: dns_lookup_source_if, title: {ja: DNS の問い合わせの送信元 IF, en: DNS lookup source interface}, type: ifname}
+  - {name: http_server, title: {ja: Web の管理（HTTP）, en: HTTP server}, type: bool, note: {ja: "機器の Web の画面を HTTP で開ける", en: "The web pages of the device over HTTP"}}
+  - {name: https_server, title: {ja: Web の管理（HTTPS）, en: HTTPS server}, type: bool}
+  - {name: http_auth, title: {ja: Web の管理の認証, en: HTTP authentication}, type: enum, values: [local, enable, aaa], note: {ja: "local = 機器のユーザ、enable = 特権パスワード、aaa = AAA のログインの方式", en: "local = the users of the device, enable = the enable secret, aaa = the AAA login methods"}}
+  - {name: http_acl, title: {ja: Web の管理の接続元の制限, en: HTTP source ACL}, type: ref, ref: acls.name}
+  - {name: scp_server, title: {ja: SCP でファイルを受ける, en: SCP server}, type: bool}
+  - {name: ftp_source_if, title: {ja: FTP の送信元 IF, en: FTP source interface}, type: ifname}
+  - {name: tftp_source_if, title: {ja: TFTP の送信元 IF, en: TFTP source interface}, type: ifname}
+  - {name: log_console, title: {ja: コンソールに出すログ, en: Console logging}, type: enum, values: [off, emergencies, alerts, critical, errors, warnings, notifications, informational, debugging], note: {ja: "コンソールに出す、いちばん低い重要度。off = 出さない", en: "The lowest severity shown on the console. off = none"}}
+  - {name: log_monitor, title: {ja: 遠隔ログインの端末に出すログ, en: Monitor logging}, type: enum, values: [off, emergencies, alerts, critical, errors, warnings, notifications, informational, debugging], note: {ja: "遠隔ログインの端末に出す、いちばん低い重要度。off = 出さない", en: "The lowest severity shown on remote terminals. off = none"}}
+  - {name: log_origin, title: {ja: ログに付ける送り元の名前, en: Log origin ID}, type: enum, values: [hostname, ip, ipv6, string], note: {ja: "転送するログの頭に付けるもの。string は「送り元の名前（文字）」の文字", en: "What goes in front of a forwarded message; string = the text of the next column"}}
+  - {name: log_origin_text, title: {ja: 送り元の名前（文字）, en: Log origin text}, type: string}
+  - {name: log_rate_limit, title: {ja: ログの 1 秒あたりの上限, en: Log rate limit}, type: int, min: 1, max: 10000}
+  - {name: log_rate_limit_except, title: {ja: 上限を当てない重要度, en: Log rate limit except}, type: enum, values: [emergencies, alerts, critical, errors, warnings, notifications, informational, debugging], note: {ja: "この重要度とそれより重いログには上限を当てない", en: "Messages of this severity and above are not limited"}}
+  - {name: log_sequence, title: {ja: ログに通し番号を付ける, en: Log sequence numbers}, type: bool}
+  - {name: tcp_keepalives_in, title: {ja: 入ってきた TCP のつなぎを確かめ続ける, en: TCP keepalives in}, type: bool, note: {ja: "相手が黙って消えたつなぎ（遠隔ログインなど）を切る", en: "Drops incoming TCP sessions (e.g. remote logins) whose peer went away"}}
+  - {name: tcp_keepalives_out, title: {ja: 出ていく TCP のつなぎを確かめ続ける, en: TCP keepalives out}, type: bool}
+  - {name: ntp_master, title: {ja: NTP の親として動く階層, en: NTP master stratum}, type: int, min: 1, max: 15, note: {ja: "外の時刻が無くても、自分の時計をこの階層の時刻として配る", en: "Serves its own clock at this stratum even without an outside time"}}
+  - {name: ntp_update_calendar, title: {ja: NTP の時刻をハードの時計に書く, en: NTP update calendar}, type: bool}
+  - {name: ntp_acl_peer, title: {ja: NTP の制限（同期も応答もする相手）, en: NTP ACL (peer)}, type: string}
+  - {name: ntp_acl_serve, title: {ja: NTP の制限（応答と制御の問い合わせ）, en: NTP ACL (serve)}, type: string}
+  - {name: ntp_acl_serve_only, title: {ja: NTP の制限（時刻の問い合わせだけ）, en: NTP ACL (serve only)}, type: string}
+  - {name: ntp_acl_query_only, title: {ja: NTP の制限（制御の問い合わせだけ）, en: NTP ACL (query only)}, type: string}
+  - {name: summer_time_zone, title: {ja: 夏時間の名前, en: Summer time zone}, type: string, note: {ja: "空 = 夏時間なし", en: "Empty = no summer time"}}
+  - {name: summer_time_rule, title: {ja: 夏時間の決まり, en: Summer time rule}, type: string, note: {ja: "recurring（毎年。後ろに週・曜日・月・時刻・分のずれを書ける）か date（その年だけ）の書き方。例 recurring last Sun Mar 2:00 last Sun Oct 3:00 60", en: "recurring (every year, optionally with week, day, month, time and offset) or date. e.g. recurring last Sun Mar 2:00 last Sun Oct 3:00 60"}}
+  - {name: calendar_valid, title: {ja: ハードの時計を正しい時刻とみなす, en: Calendar valid}, type: bool}
+  - {name: archive_path, title: {ja: 設定の控えの置き場所, en: Archive path}, type: string, note: {ja: "例 flash:archive。控えのファイル名の頭になる", en: "e.g. flash:archive; the start of the file names"}}
+  - {name: archive_max, title: {ja: 設定の控えの数, en: Archive maximum}, type: int, min: 1, max: 14}
+  - {name: archive_period, title: {ja: 設定の控えを取る間隔（分）, en: Archive period (min)}, type: int, min: 1}
+  - {name: boot_system, title: {ja: 起動するソフトウェア, en: Boot system}, type: "list<string>", note: {ja: "試す順に、ソフトウェアのファイル（例 flash:sample-image.bin）。機種ごとに違う", en: "The software files in the order they are tried (e.g. flash:sample-image.bin); they differ by model"}}
+  - {name: snmp_traps, title: {ja: 送る SNMP 通知の種類, en: SNMP traps}, type: "list<string>", note: {ja: "通知の種類（メーカーの語）。1 行の語を : でつなぐ（例 snmp:linkdown:linkup、config）。all = 全部", en: "The kinds of notification (words of the vendor); the words of one line joined by : (e.g. snmp:linkdown:linkup, config). all = every kind"}}
+  - {name: console_logging_sync, title: {ja: コンソールでログと入力を分ける, en: Console logging synchronous}, type: bool, note: {ja: "打っている途中の行にログを割り込ませない", en: "Messages do not break into the line being typed"}}
+  - {name: console_auth_list, title: {ja: コンソールの AAA のリスト, en: Console AAA list}, type: string, note: {ja: "コンソールのログインに使う AAA のログインの方式のリスト名。空 = default", en: "The AAA login list of the console. Empty = default"}}
+  - {name: target_os_version, title: {ja: 生成先の OS 版, en: Target OS version}, type: string, generate: false, note: {ja: "生成したコンフィグを入れる機器の OS の版（例 10.4）。空 = 分からない。メーカーパックが、この版に無い機能を止める（G-615）。空なら、版で入った機能を書いたことを知らせる（G-616）。取り込みでは入れない（「OS 版」は取り込んだ機器の版）", en: "The version of the software of the device the configuration is for (e.g. 10.4). Empty = not known. The vendor pack stops a function this version does not have (G-615); when empty, it tells of the functions written that came with a version (G-616). The import leaves it empty (OS version is that of the device imported)"}}
+  - {name: target_series, title: {ja: 生成先のシリーズ, en: Target series}, type: string, generate: false, note: {ja: "生成したコンフィグを入れる機器のシリーズ（例 QX-S4200G）。空 = 分からない。メーカーパックが、そのシリーズに無い機能を止める（G-607）。空なら、シリーズによっては無い機能を書いたことを知らせる（G-617）。取り込みでは入れない", en: "The series of the device the configuration is for (e.g. QX-S4200G). Empty = not known. The vendor pack stops a function the series does not have (G-607); when empty, it tells of the functions written that some series does not have (G-617). The import leaves it empty"}}

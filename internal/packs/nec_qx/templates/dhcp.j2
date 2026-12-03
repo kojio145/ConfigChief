@@ -17,11 +17,35 @@
  dhcp server forbidden-ip {{ ends[0] }}{{ ' ' ~ ends[1] if ends[1] != ends[0] else '' }}
 {% endfor %}
 {% endfor %}
+{# The ping before an address is given out (M32). #}
+{% for x in t.ip_services %}
+{% if x.dhcp_ping_packets != '' %}
+ dhcp server ping packets {{ x.dhcp_ping_packets }}
+{% endif %}
+{% if x.dhcp_ping_timeout != '' %}
+ dhcp server ping timeout {{ x.dhcp_ping_timeout }}
+{% endif %}
+{% endfor %}
 #
 {% endif %}
 {% for p in t.dhcp_pools %}
 dhcp server ip-pool {{ p.name }}
+{# A pool that gives one address to one client (M32): a static binding. #}
+{% if p.host %}
+{% if p.network %}
+{{ fail('DHCP プール ' ~ p.name ~ ': 「ネットワーク」と「固定で配るアドレス」は、どちらか 1 つを書きます') }}
+{% endif %}
+{% if p.hardware_address and p.client_id %}
+{{ fail('DHCP プール ' ~ p.name ~ ': 固定で配る相手は、MAC アドレスかクライアント ID の、どちらか 1 つで書きます') }}
+{% endif %}
+{% if p.client_id %}
+ static-bind ip-address {{ p.host | ip }} mask {{ p.host | mask }} client-identifier {{ p.client_id | lower | replace('.', '-') }}
+{% else %}
+ static-bind ip-address {{ p.host | ip }} mask {{ p.host | mask }} hardware-address {{ p.hardware_address | required('DHCP プール ' ~ p.name ~ ' の「固定で配る相手の MAC アドレス」か「クライアント ID」') | lower | replace('.', '-') }}
+{% endif %}
+{% else %}
  network {{ p.network | required('DHCP プール ' ~ p.name ~ ' のネットワーク') | ip }} mask {{ p.network | mask }}
+{% endif %}
 {% if p.range_start or p.range_end %}
  address range {{ p.range_start | required('DHCP プール ' ~ p.name ~ ' の「配る範囲の先頭」') }} {{ p.range_end | required('DHCP プール ' ~ p.name ~ ' の「配る範囲の末尾」') }}
 {% endif %}
@@ -52,5 +76,33 @@ dhcp server ip-pool {{ p.name }}
  expired day {{ n | int // 86400 }} hour {{ n | int % 86400 // 3600 }} minute {{ n | int % 3600 // 60 }} second {{ n | int % 60 }}
 {% endif %}
 {% endif %}
+{# The rest of a pool (M32). #}
+{% if p.netbios_servers %}
+{% if p.netbios_servers | length > 8 %}
+{{ fail('DHCP プール ' ~ p.name ~ ': NetBIOS（WINS）サーバは、QX では 8 つまでです') }}
+{% endif %}
+ nbns-list {{ p.netbios_servers | join(' ') }}
+{% endif %}
+{% if p.netbios_node_type %}
+ netbios-type {{ p.netbios_node_type }}
+{% endif %}
+{% if p.next_servers %}
+{% if p.next_servers | length > 1 %}
+{{ fail('DHCP プール ' ~ p.name ~ ': 起動のサーバ（next-server）は、QX では 1 つです') }}
+{% endif %}
+ next-server {{ p.next_servers[0] }}
+{% endif %}
+{% if p.bootfile %}
+ bootfile-name {{ p.bootfile }}
+{% endif %}
+{% for o in t.dhcp_options %}
+{% if o.pool == p.name %}
+{% if o.kind == 'ip' %}
+ option {{ o.code }} ip-address {{ o.value | replace(',', ' ') }}
+{% else %}
+ option {{ o.code }} {{ o.kind }} {{ o.value }}
+{% endif %}
+{% endif %}
+{% endfor %}
 #
 {% endfor %}

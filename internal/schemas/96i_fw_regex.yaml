@@ -1,0 +1,9 @@
+table: fw_regex
+title: {ja: ファイアウォールの正規表現, en: Firewall regular expressions}
+since: M32
+key: [device, name, seq]
+columns:
+  - {name: device, title: {ja: 機器, en: Device}, type: ref, ref: devices.hostname, required: true, note: {ja: "ホスト名。* は全機器、@グループ名 はそのグループの機器", en: "Host name. * = every device, @group = the devices of the group"}}
+  - {name: name, title: {ja: 名前, en: Name}, type: string, required: true, note: {ja: "アプリケーションの条件が指す名前（例: request uri regex <名前>）", en: "The name an application condition names (request uri regex <name>)"}}
+  - {name: seq, title: {ja: 順番, en: Sequence}, type: int, required: true, order_only: true, note: {ja: "書いた順に 10 刻みで振る。どれかの式に合えば合う", en: "Counted in steps of 10 in the written order. Matches when one of the expressions does"}}
+  - {name: pattern, title: {ja: 正規表現, en: Pattern}, type: string, required: true, note: {ja: "機器の書き方のまま（引用符も含めて）", en: "As the device writes it (with the quotes)"}}

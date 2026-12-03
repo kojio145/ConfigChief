@@ -1,0 +1,12 @@
+# The most a queue sends and the rate of what a port sends (made-up values;
+# M32 catqos2, 2026-12-03; spec 14.34.5): qos gts of queues 0 to 3 (the
+# dataset's output queues 1 to 4) in bps, qos lr outbound as the shape of
+# the whole interface. A line with the burst has no column.
+tables:
+  switch_qos_ports:
+    - {if_name: GigabitEthernet1/0/1, priority_queue: "true", share2: "4", shape_bps1: "", shape_bps2: "125000000", shape_bps3: "", shape_bps4: "6400000"}
+    - {if_name: Ten-GigabitEthernet1/0/25, shape_bps3: "2500000000"}
+  qos_bindings:
+    - {if_name: GigabitEthernet1/0/1, direction: output, shape_bps: "500000000"}
+unknown:
+  - "qos gts queue 0 cir 64000 cbs 51200"

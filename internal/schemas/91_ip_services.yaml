@@ -1,0 +1,26 @@
+table: ip_services
+title: {ja: IP サービスの全体設定, en: IP service settings}
+since: M31
+key: [device]
+columns:
+  - {name: device, title: {ja: 機器, en: Device}, type: ref, ref: devices.hostname, required: true, note: {ja: "ホスト名。* は全機器、@グループ名 はそのグループの機器", en: "Host name. * = every device, @group = the devices of the group"}}
+  - {name: dhcp_service, title: {ja: DHCP のサーバと中継を使う, en: DHCP service}, type: bool, note: {ja: "無効 = DHCP のサーバと中継を、機器全体で止める。空 = 機器の既定（使う）", en: "false = no DHCP server nor relay on the device. Empty = the default (on)"}}
+  - {name: dhcp_conflict_logging, title: {ja: DHCP のアドレスの衝突を記録する, en: DHCP conflict logging}, type: bool, note: {ja: "空 = 機器の既定（記録する）", en: "Empty = the default (on)"}}
+  - {name: dhcp_ping_packets, title: {ja: 配る前に確かめる ping の数, en: DHCP ping packets}, type: int, min: 0, max: 10, note: {ja: "0 = 確かめない。空 = 機器の既定（2）", en: "0 = no check. Empty = the default (2)"}}
+  - {name: dhcp_ping_timeout, title: {ja: 確かめる ping の待ち（ミリ秒）, en: DHCP ping timeout (ms)}, type: int, min: 1, note: {ja: "空 = 機器の既定（500）", en: "Empty = the default (500)"}}
+  - {name: dhcp_databases, title: {ja: DHCP の貸し出しの控えの置き場所, en: DHCP databases}, type: "list<string>", note: {ja: "覚えた貸し出しを書き出す先（flash:dhcp.db、tftp://192.0.2.69/dhcp.db など）", en: "Where the bindings are kept (flash:dhcp.db, tftp://192.0.2.69/dhcp.db ...)"}}
+  - {name: dhcp_relay_option82, title: {ja: DHCP の中継で option 82 を付ける, en: DHCP relay option 82}, type: bool}
+  - {name: dhcp_relay_trust_all, title: {ja: DHCP の中継で option 82 を全部の IF で信じる, en: DHCP relay trust all}, type: bool}
+  - {name: nat_timeout, title: {ja: NAT の変換を消すまで（ポートを使わない変換）, en: NAT timeout}, type: string, note: {ja: "秒か never（消さない）。空 = 機器の既定", en: "Seconds, or never. Empty = the default of the device"}}
+  - {name: nat_tcp_timeout, title: {ja: NAT の変換を消すまで（TCP）, en: NAT TCP timeout}, type: string, note: {ja: "秒か never（消さない）。空 = 機器の既定", en: "Seconds, or never. Empty = the default of the device"}}
+  - {name: nat_udp_timeout, title: {ja: NAT の変換を消すまで（UDP）, en: NAT UDP timeout}, type: string, note: {ja: "秒か never（消さない）。空 = 機器の既定", en: "Seconds, or never. Empty = the default of the device"}}
+  - {name: nat_dns_timeout, title: {ja: NAT の変換を消すまで（DNS）, en: NAT DNS timeout}, type: string, note: {ja: "秒か never（消さない）。空 = 機器の既定", en: "Seconds, or never. Empty = the default of the device"}}
+  - {name: nat_icmp_timeout, title: {ja: NAT の変換を消すまで（ICMP）, en: NAT ICMP timeout}, type: string, note: {ja: "秒か never（消さない）。空 = 機器の既定", en: "Seconds, or never. Empty = the default of the device"}}
+  - {name: nat_syn_timeout, title: {ja: NAT の変換を消すまで（TCP の SYN だけ）, en: NAT SYN timeout}, type: string, note: {ja: "秒か never（消さない）。空 = 機器の既定", en: "Seconds, or never. Empty = the default of the device"}}
+  - {name: nat_finrst_timeout, title: {ja: NAT の変換を消すまで（TCP の FIN・RST の後）, en: NAT FIN/RST timeout}, type: string, note: {ja: "秒か never（消さない）。空 = 機器の既定", en: "Seconds, or never. Empty = the default of the device"}}
+  - {name: nat_log, title: {ja: NAT の変換を syslog に記録する, en: NAT translation logging}, type: bool}
+  - {name: acl_log_interval, title: {ja: ACL の記録の間隔（ミリ秒）, en: ACL logging interval (ms)}, type: int, min: 0, note: {ja: "ACL の log の行が記録を出す間隔", en: "How often the log entries of the ACLs log"}}
+  - {name: icmp_unreachable_interval, title: {ja: ICMP の到達不能を返す間隔（ミリ秒）, en: ICMP unreachable rate limit (ms)}, type: int, min: 1, note: {ja: "到達不能を 1 つ返したら、この時間は返さない。空 = 機器の既定（500）", en: "One unreachable in this time at most. Empty = the default (500)"}}
+  - {name: icmp_unreachable_df_interval, title: {ja: ICMP の到達不能を返す間隔（分割禁止の通信。ミリ秒）, en: ICMP unreachable DF rate limit (ms)}, type: int, min: 1, note: {ja: "分割禁止（DF）で大きすぎた通信への返事。上の値とは別に数える", en: "The answers to packets too big with DF set; counted apart from the value above"}}
+  - {name: copp_input, title: {ja: 機器あての通信の QoS ポリシー（受信）, en: Control plane policy (input)}, type: string, note: {ja: "機器そのものあての通信に当てる QoS のポリシー名（CoPP）", en: "The QoS policy on the traffic to the device itself (CoPP)"}}
+  - {name: copp_output, title: {ja: 機器からの通信の QoS ポリシー（送信）, en: Control plane policy (output)}, type: string}

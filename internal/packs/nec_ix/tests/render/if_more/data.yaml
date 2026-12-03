@@ -1,0 +1,16 @@
+# The rest of the settings of an interface that NEC IX writes (appendix A
+# 3.30, M31; made-up values): ICMP redirects, directed broadcasts, local
+# proxy ARP, ICMPv6 redirects, the checksum and the sequence numbers of GRE.
+tables:
+  devices:
+    - hostname: ix-i01
+      vendor: nec_ix
+  interfaces:
+    - {name: GigaEthernet0.0, enabled: true, ipv4: 203.0.113.57/30, icmp_redirects: false, ipv6: ["2001:db8:0:1::1/64"]}
+    - {name: GigaEthernet1.0, enabled: true, ipv4: 198.51.100.1/24, icmp_redirects: true, directed_broadcast: true, local_proxy_arp: true}
+    - {name: Tunnel1.0, enabled: true, ipv4: 192.0.2.209/30}
+  ipv6_interfaces:
+    - {if_name: GigaEthernet0.0, icmp_redirects: false}
+  tunnels:
+    - {if_name: Tunnel1.0, type: gre, source: GigaEthernet0.0, destination: 203.0.113.61, checksum: true, sequence: true}
+findings: []

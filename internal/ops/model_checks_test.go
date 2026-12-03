@@ -46,11 +46,12 @@ func TestModelChecks(t *testing.T) {
 			t.Errorf("%s with the model known: %v", id, fs)
 		}
 	}
-	if why := o.Tally.Skipped("G-607")["ix-m01"]; why != "機種の定義（ix-2ge-8sw）に、対応していない機能を書いていません" {
+	// The model has no EIGRP (models.yaml), and the device uses none.
+	if why := o.Tally.Skipped("G-607")["ix-m01"]; why != "" || o.Tally.Looked("G-607")["ix-m01"] != 1 {
 		t.Errorf("G-607 not run: %q", why)
 	}
-	if s := statOf(t, e, o, "G-607"); s.State != wordNotRun || !strings.Contains(s.Note, "対応していない機能を書いていません") {
-		t.Errorf("G-607 = %+v", s)
+	if fs := of(o, "G-607"); len(fs) != 0 {
+		t.Errorf("G-607 = %+v", fs)
 	}
 
 	// A model without the built-in switch: its ports are not there (V-111),

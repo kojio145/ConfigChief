@@ -1,0 +1,54 @@
+#
+ version 7.1.070, Release 1201
+#
+ sysname sw-k03
+#
+scheduler job job-sample-save
+ command 1 save force
+#
+scheduler job job-sample-show
+ command 1 display version
+ command 2 display clock
+ command 3 display interface
+#
+scheduler schedule sch-sample-daily
+ job job-sample-save
+ job job-sample-show
+ time repeating at 3:00
+#
+scheduler schedule sch-sample-week
+ job job-sample-show
+ time repeating at 18:30 week-day Fri
+#
+scheduler schedule sch-sample-month
+ job job-sample-show
+ time repeating at 08:05 month-date 15
+#
+scheduler schedule sch-sample-every
+ job job-sample-show
+ time repeating interval 90
+#
+scheduler schedule sch-sample-once
+ job job-sample-save
+ time once delay 1:30
+#
+scheduler schedule sch-sample-last
+ job job-sample-save
+ time repeating at 0:00 month-date last
+#
+pki entity TP-SAMPLE-CA
+ common-name sw-k03.example.com
+ organization-unit Sample-Unit
+ organization Example
+ country JP
+ ip 192.0.2.3
+#
+pki domain TP-SAMPLE-CA
+ certificate request url http://192.0.2.90/certsrv/mscep/mscep.dll
+ certificate request entity TP-SAMPLE-CA
+ public-key rsa general name KP-SAMPLE length 2048
+#
+pki domain TP-SAMPLE-PASTE
+ undo crl check enable
+#
+return

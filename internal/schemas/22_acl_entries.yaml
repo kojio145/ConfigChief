@@ -21,3 +21,10 @@ columns:
   - {name: tos, title: {ja: ToS, en: ToS}, type: int, min: 0, max: 15, note: {ja: "この ToS の通信だけに合う。数で書く", en: "Matches this ToS only. A number"}}
   - {name: time_range, title: {ja: 効かせる時間帯, en: Time range}, type: ref, ref: time_ranges.name, note: {ja: "この時間帯の間だけ効く行（シート「時間帯」の名前）", en: "The entry works in this time range only (a name of the sheet of time ranges)"}}
   - {name: comment, title: {ja: 行の注記, en: Comment of the entry}, type: string, note: {ja: "この行に付ける注記（NEC QX の rule <番号> comment）。注記だけの行を持つメーカーでは、動作 remark の行を使う", en: "A comment tied to this entry (rule <number> comment of NEC QX). A vendor with comment lines of their own uses a row with the action remark"}}
+  - {name: src_group, title: {ja: 送信元のグループ, en: Source group}, type: ref, ref: object_groups.name, note: {ja: "送信元を、シート「オブジェクトグループ」のアドレスのまとまりで書く（送信元と一緒には書かない）", en: "The source as a network object group (not with the source)"}}
+  - {name: dst_group, title: {ja: 宛先のグループ, en: Destination group}, type: ref, ref: object_groups.name, note: {ja: "宛先と一緒には書かない", en: "Not with the destination"}}
+  - {name: service_group, title: {ja: サービスのグループ, en: Service group}, type: ref, ref: object_groups.name, note: {ja: "プロトコルとポートを、サービスのまとまりで書く（プロトコル・ポートと一緒には書かない）", en: "Protocols and ports as a service object group (not with the protocol nor the ports)"}}
+checks:
+  - id: V-331
+    when: "(row.src_group and row.src) or (row.dst_group and row.dst) or (row.service_group and (row.protocol or row.src_port or row.dst_port or row.icmp_type))"
+    message: {ja: "グループと、同じ所の値（送信元・宛先・プロトコルとポート）の両方があります。どちらか 1 つにします", en: "A group and the value of the same place (source, destination, protocol and ports) are both there. Keep one"}

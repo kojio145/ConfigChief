@@ -1,0 +1,12 @@
+hostname rt-l03
+!
+dialer-list 1 protocol ip permit
+!
+interface Dialer1
+ ip address negotiated
+ encapsulation ppp
+ dialer pool 1
+ ppp chap hostname example-user-a@example.com
+ ppp chap password dummy-ppp-sample-a
+ ppp pap sent-username example-user-a@example.com password dummy-ppp-sample-a
+end

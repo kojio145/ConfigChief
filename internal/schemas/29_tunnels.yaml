@@ -16,3 +16,8 @@ columns:
   - {name: provider, title: {ja: MAP-E の事業者, en: MAP-E provider}, type: enum, values: [jpix, ocn, ocn_fixed], note: {ja: "種類が map_e のとき。空 = 機器の既定", en: "For the type map_e. Empty = the default of the device"}}
   - {name: provider_host, title: {ja: MAP-E のホスト名, en: MAP-E host name}, type: string, note: {ja: "事業者が ocn_fixed のとき", en: "For the provider ocn_fixed"}}
   - {name: lan_if, title: {ja: LAN 側 IF（自動設定）, en: LAN interface (provisioned)}, type: ifname, note: {ja: "種類が auto_ds_lite・auto_ipip のとき、もらった IPv4 アドレスを使う LAN 側の IF", en: "For auto_ds_lite / auto_ipip: the LAN interface the provisioned address is for"}}
+  - {name: path_mtu_discovery, title: {ja: 経路の MTU を探る, en: Path MTU discovery}, type: bool, note: {ja: "外側のパケットに分割禁止を付け、途中の MTU に合わせてトンネルの MTU を下げる", en: "Sets DF on the outer packets and lowers the MTU of the tunnel to that of the path"}}
+  - {name: tos, title: {ja: 外側の ToS, en: Outer ToS}, type: int, min: 0, max: 255, note: {ja: "外側の IP ヘッダの ToS（8 ビットの値）。空 = 中のパケットの値を写す", en: "The ToS byte of the outer header. Empty = copied from the inner packet"}}
+  - {name: ttl, title: {ja: 外側の TTL, en: Outer TTL}, type: int, min: 1, max: 255, note: {ja: "空 = 機器の既定（255）", en: "Empty = the default of the device (255)"}}
+  - {name: checksum, title: {ja: GRE のチェックサム, en: GRE checksum}, type: bool}
+  - {name: sequence, title: {ja: GRE の順番の番号, en: GRE sequence numbers}, type: bool, note: {ja: "順番の番号を付け、順が乱れたパケットを捨てる", en: "Numbers the packets and drops those out of order"}}

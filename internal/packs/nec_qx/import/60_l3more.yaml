@@ -28,6 +28,10 @@ rules:
       - id: vrf.rt.export
         match: '^vpn-target (?P<list>[\d.]+:\d+(?: [\d.]+:\d+)*) export-extcommunity$'
         append: {rt_export: "{{ list }}"}
+      # The routing policy for what the instance takes in (M32; MCE commands).
+      - id: vrf.m32.import_policy
+        match: '^import route-policy (?P<policy>\S+)$'
+        set: {import_map: "{{ policy }}"}
 
   # ---- track entries (Track commands, NQA commands) ----
   # An NQA operation that pings, its schedule and the track entry that
@@ -127,6 +131,18 @@ rules:
         next_hop: "{{ nh if nh else nh2 }}"
         out_if: "{{ ifn | ifname }}"
     set: {distance: "{{ pref }}", description: "{{ text }}"}
+  # The same route with a tag (M32).
+  - id: route6.m32.static.tag
+    match: '^ipv6 route-static (?:vpn-instance (?P<vrf>\S+) )?(?P<dst>[0-9A-Fa-f:]+) (?P<len>\d+) (?:(?P<ifn>[A-Za-z][A-Za-z-]*\d[\d/.]*)(?: (?P<nh2>[0-9A-Fa-f:]+))?|(?P<nh>[0-9A-Fa-f:]+))(?: preference (?P<pref>\d+))? tag (?P<tag>\d+)(?: description (?P<text>.+))?$'
+    when: "':' in (nh ~ nh2 ~ ifn) or ifn"
+    row:
+      table: ipv6_routes
+      key:
+        vrf: "{{ vrf }}"
+        prefix: "{{ (dst ~ '/' ~ len) | network }}"
+        next_hop: "{{ nh if nh else nh2 }}"
+        out_if: "{{ ifn | ifname }}"
+    set: {distance: "{{ pref }}", tag: "{{ tag }}", description: "{{ text }}"}
 
   # ---- prefix lists ----
   # A line with its index; a line without one gets the next ten.
@@ -261,6 +277,12 @@ rules:
         when: "not row.set_next_hop"
         match: '^apply next-hop (?P<list>\d+\.\d+\.\d+\.\d+(?: \d+\.\d+\.\d+\.\d+)?)$'
         append: {set_next_hop: "{{ list }}"}
+      # Next hops that count while their track entries are positive (M32):
+      # "<address>:<track entry>". A line that mixes the two kinds stays unknown.
+      - id: pbr.m32.set.next_hop.track
+        when: "not row.set_next_hop and not row.set_next_hop_tracked"
+        match: '^apply next-hop (?P<a>\d+\.\d+\.\d+\.\d+) track (?P<ta>\d+)(?: (?P<b>\d+\.\d+\.\d+\.\d+) track (?P<tb>\d+))?$'
+        append: {set_next_hop_tracked: "{{ a }}:{{ ta }}{{ (' ' ~ b ~ ':' ~ tb) if b else '' }}"}
   - id: pbr.device
     match: '^ip local policy-based-route (?P<name>\S+)$'
     row: {table: devices, key: {}}
@@ -391,6 +413,65 @@ rules:
             match: '^peer (?P<addr>\d+\.\d+\.\d+\.\d+) route-policy (?P<policy>\S+) (?P<dir>import|export)$'
             row: {table: bgp_neighbors, key: {vrf: "", neighbor: "{{ addr }}"}}
             set: {"filter_{{ 'in' if dir == 'import' else 'out' }}": "{{ policy }}"}
+          # ==== M32: the rest of the address family (BGP commands) ====
+          - id: bgp.m32.balance
+            match: '^balance (?P<kind>ebgp|ibgp) (?P<n>\d+)$'
+            set: {"{{ 'max_paths' if kind == 'ebgp' else 'max_paths_ibgp' }}": "{{ n }}"}
+          # The form with numbers has no column (the numbers of the dataset
+          # are another set): such a line stays unknown.
+          - id: bgp.m32.dampening
+            match: '^dampening$'
+            set: {dampening: true}
+          - id: bgp.m32.local_preference
+            match: '^default local-preference (?P<n>\d+)$'
+            set: {default_local_preference: "{{ n }}"}
+          - id: bgp.m32.med
+            match: '^default med (?P<n>\d+)$'
+            set: {redist_default_metric: "{{ n }}"}
+          - id: bgp.m32.default_imported
+            match: '^default-route imported$'
+            set: {default_originate: true}
+          - id: bgp.m32.preference
+            match: '^preference (?P<e>\d+) (?P<i>\d+) (?P<l>\d+)$'
+            set: {distance_ebgp: "{{ e }}", distance_ibgp: "{{ i }}", distance_local: "{{ l }}"}
+          - id: bgp.m32.cluster_id
+            match: '^reflector cluster-id (?P<id>\S+)$'
+            set: {cluster_id: "{{ id }}"}
+          - id: bgp.m32.aggregate
+            match: '^aggregate (?P<ip>\d+\.\d+\.\d+\.\d+) (?:(?P<mask>\d+\.\d+\.\d+\.\d+)|(?P<len>\d+))(?:(?P<asset> as-set)| attribute-policy (?P<attr>\S+)|(?P<only> detail-suppressed)| origin-policy (?P<origin>\S+)| suppress-policy (?P<suppress>\S+))*$'
+            row: {table: bgp_aggregates, key: {vrf: "", prefix: "{{ ((ip | with_mask(mask)) if mask else (ip ~ '/' ~ len)) | network }}"}}
+            set: {as_set: "{{ 'true' if asset else '' }}", summary_only: "{{ 'true' if only else '' }}", attribute_map: "{{ attr }}", advertise_map: "{{ origin }}", suppress_map: "{{ suppress }}"}
+          - id: bgp.m32.peer.allow_as_loop
+            match: '^peer (?P<addr>\d+\.\d+\.\d+\.\d+) allow-as-loop(?: (?P<n>\d+))?$'
+            row: {table: bgp_neighbors, key: {vrf: "", neighbor: "{{ addr }}"}}
+            set: {allowas_in: "{{ n if n else '1' }}"}
+          - id: bgp.m32.peer.public_as
+            match: '^peer (?P<addr>\d+\.\d+\.\d+\.\d+) public-as-only$'
+            row: {table: bgp_neighbors, key: {vrf: "", neighbor: "{{ addr }}"}}
+            set: {remove_private_as: private_only}
+          - id: bgp.m32.peer.reflect
+            match: '^peer (?P<addr>\d+\.\d+\.\d+\.\d+) reflect-client$'
+            row: {table: bgp_neighbors, key: {vrf: "", neighbor: "{{ addr }}"}}
+            set: {route_reflector_client: true}
+          - id: bgp.m32.peer.preferred
+            match: '^peer (?P<addr>\d+\.\d+\.\d+\.\d+) preferred-value (?P<n>\d+)$'
+            row: {table: bgp_neighbors, key: {vrf: "", neighbor: "{{ addr }}"}}
+            set: {weight: "{{ n }}"}
+          - id: bgp.m32.peer.ext_community
+            match: '^peer (?P<addr>\d+\.\d+\.\d+\.\d+) advertise-ext-community$'
+            row: {table: bgp_neighbors, key: {vrf: "", neighbor: "{{ addr }}"}}
+            set: {send_ext_community: true}
+          - id: bgp.m32.peer.as_path
+            match: '^peer (?P<addr>\d+\.\d+\.\d+\.\d+) as-path-acl (?P<list>\d+) (?P<dir>import|export)$'
+            row: {table: bgp_neighbors, key: {vrf: "", neighbor: "{{ addr }}"}}
+            set: {"as_path_filter_{{ 'in' if dir == 'import' else 'out' }}": "{{ list }}"}
+          # The time to reconnect is in seconds on the device and in minutes
+          # in the dataset: a time that is no whole minute stays unknown.
+          - id: bgp.m32.peer.route_limit
+            match: '^peer (?P<addr>\d+\.\d+\.\d+\.\d+) route-limit (?P<n>\d+)(?:(?P<alert> alert-only)|(?P<discard> discard)| reconnect (?P<sec>\d+))?(?: (?P<pct>\d+))?$'
+            when: "not sec or sec | int % 60 == 0"
+            row: {table: bgp_neighbors, key: {vrf: "", neighbor: "{{ addr }}"}}
+            set: {max_prefix: "{{ n }}", max_prefix_action: "{{ 'warning_only' if alert else ('discard_extra' if discard else '') }}", max_prefix_restart: "{{ (sec | int // 60) if sec else '' }}", max_prefix_threshold: "{{ pct }}"}
       - id: bgp.af6
         match: '^address-family ipv6(?: unicast)?$'
         children:
@@ -428,6 +509,40 @@ rules:
             when: "':' in addr"
             row: {table: bgp_ipv6_neighbors, key: {vrf: "", neighbor: "{{ addr }}"}}
             set: {"filter_{{ 'in' if dir == 'import' else 'out' }}": "{{ policy }}"}
+      # ==== M32: the rest of the instance (BGP commands) ====
+      - id: bgp.m32.compare_as_med
+        match: '^compare-different-as-med$'
+        set: {always_compare_med: true}
+      - id: bgp.m32.compare_med
+        match: '^bestroute compare-med$'
+        set: {deterministic_med: true}
+      - id: bgp.m32.med_confed
+        match: '^bestroute med-confederation$'
+        set: {bestpath_med_confed: true}
+      - id: bgp.m32.gr
+        match: '^graceful-restart$'
+        set: {graceful_restart: true}
+      - id: bgp.m32.gr.restart
+        match: '^graceful-restart timer restart (?P<n>\d+)$'
+        set: {gr_restart_time: "{{ n }}"}
+      - id: bgp.m32.confed.id
+        match: '^confederation id (?P<n>\d+)$'
+        set: {confed_id: "{{ n }}"}
+      - id: bgp.m32.confed.peers
+        match: '^confederation peer-as (?P<list>\d+(?: \d+)*)$'
+        append: {confed_peers: "{{ list }}"}
+      - id: bgp.m32.peer.bfd
+        match: '^peer (?P<addr>\d+\.\d+\.\d+\.\d+) bfd$'
+        row: {table: bgp_neighbors, key: {vrf: "", neighbor: "{{ addr }}"}}
+        set: {fall_over_bfd: true}
+      - id: bgp.m32.peer.substitute_as
+        match: '^peer (?P<addr>\d+\.\d+\.\d+\.\d+) substitute-as$'
+        row: {table: bgp_neighbors, key: {vrf: "", neighbor: "{{ addr }}"}}
+        set: {as_override: true}
+      - id: bgp.m32.peer.update_interval
+        match: '^peer (?P<addr>\d+\.\d+\.\d+\.\d+) route-update-interval (?P<n>\d+)$'
+        row: {table: bgp_neighbors, key: {vrf: "", neighbor: "{{ addr }}"}}
+        set: {advertisement_interval: "{{ n }}"}
 
   # ---- OSPFv3 ----
   - id: ospfv3

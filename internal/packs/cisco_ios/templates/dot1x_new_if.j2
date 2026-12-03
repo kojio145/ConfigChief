@@ -1,0 +1,100 @@
+{# The port's lines of 802.1X added in M32 and the guards of the hosts
+   (appendix A 3.37; README, "802.1X の新しい形・機器追跡・IPv6 の守り（M32）").
+   Included from switchport_more.j2 with the row "s" of the port. A port
+   with a control policy writes the new form (access-session); the values
+   that the new form keeps in the policy stop it (V-381). #}
+{% if s.auth_policy %}
+{% for col in [['auth_fail_vlan', '認証に失敗した端末の VLAN'], ['auth_fail_retry', '失敗のあと認証し直す回数'], ['auth_fail_next_method', '失敗したら次の方式を試す'], ['auth_dead_vlan', '認証サーバが止まったときの VLAN'], ['auth_dead_reinit_vlan', '認証サーバが止まったとき入れ直す VLAN'], ['auth_dead_voice', '認証サーバが止まったら音声 VLAN を許す'], ['auth_alive_reinit', '認証サーバが戻ったら認証し直す'], ['auth_noresponse_vlan', '802.1X に答えない端末の VLAN'], ['auth_webauth_fallback', 'Web 認証に切り替えるときのプロファイル'], ['auth_restart', '認証をやり直すまでの時間'], ['auth_inactivity', '無通信で認証を切る時間'], ['auth_linksec', 'リンクの暗号化の方針'], ['auth_violation', '認証の数を超えたときの動作']] %}
+{% if s[col[0]] | string != '' %}
+{{ fail(what ~ ': 「' ~ col[1] ~ '」は、認証の進め方のポリシーがあるポートには書けません（新しい形では、ポリシーかサービスのテンプレートに書きます）') }}
+{% endif %}
+{% endfor %}
+{% if s.auth_order or s.auth_priority %}
+{{ fail(what ~ ': 「認証を試す順」「認証の優先順」は、認証の進め方のポリシーがあるポートには書けません（新しい形では、ポリシーの authenticate の順と優先度に書きます）') }}
+{% endif %}
+{% endif %}
+{% if s.auth_control_direction %}
+ {{ auth_word }} control-direction {{ s.auth_control_direction }}
+{% endif %}
+{% if s.auth_template_sticky == true %}
+ access-session interface-template sticky
+{% elif s.auth_template_sticky == false %}
+{{ fail(what ~ ' の「端末が離れてもインタフェースのテンプレートを残す」の「無効」は書けません（セルを空にしてください）') }}
+{% endif %}
+{% if s.auth_autoconf_off == true %}
+ access-session inherit disable autoconf
+{% elif s.auth_autoconf_off == false %}
+{{ fail(what ~ ' の「自動の設定（Autoconf）を使わない」の「無効」は書けません（セルを空にしてください）') }}
+{% endif %}
+{% if s.auth_fail_next_method == true %}
+{% if s.auth_fail_vlan != '' %}
+{{ fail(what ~ ': 「失敗したら次の方式を試す」と「認証に失敗した端末の VLAN」は、どちらか 1 つだけ書きます') }}
+{% endif %}
+ authentication event fail{{ ' retry ' ~ s.auth_fail_retry if s.auth_fail_retry != '' else '' }} action next-method
+{% elif s.auth_fail_vlan != '' %}
+ authentication event fail{{ ' retry ' ~ s.auth_fail_retry if s.auth_fail_retry != '' else '' }} action authorize vlan {{ s.auth_fail_vlan }}
+{% elif s.auth_fail_retry != '' %}
+{{ fail(what ~ ': 「失敗のあと認証し直す回数」は、「認証に失敗した端末の VLAN」か「失敗したら次の方式を試す」と一緒に書きます') }}
+{% elif s.auth_fail_next_method == false %}
+{{ fail(what ~ ' の「失敗したら次の方式を試す」の「無効」は書けません（セルを空にしてください）') }}
+{% endif %}
+{% if s.auth_dead_vlan != '' %}
+ authentication event server dead action authorize vlan {{ s.auth_dead_vlan }}
+{% endif %}
+{% if s.auth_dead_reinit_vlan != '' %}
+ authentication event server dead action reinitialize vlan {{ s.auth_dead_reinit_vlan }}
+{% endif %}
+{% for flag in [['auth_dead_voice', 'authentication event server dead action authorize voice', '認証サーバが止まったら音声 VLAN を許す'], ['auth_alive_reinit', 'authentication event server alive action reinitialize', '認証サーバが戻ったら認証し直す']] %}
+{% if s[flag[0]] == true %}
+ {{ flag[1] }}
+{% elif s[flag[0]] == false %}
+{{ fail(what ~ ' の「' ~ flag[2] ~ '」の「無効」は書けません（セルを空にしてください）') }}
+{% endif %}
+{% endfor %}
+{% if s.auth_noresponse_vlan != '' %}
+ authentication event no-response action authorize vlan {{ s.auth_noresponse_vlan }}
+{% endif %}
+{% if s.auth_webauth_fallback %}
+ authentication fallback {{ s.auth_webauth_fallback }}
+{% endif %}
+{% if s.auth_restart != '' %}
+ authentication timer restart {{ s.auth_restart }}
+{% endif %}
+{% if s.auth_inactivity %}
+{% if not (s.auth_inactivity is digits or s.auth_inactivity == 'server') %}
+{{ fail(what ~ ' の「無通信で認証を切る時間」「' ~ s.auth_inactivity ~ '」は書けません（秒の数か server と書きます）') }}
+{% endif %}
+ authentication timer inactivity {{ s.auth_inactivity }}
+{% endif %}
+{% if s.auth_linksec %}
+ authentication linksec policy {{ s.auth_linksec | replace('_', '-') }}
+{% endif %}
+{% for w in ['auth_period', 'held_period', 'quiet_period', 'ratelimit_period', 'server_timeout', 'start_period', 'supp_timeout'] %}
+{% if s['dot1x_' ~ w] != '' %}
+ dot1x timeout {{ w | replace('_', '-') }} {{ s['dot1x_' ~ w] }}
+{% endif %}
+{% endfor %}
+{% if s.dot1x_max_req != '' %}
+ dot1x max-req {{ s.dot1x_max_req }}
+{% endif %}
+{% if s.dot1x_credentials %}
+ dot1x credentials {{ s.dot1x_credentials }}
+{% endif %}
+{% if s.auth_policy %}
+ service-policy type control subscriber {{ s.auth_policy }}
+{% endif %}
+{% if s.ip_device_tracking_max != '' %}
+ ip device tracking maximum {{ s.ip_device_tracking_max }}
+{% endif %}
+{% if s.fhs_device_tracking_policy %}
+ device-tracking attach-policy {{ s.fhs_device_tracking_policy }}
+{% endif %}
+{% if s.fhs_ra_guard_policy %}
+ ipv6 nd raguard attach-policy {{ s.fhs_ra_guard_policy }}
+{% endif %}
+{% if s.fhs_ipv6_snooping_policy %}
+ ipv6 snooping attach-policy {{ s.fhs_ipv6_snooping_policy }}
+{% endif %}
+{% if s.fhs_dhcpv6_guard_policy %}
+ ipv6 dhcp guard attach-policy {{ s.fhs_dhcpv6_guard_policy }}
+{% endif %}

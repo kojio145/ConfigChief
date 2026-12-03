@@ -1,0 +1,22 @@
+# Values of the rest of routing (appendix A 3.31) that cannot be written
+# together (made-up values): a route over a gateway the BFD watches without
+# the mark itself, a neighbor with both the TTL check and eBGP multihop, an
+# HSRP group with the hello time in seconds and in milliseconds, and SPF
+# throttling with one of its three numbers. The pack stops (G-601, G-606).
+tables:
+  devices:
+    - {hostname: rt-r03, vendor: cisco_ios}
+  interfaces:
+    - {name: GigabitEthernet0/0, enabled: true, ipv4: 203.0.113.1/24}
+  static_routes:
+    - {prefix: 0.0.0.0/0, out_if: GigabitEthernet0/0, next_hop: 203.0.113.9, bfd: true}
+    - {prefix: 198.18.0.0/24, out_if: GigabitEthernet0/0, next_hop: 203.0.113.9}
+  ospf_processes:
+    - {process_id: 1, router_id: 192.0.2.1, spf_start: 50}
+  bgp_processes:
+    - {vrf: "", asn: 64496}
+  bgp_neighbors:
+    - {neighbor: 203.0.113.2, remote_as: 64497, ebgp_multihop: 2, ttl_security_hops: 2}
+  fhrp:
+    - {if_name: GigabitEthernet0/0, group: 1, protocol: hsrp, version: "1", virtual_ip: 203.0.113.254, priority: 100, advert_interval: 1, advert_interval_ms: 250, hold_ms: 750}
+findings: [G-601, G-606]

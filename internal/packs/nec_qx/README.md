@@ -20,6 +20,9 @@ NEC の QX シリーズ（L2/L3 スイッチ）のコンフィグ（`display cur
 | QX-S5300G シリーズ Ethernet スイッチ コマンドマニュアル | 1.10 | 世代の確認（Version 7）、ACL のポートの比べ方、`ipv6 nd ra halt` の既定、`line` の項（「VTY の設定範囲は 0～63 です」、AUX は 0～9） |
 | QX-S3400F/S4100G/S4500G シリーズ Ethernet スイッチ コマンドマニュアル | 1.13 | 世代の確認（Version 7）、`stp global enable`・`line vty` があること |
 | QX-S3800 シリーズ Ethernet スイッチ コマンドマニュアル（販売終了製品のページ） | 1.7 | Version 7 より前の世代（Version 5.x）の書き方: `user-interface`、`local-user` の `password { cipher \| simple }`・`authorization-attribute level`、`super password [ level ]`、`stp enable`、`stp edged-port { enable \| disable }`、VRRP の時間が秒であること、`voice vlan`、`ntp-service … source-interface`、BGP に IPv4 ユニキャストのアドレスファミリの階層がなく、`default ipv4-unicast`・`peer … enable` が既定で有効なこと |
+| QX-S5100G シリーズ Ethernet スイッチ コマンドマニュアル（PoE の機種があるシリーズ） | 1.8 | 「システム管理」の「4 章 PoE」: `poe enable`（既定 有効）、`poe max-power`（1000〜30000 ミリ W、既定 30000）、`poe priority { critical \| high \| low }`（既定 low）、`poe pd-policy priority`（既定 無効）、`poe-profile`・`poe pd-description` ほか（2026-12-03 に読みました。下の「PoE と RADIUS のユーザ名」） |
+| QX-S5100G シリーズ Ethernet スイッチ オペレーションマニュアル | 1.7 | 「4 章 PoE」: PI の PoE の有効化（既定 有効）、最大電力（「PD が PI の最大電力より電力を必要とする場合、PI は PD に電力を供給しません」）、PI 電力管理（優先度と、critical の保証）、設定例（2026-12-03） |
+| QX-S4200G シリーズ Ethernet スイッチ コマンドマニュアル の「11 章 PoE」 | 1.0 | 同じ構文と既定であること（最大電力は「1000 から 30000 の範囲で、100 刻み」）（2026-12-03） |
 | QX-S5600G シリーズ インスタレーションマニュアル | 2.1 | 機種ごとのポートの構成が載っていること（中は読めていません。機種の定義には、まだ使っていません） |
 | NEC の公式 Web の、QX シリーズの製品のページ | 2026-11-21 に見たもの | 機種の定義（`models.yaml`）のポートの数（GE が 24 または 48、10GE が 4） |
 
@@ -38,6 +41,8 @@ NEC の QX シリーズ（L2/L3 スイッチ）のコンフィグ（`display cur
 | VRRP の版（IPv4） | 版は IF に 1 つで、`vrrp version 2\|3` と書きます（グループで違えばエラー）。「版 2 の相手とも話す」に当たる行は、このパックにありません | V-291・X-405 |
 | ネイバーの「コミュニティを送る」 | 有効なら `peer <アドレス> advertise-community` を書きます。この行がないときにコミュニティを送るかどうかは、資料で確かめていません | X-362 |
 | L2TP・L2 延伸（L2TPv3） | このパックは読み書きしません（スイッチのパックです） | V-241・X-371 |
+| EIGRP | この機器にありません（QX-S5600G のオペレーションマニュアルの「5.ルーティングプロトコル」の章立てはスタティック・RIP・OSPF・BGP・ポリシーベースルーティング・RIPng・OSPFv3 などで、オペレーションマニュアルと上の 3 つのコマンドマニュアルに EIGRP の語がありません。2026-12-02 に読みました）。EIGRP の表に行があれば、機種が分かればエラー（G-607。全部の機種の `models.yaml` の `unsupported`）、分からなければ理由を付けて止まります。どちらも「OSPF かスタティックで設計し直してください」と案内します。パックは書き換えません（別の経路制御にするのは設計の判断です） | V-293 |
+| ゾーンのファイアウォール・古い検査（Cisco の Zone-Based Policy Firewall と CBAC。別紙 A 3.33） | このパックは読み書きしません。QX-S5600G のコマンドマニュアル（1.27）に、ゾーンを作るコマンドも、通信の状態を見て戻りを通す検査のコマンドもありません（`zone` の語は時刻帯と PIM の範囲だけ。通信を絞るのは ACL を IF に当てるパケットフィルタ `packet-filter` です。2026-12-02 に文字で探しました）。8 つの表（fw_zones ほか）に行があれば、機種が分かればエラー（G-607。全部の機種の `models.yaml` の `unsupported`）、分からなければ理由を付けて止まります（G-601）。どちらも「パケットフィルタで設計し直すか、ファイアウォールをほかの機器に置いてください」と案内します。パックは置き換えません（状態を見ないフィルタへ置き換えると、戻りの通信を ACL に書き足すしかなく、通る通信が広がります）。NEC IX のデータから来た ACL の種類 stateful（動的フィルタ）も、理由を付けて止めます | V-340〜V-345 |
 
 ## 対応一覧
 
@@ -115,7 +120,7 @@ encrypted のユーザ・特権パスワード、`cipher` の回線パスワー�
 | LAG の束ね方 | 固定か LACP かは、LAG の IF（`Bridge-Aggregation<番号>`）の `link-aggregation mode dynamic` で決まります。メンバーの「束ね方」は、その行があれば active、なければ on です |
 | スパニングツリー | `stp global enable` がない機器は「スパニングツリーを使う」が無効です（既定。スイッチポートがある機器だけ行を作ります）。`stp mode pvst` は rapid_pvst として持ちます（QX の PVST は VLAN ごとに RSTP を動かします）。時間はセンチ秒を秒に直します（100 の倍数でない行は「読めなかった」） |
 | VRRP | `timer advertise`・`preempt-mode delay` はセンチ秒です。秒に直します（100 の倍数でない行は「読めなかった」）。回線監視は、`vrrp vrid … track <番号> priority reduced <数>` の形だけです（`switchover` は「読めなかった」） |
-| 遠隔ログイン | 「許可する方式」は、`telnet server enable`・`ssh server enable` のあるものから、`protocol inbound` が外したものを除いて決めます。`authentication-mode scheme` は local として持ちます（AAA の既定がローカルユーザであることを前提にしています。RADIUS などを使う設定は、その行が「読めなかった」として出ます）。`telnet server acl` と `ssh server acl` の番号が同じ（か、動いているサーバが片方だけ）なら「接続元の制限」、違えば「SSH だけの接続元の制限」「Telnet だけの接続元の制限」に入れます |
+| 遠隔ログイン | 「許可する方式」は、`telnet server enable`・`ssh server enable` のあるものから、`protocol inbound` が外したものを除いて決めます。`authentication-mode scheme` は local として持ちます（AAA の既定がローカルユーザであることを前提にしています。M32 から、ISP ドメイン `system` の RADIUS の方式は AAA の方式の表に入ります。ほかのドメインの行は「読めなかった」として出ます）。`telnet server acl` と `ssh server acl` の番号が同じ（か、動いているサーバが片方だけ）なら「接続元の制限」、違えば「SSH だけの接続元の制限」「Telnet だけの接続元の制限」に入れます |
 | ユーザの権限 | `network-admin` は admin、`network-operator` は operator、ほかのロールは名前のまま。ロールが複数あるユーザは、`network-admin` があれば admin、なければ最初の 1 つです |
 | ACL の名前と番号 | 番号の ACL は番号を名前として持ちます（basic 2000〜2999 = standard、advanced 3000〜3999 = extended）。`rule` の番号を「順番」にそのまま入れます（0 から始まります） |
 | ACL のアドレス | `source`・`destination` がない側は any。ワイルドカード `0` はホスト。ポートの名前（`www`・`dns` など、コマンドマニュアルの表の名前）は番号に直します。プロトコル 50・51 は esp・ah |
@@ -220,7 +225,7 @@ encrypted のユーザ・特権パスワード、`cipher` の回線パスワー�
 | `vrrp vrid … track … switchover`、`vrrp ipv6 …` | 入れる列がありません |
 | `ip vpn-instance` の下の `import route-policy` ほか、`vpn-instance` の下の `address-family`、`vpn-target` の `<番号>:<番号>`・`<アドレス>:<番号>` でない値 | 入れる列がありません |
 | `ipv6 address dhcp-alloc`・`ipv6 dhcp …`（DHCPv6）、`ipv6 nd ra prefix`（時間を省いた形）、`ipv6 nd …` のほかの行、`ospfv3` の `default-route-advertise`・`abr-summary`・`import-route … cost\|route-policy`、`ospfv3 … instance <番号>` | 入れる列がありません（DHCPv6 は、書き方を確かめていません） |
-| `traffic classifier` の `if-match customer-dot1p\|customer-vlan-id\|service-vlan-id\|source-mac\|destination-mac\|acl mac …`、名前を並べた `if-match dscp`、`traffic behavior` の `filter deny\|permit`・`accounting`・`redirect`・`mirror-to`・`remark local-precedence` ほか・`car … pir …`・`yellow …`、`classifier … insert-before`、`qos apply policy … global`、`qos lr inbound`、`qos gts`・`qos wrr`・`qos map-table`・`qos trust`・`qos priority` | 入れる列がありません（キューの割り当ては、QX では別の設定です。確かめていません） |
+| `traffic classifier` の `if-match customer-dot1p\|customer-vlan-id\|service-vlan-id\|source-mac\|destination-mac\|acl mac …`、名前を並べた `if-match dscp`、`traffic behavior` の `filter deny\|permit`・`accounting`・`redirect`・`mirror-to`・`remark local-precedence` ほか・`car … pir …`・`yellow …`、`classifier … insert-before`、`qos apply policy … global`、`qos lr inbound`、`cbs` の付いた `qos gts`・待ち行列 4〜7 の `qos gts` | 入れる列がありません（`qos gts queue 0〜3 cir`・`qos wrr`・`qos map-table`・`qos trust`・`qos priority` は M32 から読みます。下の「古い Catalyst の QoS」） |
 | DHCP の残り: `network … secondary`、プールの中の `forbidden-ip`、`static-bind …`、`option …`、`dhcp server apply ip-pool`、`dhcp relay … class\|vpn-instance`、古い世代の `dhcp relay server-group`・`dhcp relay server-select`、`dhcp snooping` のほかの行 | 入れる列がありません |
 | `lldp …`、`rip …`・`ripng …`、`pim …`、`igmp-snooping …`、`dot1x …`・`mac-authentication …`、`interface Tunnel<番号>` の下のトンネルの行（`source`・`destination` など。IF の行とアドレスは読みます。`interface Tunnel<番号> mode …` と書いた行は、IF の行も作りません）、`vxlan`・`evpn`・`mpls` ほか | このパックでは読みません（表がないか、QX の書き方を確かめていません） |
 
@@ -304,6 +309,25 @@ QX のデータを Cisco・NEC IX で書くときの置き換えは、その 2 �
 | 機器が保存した形の値（`cipher …`・`hash …`）、encrypted の特権パスワード、OSPF の認証 hmac_md5 | エラーです（平文を入れ直します。hmac_md5 は、両端の機器で確かめたうえで md5 に書き直します） |
 | 速さで書いたストーム制御（`500pps`・`64kbps`） | Cisco では、そのまま書けます |
 
+### インタフェースの細かい設定（別紙 A 3.30。M31）
+
+別メーカー（Cisco）の IF の細かい設定を、QX でどう書くかです。構文はコマンドマニュアルで確かめました（`secretary/m0/cmdref.md`「インタフェースの細かい設定（M31）」）。試験は `tests/render/if_more`。
+
+| 列 | QX での扱い |
+|---|---|
+| 負荷の集計間隔 | `flow-interval <秒>`（取り込みも）。5〜300 の 5 の倍数でなければ、上の倍数（300 まで）にして知らせます（G-614）。イーサネットのポート以外は書かずに知らせます |
+| フロー制御の 2 つ | 両方 on なら `flow-control`（取り込みは両方 on）。両方 off は既定と同じなので黙って外します。片方だけは書けないので止まります（G-601。QX のフロー制御は送受の両方を一度に有効にする形だけ） |
+| ダイレクトブロードキャストを転送する | 有効は `ip forward-broadcast`（取り込みも）。無効は黙って外します |
+| リンクの上下を SNMP で知らせる | `enable snmp trap updown`・`undo enable snmp trap updown`（取り込みも） |
+| ICMP リダイレクト・到達不能の無効 | QX は機器全体の設定で、既定は送らないので、黙って外します。有効は G-602 |
+| 自動交渉・結線の自動の有効、アプリケーションの統計の無効 | 既定と同じなので黙って外します |
+| 遅延・アプリケーションの統計・IP アカウンティング、高速転送の 5 つ・断片の組み立て・待ち行列、リンク断の待ち・キープアライブ・リンクのログ | 書きません（G-614）。`link-delay` は版で書き方が違うので置き換えません |
+| uRPF（QX は機器全体の `ip urpf`）、ARP の生存時間（機器全体・分）、マスク応答、NetFlow、使うコネクタ、結線の自動・自動交渉の無効、autostate、DHCP 中継先の VRF、DHCP で名乗る ID、ローカル代理 ARP、ICMPv6 の 2 つ | 使われなかった値（G-602） |
+
+### 管理の設定の残り（別紙 A 3.29。2026-12-02）
+
+**M32 で、夏時間・ログの残り・SSH の残り・SCP・FTP と TFTP の送信元・NTP の親と接続元の制限・RADIUS の AAA を書くようにしました（下の「M32 で書くようにした行」）。** 次の文は M31 のときのもので、残りの列（DNS・Web の管理・ログの上限・設定の控え・起動するソフトウェア・SNMP の通知の種類）と TACACS+ に当たります。Cisco のパックが読むようにした管理の設定（AAA・DNS・Web の管理・SSH の残り・ログの残り・SNMP の通知・NTP の残り・夏時間・設定の控え・起動するソフトウェア）は、NEC QX での書き方を資料で確かめていません（読んでいません）。AAA（表のどれかに行がある・「AAA を使う」が有効・AAA の列に値がある）、Web の管理と NTP の接続元の制限、夏時間は、外すと動きが変わるので止めます（G-601）。ほかは外して知らせます（G-614）。「AAA を使う」の無効は空にします。要るものは、NEC QX の行を追加コンフィグに書いてください
+
 ## 検証機のログの読み方
 
 | 機器の返事 | 扱い |
@@ -363,3 +387,223 @@ QX のデータを Cisco・NEC IX で書くときの置き換えは、その 2 �
 - 根拠: ポートの数は、製品のページ（上の「参照した資料」）。**ポートの番号の付け方は、資料の文では確かめていません**（上の「確かめていないこと」）。案は人が見て直す前提のものです
 - 同じ名前のポートがない旧機器のポート（`TenGigabitEthernet1/1/1` など）は、空いているポートに名前の順に割り当てます（GE のポートから）。アップリンク（10GE）へつなぐポートは、案を直してください
 - 光のポートを別に持つ形、40GE を持つ形、スタックの 2 台目（`GigabitEthernet2/0/…`）は定義していません（案件フォルダのパックに `models.yaml` を置けば足せます）
+- 対応していない機能（`unsupported`。G-607）: どちらの機種にも、EIGRP の 3 つの表を書いています（上の「別メーカーと組むとき」の EIGRP の行）。指摘に「OSPF かスタティックで設計し直してください」と付けます（`hint`）。ゾーンのファイアウォール・古い検査（CBAC）の 8 つの表も、どちらの機種の `unsupported` にも書いています（M32）
+
+## シリーズ（`models.yaml` の `series`。仕様書 14.34.8。別紙 B 6.1。2026-12-03）
+
+上の機種の ID はポートの数の形で、シリーズを分けていません。シリーズによって無い機能は、機器の表の「生成先のシリーズ」にシリーズ（`QX-S5600G`・`QX-S5300G`・`QX-S5100G`・`QX-S4200G`。大文字小文字は見ません。「QX-S4200G シリーズ」とも書けます）を書くと止まります（G-607。「どうすればよいか」を添えます）。空のときは止めず、シリーズによっては無い機能を書いたことを機器に 1 件知らせます（G-617。情報）。ほかの名前を書くと「シリーズにありません」で止まります（G-607）。
+
+下の表は、**このパックが書く機能のうち、そのシリーズのコマンドマニュアルに章もコマンドの項も無いもの**だけです（パックが書かない機能〈RIP・PIM など〉は並べていません）。資料は QX-S5600G Series Ethernet Switches Command References 1.27（英語）、QX-S5300G シリーズ コマンドマニュアル 1.10、QX-S5100G シリーズ コマンドマニュアル 1.8、QX-S4200G シリーズ コマンドマニュアル 1.0 です。
+
+| 機能（パックの行） | QX-S5600G | QX-S5300G | QX-S5100G | QX-S4200G | 止める表（列） |
+|---|---|---|---|---|---|
+| PoE（`poe enable`・`poe max-power`・`poe priority`・`poe pd-policy priority`） | 無い | 無い | ある | ある | スイッチポートの PoE の 3 列 |
+| IF 全体の出力の帯域の上限（`qos lr outbound`） | ある | ある | ある | **無い**（`qos lr inbound` だけ） | QoS の適用の「IF 全体を絞る速さ」 |
+| NTP の親（`ntp-service refclock-master`） | ある | ある | ある | 無い | 機器の「NTP の親として動く階層」 |
+| OSPF・OSPFv3 | ある | 無い | ある | 無い | OSPF・OSPFv3 の表 |
+| BGP | ある | 無い | 無い | 無い | BGP の表 |
+| VRRP | ある | 無い | ある | 無い | 冗長化（VRRP・HSRP）、IPv6 の冗長化 |
+| ポリシールーティング（`policy-based-route`） | ある | 無い | ある | 無い | IF の「ポリシールーティング」、機器の「機器自身の通信のポリシールーティング」 |
+| 経路の方針（`route-policy`）・プレフィックスリスト | ある | 無い | ある | ある | 経路制御の方針・プレフィックスリストの表 |
+| 経路の方針の BGP の条件・値（AS パス・コミュニティ・ローカルプリファレンス・オリジン・重み）、AS パス・コミュニティのリスト | ある | 無い | 無い | 無い | 経路制御の方針の該当の列、AS パス・コミュニティのリストの表 |
+| VPN インスタンス（VRF） | ある | 無い | ある | 無い | VRF の表 |
+| L3 のポート（`port link-mode route`） | ある | 無い | ある | 無い | スイッチポートのモード routed |
+
+- **4 冊ともあったもの**: 待ち行列ごとの上限 `qos gts queue`・`qos wrr`（待ち行列は 0〜7）、802.1X・MAC アドレス認証・ARP 検査・IP ソースガード、DHCP（サーバ・リレー・スヌーピング）、IPv6 の基本とスタティック経路、BFD、NQA・Track、LLDP・ループ検出・ポートの分離・ミラーリング、`scheduler`
+- **確かめていないもの**: PKI（QX-S5100G の PKI の章は「別紙の共通マニュアル（Web 認証コマンドマニュアル）を参照」とだけ書き、QX-S4200G には章が無いが SSL の章が同じ別紙を指します。別紙を読んでいないので、止めていません）。同じシリーズの中の機種の違い（QX-S5100G・QX-S4200G にも PoE の無い機種があります。機種はポートの形で分けているので、PoE の無い機種に PoE の行を書くと、機器が受け付けません）。ここに無いシリーズ（QX-S3800 は Version 7 より前の世代で、生成しません）
+- 語だけ出るもの（「無い」と数えた）: QX-S4200G の `ospf` は RBAC の機能の一覧と経路表の表示の例、`if-match as-path` は表示の例、`ntp-service refclock-master` は `display ntp-service status` の説明（「…使用したときに表示されます」）だけ。QX-S5300G の `ip prefix-list` は `display ip routing-table prefix-list` だけ。`bgp` は表示の例とポート番号の名前だけ
+- 出典の細目は、開発用の控え（`secretary/m0/cmdref.md`「NEC QX のシリーズ」）にあります
+
+
+## スイッチ・セキュリティ・サービスの残り（M31。別紙 A 3.32）
+
+仕様書 14.33.5。**M32 で、IP ソースガード・ARP の上限・802.1X・MAC アドレスの認証・L2 の全体設定の残り・固定の MAC アドレス・DHCP のオプションと残りの列を書くようにしました（下の「M32 で書くようにした行」）。** 次の文は M31 のときのものです。この作業では、上の「参照した資料」のコマンドマニュアル（PDF）の置き場所を見つけられず、QX での書き方（PoE・ポートセキュリティの残り・DHCP スヌーピングの残り・ARP 検査・802.1X・NetFlow・オブジェクトグループなど）を確かめていません。そのため次のようにしています。
+
+| 設定 | このパックでは |
+|---|---|
+| オブジェクトグループを使う ACL の行 | 理由を付けて止まります（グループを外すと許可が広がるため）。グループを行に分けて書いてください |
+| ほかの M31 の列・表（スイッチポートの PoE・IP ソースガード・ARP の上限・802.1X、L2 の全体設定の残り、固定の MAC アドレス、DHCP のオプションと残りの列、IP サービス、フローの表） | 書きません（値があれば G-602）。資料で確かめてから、QX の書き方への置き換えを足します |
+
+
+## 経路・ポリシーの残り（別紙 A 3.31。仕様書 14.33.4。2026-12-02）
+
+Cisco の読める行を増やしたときに足した列（OSPF・BGP の残り、キーチェーン、BFD、冗長化の残り、ポリシールーティングの残りなど）は、今回はコマンドマニュアルで確かめていないので、このパックは書きません（値があれば G-602）。**M32 で、OSPF・BGP・BFD・VRRP・ポリシールーティング・VPN インスタンスの列の多くを書くようにしました（下の「M32 で書くようにした行」）。キーチェーンは今も書きません。**
+
+- **置き換え（adapt.yaml。G-614 で知らせます）**: 回線監視の「正常とみなす条件」ip_routing（Cisco の `track … interface … ip routing`）は、IF の監視（`track … interface …`）として書きます。アドレスのある IF では同じ動きです。見本は `tests/render/routing_rest/`
+- **止まるもの（G-601）**: OSPF の IF の認証 key_chain（QX は IF に鍵を書く形だけです。md5 にして鍵番号と鍵を書いてください）
+
+
+## 機種固有の設定（M32。別紙 A 3.35。仕様書 14.34.3）
+
+表「機種固有の設定」（platform_lines）は、旧機種の書き方のままの行（Cisco のライセンス・冗長・Call Home・スタック・機器あての通信の既定のポリシーなど）です。NEC QX に同じ行は無いので、書きません。
+
+- 行はすべて外し、機器ごとに 1 件、行の数と、いちばん上の行のはじめの 10 個を知らせます（G-614。`adapt.yaml` の `plt.adapt.tell`・`plt.adapt.drop`）。同じ働きが要るものは、NEC QX の設定を追加コンフィグに書いてください
+- 「機器あての通信の QoS ポリシー（受信）」が `system-cpp-policy`（Catalyst が初めから持つポリシー）のときは、外して知らせます（`plt.adapt.copp`。前は「使われなかった値」（G-602）でした）
+- インタフェースの「MOP を使う」「MOP の識別の通知を送る」: NEC QX に MOP はありません。無効は黙って外し、有効は外して知らせます（`plt.adapt.mop`・`plt.adapt.mop.off`）
+- 取り込みは、この表に行を入れません（NEC QX の機種固有の行は、今までどおりの表と列に入ります）
+
+## 経路の残り（2 回目。別紙 A 3.36。仕様書 14.34.4。2026-12-02）
+
+Cisco の読める行を増やしたときに足した表・列（マルチキャスト・IGMP・MSDP・MPLS の残りを含む）は、今回はコマンドマニュアルで確かめていないので、このパックは書きません（値があれば G-602）。見本は `tests/render/routing_rest2_failed/`。
+
+- **止まるもの（G-601。外すと動きが変わるため）**: 回線監視の新しい方法（tcp・udp_echo・udp_jitter・http・dns）とまとめ方（percentage・weight）、「IPv4 の経路を交換する」が無効の BGP ネイバー、backdoor の広告経路
+- **置き換え（G-614 で知らせます）**: プレフィックスリストの説明は外します（動きは変わりません）
+- **対応していない機能（`unsupported`。G-607）**: EIGRP メトリックの上乗せ、EIGRP 集約経路のメトリック（ほかの EIGRP の表と同じ）
+
+## M32 で書くようにした行（仕様書 14.34.6。別紙 B 12.4.6。2026-12-02）
+
+M31 で Cisco のパックが読めるようにした列のうち、上の 3 つの節（「管理の設定の残り」「スイッチ・セキュリティ・サービスの残り」「経路・ポリシーの残り」）で書かなかったものを、コマンドマニュアル（QX-S5600G の英語の Command References 1.27 版。PDF をテキストにした原文）の構文の行・既定・値の範囲で 1 つずつ確かめ、同じことが書けるものをテンプレートで書き、取り込みでも読むようにしました。出典（章とコマンドの項）は `secretary/m0/cmdref.md` の「NEC QX の書き方（M32）」です。試験は `tests/render/m32_mgmt`・`m32_l2`・`m32_l3`（QX → 表 → QX の往復）、`tests/render/m32_adapt`（別メーカーの値の置き換え）、`tests/import/m32`（取り込み）、`internal/ops/testdata/qx/sw-c61.txt`（Cisco → QX の書き換え）。
+
+### 書く（テンプレート `mgmt_m32.j2`・`l2_more.j2`・`if_m32.j2`・`ospf_m32.j2`・`ospf_area_m32.j2`・`bgp_m32.j2`・`bgp_af_m32.j2` と、今のテンプレートに足した行）
+
+| 列 | QX の行 |
+|---|---|
+| 夏時間の名前・決まり | `clock summer-time <名前> <時刻> <月> <週> <曜日> <時刻> <月> <週> <曜日> <足す時間>`（毎年の決まりの形だけ。表の決まりは別メーカーの書き方 `recurring 週 曜日 月 時:分 …` のまま持ち、置き換えで「第 1 週」を 1 に、足す 60 分を省く形にそろえます。その年だけの日付の形は止まります） |
+| コンソール・遠隔ログインの端末に出すログ | `info-center source default console\|monitor level <重要度>`、`off` は `… deny` |
+| コンソールでログと入力を分ける | `info-center synchronous`（機器に 1 つ。遠隔ログインの「ログと入力を分ける」も、この行にまとめて知らせます〈G-614〉） |
+| SSH の応答を待つ時間・認証をやり直せる回数 | `ssh server authentication-timeout <秒>`・`ssh server authentication-retries <回>`（0 回は書けないので止まります） |
+| SCP でファイルを受ける、FTP・TFTP の送信元 IF | `scp server enable`、`ftp client source interface <IF>`、`tftp client source interface <IF>` |
+| NTP の親として動く階層 | `ntp-service refclock-master <階層>` |
+| NTP の接続元の制限（4 つ） | `ntp-service peer\|server\|synchronization\|query acl <番号>`（別メーカーの番号の ACL は、ACL と一緒に QX の番号へ付け替えます。名前の ACL は止まります） |
+| RADIUS の送信元 IF | `radius nas-ip <アドレス>`（IF の固定の IPv4 アドレス。取り込みは、そのアドレスを持つ IF に戻します） |
+| AAA のサーバ（RADIUS）・サーバグループ | `radius scheme <グループ>` と、その下の `primary\|secondary authentication\|accounting <アドレス> [<ポート>] [key simple\|cipher <鍵>] [vpn-instance <VRF>]`、`timer response-timeout <秒>`（グループに 1 つ）、`nas-ip <アドレス>`（グループの送信元 IF）。ポート 0 の側は書きません |
+| AAA の方式 | ISP ドメイン `domain system` の下の `authentication\|authorization\|accounting login\|lan-access <方式>`（方式は `radius-scheme <グループ> [local] [none]`・`local [none]`・`none`）。表の対象は、ログインの認証 = login、許可 = exec、記録 = exec、LAN の利用者の認証・記録 = dot1x、許可 = network |
+| AAA を使う | QX は AAA がいつも働くので、行はありません（取り込みは、方式の行があれば有効にします） |
+| スイッチポート: リンクの種類、保護ポート | `stp point-to-point force-true\|force-false`、`port-isolate enable group 1`（機器に `port-isolate group 1`） |
+| ARP 検査 | VLAN の下の `arp detection enable`（範囲は 1 つずつに広げ、VLAN の表に無い VLAN は行を足して知らせます）、`arp detection validate …`、ポートの `arp detection trust`・`arp rate-limit <毎秒>`・`undo arp rate-limit`（上限なし） |
+| IP ソースガード | `ip verify source ip-address [mac-address]`（ポートだけ） |
+| 802.1X | 機器の `dot1x`、ポートの `dot1x`・`dot1x port-control authorized-force\|unauthorized-force`・`dot1x port-method portbased\|macbased`（single_host は `macbased` と `dot1x max-user 1`。multi_domain は止まります）・`dot1x re-authenticate`・`dot1x timer reauth-period <秒>`。要求を送り直す間隔と回数は機器に 1 つ（`dot1x timer tx-period <秒>`・`dot1x retry <回>`。ポートで違えば止まります） |
+| MAC アドレスの認証 | 機器とポートの `mac-authentication`（`eap` は止まります） |
+| LLDP | `lldp global enable`、`lldp timer tx-interval`・`lldp timer reinit-delay`、保持時間は `lldp hold-multiplier <倍>`（送信間隔の 2〜10 倍で割り切れないときは止まります）、IF の `lldp admin-status txrx\|tx\|rx\|disable` |
+| LAG | `link-aggregation global load-sharing mode …`、ポートの `link-aggregation port-priority <数>` |
+| MAC アドレスの表 | `mac-address static <MAC> interface <ポート> vlan <VLAN>`・`mac-address blackhole <MAC> vlan <VLAN>`、`mac-address timer aging <秒>`・`no-aging`、`mac-address notification mac-move`、スパニングツリーの `stp pathcost-standard dot1t\|dot1d-1998` |
+| DHCP | `dhcp server ping packets\|timeout`、プールの `static-bind ip-address <アドレス> mask <マスク> hardware-address\|client-identifier <値>`・`nbns-list`・`netbios-type`・`next-server`（1 つ）・`bootfile-name`・`option <番号> ip-address\|ascii\|hex <値>` |
+| OSPF のプロセス | `default cost`、`[undo] rfc1583 compatible`、`stub-router`、`graceful-restart ietf`、`[undo] graceful-restart helper enable`、`vpn-instance-capability simple`、`spf-schedule-interval`・`lsa-generation-interval`（上限は 1〜60 の整数の秒。合わない値は置き換えて知らせます〈G-614〉）、`preference`・`preference ase`、`asbr-summary <アドレス> <長さ> [not-advertise] [tag <数>]` |
+| OSPF のエリア | `nssa [default-route-advertise] [no-import-route] [no-summary]`、`default-cost`、`filter prefix-list <名前> import\|export`、`abr-summary … cost <数>`。エリアの認証は、エリアの IF ごとの `ospf authentication-mode` に置き換えます（鍵の無い IF は止まります） |
+| OSPF の IF | `ospf bfd enable`（プロセスの「全部の IF で BFD」もこれに置き換え）、`ospf mtu-enable`（MTU を見ないのが QX の既定）、`ospf timer retransmit`、`ospf trans-delay` |
+| BFD の IF | `bfd min-transmit-interval`・`bfd min-receive-interval`・`bfd detect-multiplier`・`bfd echo enable`（ひな形は止まります） |
+| VRRP | 2 つ目からの仮想アドレス（`vrrp vrid … virtual-ip`）、ミリ秒の広告間隔（`timer advertise <センチ秒>`。版 2 と 10 ミリ秒きざみでない値は止まります） |
+| BGP | `compare-different-as-med`、`bestroute compare-med`・`med-confederation`、`graceful-restart`・`graceful-restart timer restart`、`confederation id`・`peer-as`、`peer … bfd`・`substitute-as`・`route-update-interval`、アドレスファミリの `balance ebgp\|ibgp`、`dampening`、`default local-preference`・`default med`、`default-route imported`、`preference <eBGP> <iBGP> <自分>`、`reflector cluster-id`、`aggregate … [as-set] [attribute-policy] [detail-suppressed] [origin-policy] [suppress-policy]`、`peer … allow-as-loop`・`public-as-only`・`reflect-client`・`preferred-value`・`advertise-ext-community`・`as-path-acl`・`route-limit` |
+| そのほか | VPN インスタンスの `import route-policy`、IPv6 のスタティック経路の `tag`、ポリシーベースルーティングの `apply next-hop <アドレス> track <番号>` |
+
+### 置き換えて知らせる・外して知らせる（G-614）
+
+- Cisco の、名前のある AAA のサーバは、アドレスを名前にします（QX の RADIUS サーバには名前がありません）。方式の `radius`（全部の RADIUS サーバ）は、サーバグループ `RADIUS-ALL` を作って指します
+- 線ごとの AAA のリスト（QX は ISP ドメインに 1 つ）: default と同じか、どの線も使っていないリストは外します。特権への切り替えの方式（`enable`。QX は `super password`）、方式 `if_authenticated`、サーバの「送り直す回数」、コンソールの AAA のリスト・記録の番号の付け方・設定とコンソールの許可は外して知らせます
+- 802.1X で EAP を機器が終わらせること（`dot1x authentication-method` の既定は CHAP）を、別メーカーから来たデータに 1 度知らせます（要るなら追加コンフィグに書いてください）。RADIUS のユーザ名は、下の「PoE と RADIUS のユーザ名（2026-12-03）」で書くようにしました
+- DHCP スヌーピングの VLAN（QX は全部の VLAN で働きます）、ARP の上限を見る長さ、認証を試す順・優先順（QX は順を決めずに両方を受けます）、認証し直す間隔の server、OSPF のグレースフルリスタートの cisco、BGP の経路の抑制の数（QX は数の組が違います）は外して知らせます
+- 既定と同じ値（LLDP の無効、MAC の移動を知らせないこと、BFD のエコーの無効、OSPF の「MTU を見ない」、VRRP の「有効」、802.1X の役 authenticator、「定期的に認証し直す」の無効、「ログと入力を分ける」の無効）は黙って外します
+
+### 止まるもの（G-601。理由を付けて止まります）
+
+- TACACS+（サーバ・グループ・方式・鍵・送信元 IF）: コマンドマニュアルの AAA の章にあるサーバの方式は RADIUS だけです（`display domain` の表示例に HWTACACS の語はありますが、設定するコマンドの項がありません）
+- Web の管理の接続元の制限（コマンドマニュアルに Web の管理を開く行が見つかりません）、別メーカーが暗号化した RADIUS の鍵、遠隔ログインが使っていて default と違う AAA のリスト
+- 802.1X の役 supplicant、認証の順の webauth、VRRP のグループを止める「有効」の無効、BFD のひな形、そのほか値の範囲が QX と合わないもの（各テンプレートの文）
+
+### まだ書かない列（G-602。値があれば「使われなかった値」として出ます）
+
+| 列 | 理由 |
+|---|---|
+| 宛先の分からないユニキャスト・マルチキャストを流さない | QX の `unicast-suppression`・`multicast-suppression` は量の上限（ストーム制御）で、流さない設定ではありません |
+| VTP で刈り込む VLAN、認証の前も通す（オープン）、認証の数を超えたときの動作 | コマンドマニュアルに当たる行がありません |
+| MAC アドレスの変化を知らせる（間隔・控えの数） | QX の `mac-address information` は、ポートごとの有効化と送る前に溜める数で決まり、Cisco の「控えの数」と意味が違います。同じ動きを確かめていないので書きません |
+| DHCP スヌーピングの option 82・控えの置き場所、LAG の設定違いを見張る、ポートを止めない原因、IP サービスの残り（DHCP の中継の option 82・NAT の時間・ログの間隔・CoPP など）、フローの 3 表、OSPF・BGP・VRRP・回線監視・トンネルの残りの列（起動のときの最大メトリック、`local-as`、`ttl-security`、キーチェーンなど）、DNS・Web の管理・ログの上限・設定の控え・起動するソフトウェア・SNMP の通知の種類 | この作業では QX の書き方を確かめていません（`peer fake-as` など似た行はあっても、同じ動きかを確かめていないものを含みます） |
+
+## PoE と RADIUS のユーザ名（仕様書 14.34.6 の 2026-12-03 の追加。別紙 B 12.4.6）
+
+PoE の機種へ書き換える場合と、RADIUS サーバが「名前@system」の形を受け付けない場合に備えて足しました。構文は上の「参照した資料」の、PoE の機種があるシリーズ（QX-S5100G・QX-S4200G）のマニュアルの PoE の章と、QX-S5600G のコマンドマニュアルの `user-name-format` です。
+
+### PoE（スイッチポート）
+
+| 列 | QX の行 | 取り込み |
+|---|---|---|
+| PoE の給電 auto / never | `poe enable` / `undo poe enable`（ポートの既定は有効。auto でも行を書きます。空なら書きません） | 同じ行を読みます。行の無いポートは空（機器の既定） |
+| PoE の給電 static | `poe enable` と `poe priority critical`（critical は、保証の電力を取っておき、電力が足りなくても止めない優先度です。Cisco の static〈先に電力を取っておく〉に当たります） | 機器に `poe pd-policy priority` があるときの critical を static として読みます |
+| PoE の上限（mW） | `poe max-power <mW>`（1000〜30000 の 100 きざみ。外れたら止まります。給電しないポートでも止まります） | 読みます |
+| PoE の優先度 high・low | `poe priority high\|low` | 機器に `poe pd-policy priority` があるときだけ読みます |
+| （機器） | 優先度か static のポートがあれば `poe pd-policy priority`（QX の優先度は、この行があるときだけ働きます。既定は無効） | 上の 2 つの読み方に使います |
+
+- **機器に `poe pd-policy priority` が無いとき**、ポートの `poe priority` は働かないので、表に入れず「読めなかった」に残します（見て決めてもらうため）。給電しないポート（`undo poe enable`）の critical は、表に入りません
+- **外して知らせるもの（G-614）**: 「PoE の使いすぎを止める」「使いすぎを記録だけする」（QX は、上限より多くの電力を求める機器に給電しません。使っている間の超過を見て止める・記録する行は、資料にありません）、「電源が戻ったらすぐ給電する（Fast PoE）」「4 対で給電する」「PoE の見込みの電力」（ポート・機器全体。PoE の章に当たる行がありません。30000 mW を超える給電も資料にありません）。「再起動の間も給電を続ける（Perpetual PoE）」は、QX-S5100G のオペレーションマニュアル 1.7「4.10 無停止給電」のとおり行が無くても `reboot` の間は給電を続けるので、書かずに機器ごとに 1 件知らせます（電源の抜き差し・瞬断、BootMenu でのソフトウェアの更新、PoE のファームウェアの更新のときは止まります。QX-S4200G のオペレーションマニュアル 1.2 の 11.9 にも同じ形の節がありますが、日本語をテキストにできず英字の語だけで確かめました）。static のポートの「PoE の優先度」は critical に含まれるので外して知らせます。無効（false）は黙って外します
+- **読まない行**: `poe pd-description`（受電機器の説明。列がありません）、`poe-profile`・`apply poe-profile`（プロファイル。列がありません）、`poe high-inrush enable`・`poe standard`・`poe track`・`poe utilization-threshold`・`poe update`
+- **PoE の無い機種**: `models.yaml` の機種は、ポートの数の形（GE×24・GE×48 など）で分けていて、同じ形に PoE のある機種と無い機種があるため、PoE を `unsupported`（G-607）にしていません。PoE の無い機種や、PoE の無いポート（資料では 10/100/1000BASE-T のポートだけ）に PoE の行を書くと、機器が受け付けません。PoE の列は、PoE のポートにだけ入れてください。PoE の章の無いシリーズ（QX-S5600G・QX-S5300G）は、機器の表の「生成先のシリーズ」に書けば止まります（2026-12-03。「シリーズ」の節）
+- 実機では確かめていません。`display current-configuration` に、既定の `poe enable` が出るかどうかも確かめていません（出なければ、そのポートは空として読みます）
+
+### RADIUS のユーザ名
+
+- 列「サーバへ送るユーザ名」（aaa_server_groups.user_name_format）を、`radius scheme` の下の `user-name-format keep-original`（as_entered）・`without-domain`（without_domain）で書きます。with_domain は QX の既定なので書きません
+- 取り込みは、`user-name-format` の行があればその値、無いスキームは with_domain（「@ドメイン名」を付ける。QX の既定）にします
+- **別メーカーから来たデータで空のときは、as_entered（`keep-original`）にして書き、知らせます（G-614）**。Cisco は入力したとおりの名前を送るので、元の機器と同じ名前がサーバに届きます（NEC IX にも、名前の形を変える行はありません）。`without-domain` にしなかったのは、利用者が「名前@…」と打ったときも元の機器と同じ名前を送るためです（`without-domain` は「@」から後ろを外します）。なお、資料には「EAP で認証する 802.1X の利用者には効かない（名前を変えずに渡す）」とあります
+
+
+## 古い Catalyst の QoS（M32。別紙 A 3.37。仕様書 14.34.5。2026-12-03）
+
+古い Catalyst の MLS QoS を中立の列にしたもの（スイッチの QoS の対応表・待ち行列・ポート、L2 の全体設定の 2 列）のうち、QX-S5600G のコマンドマニュアル（ACL and QoS の「3. Priority mapping commands」「5. Congestion management commands」）とオペレーションマニュアル（ACL and QoS「4 章 プライオリティマッピング」）で同じことが書けると確かめたものを書き、QX の取り込みでも読みます。QX-S5300G・QX-S3800 のコマンドマニュアルにも同じ行があります。
+
+### 書く（テンプレート `switch_qos.j2`・`if_switch_qos.j2`。規則 `import/69_switch_qos.yaml`・`import/20_interfaces.yaml` の `if.cq.*`）
+
+| 列 | QX の行 |
+|---|---|
+| 信頼する印 cos・dscp | `qos trust dot1p`・`qos trust dscp` |
+| 印の無いフレームの CoS | `qos priority <0〜7>`（信頼しないポートの通信と、印の無い通信に使うポートの優先度） |
+| 帯域の比（待ち行列 1〜4） | `qos wrr weight` と `qos wrr <0〜3> group 1 weight <1〜15>`（待ち行列 1〜4 が QX の 0〜3） |
+| 待ち行列 1 を優先して送る | `qos wrr 0 group sp` |
+| 対応表の out_cos_queue | `qos map-table dot1p-lp` の `import <CoS…> export <待ち行列 - 1>`（ローカル優先度が出力の待ち行列） |
+| 対応表の dscp_cos | `qos map-table dscp-dot1p` の `import <DSCP…> export <CoS>` |
+
+- 取り込みは、待ち行列を番号でも名前（be・af1・af2・af3）でも読みます。`qos wrr weight` は値を入れない規則（WRR は QX の既定）
+
+### 置き換えて知らせる（G-614）
+
+- precedence を信頼 → DSCP を信頼（precedence は DSCP の上の 3 ビット）
+- すべてのフレームを既定の CoS にする → 信頼を外し、ポートの優先度だけを書く（同じ動き）
+- 16 以上の帯域の比 → いちばん大きい比を 15 にした近い比（QX の重みは 1〜15）
+- 待ち行列 1 を優先して送るポートの、待ち行列 1 の比 → 外す（元の機器でも使われない）
+- 機器ごとに 1 件: QX に当たる設定の無いものを外す — 受信の待ち行列、出力の待ち行列の組（バッファ・捨て始める段）、待ち行列の対応の段、CoS・precedence から DSCP、DSCP の待ち行列の対応（QX は DSCP を信頼するポートでも DSCP → 802.1p → ローカル優先度で待ち行列を選ぶので、dscp_cos と out_cos_queue で同じ待ち行列になるようにする）、上限を超えた DSCP、DSCP の付け替え、受けた DSCP を書き換える、電話がつながっているときだけ信頼する（QX は電話の有無にかかわらず信頼する）、VLAN の IF の QoS を使う
+- CoS の待ち行列が 8 つそろっていないとき、足りない CoS は QX の既定になると知らせる
+- 「スイッチの QoS を使う」: 有効は黙って外す（QX はいつも働く）。無効は外して知らせる
+
+### 止まるもの（G-601）
+
+- 帯域の比が 16 以上のまま（置き換えの後）、CoS の待ち行列の範囲の外（CoS 0〜7・待ち行列 1〜8）、DSCP → CoS の CoS が 8 以上
+
+### 読まない行
+
+- `qos map-table dscp-dscp`（Cisco の付け替えの表と違い機器に 1 つで、使われ方を確かめていない）、`qos sp`、待ち行列 4〜7 の `qos wrr`、0 以外の待ち行列の `group sp`、`cbs` の付いた `qos gts`、待ち行列 4〜7 の `qos gts`、`qos lr inbound`
+
+
+## kron・EEM・証明書の置き場所（別紙 B 12.4.2。2026-12-03）
+
+QX-S5600G のコマンドマニュアル（1.27）の Fundamentals 10 章（`scheduler job`・`command`・`scheduler schedule`・`job`・`time at`・`time once`・`time repeating`・`user-role`）と Security 8 章（PKI）で、2026-12-03 に確かめました。読んだコマンドマニュアル（QX-S5600G・S5300G・S4200G・S5100G）に、Cisco の EEM に当たる仕組み（出来事でコマンドを打つポリシー）はありません。取り込みは `import/72_kron_pki.yaml`、生成は `templates/kron.j2`（節 `kron`）・`pki.j2`（節 `pki`。どちらも `mgmt_m32` の後ろ）、置き換えは `adapt.yaml` の `mg3.*`（計画は `templates/eem_plan.j2`・`kron_plan.j2`・`pki_subject.j2`）。見本は `tests/import/kron_pki`・`tests/render/kron_adapt`・`tests/render/kron_failed`（架空の値）。
+
+| 行 | 表・列 |
+|---|---|
+| `scheduler job <名前>` の下の `command <番号> <コマンド>` | kron_policies（番号の順に 1・2・3…。書き方のメーカーは nec_qx） |
+| `scheduler schedule <名前>` の下の `job <名前>`（並べられる） | kron_occurrences の名前・打つコマンドの名前 |
+| `time repeating at <時>:<分> [month-date <日> \| week-day <曜日>]` / `time once at …` | 時刻の決まり `at <時>:<分 2 桁>[ <日> \| <曜日>]`、recurring / oneshot |
+| `time repeating interval <[時:]分>` / `time once delay <[時:]分>` | 時刻の決まり `in <時>:<分 2 桁>`、recurring / oneshot |
+| `pki domain <名前>` の下の `certificate request url <URL>`・`certificate request entity <名前>`・`public-key rsa general name <鍵> [length <長さ>]`・`undo crl check enable`（`crl check enable`） | pki_trustpoints（取り方 url と URL・RSA 鍵の名前と長さ・失効の確かめ方。行が無ければ crl〈既定〉） |
+| `pki entity <名前>` の下の `common-name`・`organization-unit`・`organization`・`locality`・`state`・`country`・`ip <アドレス>` | ドメインが指すエンティティを、pki_trustpoints の持ち主の名前（`cn=…,ou=…,o=…,l=…,st=…,c=…`）と入れる IP アドレスに |
+
+- **打つコマンド**: Cisco の行は、コマンドマニュアルで同じ表示・操作を確かめたものだけを直します（`write memory`・`write`・`copy running-config startup-config` → `save force`、`show running-config` → `display current-configuration`、`show startup-config` → `display saved-configuration`、`show version` → `display version`、`show clock` → `display clock`、`show interfaces` → `display interface`、`show ip interface brief` → `display ip interface brief`、`show ip interface` → `display ip interface`、`show ip route` → `display ip routing-table`、`show tech-support` → `display diagnostic-information`、`clear counters` → `reset counters interface`）。ジョブはユーザビューで動き、確かめの問いには Y と答えます（`command` の項）。`reload` は止めます（`reboot` が保存の問いに Y と答えることがあり、Cisco と動きが違う）。ほかのコマンドも止めます
+- **予定**: 毎日・毎月の日・曜日・間隔・1 回だけ（`time once`）を書きます。年に 1 回（月と日）・起動のとき・日と曜日の両方は止めます。間隔の予定は、NEC QX では書いた時に 1 回目を動かすので知らせます（Cisco は間隔だけ待ってから）。動かすユーザは、スケジュールが持つのが役割（`user-role`）なので外して知らせます。「誤りが出たら止める」も外して知らせます
+- **EEM**: NEC IX と同じに、時刻で動く手順と手で動かす手順（`event none`。予定の無いジョブにし、すぐに動かすコマンドが見当たらないので、動かすときはスケジュールを作るよう知らせる）だけを置き換え、ほかの出来事は止めます。`reload` の動作は、上のとおり止まります
+- **証明書の置き場所**: 取り方 url は `certificate request url` で書き、認証局の名前（`ca identifier`）を足して取り直すよう知らせます。terminal（貼り付け）は書く行が無いので外して知らせ（`pki import domain <名前> pem ca`）、自分で署名する置き場所は行を外して知らせます。持ち主の名前は cn・ou・o・l・st・c の順にそろえ、並びが変わるときは知らせます（ほかの属性は止めます）。失効の確かめ方: 空・crl は書かず（既定で確かめる）、none は `undo crl check enable`、crl none は crl にして知らせ、ocsp は止めます。シリアル番号を入れる・自動の取り直しは外して知らせ、送信元 IF・VRF・ハッシュ・使い道は G-602 です。鍵の名前は英数字と「-」、長さは 512〜2048 です
+- **読まない行**: 曜日を 2 つ以上並べた `week-day`、`month-date last`、`time at <時刻> <日付>`、`time repeating at … interval …`、スケジュールの `user-role`、PKI ドメインの `ca identifier`・`certificate request from`・`certificate request mode`・`certificate request polling`・`crl url`・`public-key rsa` の signature・encryption の形、ドメインが指さないエンティティ
+- **確かめていないこと**: `display current-configuration` に出る行の形（時刻の 0 の付け方、`week-day` の大文字小文字、`user-role` が自動で出るか）。実機の出力では確かめていません
+
+## ポートの上限（古い Catalyst の QoS の 2 回目。仕様書 14.34.5。別紙 B 12.4.5。2026-12-03）
+
+古い Catalyst のポートの上限は「ポートの速さの割合」（`srr-queue bandwidth limit <%>`、`srr-queue bandwidth shape <4 つ>` の 1/値）ですが、QX は kbps で書きます（ACL and QoS「4. GTS and rate limit commands」）。書き換えるときに、ポートの速さから kbps にします。
+
+| 表の列 | QX の行 | 取り込み |
+|---|---|---|
+| QoS の適用（出力）の「IF 全体を絞る速さ（bps）」 | `qos lr outbound cir <kbps>`（前から） | 読みます |
+| スイッチの QoS（ポート）の「帯域の上限（待ち行列 1〜4。bps）」 | `qos gts queue <0〜3> cir <kbps>`（データの待ち行列 1〜4 が QX の 0〜3） | 読みます（`cbs` の付いた行と待ち行列 4〜7 は読みません） |
+
+- **ポートの速さの決め方**（この順）: 新しいポートの「速度」が数ならその値 → 「自動交渉で名乗る速度」の最大 → 「上限の元になる速さ（Mbps）」（Cisco の取り込みが、元のポートの種類の最大の速さを入れます。FastEthernet なら 100） → 新しいポートの種類の最大の速さ（GigabitEthernet 1000・Ten-GigabitEthernet 10000・Ethernet 100）。LAG の IF・FortyGigE などは分からないので、書かずに知らせます（kbps を列に直接書けば書けます）
+- **換算**: 出力の上限 = 速さ × %、待ち行列の上限 = 速さ ÷ 値（0 は上限なし）。**8 kbps きざみに切り下げます**（上限が元より大きくならない向き。どの機種の範囲にも入る形）。ポートごとに 1 件、値と速さの決め方を知らせます（G-614）。速度が相手と決める（auto）ときは、遅い速さでつながると元より多く通ることも知らせます
+- **止まるもの（G-601）**: 換算した値が 1000 kbps より小さいとき（QX-S5600G・QX-S5300G の下限。1000 にすると元より多く通ります）。QX-S5100G・QX-S4200G・QX-S3800（8 kbps から）なら、bps を列に直接書き、元の % ・1/値のセルを空にしてください
+- **書かずに知らせるもの**: 新しいポートの速さ以上になる上限（働きません）、待ち行列 1 を優先して送るポートの待ち行列 1 の上限（元の機器でも使われません）。「IF 全体を絞る速さ」に前から値があれば小さい方を書きます
+- **機種の違い**: CIR の範囲は QX-S5600G・QX-S5300G が 1000〜、QX-S5100G・QX-S4200G・QX-S3800 が 8〜（8 の倍数）。上は GE 1048576（QX-S3800 は 1000000）、10GE 10485760。**QX-S4200G は `qos lr` が受信の向きしか無い**ので、出力の上限は書けません。機器の表の「生成先のシリーズ」に QX-S4200G と書くと止まります（G-607。上の「シリーズ」）
+- **Cisco と動きが違うところ**: Cisco の上限のある待ち行列（shaped mode）は、上限までの帯域が保証され、比（share）を使いません。QX の `qos gts` は上限だけで、その待ち行列の WRR の比はそのまま働くので、混んでいるときは上限まで出ないことがあります。また、Cisco は何も書かないポートで待ち行列 1 を速さの 1/25 に絞りますが（既定）、表には書かれた値しか無いので持っていきません

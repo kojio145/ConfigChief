@@ -10,3 +10,9 @@ columns:
   - {name: vrf, title: {ja: VRF, en: VRF}, type: ref, ref: vrfs.name}
   - {name: auth_key_id, title: {ja: 認証の鍵番号, en: Authentication key ID}, type: int, min: 1, max: 4294967295, note: {ja: "このサーバを確かめる鍵の番号。空 = 認証しない", en: "The number of the key that proves this server. Empty = no authentication"}}
   - {name: auth_key, title: {ja: 認証の鍵, en: Authentication key}, type: secret, note: {ja: "その番号の鍵（MD5）。同じ番号の行は同じ鍵にする", en: "The key of that number (MD5). Rows with the same number carry the same key"}}
+  - {name: peer, title: {ja: 対等の相手, en: Peer}, type: bool, note: {ja: "有効 = 互いに時刻を合わせる相手（サーバではない）", en: "true = a peer (both sides may synchronize), not a server"}}
+  - {name: version, title: {ja: NTP の版, en: NTP version}, type: int, min: 1, max: 4}
+  - {name: minpoll, title: {ja: 問い合わせの間隔の下限（2 の何乗秒）, en: Minimum poll}, type: int, min: 4, max: 17}
+  - {name: maxpoll, title: {ja: 問い合わせの間隔の上限（2 の何乗秒）, en: Maximum poll}, type: int, min: 4, max: 17}
+  - {name: burst, title: {ja: 届くときはまとめて送る, en: Burst}, type: bool}
+  - {name: iburst, title: {ja: 始めにまとめて送る, en: Initial burst}, type: bool, note: {ja: "始めの同期を速くする", en: "Speeds up the first synchronization"}}

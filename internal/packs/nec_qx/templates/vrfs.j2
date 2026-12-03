@@ -13,5 +13,9 @@ ip vpn-instance {{ v.name }}
 {% if v.rt_export %}
  vpn-target {{ v.rt_export | join(' ') }} export-extcommunity
 {% endif %}
+{# The routing policy for what the instance takes in (M32). #}
+{% if v.import_map %}
+ import route-policy {{ v.import_map }}
+{% endif %}
 #
 {% endfor %}

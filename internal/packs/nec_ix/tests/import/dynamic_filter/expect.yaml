@@ -1,0 +1,15 @@
+# The dynamic filter of NEC IX (made-up values; appendix A 3.25 and 3.33):
+# a dynamic list on an access list is a list of the type stateful, and the
+# timers are the inspect settings of the whole device. "unknown" is the
+# whole list of lines that may stay unknown (README, "読まない行").
+tables:
+  interfaces:
+    - {name: GigaEthernet0.0, acl_in: acl-z-deny, acl_out: dyn-z-out}
+  acls:
+    - {name: acl-z-out, type: extended}
+    - {name: dyn-z-out, type: stateful, stateful_acl: acl-z-out}
+  fw_parameters:
+    - {kind: device, name: "", tcp_synwait: 20, tcp_finwait: 5, tcp_idle: 1800, udp_idle: 60, dns_timeout: 5, icmp_idle: 10}
+unknown:
+  - ip access-list dynamic dyn-z-ftp ftp src 198.51.100.0/24 dest any
+  - ip access-list dynamic timer global-timeout 90

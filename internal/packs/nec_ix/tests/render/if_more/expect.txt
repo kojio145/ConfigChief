@@ -1,0 +1,25 @@
+hostname ix-i01
+!
+interface GigaEthernet0.0
+  ip address 203.0.113.57/30
+  ipv6 address 2001:db8:0:1::1/64
+  no ipv6 redirects
+  no ip redirects
+  no shutdown
+!
+interface GigaEthernet1.0
+  ip address 198.51.100.1/24
+  ip redirects
+  ip directed-broadcast
+  ip local-proxy-arp
+  no shutdown
+!
+interface Tunnel1.0
+  ip address 192.0.2.209/30
+  tunnel mode gre
+  tunnel source GigaEthernet0.0
+  tunnel destination 203.0.113.61
+  tunnel checksum
+  tunnel sequence-number
+  no shutdown
+!

@@ -1,0 +1,26 @@
+# The zone-based firewall and the old inspection (appendix A 3.33; made-up
+# values) in a shape the filters of the series cannot hold: one zone with
+# interfaces (the other interfaces would talk to it, which Cisco drops), a
+# pair from the device itself. The replacement stops and says why (G-601),
+# and the template stops on the rows left (G-601).
+tables:
+  devices:
+    - hostname: ix-z21
+      vendor: nec_ix
+  interfaces:
+    - {name: GigaEthernet0.0, enabled: true, ipv4: 192.0.2.1/30}
+  fw_zones:
+    - {name: OUTSIDE, interfaces: [GigaEthernet0.0]}
+  fw_zone_pairs:
+    - {name: ZP-SELF-OUT, source: self, destination: OUTSIDE, policy: PM-SAMPLE}
+  fw_classes:
+    - {name: CM-SAMPLE, match: any}
+  fw_class_matches:
+    - {class: CM-SAMPLE, seq: 10, protocol: icmp}
+  fw_policies:
+    - {policy: PM-SAMPLE, class: CM-SAMPLE, seq: 10, action: inspect}
+  fw_inspect_rules:
+    - {name: FW-SAMPLE, protocol: tcp}
+  fw_inspect_bindings:
+    - {if_name: GigaEthernet0.0, direction: out, name: FW-SAMPLE}
+findings: [G-601, G-601]

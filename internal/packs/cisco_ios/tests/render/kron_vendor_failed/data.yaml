@@ -1,0 +1,12 @@
+# Scheduled commands and an applet in the words of another vendor (made-up
+# values; appendix B 12.4.2): Cisco writes only its own commands, and stops
+# with the reason on the others (G-601). No replacement to Cisco is made yet.
+tables:
+  devices:
+    - hostname: rt-k41
+      vendor: cisco_ios
+  kron_policies:
+    - {name: cl-sample, seq: 1, command: "save force", vendor: nec_qx}
+  event_applets:
+    - {name: APPLET-SAMPLE, seq: 1, statement: "event none", vendor: nec_ix}
+findings: [G-601]

@@ -12,7 +12,7 @@ import (
 func TestDraftExtra(t *testing.T) {
 	e := judgeCase(t)
 	j := review(t, e, "old")
-	mop := groupOf(t, j, "no mop enabled")
+	mop := groupOf(t, j, "ip load-sharing per-packet")
 	d, err := e.DraftExtra("old", mop.ID, "rt-a01")
 	if err != nil {
 		t.Fatal(err)
@@ -21,7 +21,7 @@ func TestDraftExtra(t *testing.T) {
 	if d.Name != "rt-a01.j2" || d.Lines != 2 {
 		t.Fatalf("draft = %+v", d)
 	}
-	for _, want := range []string{"{# 旧 rt-a01 の読めなかった行（input/old/rt-a01.txt", "interface GigabitEthernet0/0\n no mop enabled\n", "interface GigabitEthernet0/1\n no mop enabled\n", "上の行の名前"} {
+	for _, want := range []string{"{# 旧 rt-a01 の読めなかった行（input/old/rt-a01.txt", "interface GigabitEthernet0/0\n ip load-sharing per-packet\n", "interface GigabitEthernet0/1\n ip load-sharing per-packet\n", "上の行の名前"} {
 		if !strings.Contains(d.Text, want) {
 			t.Errorf("the draft lacks %q:\n%s", want, d.Text)
 		}

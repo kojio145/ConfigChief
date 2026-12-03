@@ -1,0 +1,494 @@
+{# The management of the device, what M31 left (appendix A 3.34, spec
+   14.34.2): the guards of the login, SSH, the HTTP server, SNMP, the log,
+   NTP, the archive, files, TCP and the small services, DNS, memory and CPU,
+   aliases, privilege levels, menus, kron, EEM and PKI trustpoints.
+   Syntax: cmdref "管理の残り（M32）". A switch that is "on" or "off" by its
+   own line writes both forms. #}
+{% for m in t.mgmt_settings %}
+{# ---- the guards of the login ---- #}
+{% if m.login_block_seconds != '' %}
+{% if m.login_block_attempts == '' or m.login_block_within == '' %}
+{{ fail('「ログインを止める時間」は、「ログインを止める失敗の回数」「失敗を数える時間」と一緒に書きます') }}
+{% endif %}
+login block-for {{ m.login_block_seconds }} attempts {{ m.login_block_attempts }} within {{ m.login_block_within }}
+{% elif m.login_block_attempts != '' or m.login_block_within != '' %}
+{{ fail('「ログインを止める失敗の回数」「失敗を数える時間」は、「ログインを止める時間」と一緒に書きます') }}
+{% endif %}
+{% if m.login_quiet_acl %}
+login quiet-mode access-class {{ m.login_quiet_acl }}
+{% endif %}
+{% if m.login_delay != '' %}
+login delay {{ m.login_delay }}
+{% endif %}
+{% if m.login_log_failure == true %}
+login on-failure log
+{% elif m.login_log_failure == false %}
+{{ fail('「ログインの失敗を記録する」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）') }}
+{% endif %}
+{% if m.login_log_success == true %}
+login on-success log
+{% elif m.login_log_success == false %}
+{{ fail('「ログインの成功を記録する」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）') }}
+{% endif %}
+{% if m.password_min_length != '' %}
+security passwords min-length {{ m.password_min_length }}
+{% endif %}
+{% if m.auth_failure_rate != '' %}
+security authentication failure rate {{ m.auth_failure_rate }} log
+{% endif %}
+{% if m.enable_algorithm %}
+enable algorithm-type {{ m.enable_algorithm }}
+{% endif %}
+{% if m.local_auth_max_fail != '' %}
+aaa local authentication attempts max-fail {{ m.local_auth_max_fail }}
+{% endif %}
+{% if m.login_block_seconds != '' or m.login_quiet_acl or m.login_delay != '' or m.login_log_failure == true or m.login_log_success == true or m.password_min_length != '' or m.auth_failure_rate != '' or m.enable_algorithm or m.local_auth_max_fail != '' %}
+!
+{% endif %}
+{# ---- SSH ---- #}
+{% for w in [['ssh_server_encryption', 'server algorithm encryption'], ['ssh_server_mac', 'server algorithm mac'], ['ssh_server_kex', 'server algorithm kex'], ['ssh_server_hostkey', 'server algorithm hostkey'], ['ssh_server_publickey', 'server algorithm publickey'], ['ssh_server_authentication', 'server algorithm authentication'], ['ssh_client_encryption', 'client algorithm encryption'], ['ssh_client_mac', 'client algorithm mac']] %}
+{% if m[w[0]] %}
+ip ssh {{ w[1] }} {{ m[w[0]] | join(' ') }}
+{% endif %}
+{% endfor %}
+{% if m.ssh_dh_min_size != '' %}
+ip ssh dh min size {{ m.ssh_dh_min_size }}
+{% endif %}
+{% if m.ssh_logging == true %}
+ip ssh logging events
+{% elif m.ssh_logging == false %}
+{{ fail('「SSH の出来事を記録する」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）') }}
+{% endif %}
+{% if m.ssh_keypair %}
+ip ssh rsa keypair-name {{ m.ssh_keypair }}
+{% endif %}
+{% if m.ssh_dscp != '' %}
+ip ssh dscp {{ m.ssh_dscp }}
+{% endif %}
+{% for x in m.ssh_line_ports %}
+{% set pr = x | string | split(':') %}
+{% if pr | length != 2 or not (pr[0] is digits) or not (pr[1] is digits) %}
+{{ fail('「SSH で線につなぐポート」の「' ~ x ~ '」は書けません（2001:1 のように「ポート:線のグループ」で書きます）') }}
+{% endif %}
+ip ssh port {{ pr[0] }} rotary {{ pr[1] }}
+{% endfor %}
+{# ---- the HTTP server ---- #}
+{% if m.http_idle_timeout != '' %}
+{% if m.http_life_timeout == '' or m.http_max_requests == '' %}
+{{ fail('Web の管理の「無通信で切る時間」は、「つなぎの最長の時間」「1 つのつなぎの要求の上限」と一緒に書きます') }}
+{% endif %}
+ip http timeout-policy idle {{ m.http_idle_timeout }} life {{ m.http_life_timeout }} requests {{ m.http_max_requests }}
+{% elif m.http_life_timeout != '' or m.http_max_requests != '' %}
+{{ fail('Web の管理の「つなぎの最長の時間」「1 つのつなぎの要求の上限」は、「無通信で切る時間」と一緒に書きます') }}
+{% endif %}
+{% if m.http_max_connections != '' %}
+ip http max-connections {{ m.http_max_connections }}
+{% endif %}
+{% if m.http_port != '' %}
+ip http port {{ m.http_port }}
+{% endif %}
+{% if m.https_port != '' %}
+ip http secure-port {{ m.https_port }}
+{% endif %}
+{% if m.http_path %}
+ip http path {{ m.http_path }}
+{% endif %}
+{% if m.http_session_idle_timeout != '' %}
+ip http session-idle-timeout {{ m.http_session_idle_timeout }}
+{% endif %}
+{% if m.http_modules %}
+ip http active-session-modules {{ m.http_modules }}
+{% endif %}
+{% if m.https_modules %}
+ip http secure-active-session-modules {{ m.https_modules }}
+{% endif %}
+{% if m.https_ciphers %}
+ip http secure-ciphersuite {{ m.https_ciphers | join(' ') }}
+{% endif %}
+{% if m.https_trustpoint %}
+ip http secure-trustpoint {{ m.https_trustpoint }}
+{% endif %}
+{% if m.https_client_auth == true %}
+ip http secure-client-auth
+{% elif m.https_client_auth == false %}
+{{ fail('「Web の管理（HTTPS）で相手の証明書を確かめる」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）') }}
+{% endif %}
+{% if m.http_client_source_if %}
+ip http client source-interface {{ m.http_client_source_if }}
+{% endif %}
+{# ---- SNMP as a whole ---- #}
+{% if m.snmp_engine_id %}
+snmp-server engineID local {{ m.snmp_engine_id }}
+{% endif %}
+{% for c in m.snmp_contexts %}
+snmp-server context {{ c }}
+{% endfor %}
+{% if m.snmp_ifindex_persist == true %}
+snmp ifmib ifindex persist
+{% elif m.snmp_ifindex_persist == false %}
+{{ fail('「IF の番号（ifIndex）を再起動の後も変えない」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）') }}
+{% endif %}
+{% if m.snmp_packet_size != '' %}
+snmp-server packetsize {{ m.snmp_packet_size }}
+{% endif %}
+{% if m.snmp_queue_length != '' %}
+snmp-server queue-length {{ m.snmp_queue_length }}
+{% endif %}
+{% if m.snmp_trap_timeout != '' %}
+snmp-server trap timeout {{ m.snmp_trap_timeout }}
+{% endif %}
+{% if m.snmp_chassis_id %}
+snmp-server chassis-id {{ m.snmp_chassis_id }}
+{% endif %}
+{% for w in [['snmp_system_shutdown', 'snmp-server system-shutdown', 'SNMP からの再起動を許す'], ['snmp_trap_link_ietf', 'snmp-server trap link ietf', 'リンクの通知を標準（IETF）の形にする'], ['snmp_manager', 'snmp-server manager', 'SNMP のマネージャとして動く']] %}
+{% if m[w[0]] == true %}
+{{ w[1] }}
+{% elif m[w[0]] == false %}
+{{ fail('「' ~ w[2] ~ '」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）') }}
+{% endif %}
+{% endfor %}
+{% if m.snmp_inform_source_if %}
+snmp-server source-interface informs {{ m.snmp_inform_source_if }}
+{% endif %}
+{% if m.snmp_tftp_acl %}
+snmp-server tftp-server-list {{ m.snmp_tftp_acl }}
+{% endif %}
+{% if m.snmp_dscp != '' %}
+snmp-server ip dscp {{ m.snmp_dscp }}
+{% endif %}
+{% if m.snmp_inform_pending != '' or m.snmp_inform_retries != '' or m.snmp_inform_timeout != '' %}
+snmp-server inform{{ ' pending ' ~ m.snmp_inform_pending if m.snmp_inform_pending != '' else '' }}{{ ' retries ' ~ m.snmp_inform_retries if m.snmp_inform_retries != '' else '' }}{{ ' timeout ' ~ m.snmp_inform_timeout if m.snmp_inform_timeout != '' else '' }}
+{% endif %}
+{# ---- the log ---- #}
+{% for w in [['log_userinfo', 'logging userinfo', '特権モードに入った人を記録する'], ['log_count', 'logging count', 'ログの種類ごとの数を数える'], ['log_buginf', 'logging buginf', 'デバッグの表示を機器内ログにも出す'], ['log_esm_config', 'logging esm config', 'ログのフィルタからの設定変更を許す']] %}
+{% if m[w[0]] == true %}
+{{ w[1] }}
+{% elif m[w[0]] == false %}
+{{ fail('「' ~ w[2] ~ '」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）') }}
+{% endif %}
+{% endfor %}
+{% if m.log_enabled == true %}
+logging on
+{% elif m.log_enabled == false %}
+no logging on
+{% endif %}
+{% if m.log_queue_limit != '' %}
+logging queue-limit {{ m.log_queue_limit }}
+{% endif %}
+{% if m.log_history_size != '' %}
+logging history size {{ m.log_history_size }}
+{% endif %}
+{% if m.log_history_level %}
+logging history {{ m.log_history_level }}
+{% endif %}
+{% for x in m.log_message_counters %}
+logging message-counter {{ x }}
+{% endfor %}
+{% if m.log_reload_limit != '' or m.log_reload_level %}
+logging reload{{ ' message-limit ' ~ m.log_reload_limit if m.log_reload_limit != '' else '' }}{{ ' ' ~ m.log_reload_level if m.log_reload_level else '' }}
+{% endif %}
+{% for x in m.log_source_vrf_ifs %}
+{% set pr = x | string | split(':') %}
+{% if pr | length != 2 or not pr[0] or not pr[1] %}
+{{ fail('「ログ転送の送信元 IF（VRF ごと）」の「' ~ x ~ '」は書けません（VRF-A:Loopback0 のように「VRF:IF」で書きます）') }}
+{% endif %}
+logging source-interface {{ pr[1] }} vrf {{ pr[0] }}
+{% endfor %}
+{# ---- NTP ---- #}
+{% for w in [['ntp_logging', 'ntp logging', 'NTP の出来事を記録する'], ['ntp_passive', 'ntp passive', '設定していない相手からの対等の同期を受ける'], ['ntp_panic_update', 'ntp panic update', '時刻が大きく外れたら合わせない']] %}
+{% if m[w[0]] == true %}
+{{ w[1] }}
+{% elif m[w[0]] == false %}
+{{ fail('「' ~ w[2] ~ '」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）') }}
+{% endif %}
+{% endfor %}
+{% for w in [['ntp_max_associations', 'ntp max-associations'], ['ntp_maxdistance', 'ntp maxdistance'], ['ntp_orphan', 'ntp orphan'], ['ntp_broadcastdelay', 'ntp broadcastdelay']] %}
+{% if m[w[0]] != '' %}
+{{ w[1] }} {{ m[w[0]] }}
+{% endif %}
+{% endfor %}
+{# ---- the archive (its lines are written by mgmt.j2, under "archive"); files; the clock ---- #}
+{% if m.archive_log != true and (m.archive_log_size != '' or m.archive_log_notify == true or m.archive_log_notify_format or m.archive_log_hidekeys == true) %}
+{{ fail('設定の変更の記録の細かい値は、「設定の変更を記録する」が有効のときだけ書けます') }}
+{% endif %}
+{% if m.archive_log_notify_format and m.archive_log_notify != true %}
+{{ fail('「syslog に出す形」は、「設定の変更を syslog に出す」が有効のときだけ書けます') }}
+{% endif %}
+{% if m.archive_log == false or m.archive_write_memory == false or m.archive_log_notify == false or m.archive_log_hidekeys == false %}
+{{ fail('設定の変更の記録・保存のたびの控えの「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）') }}
+{% endif %}
+{% if m.file_prompt %}
+file prompt {{ m.file_prompt }}
+{% endif %}
+{% if m.file_verify_auto == true %}
+file verify auto
+{% elif m.file_verify_auto == false %}
+{{ fail('「ソフトウェアを自動で確かめる」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）') }}
+{% endif %}
+{% if m.clock_save_interval != '' %}
+clock save interval {{ m.clock_save_interval }}
+{% endif %}
+{% if m.clock_initialize_nvram == true %}
+clock initialize nvram
+{% elif m.clock_initialize_nvram == false %}
+{{ fail('「起動のときに保存した時刻から始める」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）') }}
+{% endif %}
+!
+{% endfor %}
+{# ---- how the device works as a whole ---- #}
+{% for s in t.system_settings %}
+{% for w in [['service_pad', 'service pad'], ['service_config', 'service config'], ['service_nagle', 'service nagle'], ['service_linenumber', 'service linenumber'], ['service_compress_config', 'service compress-config'], ['service_udp_small_servers', 'service udp-small-servers'], ['service_tcp_small_servers', 'service tcp-small-servers'], ['service_exec_wait', 'service exec-wait'], ['service_prompt_config', 'service prompt config'], ['service_slave_log', 'service slave-log'], ['service_pt_vty_logging', 'service pt-vty-logging'], ['service_telnet_zeroidle', 'service telnet-zeroidle'], ['service_password_recovery', 'service password-recovery'], ['ip_source_route', 'ip source-route'], ['bootp_server', 'ip bootp server'], ['finger', 'ip finger'], ['gratuitous_arps', 'ip gratuitous-arps']] %}
+{% if s[w[0]] == true %}
+{{ w[1] }}
+{% elif s[w[0]] == false %}
+no {{ w[1] }}
+{% endif %}
+{% endfor %}
+{% if s.service_counters_max_age != '' %}
+service counters max age {{ s.service_counters_max_age }}
+{% endif %}
+{% if s.tcp_synwait_time != '' %}
+ip tcp synwait-time {{ s.tcp_synwait_time }}
+{% endif %}
+{% if s.tcp_path_mtu_discovery == true %}
+ip tcp path-mtu-discovery{{ ' age-timer ' ~ s.tcp_path_mtu_age if s.tcp_path_mtu_age else '' }}
+{% elif s.tcp_path_mtu_age %}
+{{ fail('「経路の MTU を探り直す間隔」は、「TCP で経路の MTU を探る」が有効のときだけ書けます') }}
+{% endif %}
+{% for w in [['tcp_path_mtu_discovery', 'TCP で経路の MTU を探る'], ['tcp_selective_ack', 'TCP の選択的な確認応答（SACK）'], ['tcp_timestamp', 'TCP のタイムスタンプ'], ['tcp_ecn', 'TCP の混雑の通知（ECN）'], ['dns_round_robin', 'DNS サーバを順番に使う'], ['dns_server', 'DNS サーバとして動く']] %}
+{% if s[w[0]] == false %}
+{{ fail('「' ~ w[1] ~ '」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）') }}
+{% endif %}
+{% endfor %}
+{% if s.tcp_selective_ack == true %}
+ip tcp selective-ack
+{% endif %}
+{% if s.tcp_timestamp == true %}
+ip tcp timestamp
+{% endif %}
+{% if s.tcp_ecn == true %}
+ip tcp ecn
+{% endif %}
+{% for w in [['tcp_window_size', 'ip tcp window-size'], ['tcp_mss', 'ip tcp mss'], ['tcp_queuemax', 'ip tcp queuemax'], ['tcp_chunk_size', 'ip tcp chunk-size'], ['tcp_keepalive_interval', 'ip tcp keepalive interval'], ['tcp_keepalive_retries', 'ip tcp keepalive retries']] %}
+{% if s[w[0]] != '' %}
+{{ w[1] }} {{ s[w[0]] }}
+{% endif %}
+{% endfor %}
+{% if s.telnet_source_if %}
+ip telnet source-interface {{ s.telnet_source_if }}
+{% endif %}
+{% for d in s.domain_list %}
+ip domain list {{ d }}
+{% endfor %}
+{% if s.dns_timeout != '' %}
+ip domain timeout {{ s.dns_timeout }}
+{% endif %}
+{% if s.dns_retry != '' %}
+ip domain retry {{ s.dns_retry }}
+{% endif %}
+{% if s.dns_round_robin == true %}
+ip domain round-robin
+{% endif %}
+{% if s.dns_server == true %}
+ip dns server
+{% endif %}
+{% if s.memory_low_processor != '' %}
+memory free low-watermark processor {{ s.memory_low_processor }}
+{% endif %}
+{% if s.memory_low_io != '' %}
+memory free low-watermark io {{ s.memory_low_io }}
+{% endif %}
+{% if s.crashinfo_max_files != '' %}
+exception crashinfo maximum files {{ s.crashinfo_max_files }}
+{% endif %}
+{% if s.crashinfo_buffersize != '' %}
+exception crashinfo buffersize {{ s.crashinfo_buffersize }}
+{% endif %}
+{% if s.core_file %}
+exception core-file {{ s.core_file }}
+{% endif %}
+{% if s.core_protocol %}
+exception protocol {{ s.core_protocol }}
+{% endif %}
+{% if s.core_server %}
+exception dump {{ s.core_server }}
+{% endif %}
+{% for x in s.memory_ignore_overflow %}
+exception memory ignore overflow {{ x }}
+{% endfor %}
+{% if s.cpu_stats_entry_percent != '' %}
+process cpu statistics limit entry-percentage {{ s.cpu_stats_entry_percent }}{{ ' size ' ~ s.cpu_stats_size if s.cpu_stats_size != '' else '' }}
+{% elif s.cpu_stats_size != '' %}
+{{ fail('「CPU の履歴の長さ」は、「CPU の履歴に残す使用率の下限」と一緒に書きます') }}
+{% endif %}
+{% if s.scheduler_interrupt_time != '' and s.scheduler_process_time != '' %}
+scheduler allocate {{ s.scheduler_interrupt_time }} {{ s.scheduler_process_time }}
+{% elif s.scheduler_interrupt_time != '' or s.scheduler_process_time != '' %}
+{{ fail('「割り込みの処理に続けて使う時間」と「その後プロセスに渡す時間」は、一緒に書きます') }}
+{% endif %}
+{% if s.scheduler_interval != '' %}
+scheduler interval {{ s.scheduler_interval }}
+{% endif %}
+{% if s.scheduler_watchdog %}
+scheduler process-watchdog {{ s.scheduler_watchdog }}
+{% endif %}
+!
+{% endfor %}
+{% for c in t.cpu_thresholds %}
+{% if (c.falling != '') != (c.falling_interval != '') %}
+{{ fail('CPU 使用率の知らせ（' ~ c.type ~ '）: 「下がったと知らせる使用率」と「下がったと見る時間」は、一緒に書きます') }}
+{% endif %}
+process cpu threshold type {{ c.type }} rising {{ c.rising | required('上がったと知らせる使用率') }} interval {{ c.rising_interval | required('上がったと見る時間') }}{{ ' falling ' ~ c.falling ~ ' interval ' ~ c.falling_interval if c.falling != '' else '' }}
+{% endfor %}
+{% if t.cpu_thresholds %}
+!
+{% endif %}
+{# ---- names and their addresses ---- #}
+{% for h in t.host_names %}
+{% if h.addresses | length > 8 %}
+{{ fail('名前 ' ~ h.name ~ ' のアドレスが 8 個を超えています（Cisco は 1 つの名前に 8 個までです）') }}
+{% endif %}
+ip host {{ 'vrf ' ~ h.vrf ~ ' ' if h.vrf else '' }}{{ h.name }} {{ h.addresses | join(' ') | required('アドレス') }}
+{% endfor %}
+{% if t.host_names %}
+!
+{% endif %}
+{# ---- aliases, privilege levels, menus ---- #}
+{% for a in t.command_aliases %}
+alias {{ a.mode }} {{ a.alias }} {{ a.command | required('元のコマンド') }}
+{% endfor %}
+{% for p in t.command_privileges %}
+privilege {{ p.mode }}{{ ' all' if p.all == true else '' }} level {{ p.level | required('権限の段') }} {{ p.command }}
+{% endfor %}
+{% set seen = namespace(names=[]) %}
+{% for x in t.menus | natural(attribute='seq') %}
+{% if x.name not in seen.names %}
+{% set seen.names = seen.names + [x.name] %}
+{% for o in t.menus | natural(attribute='seq') %}
+{% if o.name == x.name %}
+menu {{ o.name }} {{ o.statement | required('行') }}
+{% endif %}
+{% endfor %}
+{% endif %}
+{% endfor %}
+{% if t.command_aliases or t.command_privileges or t.menus %}
+!
+{% endif %}
+{# ---- the command scheduler: the lists before what runs them ---- #}
+{% set seen = namespace(names=[]) %}
+{% for k in t.kron_policies | natural(attribute='seq') %}
+{% if k.name not in seen.names %}
+{% set seen.names = seen.names + [k.name] %}
+{% for o in t.kron_policies %}
+{% if o.name == k.name and o.conditional != k.conditional %}
+{{ fail('決まった時刻に打つコマンド ' ~ k.name ~ ': 「誤りが出たら止める」は、同じ名前の行で同じ値にします') }}
+{% endif %}
+{% endfor %}
+kron policy-list {{ k.name }}{{ ' conditional' if k.conditional == true else '' }}
+{% for o in t.kron_policies | natural(attribute='seq') %}
+{% if o.name == k.name %}
+{% if o.vendor != 'cisco_ios' %}
+{{ fail('決まった時刻に打つコマンド ' ~ k.name ~ ' の「' ~ o.command ~ '」は、書き方のメーカーが ' ~ o.vendor ~ ' のコマンドです（Cisco のコマンドに書き直し、「書き方のメーカー」を cisco_ios にしてください）') }}
+{% endif %}
+ cli {{ o.command | required('コマンド') }}
+{% endif %}
+{% endfor %}
+!
+{% endif %}
+{% endfor %}
+{% for o in t.kron_occurrences %}
+kron occurrence {{ o.name }}{{ ' user ' ~ o.user if o.user else '' }} {{ o.schedule | required('時刻の決まり') }} {{ o.repeat | required('繰り返し') }}
+{% for p in o.policies %}
+ policy-list {{ p }}
+{% endfor %}
+!
+{% endfor %}
+{# ---- the event manager ---- #}
+{% for v in t.event_variables %}
+event manager environment {{ v.name }} {{ v.value | required('値') }}
+{% endfor %}
+{% set seen = namespace(names=[]) %}
+{% for e in t.event_applets | natural(attribute='seq') %}
+{% if e.name not in seen.names %}
+{% set seen.names = seen.names + [e.name] %}
+{% set opt = namespace(v='') %}
+{% for o in t.event_applets %}
+{% if o.name == e.name and o.options %}
+{% set opt.v = o.options %}
+{% endif %}
+{% endfor %}
+event manager applet {{ e.name }}{{ ' ' ~ opt.v if opt.v else '' }}
+{% for o in t.event_applets | natural(attribute='seq') %}
+{% if o.name == e.name %}
+{% if o.vendor != 'cisco_ios' %}
+{{ fail('出来事で動く手順 ' ~ e.name ~ ' の「' ~ o.statement ~ '」は、書き方のメーカーが ' ~ o.vendor ~ ' の行です（Cisco の EEM の行に書き直し、「書き方のメーカー」を cisco_ios にしてください）') }}
+{% endif %}
+ {{ o.statement | required('行') }}
+{% endif %}
+{% endfor %}
+!
+{% endif %}
+{% endfor %}
+{# ---- the public keys of SSH users ---- #}
+{% if t.ssh_public_keys %}
+ip ssh pubkey-chain
+{% for k in t.ssh_public_keys %}
+ username {{ k.user }}
+  key-hash {{ k.key_type | required('鍵の種類') }} {{ k.key_hash | required('鍵の指紋') }}{{ ' ' ~ k.comment if k.comment else '' }}
+{% endfor %}
+!
+{% endif %}
+{# ---- PKI trustpoints (the certificates are enrolled on the device) ---- #}
+{% for p in t.pki_trustpoints %}
+crypto pki trustpoint {{ p.name }}
+{% if p.enrollment == 'selfsigned' %}
+ enrollment selfsigned
+{% elif p.enrollment == 'terminal' %}
+ enrollment terminal{{ ' pem' if p.enrollment_pem == true else '' }}
+{% elif p.enrollment == 'url' %}
+ enrollment url {{ p.enrollment_url | required('認証局の URL') }}{{ ' pem' if p.enrollment_pem == true else '' }}
+{% endif %}
+{% if p.enrollment != 'url' and p.enrollment_url %}
+{{ fail('証明書の置き場所 ' ~ p.name ~ ': 「認証局の URL」は、「証明書の取り方」が url のときだけ書けます') }}
+{% endif %}
+{% if p.enrollment_pem == true and p.enrollment not in ['url', 'terminal'] %}
+{{ fail('証明書の置き場所 ' ~ p.name ~ ': 「PEM の形でやり取りする」は、「証明書の取り方」が url か terminal のときだけ書けます') }}
+{% endif %}
+{% if p.serial_number == true %}
+ serial-number
+{% elif p.serial_number == false %}
+ serial-number none
+{% endif %}
+{% if p.ip_address %}
+ ip-address {{ p.ip_address }}
+{% endif %}
+{% if p.subject_name %}
+ subject-name {{ p.subject_name }}
+{% endif %}
+{% if p.vrf %}
+ vrf {{ p.vrf }}
+{% endif %}
+{% if p.source_if %}
+ source interface {{ p.source_if }}
+{% endif %}
+{% if p.revocation_check %}
+ revocation-check {{ p.revocation_check | join(' ') }}
+{% endif %}
+{% if p.rsakeypair %}
+ rsakeypair {{ p.rsakeypair }}{{ ' ' ~ p.rsakeypair_bits if p.rsakeypair_bits != '' else '' }}
+{% elif p.rsakeypair_bits != '' %}
+{{ fail('証明書の置き場所 ' ~ p.name ~ ': 「RSA 鍵の長さ」は、「RSA 鍵の名前」と一緒に書きます') }}
+{% endif %}
+{% if p.auto_enroll != '' %}
+ auto-enroll {{ p.auto_enroll }}{{ ' regenerate' if p.auto_enroll_regenerate == true else '' }}
+{% elif p.auto_enroll_regenerate == true %}
+{{ fail('証明書の置き場所 ' ~ p.name ~ ': 「取り直すときに鍵も作り直す」は、「自動で取り直す時期」と一緒に書きます') }}
+{% endif %}
+{% if p.hash %}
+ hash {{ p.hash }}
+{% endif %}
+{% if p.usage %}
+ usage {{ p.usage | join(' ') }}
+{% endif %}
+!
+{% endfor %}

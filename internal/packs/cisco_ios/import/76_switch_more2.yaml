@@ -1,0 +1,275 @@
+# Switches, security and services, the rest (M31; appendix A 3.32, spec
+# 14.33.5). Syntax: cmdref, "スイッチ・セキュリティ・サービスの残り（M31）".
+# The lines under an interface stand in import/20_interfaces.yaml, those of
+# a named ACL in import/40_policy.yaml and those of a DHCP pool in
+# import/50_services.yaml.
+rules:
+  # ---- the switch as a whole ----
+  - id: sw2.snooping.untrusted
+    match: '^(?P<no>no )?ip dhcp snooping information option allow-untrusted$'
+    row: {table: l2_settings, key: {}}
+    set: {dhcp_snooping_allow_untrusted: "{{ 'false' if no else 'true' }}"}
+  - id: sw2.snooping.database
+    match: '^ip dhcp snooping database (?P<url>(?:bootflash|crashinfo|flash|ftp|http|https|rcp|scp|tftp|usbflash0):\S+)$'
+    row: {table: l2_settings, key: {}}
+    set: {dhcp_snooping_database: "{{ url }}"}
+  - id: sw2.arp.validate
+    match: '^ip arp inspection validate(?P<what>(?: (?:src-mac|dst-mac|ip))+)$'
+    row: {table: l2_settings, key: {}}
+    append: {arp_inspection_validate: "{{ what }}"}
+  - id: sw2.mac.notification
+    match: '^mac address-table notification change$'
+    row: {table: l2_settings, key: {}}
+    set: {mac_notification: true}
+  - id: sw2.mac.notification.interval
+    match: '^mac address-table notification change interval (?P<n>\d+)$'
+    row: {table: l2_settings, key: {}}
+    set: {mac_notification_interval: "{{ n }}"}
+  - id: sw2.mac.notification.history
+    match: '^mac address-table notification change history-size (?P<n>\d+)$'
+    row: {table: l2_settings, key: {}}
+    set: {mac_notification_history: "{{ n }}"}
+  - id: sw2.mac.move
+    match: '^mac address-table notification mac-move$'
+    row: {table: l2_settings, key: {}}
+    set: {mac_move_notification: true}
+  - id: sw2.mac.static
+    match: '^mac address-table static (?P<mac>[0-9a-fA-F]{4}\.[0-9a-fA-F]{4}\.[0-9a-fA-F]{4}) vlan (?P<v>\d+) (?:interface (?P<port>[A-Za-z][A-Za-z-]*\d[\d/.]*)|(?P<drop>drop))$'
+    row: {table: mac_static, key: {mac: "{{ mac | lower }}", vlan: "{{ v }}"}}
+    set: {if_name: "{{ port | ifname if port else '' }}", drop: "{{ 'true' if drop else '' }}"}
+  - id: sw2.dot1x
+    match: '^dot1x system-auth-control$'
+    row: {table: l2_settings, key: {}}
+    set: {dot1x: true}
+  - id: sw2.etherchannel.guard
+    match: '^(?P<no>no )?spanning-tree etherchannel guard misconfig$'
+    row: {table: l2_settings, key: {}}
+    set: {stp_etherchannel_guard: "{{ 'false' if no else 'true' }}"}
+  - id: sw2.errdisable.detect.off
+    match: '^no errdisable detect cause (?P<cause>[a-z0-9-]+)$'
+    row: {table: l2_settings, key: {}}
+    append: {errdisable_detect_off: "{{ cause }}"}
+
+  # ---- object groups (Security Configuration Guide, "Object Groups for
+  # ACLs"). The entries get the numbers 10, 20, 30 ... in their order. ----
+  - id: og.network
+    match: '^object-group network (?P<name>[A-Za-z][\w.-]*)$'
+    row: {table: object_groups, key: {name: "{{ name }}"}}
+    set: {kind: network}
+    children:
+      - id: og.network.description
+        match: '^description (?P<text>.+)$'
+        set: {description: "{{ text }}"}
+      - id: og.network.host
+        match: '^host (?P<a>\d+\.\d+\.\d+\.\d+)$'
+        emit:
+          - table: object_group_entries
+            key: {group: "{{ parent.name }}", seq: "{{ (rows('object_group_entries', group=parent.name) | length + 1) * 10 }}"}
+            set: {address: "{{ a }}"}
+      - id: og.network.prefix
+        match: '^(?P<a>\d+\.\d+\.\d+\.\d+) (?:(?P<m>\d+\.\d+\.\d+\.\d+)|/(?P<len>\d+))$'
+        emit:
+          - table: object_group_entries
+            key: {group: "{{ parent.name }}", seq: "{{ (rows('object_group_entries', group=parent.name) | length + 1) * 10 }}"}
+            set: {address: "{{ (a ~ '/' ~ len) if len else (a | with_mask(m) | network) }}"}
+      - id: og.network.range
+        match: '^range (?P<a>\d+\.\d+\.\d+\.\d+) (?P<b>\d+\.\d+\.\d+\.\d+)$'
+        emit:
+          - table: object_group_entries
+            key: {group: "{{ parent.name }}", seq: "{{ (rows('object_group_entries', group=parent.name) | length + 1) * 10 }}"}
+            set: {address: "{{ a }}-{{ b }}"}
+      - id: og.network.group
+        match: '^group-object (?P<g>\S+)$'
+        emit:
+          - table: object_group_entries
+            key: {group: "{{ parent.name }}", seq: "{{ (rows('object_group_entries', group=parent.name) | length + 1) * 10 }}"}
+            set: {nested: "{{ g }}"}
+  - id: og.service
+    match: '^object-group service (?P<name>[A-Za-z][\w.-]*)$'
+    row: {table: object_groups, key: {name: "{{ name }}"}}
+    set: {kind: service}
+    children:
+      - id: og.service.description
+        match: '^description (?P<text>.+)$'
+        set: {description: "{{ text }}"}
+      # A port is a number or a name whose number is confirmed (lexicon.yaml).
+      # tcp-udp takes the names of TCP.
+      - id: og.service.ports
+        match: '^(?P<proto>tcp|udp|tcp-udp)(?: source (?:(?P<sop>eq|lt|gt|neq) (?P<sp>[\w-]+)|range (?P<sp1>[\w-]+) (?P<sp2>[\w-]+)))?(?: (?:(?P<dop>eq|lt|gt|neq) (?P<dp>[\w-]+)|range (?P<dp1>[\w-]+) (?P<dp2>[\w-]+)))?$'
+        emit:
+          - table: object_group_entries
+            key: {group: "{{ parent.name }}", seq: "{{ (rows('object_group_entries', group=parent.name) | length + 1) * 10 }}"}
+            set:
+              protocol: "{{ proto }}"
+              src_port: "{{ ((sop | replace('neq', '!') | replace('eq', '') | replace('gt', '>') | replace('lt', '<')) ~ (sp if sp is digits else sp | unlex('udp_port' if proto == 'udp' else 'tcp_port'))) if sp else '' }}{{ ((sp1 if sp1 is digits else sp1 | unlex('udp_port' if proto == 'udp' else 'tcp_port')) ~ '-' ~ (sp2 if sp2 is digits else sp2 | unlex('udp_port' if proto == 'udp' else 'tcp_port'))) if sp1 else '' }}"
+              dst_port: "{{ ((dop | replace('neq', '!') | replace('eq', '') | replace('gt', '>') | replace('lt', '<')) ~ (dp if dp is digits else dp | unlex('udp_port' if proto == 'udp' else 'tcp_port'))) if dp else '' }}{{ ((dp1 if dp1 is digits else dp1 | unlex('udp_port' if proto == 'udp' else 'tcp_port')) ~ '-' ~ (dp2 if dp2 is digits else dp2 | unlex('udp_port' if proto == 'udp' else 'tcp_port'))) if dp1 else '' }}"
+      - id: og.service.icmp
+        match: '^icmp(?: (?P<type>\d+|[a-z][a-z-]*))?$'
+        emit:
+          - table: object_group_entries
+            key: {group: "{{ parent.name }}", seq: "{{ (rows('object_group_entries', group=parent.name) | length + 1) * 10 }}"}
+            set: {protocol: icmp, icmp_type: "{{ type }}"}
+      - id: og.service.protocol
+        match: '^(?P<proto>ip|esp|ahp|gre|ospf|\d+)$'
+        emit:
+          - table: object_group_entries
+            key: {group: "{{ parent.name }}", seq: "{{ (rows('object_group_entries', group=parent.name) | length + 1) * 10 }}"}
+            set: {protocol: "{{ 'ah' if proto == 'ahp' else proto }}"}
+      - id: og.service.group
+        match: '^group-object (?P<g>\S+)$'
+        emit:
+          - table: object_group_entries
+            key: {group: "{{ parent.name }}", seq: "{{ (rows('object_group_entries', group=parent.name) | length + 1) * 10 }}"}
+            set: {nested: "{{ g }}"}
+
+  # ---- IP services of the whole device ----
+  - id: svc.dhcp
+    match: '^(?P<no>no )?service dhcp$'
+    row: {table: ip_services, key: {}}
+    set: {dhcp_service: "{{ 'false' if no else 'true' }}"}
+  - id: svc.dhcp.conflict
+    match: '^(?P<no>no )?ip dhcp conflict logging$'
+    row: {table: ip_services, key: {}}
+    set: {dhcp_conflict_logging: "{{ 'false' if no else 'true' }}"}
+  - id: svc.dhcp.ping.packets
+    match: '^ip dhcp ping packets (?P<n>\d+)$'
+    row: {table: ip_services, key: {}}
+    set: {dhcp_ping_packets: "{{ n }}"}
+  - id: svc.dhcp.ping.timeout
+    match: '^ip dhcp ping timeout (?P<n>\d+)$'
+    row: {table: ip_services, key: {}}
+    set: {dhcp_ping_timeout: "{{ n }}"}
+  - id: svc.dhcp.database
+    match: '^ip dhcp database (?P<url>[a-z0-9]+:\S+)$'
+    row: {table: ip_services, key: {}}
+    append: {dhcp_databases: "{{ url }}"}
+  - id: svc.dhcp.relay.option
+    match: '^(?P<no>no )?ip dhcp relay information option$'
+    row: {table: ip_services, key: {}}
+    set: {dhcp_relay_option82: "{{ 'false' if no else 'true' }}"}
+  - id: svc.dhcp.relay.trust
+    match: '^ip dhcp relay information trust-all$'
+    row: {table: ip_services, key: {}}
+    set: {dhcp_relay_trust_all: true}
+  - id: svc.nat.timeout
+    match: '^ip nat translation (?P<what>timeout|tcp-timeout|udp-timeout|dns-timeout|icmp-timeout|syn-timeout|finrst-timeout) (?P<v>\d+|never)$'
+    row: {table: ip_services, key: {}}
+    set: {"nat_{{ 'timeout' if what == 'timeout' else what | replace('-timeout', '_timeout') }}": "{{ v }}"}
+  - id: svc.nat.log
+    match: '^ip nat log translations syslog$'
+    row: {table: ip_services, key: {}}
+    set: {nat_log: true}
+  - id: svc.acl.log
+    match: '^ip access-list logging interval (?P<n>\d+)$'
+    row: {table: ip_services, key: {}}
+    set: {acl_log_interval: "{{ n }}"}
+  - id: svc.icmp.unreachable
+    match: '^ip icmp rate-limit unreachable (?P<df>[dD][fF] )?(?P<n>\d+)$'
+    row: {table: ip_services, key: {}}
+    set: {"{{ 'icmp_unreachable_df_interval' if df else 'icmp_unreachable_interval' }}": "{{ n }}"}
+  # CoPP: the policy itself is a QoS policy (import/60_qos.yaml).
+  - id: svc.copp
+    match: '^control-plane$'
+    children:
+      - id: svc.copp.policy
+        match: '^service-policy (?P<dir>input|output) (?P<p>\S+)$'
+        row: {table: ip_services, key: {}}
+        set: {"copp_{{ dir }}": "{{ p }}"}
+
+  # ---- NAT, the rest (IP Addressing Services Command Reference, "ip nat
+  # inside source", "ip nat outside source") ----
+  - id: nat2.routemap.interface
+    match: '^ip nat inside source route-map (?P<rm>\S+) interface (?P<ifn>\S+) overload$'
+    row: {table: nat_rules, key: {name: "nat{{ rows('nat_rules') | length + 1 }}"}}
+    set: {type: pat_interface, route_map: "{{ rm }}", outside_if: "{{ ifn | ifname }}"}
+  - id: nat2.routemap.pool
+    match: '^ip nat inside source route-map (?P<rm>\S+) pool (?P<pool>\S+)(?P<overload> overload)?$'
+    row: {table: nat_rules, key: {name: "nat{{ rows('nat_rules') | length + 1 }}"}}
+    set: {type: "{{ 'pat_pool' if overload else 'dynamic_pool' }}", route_map: "{{ rm }}"}
+    emit:
+      - table: x_nat_use
+        key: {name: "nat{{ rows('nat_rules') | length + 1 }}"}
+        set: {pool: "{{ pool }}"}
+  # The words after the addresses stand in the order of the command
+  # reference: extendable, no-alias, route-map.
+  - id: nat2.static
+    match: '^ip nat inside source static (?P<local>\d+\.\d+\.\d+\.\d+) (?P<global>\d+\.\d+\.\d+\.\d+)(?P<ext> extendable)?(?P<na> no-alias)?(?: route-map (?P<rm>\S+))?$'
+    row: {table: nat_rules, key: {name: "nat{{ rows('nat_rules') | length + 1 }}"}}
+    set: {type: static, local_ip: "{{ local }}", global_ip: "{{ global }}", extendable: "{{ 'true' if ext else '' }}", no_alias: "{{ 'true' if na else '' }}", route_map: "{{ rm }}"}
+  - id: nat2.static.port
+    match: '^ip nat inside source static (?P<proto>tcp|udp) (?P<local>\d+\.\d+\.\d+\.\d+) (?P<lport>\d+) (?P<global>\d+\.\d+\.\d+\.\d+) (?P<gport>\d+)(?P<ext> extendable)?(?P<na> no-alias)?$'
+    row: {table: nat_rules, key: {name: "nat{{ rows('nat_rules') | length + 1 }}"}}
+    set:
+      type: static_port
+      protocol: "{{ proto }}"
+      local_ip: "{{ local }}"
+      local_port: "{{ lport }}"
+      global_ip: "{{ global }}"
+      global_port: "{{ gport }}"
+      extendable: "{{ 'true' if ext else '' }}"
+      no_alias: "{{ 'true' if na else '' }}"
+  # The outside address <global> is shown inside as <local>.
+  - id: nat2.outside.static
+    match: '^ip nat outside source static (?P<global>\d+\.\d+\.\d+\.\d+) (?P<local>\d+\.\d+\.\d+\.\d+)(?P<ext> extendable)?(?P<na> no-alias)?$'
+    row: {table: nat_rules, key: {name: "nat{{ rows('nat_rules') | length + 1 }}"}}
+    set: {type: outside_static, local_ip: "{{ local }}", global_ip: "{{ global }}", extendable: "{{ 'true' if ext else '' }}", no_alias: "{{ 'true' if na else '' }}"}
+
+  # ---- Flexible NetFlow (Flexible NetFlow Command Reference). The words of
+  # a field are kept joined by "_". ----
+  - id: fnf.record
+    match: '^flow record (?P<name>\S+)$'
+    row: {table: flow_records, key: {name: "{{ name }}"}}
+    children:
+      - id: fnf.record.description
+        match: '^description (?P<text>.+)$'
+        set: {description: "{{ text }}"}
+      - id: fnf.record.match
+        match: '^match (?P<f>[a-z0-9][a-z0-9-]*(?: [a-z0-9][a-z0-9-]*)*)$'
+        append: {matches: "{{ f | replace(' ', '_') }}"}
+      - id: fnf.record.collect
+        match: '^collect (?P<f>[a-z0-9][a-z0-9-]*(?: [a-z0-9][a-z0-9-]*)*)$'
+        append: {collects: "{{ f | replace(' ', '_') }}"}
+  - id: fnf.exporter
+    match: '^flow exporter (?P<name>\S+)$'
+    row: {table: flow_exporters, key: {name: "{{ name }}"}}
+    children:
+      - id: fnf.exporter.description
+        match: '^description (?P<text>.+)$'
+        set: {description: "{{ text }}"}
+      - id: fnf.exporter.destination
+        match: '^destination (?P<a>\d+\.\d+\.\d+\.\d+)(?: vrf (?P<vrf>\S+))?$'
+        set: {destination: "{{ a }}", vrf: "{{ vrf }}"}
+      - id: fnf.exporter.source
+        match: '^source (?P<ifn>[A-Za-z][A-Za-z-]*\d[\d/.:]*)$'
+        set: {source_if: "{{ ifn | ifname }}"}
+      - id: fnf.exporter.transport
+        match: '^transport udp (?P<n>\d+)$'
+        set: {port: "{{ n }}"}
+      - id: fnf.exporter.protocol
+        match: '^export-protocol (?P<v>netflow-v5|netflow-v9|ipfix)$'
+        set: {version: "{{ v }}"}
+      - id: fnf.exporter.template
+        match: '^template data timeout (?P<n>\d+)$'
+        set: {template_timeout: "{{ n }}"}
+      - id: fnf.exporter.dscp
+        match: '^dscp (?P<n>\d+)$'
+        set: {dscp: "{{ n }}"}
+  - id: fnf.monitor
+    match: '^flow monitor (?P<name>\S+)$'
+    row: {table: flow_monitors, key: {name: "{{ name }}"}}
+    children:
+      - id: fnf.monitor.description
+        match: '^description (?P<text>.+)$'
+        set: {description: "{{ text }}"}
+      - id: fnf.monitor.record
+        match: '^record (?P<r>\S+|netflow(?: [a-z0-9-]+)+)$'
+        set: {record: "{{ r }}"}
+      - id: fnf.monitor.exporter
+        match: '^exporter (?P<e>\S+)$'
+        append: {exporters: "{{ e }}"}
+      - id: fnf.monitor.cache.timeout
+        match: '^cache timeout (?P<what>active|inactive) (?P<n>\d+)$'
+        set: {"{{ what }}_timeout": "{{ n }}"}
+      - id: fnf.monitor.cache.entries
+        match: '^cache entries (?P<n>\d+)$'
+        set: {cache_entries: "{{ n }}"}

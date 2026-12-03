@@ -1,0 +1,21 @@
+# The rest of the settings of an interface (appendix A 3.30, M31; made-up
+# values): delay and load, carrier delay, keepalive, ICMP, uRPF, fragments,
+# switching paths, flow statistics, accounting, ARP, hold queues, link
+# logs and traps, negotiation and media, flow control, autostate, DHCP
+# relay in a VRF and the client ID, ICMPv6, the rest of a tunnel and of a
+# Dialer interface.
+tables:
+  interfaces:
+    - {name: GigabitEthernet0/0/0, description: sample-wan, bandwidth: 100000, delay: 100, load_interval: 30, carrier_delay_ms: 500, keepalive: "off", ipv4: 198.51.100.1/30, icmp_redirects: false, icmp_unreachables: false, proxy_arp: false, urpf: loose, urpf_allow_default: true, ip_mtu: 1454, tcp_mss: 1414, nat_role: outside, virtual_reassembly: [in], flow_collect: [ingress, egress], nbar_discovery: true, ip_accounting: [output_packets, access_violations], hold_queue_in: 1024, hold_queue_out: 2048, log_link_status: false, snmp_link_trap: false, negotiation: true, media_type: sfp}
+    - {name: GigabitEthernet0/0/1, description: sample-lan, ipv4: 203.0.113.1/24, ipv4_secondary: [203.0.113.129/25], dhcp_relay: [192.0.2.10, 192.0.2.11], dhcp_relay_vrf: SAMPLE-A, icmp_mask_reply: true, directed_broadcast: true, local_proxy_arp: true, nat_role: inside, urpf: strict, urpf_allow_self_ping: true, urpf_acl: "101", route_cache: false, route_cache_same_if: true, route_cache_policy: true, mroute_cache: false, arp_timeout: 600, keepalive: 20, carrier_delay_ms: 2000, negotiation: false, duplex: full, speed: "100"}
+    - {name: GigabitEthernet0/0/2, ipv4: dhcp, dhcp_client_id: GigabitEthernet0/0/2, dhcp_relay: [192.0.2.12], dhcp_relay_vrf: global, route_cache_cef: false, urpf: strict, enabled: false}
+    - {name: GigabitEthernet1/0/1, flow_control_receive: "on", flow_control_send: "off", mdix_auto: false, media_type: rj45, snmp_link_trap: true, log_link_status: true, virtual_reassembly: [in, out]}
+    - {name: Vlan10, ipv4: 198.51.100.65/26, autostate: false}
+    - {name: Dialer1, ipv4: negotiated, ip_mtu: 1454, keepalive: 30}
+  ipv6_interfaces:
+    - {if_name: GigabitEthernet0/0/0, icmp_redirects: false, icmp_unreachables: false}
+  pppoe:
+    - {name: Dialer1, physical_if: GigabitEthernet0/0/3, logical_if: Dialer1, username: user01@example.com, password: Example-Pass-1, auth: chap, idle_timeout: 300}
+  tunnels:
+    - {if_name: Tunnel1, source: GigabitEthernet0/0/0, destination: 203.0.113.9, path_mtu_discovery: true, tos: 32, ttl: 64, checksum: true, sequence: true}
+unknown: []

@@ -23,7 +23,7 @@ func verifyKinds(o *VerifyOutcome) []string {
 // configuration and a log of a device that is not of the case.
 func TestVerify(t *testing.T) {
 	e := exportCase(t)
-	if err := writeTestFile(e.Proj.Path("extra/rt-s01.j2"), []byte("ip multicast-routing\nservice sequence-numbers\n!\n"), 0o644); err != nil {
+	if err := writeTestFile(e.Proj.Path("extra/rt-s01.j2"), []byte("ip multicast-routing\nupgrade fpd auto\n!\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := e.Verify(at); err == nil || !strings.Contains(err.Error(), "input/logs にファイルがありません") {
@@ -69,8 +69,8 @@ func TestVerify(t *testing.T) {
 	for _, r := range [][2]string{
 		{" vrrp 1 priority 110\n", " vrrp 1 priority 120\n"},                                    // R-803
 		{"ip route 0.0.0.0 0.0.0.0 203.0.113.50 track 1\n", ""},                                 // R-801
-		{"service sequence-numbers\n", ""},                                                      // R-804
-		{"hostname rt-s01\n", "hostname rt-s01\nservice tcp-keepalives-in\n"},                   // R-805
+		{"upgrade fpd auto\n", ""},                                                              // R-804
+		{"hostname rt-s01\n", "hostname rt-s01\nservice disable-ip-fast-frag\n"},                // R-805
 		{"router ospf 1\n", "ip route 192.0.2.0 255.255.255.128 203.0.113.50\nrouter ospf 1\n"}, // R-802
 	} {
 		if !strings.Contains(changed, r[0]) {
@@ -112,7 +112,7 @@ func TestVerify(t *testing.T) {
 		t.Errorf("untold: %v", o.Untold)
 	}
 	html := read(t, e, o.Report.HTML)
-	for _, s := range []string{"投入後の確認", "service sequence-numbers", "service tcp-keepalives-in", "設定全体の表示"} {
+	for _, s := range []string{"投入後の確認", "upgrade fpd auto", "service disable-ip-fast-frag", "設定全体の表示"} {
 		if !strings.Contains(html, s) {
 			t.Errorf("the report lacks %q", s)
 		}

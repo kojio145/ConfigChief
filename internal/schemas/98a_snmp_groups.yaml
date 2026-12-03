@@ -1,0 +1,19 @@
+table: snmp_groups
+title: {ja: SNMP グループ, en: SNMP groups}
+since: M32
+key: [device, name, version, security_level, context]
+columns:
+  - {name: device, title: {ja: 機器, en: Device}, type: ref, ref: devices.hostname, required: true, note: {ja: "ホスト名。* は全機器、@グループ名 はそのグループの機器", en: "Host name. * = every device, @group = the devices of the group"}}
+  - {name: name, title: {ja: "グループ名", en: "Group name"}, type: string, required: true}
+  - {name: version, title: {ja: "版", en: "Version"}, type: enum, values: ["1", "2c", "3"], required: true}
+  - {name: security_level, title: {ja: "セキュリティの段（版 3）", en: "Security level (version 3)"}, type: enum, values: [noauth, auth, priv], note: {ja: "版 3 のグループだけ。noauth = 認証なし、auth = 認証あり、priv = 認証と暗号化", en: "For version 3 only: noauth = no authentication, auth = authentication, priv = authentication and privacy"}}
+  - {name: context, title: {ja: "コンテキスト", en: "Context"}, type: string, note: {ja: "空 = コンテキストなし", en: "Empty = no context"}}
+  - {name: read_view, title: {ja: "読めるビュー", en: "Read view"}, type: string, note: {ja: "SNMP ビューの名前。空 = 機器の既定のビュー", en: "The name of an SNMP view. Empty = the default view of the device"}}
+  - {name: write_view, title: {ja: "書けるビュー", en: "Write view"}, type: string, note: {ja: "空 = 書き込みを許さない", en: "Empty = no write access"}}
+  - {name: notify_view, title: {ja: "通知のビュー", en: "Notify view"}, type: string}
+  - {name: acl, title: {ja: "接続元の制限", en: "Source ACL"}, type: string, note: {ja: "ACL の名前か番号", en: "The name or the number of an ACL"}}
+  - {name: ipv6_acl, title: {ja: "接続元の制限（IPv6）", en: "Source ACL (IPv6)"}, type: string}
+checks:
+  - id: V-350
+    when: "(row.version | string == '3' and not row.security_level) or (row.version | string != '3' and row.security_level)"
+    message: {ja: "「セキュリティの段」は、版 3 のグループに必ず書き、版 1・2c のグループには書きません", en: "The security level goes with version 3, and only with it"}

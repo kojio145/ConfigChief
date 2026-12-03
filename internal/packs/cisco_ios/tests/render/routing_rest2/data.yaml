@@ -1,0 +1,112 @@
+tables:
+  devices:
+    - {hostname: rt-r11, ipv6_routing: true, local_policy_route: RM-SAMPLE-PBR, vendor: cisco_ios}
+  acl_entries:
+    - {acl: 10, seq: 10, action: permit, src: "233.252.0.0/24"}
+    - {acl: 21, seq: 10, action: permit, src: "198.18.0.0/16"}
+    - {acl: 22, seq: 10, action: permit, src: any}
+    - {acl: 23, seq: 10, action: permit, src: any}
+    - {acl: 24, seq: 10, action: permit, src: any}
+  acls:
+    - {name: 10, type: standard}
+    - {name: 21, type: standard}
+    - {name: 22, type: standard}
+    - {name: 23, type: standard}
+    - {name: 24, type: standard}
+  as_path_lists:
+    - {name: 10, seq: 10, action: permit, regex: "^64497_"}
+    - {name: 10, seq: 20, action: deny, regex: ".*"}
+  bfd_maps:
+    - {destination: "203.0.113.0/24", source: "198.51.100.1/32", template: BFD-T2}
+    - {vrf: VRF-C, destination: "198.18.20.0/24", source: "198.51.100.129/32", template: BFD-T2}
+  bfd_templates:
+    - {name: BFD-T2, min_rx: 500, min_tx: 500, multihop: true, multiplier: 5}
+  bgp_neighbors:
+    - {neighbor: "203.0.113.2", filter_out: RM-SAMPLE-RD, orf_prefix_list: both, path_mtu_discovery: true, remote_as: 64497, send_label: true, soft_reconfig_in: true, unsuppress_map: RM-SAMPLE-UNS}
+    - {neighbor: "203.0.113.3", ipv4_unicast: false, remote_as: 64496, update_source: Loopback0}
+    - {neighbor: "203.0.113.4", path_mtu_discovery: false, remote_as: 64498}
+    - {vrf: VRF-C, neighbor: "198.51.100.130", remote_as: 64499, send_community: true, soo: "64496:99"}
+  bgp_networks:
+    - {prefix: "198.51.100.0/24"}
+    - {prefix: "198.18.9.0/24", backdoor: true}
+  bgp_processes:
+    - {asn: 64496, bestpath_as_path_ignore: true, default_ipv4_unicast: false, log_neighbor_changes: true, router_id: "192.0.2.11", scan_time: 30}
+    - {vrf: VRF-C, asn: 64496, max_paths_eibgp: 2}
+  bgp_redistribute:
+    - {vrf: VRF-C, source: connected}
+  bgp_vpn_neighbors:
+    - {family: vpnv4, neighbor: "203.0.113.3", next_hop_self: true, send_community: extended}
+    - {family: vpnv6, neighbor: "203.0.113.3", filter_in: RM-SAMPLE-IMP, route_reflector_client: true, send_community: both}
+  community_lists:
+    - {name: CL-SAMPLE, seq: 10, action: permit, communities: ["64496:200", no-export], type: standard}
+    - {name: CL-SAMPLE-X, seq: 10, action: permit, regex: "64496:[0-9]+", type: expanded}
+  eigrp_interfaces:
+    - {family: ipv4, if_name: GigabitEthernet0/3, filter_in_acl: 23, hello: 10, neighbors: ["198.18.3.2", "198.18.3.3"]}
+  eigrp_offsets:
+    - {family: ipv4, direction: in, if_name: GigabitEthernet0/3, acl: 21, offset: 10}
+    - {family: ipv4, direction: out, acl: 0, offset: 20}
+  eigrp_processes:
+    - {family: ipv4, active_time: 5, as_number: 64500, event_log_size: 1000, filter_in_gateway: PL-SAMPLE-B, log_neighbor_changes: false, log_neighbor_warnings: 30, max_hops: 50, metric_weights: [1, 0, 1, 0, 0], nsf: true}
+  eigrp_redistribute:
+    - {family: ipv4, source: static, filter_out_acl: 24, metric_bandwidth: 10000, metric_delay: 10, metric_load: 1, metric_mtu: 1500, metric_reliability: 255}
+  extcommunity_lists:
+    - {name: 1, seq: 10, action: permit, rt: ["64496:30"], type: standard}
+    - {name: ECL-SAMPLE, seq: 10, action: permit, rt: ["64496:30", "64496:31"], soo: ["64496:99"], type: standard}
+    - {name: ECL-SAMPLE, seq: 20, action: deny, soo: ["64496:98"], type: standard}
+    - {name: ECL-SAMPLE-X, seq: 10, action: permit, regex: "64496:[0-9]+", type: expanded}
+    - {name: 100, seq: 10, action: permit, regex: "64496:3.", type: expanded}
+  fhrp:
+    - {if_name: GigabitEthernet0/1, group: 1, name: HSRP-SAMPLE, priority: 100, protocol: hsrp, track: 1, track_decrement: 20, version: 2, virtual_ip: "198.51.100.254"}
+    - {if_name: GigabitEthernet0/1, group: 2, follow: HSRP-SAMPLE, priority: 100, protocol: hsrp, version: 2, virtual_ip: "198.51.100.253"}
+    - {if_name: GigabitEthernet0/1, group: 3, priority: 100, protocol: hsrp, track: 3, track_shutdown: true, version: 2, virtual_ip: "198.51.100.252"}
+  interfaces:
+    - {name: Loopback0, enabled: true, ipv4: "192.0.2.11/32", kind: loopback, pim_mode: sparse}
+    - {name: GigabitEthernet0/0, enabled: true, igmp_join_groups: ["233.252.0.1"], igmp_version: 3, ipv4: "203.0.113.1/24", kind: physical, mpls_ip: true, mpls_label_protocol: ldp, mpls_mtu: 1512, pim_mode: sparse}
+    - {name: GigabitEthernet0/1, enabled: true, hsrp_delay_minimum: 30, hsrp_delay_reload: 60, hsrp_use_bia: true, ipv4: "198.51.100.1/24", kind: physical, policy_route: RM-SAMPLE-PBR}
+    - {name: GigabitEthernet0/2, enabled: true, ipv4: "198.51.100.129/25", kind: physical, vrf: VRF-C}
+    - {name: GigabitEthernet0/3, enabled: true, ipv4: "198.18.3.1/24", kind: physical}
+  ospf_interfaces:
+    - {process_id: 1, if_name: GigabitEthernet0/0, area: 0, demand_circuit: true, flood_reduction: true, ttl_security: true, ttl_security_hops: 2}
+    - {process_id: 1, if_name: GigabitEthernet0/1, area: 0, ttl_security: false}
+  ospf_processes:
+    - {process_id: 1, gr_cisco_helper: false, gr_restart_interval: 180, graceful_restart: ietf, lsa_arrival: 100, mpls_ldp_autoconfig: true, mpls_ldp_sync: true, pacing_flood: 50, pacing_lsa_group: 300, pacing_retransmission: 80, prefix_suppression: true, router_id: "192.0.2.11", ttl_security: true, ttl_security_hops: 2}
+  pim_rps:
+    - {address: "192.0.2.11"}
+    - {address: "192.0.2.12", group_acl: 10, override: true}
+    - {address: "192.0.2.14", override: true}
+    - {vrf: VRF-C, address: "192.0.2.13"}
+  prefix_lists:
+    - {name: PL-SAMPLE-A, seq: 5, action: permit, description: "sample prefix list", prefix: "198.51.100.0/24"}
+    - {name: PL-SAMPLE-A, seq: 10, action: permit, le: 24, prefix: "198.18.0.0/15"}
+    - {name: PL-SAMPLE-B, seq: 5, action: permit, le: 32, prefix: "203.0.113.0/24"}
+  route_policies:
+    - {name: RM-SAMPLE-PBR, seq: 10, action: permit, match_acl: [21], set_vrf: VRF-C}
+    - {name: RM-SAMPLE-PBR, seq: 20, action: permit}
+    - {name: RM-SAMPLE-PBR, seq: 30, action: permit, set_default_next_hop: ["203.0.113.9"], set_ip_precedence: 5, set_ip_tos: max-throughput}
+    - {name: RM-SAMPLE-RD, seq: 10, action: permit, match_extcommunity_list: [ECL-SAMPLE, 1], match_local_preference: 200, match_route_source_acl: [22], set_metric_eigrp: [10000, 10, 255, 1, 1500], set_next_hop_peer_address: true}
+    - {name: RM-SAMPLE-IMP, seq: 10, action: permit, match_extcommunity_list: [1]}
+    - {name: RM-SAMPLE-EXP, seq: 10, action: permit, set_extcommunity_rt: ["64496:31"], set_extcommunity_rt_additive: true}
+    - {name: RM-SAMPLE-UNS, seq: 10, action: permit, match_prefix_list: [PL-SAMPLE-A]}
+  routing_settings:
+    - {bfd_slow_timers: 2000, mpls_label_protocol: ldp, mpls_ldp_router_id_force: true, mpls_ldp_router_id_if: Loopback0, multicast_routing: true, pim_bsr_candidate_if: Loopback0, pim_bsr_hash_mask: 0, pim_ssm: default, sla_responder: true}
+  static_routes:
+    - {prefix: "0.0.0.0/0", next_hop: "203.0.113.9", description: default-route, track: 1}
+    - {prefix: "198.18.4.0/24", next_hop: "203.0.113.9", permanent: true}
+    - {prefix: "198.18.5.0/24", next_hop: "203.0.113.9", description: backup, distance: 250, permanent: true}
+    - {prefix: "198.18.6.0/24", next_hop: dhcp, out_if: GigabitEthernet0/0}
+    - {prefix: "198.18.7.0/24", next_hop: dhcp, distance: 200}
+    - {vrf: VRF-C, prefix: "198.18.10.0/24", next_hop: "203.0.113.9", next_hop_global: true}
+  tracks:
+    - {id: 3, target: GigabitEthernet0/0, type: interface}
+    - {id: 7, list_rule: percentage, members: [1, 3], threshold_down: 49, threshold_up: 51, type: list}
+    - {id: 8, list_rule: weight, member_weights: ["1:20", "3:20"], members: [1, 3, 4], members_not: [3], threshold_down: 10, threshold_up: 30, type: list, up_delay: 5}
+    - {id: 9, list_rule: any_up, members: [1, 2], members_not: [2], type: list}
+    - {id: 1, down_delay: 10, interval: 10, source_if: GigabitEthernet0/0, target: "203.0.113.9", type: icmp, up_delay: 20}
+    - {id: 2, interval: 30, jitter_interval: 20, jitter_packets: 20, port: 16384, source_ip: "198.51.100.1", target: "203.0.113.10", type: udp_jitter, up_when: within_threshold}
+    - {id: 4, interval: 60, port: 443, probe_control: false, source_ip: "198.51.100.1", target: "203.0.113.11", timeout: 3000, type: tcp}
+    - {id: 5, interval: 60, name_server: "203.0.113.53", target: "http://www.example.com/index.html", type: http}
+    - {id: 6, interval: 60, name_server: "203.0.113.53", target: www.example.com, type: dns}
+    - {id: 10, port: 5000, target: "203.0.113.12", type: udp_echo}
+  vrfs:
+    - {name: VRF-C, export_map: RM-SAMPLE-EXP, import_map: RM-SAMPLE-IMP, max_routes: 1000, max_routes_threshold: 80, multicast_routing: true, rd: "64496:30", rt_export: ["64496:30"], rt_import: ["64496:30"]}
+    - {name: VRF-D, export_map: RM-SAMPLE-EXP, max_routes: 500, max_routes_warning_only: true, rd: "64496:40", rt_export: ["64496:40"], rt_import: ["64496:40"]}

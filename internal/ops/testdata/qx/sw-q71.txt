@@ -1,0 +1,26 @@
+#
+ version 7.1.070, Release 1201
+#
+ sysname sw-q71
+#
+vlan 10
+#
+interface Vlan-interface10
+ ip address 192.0.2.1 255.255.255.0
+#
+interface GigabitEthernet1/0/1
+ port link-type access
+ port access vlan 10
+ qos lr outbound cir 10000
+#
+interface GigabitEthernet1/0/2
+ port link-type access
+ port access vlan 10
+ poe enable
+ poe max-power 15400
+#
+ospf 1 router-id 192.0.2.1
+ area 0.0.0.0
+  network 192.0.2.0 0.0.0.255
+#
+return

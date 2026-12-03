@@ -1,0 +1,13 @@
+# The guard policies attached to VLANs (Cisco: vlan configuration <VLAN> and
+# the attach-policy lines under it; appendix A 3.37; M32).
+table: vlan_fhs
+title: {ja: VLAN の端末の守り, en: First-hop security of VLANs}
+since: M32
+key: [device, vlans]
+columns:
+  - {name: device, title: {ja: 機器, en: Device}, type: ref, ref: devices.hostname, required: true, note: {ja: "ホスト名。* は全機器、@グループ名 はそのグループの機器", en: "Host name. * = every device, @group = the devices of the group"}}
+  - {name: vlans, title: {ja: VLAN, en: VLANs}, type: string, required: true, note: {ja: "10 か 10-20,30 の形", en: "Like 10 or 10-20,30"}}
+  - {name: device_tracking_policy, title: {ja: 機器追跡のポリシー, en: Device tracking policy}, type: string}
+  - {name: ra_guard_policy, title: {ja: RA ガードのポリシー, en: RA guard policy}, type: string}
+  - {name: ipv6_snooping_policy, title: {ja: IPv6 スヌーピングのポリシー, en: IPv6 snooping policy}, type: string}
+  - {name: dhcpv6_guard_policy, title: {ja: DHCPv6 ガードのポリシー, en: DHCPv6 guard policy}, type: string}

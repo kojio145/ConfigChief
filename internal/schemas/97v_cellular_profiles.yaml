@@ -1,0 +1,16 @@
+# Cellular profiles (LTE): where a modem connects (appendix A 3.37; M32).
+table: cellular_profiles
+title: {ja: 携帯の回線の接続先, en: Cellular profiles}
+since: M32
+key: [device, controller, profile_id]
+columns:
+  - {name: device, title: {ja: 機器, en: Device}, type: ref, ref: devices.hostname, required: true, note: {ja: "ホスト名。* は全機器、@グループ名 はそのグループの機器", en: "Host name. * = every device, @group = the devices of the group"}}
+  - {name: controller, title: {ja: "モデム", en: "Modem"}, type: string, required: true, note: {ja: "「携帯の回線のモデム」の位置（0/1/0 の形）", en: "The place of the modem (like 0/1/0)"}}
+  - {name: profile_id, title: {ja: "番号", en: "Profile"}, type: int, min: 1, max: 16, required: true}
+  - {name: apn, title: {ja: "接続先（APN）", en: "APN"}, type: string, required: true, note: {ja: "通信事業者から示された名前", en: "The name the carrier gives"}}
+  - {name: auth, title: {ja: "認証", en: "Authentication"}, type: enum, values: [none, chap, pap, pap_chap], note: {ja: "空 = 機器の既定。chap・pap・pap_chap には利用者名とパスワードが要る", en: "Empty = the default. chap, pap and pap_chap need the user and the password"}}
+  - {name: username, title: {ja: "利用者名", en: "User name"}, type: string}
+  - {name: password, title: {ja: "パスワード", en: "Password"}, type: secret}
+  - {name: pdn_type, title: {ja: "通信の種類", en: "PDN type"}, type: enum, values: [ipv4, ipv6, ipv4v6]}
+  - {name: sim, title: {ja: "SIM", en: "SIM"}, type: enum, values: ["1", "2"], note: {ja: "この接続先を書き込む SIM。空 = 使っている SIM", en: "The SIM this profile is written to. Empty = the active one"}}
+  - {name: keep_modem, title: {ja: "モデムにある接続先を書き換えない", en: "No overwrite"}, type: bool, note: {ja: "同じ番号の接続先がモデムにすでにあれば、そのままにする", en: "A profile of the same number in the modem stays as it is"}}

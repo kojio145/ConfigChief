@@ -1,0 +1,13 @@
+# The classes of a DHCP pool, in the order they are tried (appendix A 3.37;
+# M32).
+table: dhcp_pool_classes
+title: {ja: DHCP のプールのクラス, en: DHCP pool classes}
+since: M32
+key: [device, pool, seq]
+columns:
+  - {name: device, title: {ja: 機器, en: Device}, type: ref, ref: devices.hostname, required: true, note: {ja: "ホスト名。* は全機器、@グループ名 はそのグループの機器", en: "Host name. * = every device, @group = the devices of the group"}}
+  - {name: pool, title: {ja: "プール", en: "Pool"}, type: ref, ref: dhcp_pools.name, required: true}
+  - {name: seq, title: {ja: "順番", en: "Order"}, type: int, min: 1, required: true, note: {ja: "小さい順に試す", en: "Tried from the smallest"}}
+  - {name: class, title: {ja: "クラス", en: "Class"}, type: ref, ref: dhcp_classes.name, required: true}
+  - {name: range_start, title: {ja: "配るアドレスの先頭", en: "Range start"}, type: ip4, note: {ja: "空 = プールのネットワーク全体", en: "Empty = the whole network of the pool"}}
+  - {name: range_end, title: {ja: "配るアドレスの末尾", en: "Range end"}, type: ip4}

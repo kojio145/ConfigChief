@@ -1,0 +1,10 @@
+table: ospf_summaries
+title: {ja: OSPF 外部経路の集約, en: OSPF summary addresses}
+since: M31
+key: [device, process_id, prefix]
+columns:
+  - {name: device, title: {ja: 機器, en: Device}, type: ref, ref: devices.hostname, required: true, note: {ja: "ホスト名。* は全機器、@グループ名 はそのグループの機器", en: "Host name. * = every device, @group = the devices of the group"}}
+  - {name: process_id, title: {ja: プロセス番号, en: Process ID}, type: int, required: true}
+  - {name: prefix, title: {ja: 集約する範囲, en: Prefix}, type: net4, required: true, note: {ja: "再配布した外部経路（自分が入れた経路）のうち、この範囲のものを 1 つにまとめて広告する", en: "The redistributed (external) routes inside this range are advertised as one"}}
+  - {name: advertise, title: {ja: 広告する, en: Advertise}, type: bool, note: {ja: "無効 = 範囲の経路を広告しない（隠す）。空 = 広告する", en: "Off = the routes of the range are not advertised (hidden). Empty = advertised"}}
+  - {name: tag, title: {ja: タグ, en: Tag}, type: int, min: 0, note: {ja: "集約した経路に付ける印", en: "A mark on the summary route"}}

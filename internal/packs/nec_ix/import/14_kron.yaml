@@ -1,0 +1,34 @@
+# Scheduled commands: the command lists and the scheduler (appendix A 3.34,
+# appendix B 12.4.2). Syntax: CRM 18 章 (scheduler timetable) and 19 章
+# (command-action list, command); FD 2.29.2 ("scheduler list" is the name of
+# the list before Ver.9.3). The commands are kept in the words of this
+# device (vendor nec_ix). A schedule has no name here: it is called
+# "<list>-<n>", n counting the schedules of the list (the name is made up,
+# appendix A 1.1 auto_name). The schedules are put the way adapt.yaml puts
+# those of another vendor: "at <h>:<mm>[ <mon> <day> | <day>][ <weekday>]",
+# "in <h>:<mm>". A time of "*" (every hour, every minute) and a year (once)
+# have no counterpart in the table: such a line stays unknown.
+rules:
+  - id: mg3.kron.list
+    match: '^(?:command-action|scheduler) list (?P<n>\S+)$'
+    children:
+      - id: mg3.kron.list.command
+        match: '^command (?P<seq>\d+) (?P<cmd>.+)$'
+        row: {table: kron_policies, key: {name: "{{ n }}", seq: "{{ rows('kron_policies', name=n) | length + 1 }}"}}
+        set: {command: "{{ cmd }}", vendor: nec_ix}
+  - id: mg3.kron.datetime
+    match: '^scheduler timetable (?P<l>\S+) datetime (?P<h>\d{1,2}) (?P<m>\d{1,2})(?: (?P<d>\d{1,2}|sun|mon|tue|wed|thu|fri|sat)(?: (?P<mo>\d{1,2}|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec))?)?$'
+    when: "h | int <= 23 and m | int <= 59 and not (mo and not (d is digits)) and not (mo is digits and (mo | int < 1 or mo | int > 12))"
+    row: {table: kron_occurrences, key: {name: "{{ l }}-{{ rows('kron_occurrences', policies=l) | length + 1 }}"}}
+    set:
+      schedule: "at {{ h | int }}:{{ ('0' if m | int < 10 else '') ~ (m | int) }}{{ (' ' ~ ((['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'][mo | int - 1]) if mo is digits else mo) ~ ' ' ~ (d | int)) if mo else ((' ' ~ ((d | int) if d is digits else d)) if d else '') }}"
+      repeat: recurring
+    append: {policies: "{{ l }}"}
+  - id: mg3.kron.interval
+    match: '^scheduler timetable (?P<l>\S+) interval(?: hour (?P<h>\d+))?(?: minute (?P<m>\d+))?$'
+    when: "h or m"
+    row: {table: kron_occurrences, key: {name: "{{ l }}-{{ rows('kron_occurrences', policies=l) | length + 1 }}"}}
+    set:
+      schedule: "in {{ ((h | int if h else 0) * 60 + (m | int if m else 0)) // 60 }}:{{ ('0' if ((h | int if h else 0) * 60 + (m | int if m else 0)) % 60 < 10 else '') ~ (((h | int if h else 0) * 60 + (m | int if m else 0)) % 60) }}"
+      repeat: recurring
+    append: {policies: "{{ l }}"}

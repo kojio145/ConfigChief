@@ -204,6 +204,50 @@ rules:
         when: "rows('x_ripng', name=rn) | length > 0 and rows('rip_interfaces', family='ipv6', if_name=(parent.name | ifname)) | length > 0"
         row: {table: rip_interfaces, key: {family: ipv6, if_name: "{{ parent.name | ifname }}"}}
         append: {summary: "{{ p | network }}"}
+      # ---- EIGRP (appendix A 3.28): put together in 74_eigrp.yaml ----
+      # The lines name the AS number of the process; IPv6 "ipv6 eigrp <AS>"
+      # puts the interface into it.
+      - id: if.eigrp6.on
+        match: '^ipv6 eigrp (?P<asn>\d+)$'
+        emit:
+          - {table: x_eigrp6_on, key: {as: "{{ asn }}", if_name: "{{ parent.name | ifname }}"}}
+      - id: if.eigrp.hello
+        match: '^(?P<f>ip|ipv6) hello-interval eigrp (?P<asn>\d+) (?P<n>\d+)$'
+        emit:
+          - {table: x_eigrp_if, key: {family: "{{ 'ipv4' if f == 'ip' else 'ipv6' }}", as: "{{ asn }}", if_name: "{{ parent.name | ifname }}"}, set: {hello: "{{ n }}"}}
+      - id: if.eigrp.hold
+        match: '^(?P<f>ip|ipv6) hold-time eigrp (?P<asn>\d+) (?P<n>\d+)$'
+        emit:
+          - {table: x_eigrp_if, key: {family: "{{ 'ipv4' if f == 'ip' else 'ipv6' }}", as: "{{ asn }}", if_name: "{{ parent.name | ifname }}"}, set: {hold: "{{ n }}"}}
+      - id: if.eigrp.auth_mode
+        match: '^(?P<f>ip|ipv6) authentication mode eigrp (?P<asn>\d+) md5$'
+        emit:
+          - {table: x_eigrp_if, key: {family: "{{ 'ipv4' if f == 'ip' else 'ipv6' }}", as: "{{ asn }}", if_name: "{{ parent.name | ifname }}"}, set: {auth_mode: md5}}
+      - id: if.eigrp.key_chain
+        match: '^(?P<f>ip|ipv6) authentication key-chain eigrp (?P<asn>\d+) (?P<chain>\S+)$'
+        emit:
+          - {table: x_eigrp_if, key: {family: "{{ 'ipv4' if f == 'ip' else 'ipv6' }}", as: "{{ asn }}", if_name: "{{ parent.name | ifname }}"}, set: {key_chain: "{{ chain }}"}}
+      - id: if.eigrp.split
+        match: '^(?P<no>no )?(?P<f>ip|ipv6) split-horizon eigrp (?P<asn>\d+)$'
+        emit:
+          - {table: x_eigrp_if, key: {family: "{{ 'ipv4' if f == 'ip' else 'ipv6' }}", as: "{{ asn }}", if_name: "{{ parent.name | ifname }}"}, set: {split_horizon: "{{ 'false' if no else 'true' }}"}}
+      - id: if.eigrp.next_hop_self
+        match: '^(?P<no>no )?(?P<f>ip|ipv6) next-hop-self eigrp (?P<asn>\d+)$'
+        emit:
+          - {table: x_eigrp_if, key: {family: "{{ 'ipv4' if f == 'ip' else 'ipv6' }}", as: "{{ asn }}", if_name: "{{ parent.name | ifname }}"}, set: {next_hop_self: "{{ 'false' if no else 'true' }}"}}
+      - id: if.eigrp.bandwidth
+        match: '^(?P<f>ip|ipv6) bandwidth-percent eigrp (?P<asn>\d+) (?P<n>\d+)$'
+        emit:
+          - {table: x_eigrp_if, key: {family: "{{ 'ipv4' if f == 'ip' else 'ipv6' }}", as: "{{ asn }}", if_name: "{{ parent.name | ifname }}"}, set: {bandwidth_percent: "{{ n }}"}}
+      # A summary with its own distance or a leak map has no column.
+      - id: if.eigrp.summary
+        match: '^ip summary-address eigrp (?P<asn>\d+) (?P<a>\d+\.\d+\.\d+\.\d+) (?P<m>\d+\.\d+\.\d+\.\d+)$'
+        emit:
+          - {table: x_eigrp_if_summary, key: {family: ipv4, if_name: "{{ parent.name | ifname }}", prefix: "{{ a | with_mask(m) | network }}"}, set: {as: "{{ asn }}"}}
+      - id: if.eigrp.summary6
+        match: '^ipv6 summary-address eigrp (?P<asn>\d+) (?P<p>[0-9A-Fa-f:]+/\d+)$'
+        emit:
+          - {table: x_eigrp_if_summary, key: {family: ipv6, if_name: "{{ parent.name | ifname }}", prefix: "{{ p | network }}"}, set: {as: "{{ asn }}"}}
       # OSPFv3 on the interface: kept aside, put together in 70_ipv6.yaml.
       # The second line is the newer form of the first.
       - id: if.ospf3.area
@@ -284,8 +328,16 @@ rules:
       - id: if.nat
         match: '^ip nat (?P<role>inside|outside)$'
         set: {nat_role: "{{ role }}"}
+      # The servers of one interface are in one VRF (appendix A 3.30): a
+      # server in another VRF than the ones before stays unknown.
       - id: if.helper
         match: '^ip helper-address (?P<server>\d+\.\d+\.\d+\.\d+)$'
+        when: "not row.dhcp_relay_vrf"
+        append: {dhcp_relay: "{{ server }}"}
+      - id: if.helper.vrf
+        match: '^ip helper-address (?:(?P<g>global)|vrf (?P<vrf>\S+)) (?P<server>\d+\.\d+\.\d+\.\d+)$'
+        when: "not row.dhcp_relay or row.dhcp_relay_vrf == (vrf if vrf else 'global')"
+        set: {dhcp_relay_vrf: "{{ vrf if vrf else 'global' }}"}
         append: {dhcp_relay: "{{ server }}"}
       - id: if.proxy_arp.off
         match: '^no ip proxy-arp$'
@@ -416,6 +468,226 @@ rules:
         match: '^vrrp (?P<group>\d+) track (?P<obj>\d+)(?: decrement (?P<dec>\d+))?$'
         row: {table: fhrp, key: {if_name: "{{ parent.name | ifname }}", group: "{{ group }}"}}
         set: {protocol: vrrp, track: "{{ obj }}", track_decrement: "{{ dec }}"}
+
+      # ---- The rest of OSPF, BFD and the redundancy groups on the
+      # interface (appendix A 3.31; OSPF Command Reference, "ip ospf bfd",
+      # "ip ospf mtu-ignore", "ip ospf retransmit-interval", "ip ospf
+      # transmit-delay", "ip ospf database-filter all out", "ip ospf
+      # authentication"; IP Routing Protocol-Independent Command Reference,
+      # "bfd", "bfd template", "bfd echo"; First Hop Redundancy Protocols
+      # Command Reference). The OSPF values go aside like the ones above. ----
+      - id: if.ospf.flag
+        match: '^ip ospf (?P<what>bfd|mtu-ignore)$'
+        emit:
+          - table: x_ospf_if
+            key: {if_name: "{{ parent.name | ifname }}"}
+            set: {"{{ what | replace('-', '_') }}": "true"}
+      - id: if.ospf.delay
+        match: '^ip ospf (?P<what>retransmit-interval|transmit-delay) (?P<n>\d+)$'
+        emit:
+          - table: x_ospf_if
+            key: {if_name: "{{ parent.name | ifname }}"}
+            set: {"{{ 'retransmit' if what == 'retransmit-interval' else 'transmit_delay' }}": "{{ n }}"}
+      - id: if.ospf.database_filter
+        match: '^ip ospf database-filter all out$'
+        emit:
+          - table: x_ospf_if
+            key: {if_name: "{{ parent.name | ifname }}"}
+            set: {database_filter_out: "true"}
+      - id: if.ospf.auth.key_chain
+        match: '^ip ospf authentication key-chain (?P<kc>\S+)$'
+        emit:
+          - table: x_ospf_if
+            key: {if_name: "{{ parent.name | ifname }}"}
+            set: {auth_type: key_chain, auth_key_chain: "{{ kc }}"}
+      - id: if.bfd.interval
+        match: '^bfd interval (?P<i>\d+) min_rx (?P<r>\d+) multiplier (?P<m>\d+)$'
+        emit:
+          - table: bfd_interfaces
+            key: {if_name: "{{ parent.name | ifname }}"}
+            set: {interval: "{{ i }}", min_rx: "{{ r }}", multiplier: "{{ m }}"}
+      - id: if.bfd.template
+        match: '^bfd template (?P<t>\S+)$'
+        emit:
+          - table: bfd_interfaces
+            key: {if_name: "{{ parent.name | ifname }}"}
+            set: {template: "{{ t }}"}
+      - id: if.bfd.echo.off
+        match: '^no bfd echo$'
+        emit:
+          - table: bfd_interfaces
+            key: {if_name: "{{ parent.name | ifname }}"}
+            set: {echo: "false"}
+      - id: if.fhrp.secondary
+        match: '^(?P<proto>standby|vrrp) (?P<group>\d+) ip (?P<ip>\d+\.\d+\.\d+\.\d+) secondary$'
+        row: {table: fhrp, key: {if_name: "{{ parent.name | ifname }}", group: "{{ group }}"}}
+        set: {protocol: "{{ 'hsrp' if proto == 'standby' else 'vrrp' }}"}
+        append: {virtual_ip_secondary: "{{ ip }}"}
+      - id: if.hsrp.timers.msec
+        match: '^standby (?P<group>\d+) timers (?:msec (?P<hm>\d+)|(?P<h>\d+)) (?:msec (?P<dm>\d+)|(?P<d>\d+))$'
+        when: "hm or dm"
+        row: {table: fhrp, key: {if_name: "{{ parent.name | ifname }}", group: "{{ group }}"}}
+        set: {protocol: hsrp, advert_interval: "{{ h }}", advert_interval_ms: "{{ hm }}", hold: "{{ d }}", hold_ms: "{{ dm }}"}
+      - id: if.vrrp.timers.msec
+        match: '^vrrp (?P<group>\d+) timers advertise msec (?P<n>\d+)$'
+        row: {table: fhrp, key: {if_name: "{{ parent.name | ifname }}", group: "{{ group }}"}}
+        set: {protocol: vrrp, advert_interval_ms: "{{ n }}"}
+      - id: if.vrrp.timers.learn
+        match: '^vrrp (?P<group>\d+) timers learn$'
+        row: {table: fhrp, key: {if_name: "{{ parent.name | ifname }}", group: "{{ group }}"}}
+        set: {protocol: vrrp, timers_learn: true}
+      # "standby [group] preempt [delay {[minimum s] [reload s] [sync s]}]":
+      # the forms with "reload" or "sync" (the others are read above).
+      - id: if.hsrp.preempt.more
+        match: '^standby (?P<group>\d+) preempt delay(?: minimum (?P<min>\d+))?(?: reload (?P<rl>\d+))?(?: sync (?P<sy>\d+))?$'
+        when: "rl or sy"
+        row: {table: fhrp, key: {if_name: "{{ parent.name | ifname }}", group: "{{ group }}"}}
+        set: {protocol: hsrp, preempt: true, preempt_delay: "{{ min }}", preempt_reload: "{{ rl }}", preempt_sync: "{{ sy }}"}
+      - id: if.fhrp.auth.key_chain
+        match: '^(?P<proto>standby|vrrp) (?P<group>\d+) authentication md5 key-chain (?P<kc>\S+)$'
+        row: {table: fhrp, key: {if_name: "{{ parent.name | ifname }}", group: "{{ group }}"}}
+        set: {protocol: "{{ 'hsrp' if proto == 'standby' else 'vrrp' }}", auth_type: md5, auth_key_chain: "{{ kc }}"}
+      # The type-7 form is kept as "7 <value>" (appendix A 3.26). The HSRP
+      # form with "timeout" stays unknown.
+      - id: if.fhrp.auth.md5.encrypted
+        match: '^(?P<proto>standby|vrrp) (?P<group>\d+) authentication md5 key-string 7 (?P<key>\S+)$'
+        row: {table: fhrp, key: {if_name: "{{ parent.name | ifname }}", group: "{{ group }}"}}
+        set: {protocol: "{{ 'hsrp' if proto == 'standby' else 'vrrp' }}", auth_type: md5, auth_key: "7 {{ key }}"}
+      - id: if.fhrp.auth.md5
+        match: '^(?P<proto>standby|vrrp) (?P<group>\d+) authentication md5 key-string (?:0 )?(?P<key>\S+)$'
+        when: "key != '7'"
+        row: {table: fhrp, key: {if_name: "{{ parent.name | ifname }}", group: "{{ group }}"}}
+        set: {protocol: "{{ 'hsrp' if proto == 'standby' else 'vrrp' }}", auth_type: md5, auth_key: "{{ key }}"}
+      - id: if.vrrp.auth.text
+        match: '^vrrp (?P<group>\d+) authentication (?:text )?(?P<key>\S+)$'
+        when: "key != 'md5'"
+        row: {table: fhrp, key: {if_name: "{{ parent.name | ifname }}", group: "{{ group }}"}}
+        set: {protocol: vrrp, auth_type: simple, auth_key: "{{ key }}"}
+      - id: if.vrrp.description
+        match: '^vrrp (?P<group>\d+) description (?P<text>.+)$'
+        row: {table: fhrp, key: {if_name: "{{ parent.name | ifname }}", group: "{{ group }}"}}
+        set: {protocol: vrrp, description: "{{ text }}"}
+      - id: if.fhrp.name
+        match: '^(?P<proto>standby|vrrp) (?P<group>\d+) name (?P<n>\S+)$'
+        row: {table: fhrp, key: {if_name: "{{ parent.name | ifname }}", group: "{{ group }}"}}
+        set: {protocol: "{{ 'hsrp' if proto == 'standby' else 'vrrp' }}", name: "{{ n }}"}
+      - id: if.vrrp.shutdown
+        match: '^vrrp (?P<group>\d+) shutdown$'
+        row: {table: fhrp, key: {if_name: "{{ parent.name | ifname }}", group: "{{ group }}"}}
+        set: {protocol: vrrp, enabled: false}
+      - id: if.hsrp.mac
+        match: '^standby (?P<group>\d+) mac-address (?P<mac>[0-9A-Fa-f]{4}\.[0-9A-Fa-f]{4}\.[0-9A-Fa-f]{4})$'
+        row: {table: fhrp, key: {if_name: "{{ parent.name | ifname }}", group: "{{ group }}"}}
+        set: {protocol: hsrp, virtual_mac: "{{ mac | lower }}"}
+      # ---- The rest of routing on an interface (appendix A 3.36; First
+      # Hop Redundancy Protocols Command Reference: "standby use-bia",
+      # "standby delay minimum min-seconds [reload reload-seconds]",
+      # "standby group follow group-name", "standby track object-number
+      # [shutdown]"; OSPF Command Reference: "ip ospf demand-circuit", "ip
+      # ospf flood-reduction", "ip ospf ttl-security [hops hop-count |
+      # disable]"; MPLS Command Reference: "mpls ip", "mpls label protocol
+      # {ldp | tdp | both}", "mpls mtu [override] bytes"; "ip pim
+      # sparse-mode" stands in the examples of the Catalyst command
+      # reference). "standby use-bia scope interface", "mpls mtu override"
+      # and the other PIM modes stay unknown. ----
+      - id: if.hsrp.use_bia
+        match: '^standby use-bia$'
+        set: {hsrp_use_bia: true}
+      - id: if.hsrp.delay
+        match: '^standby delay minimum (?P<min>\d+)(?: reload (?P<rl>\d+))?$'
+        set: {hsrp_delay_minimum: "{{ min }}", hsrp_delay_reload: "{{ rl }}"}
+      - id: if.hsrp.follow
+        match: '^standby (?P<group>\d+) follow (?P<n>\S+)$'
+        row: {table: fhrp, key: {if_name: "{{ parent.name | ifname }}", group: "{{ group }}"}}
+        set: {protocol: hsrp, follow: "{{ n }}"}
+      - id: if.hsrp.track.shutdown
+        match: '^standby (?P<group>\d+) track (?P<obj>\d+) shutdown$'
+        row: {table: fhrp, key: {if_name: "{{ parent.name | ifname }}", group: "{{ group }}"}}
+        set: {protocol: hsrp, track: "{{ obj }}", track_shutdown: true}
+      - id: if.ospf.flag2
+        match: '^ip ospf (?P<what>demand-circuit|flood-reduction)$'
+        emit:
+          - table: x_ospf_if
+            key: {if_name: "{{ parent.name | ifname }}"}
+            set: {"{{ what | replace('-', '_') }}": "true"}
+      - id: if.ospf.ttl_security
+        match: '^ip ospf ttl-security(?: hops (?P<n>\d+)| (?P<dis>disable))?$'
+        emit:
+          - table: x_ospf_if
+            key: {if_name: "{{ parent.name | ifname }}"}
+            set: {ttl_security: "{{ 'false' if dis else 'true' }}", ttl_security_hops: "{{ n }}"}
+      - id: if.mpls.ip
+        match: '^mpls ip$'
+        set: {mpls_ip: true}
+      - id: if.mpls.label_protocol
+        match: '^mpls label protocol (?P<p>ldp|tdp|both)$'
+        set: {mpls_label_protocol: "{{ p }}"}
+      - id: if.mpls.mtu
+        match: '^mpls mtu (?P<n>\d+)$'
+        set: {mpls_mtu: "{{ n }}"}
+      - id: if.pim.sparse
+        match: '^ip pim sparse-mode$'
+        set: {pim_mode: sparse}
+      # The rest of PIM and IGMP on an interface (appendix A 3.36; IP
+      # Multicast: PIM and IGMP Configuration Guides, IOS XE 16: "ip pim
+      # sparse-dense-mode", "ip pim dense-mode", "ip igmp version", "ip igmp
+      # join-group group-address", "ip igmp static-group {* | group-address
+      # [source source-address]}", "ip igmp access-group access-list"). A
+      # group with a source stays unknown.
+      - id: mc.if.pim.sparse_dense
+        match: '^ip pim sparse-dense-mode$'
+        set: {pim_mode: sparse_dense}
+      - id: mc.if.pim.dense
+        match: '^ip pim dense-mode$'
+        set: {pim_mode: dense}
+      - id: mc.if.igmp.version
+        match: '^ip igmp version (?P<v>[123])$'
+        set: {igmp_version: "{{ v }}"}
+      - id: mc.if.igmp.join
+        match: '^ip igmp join-group (?P<g>\d+\.\d+\.\d+\.\d+)$'
+        append: {igmp_join_groups: "{{ g }}"}
+      - id: mc.if.igmp.static
+        match: '^ip igmp static-group (?P<g>\*|\d+\.\d+\.\d+\.\d+)$'
+        append: {igmp_static_groups: "{{ g }}"}
+      - id: mc.if.igmp.access_group
+        match: '^ip igmp access-group (?P<acl>\S+)$'
+        set: {igmp_access_group: "{{ acl }}"}
+      # The rest of PIM and IGMP on an interface, second round (appendix A
+      # 3.36; Cisco IOS IP Multicast Command Reference: "ip pim dr-priority
+      # priority-value", "ip pim query-interval period [msec]", "ip pim
+      # neighbor-filter access-list", "ip pim bsr-border", "ip pim passive",
+      # "ip multicast boundary access-list [filter-autorp | in | out]", "ip
+      # igmp query-interval seconds", "ip igmp query-max-response-time
+      # seconds", "ip igmp limit number [except access-list]"). The period in
+      # milliseconds and "ip multicast boundary block source" stay unknown.
+      - id: mc2.if.pim.dr_priority
+        match: '^ip pim dr-priority (?P<n>\d+)$'
+        set: {pim_dr_priority: "{{ n }}"}
+      - id: mc2.if.pim.query_interval
+        match: '^ip pim query-interval (?P<n>\d+)$'
+        set: {pim_query_interval: "{{ n }}"}
+      - id: mc2.if.pim.neighbor_filter
+        match: '^ip pim neighbor-filter (?P<acl>\S+)$'
+        set: {pim_neighbor_filter: "{{ acl }}"}
+      - id: mc2.if.pim.bsr_border
+        match: '^ip pim bsr-border$'
+        set: {pim_bsr_border: true}
+      - id: mc2.if.pim.passive
+        match: '^ip pim passive$'
+        set: {pim_passive: true}
+      - id: mc2.if.multicast.boundary
+        match: '^ip multicast boundary (?P<acl>\S+)(?: (?P<o>filter-autorp|in|out))?$'
+        when: "acl != 'block'"
+        set: {multicast_boundary: "{{ acl }}", multicast_boundary_option: "{{ o | replace('-', '_') if o else '' }}"}
+      - id: mc2.if.igmp.query_interval
+        match: '^ip igmp query-interval (?P<n>\d+)$'
+        set: {igmp_query_interval: "{{ n }}"}
+      - id: mc2.if.igmp.query_max_response_time
+        match: '^ip igmp query-max-response-time (?P<n>\d+)$'
+        set: {igmp_query_max_response_time: "{{ n }}"}
+      - id: mc2.if.igmp.limit
+        match: '^ip igmp limit (?P<n>\d+)(?: except (?P<acl>\S+))?$'
+        set: {igmp_limit: "{{ n }}", igmp_limit_except_acl: "{{ acl }}"}
 
       # ---- VRRP version 3 (appendix A 3.23, "IPv6 の VRRP"): the group
       # stands in a mode of its own under the interface (Network Services
@@ -660,6 +932,194 @@ rules:
           - table: x_dialer
             key: {if_name: "{{ parent.name | ifname }}"}
             set: {pap_username: "{{ user }}", pap_password: "{{ pw }}"}
+
+      # ---- the rest of PPP and of a dialer (M32; appendix A 3.37). The
+      # values go to the sheet of PPP options, a row for the interface.
+      # Syntax: cmdref, "PPP・Dialer の残り（M32）". ----
+      # The forms the rules above and the one of a Virtual-Template (below)
+      # do not take: another order, MS-CHAP, EAP, a method list, "optional".
+      # "ms-chap-v2" is a command of its own (Security Command Reference)
+      # and is not a word of this one.
+      # One word after the methods (command reference); "one-time" and
+      # "if-needed" stay unknown.
+      - id: ppp2.auth
+        match: '^ppp authentication (?P<m>(?:ms-chap|chap|pap|eap)(?: (?:ms-chap|chap|pap|eap))*)(?: (?P<opt>\S+))?$'
+        when: "opt not in ['one-time', 'if-needed'] and not (not opt and m in ['chap', 'pap', 'chap pap'])"
+        emit:
+          - table: ppp_options
+            key: {if_name: "{{ parent.name | ifname }}"}
+            set:
+              auth_callin: "{{ 'true' if opt == 'callin' else '' }}"
+              auth_optional: "{{ 'true' if opt == 'optional' else '' }}"
+              auth_list: "{{ opt if opt not in ['callin', 'optional'] else '' }}"
+            append: {auth_methods: "{{ m }}"}
+      - id: ppp2.chap.refuse
+        match: '^ppp chap refuse(?: (?P<c>callin))?$'
+        emit:
+          - table: ppp_options
+            key: {if_name: "{{ parent.name | ifname }}"}
+            set: {chap_refuse: "{{ 'callin' if c else 'all' }}"}
+      - id: ppp2.pap.refuse
+        match: '^ppp pap refuse$'
+        emit:
+          - table: ppp_options
+            key: {if_name: "{{ parent.name | ifname }}"}
+            set: {pap_refuse: true}
+      # What is asked of the peer in IPCP. The forms with addresses are
+      # those of a Virtual-Template of an LNS (below).
+      - id: ppp2.ipcp.dns
+        match: '^ppp ipcp (?P<what>dns|wins) (?P<how>request accept|request|accept|reject)$'
+        emit:
+          - table: ppp_options
+            key: {if_name: "{{ parent.name | ifname }}"}
+            set: {"ipcp_{{ what }}": "{{ how | replace(' ', '_') }}"}
+      - id: ppp2.ipcp.mask
+        match: '^ppp ipcp mask (?P<how>request|reject)$'
+        emit:
+          - table: ppp_options
+            key: {if_name: "{{ parent.name | ifname }}"}
+            set: {ipcp_mask: "{{ how }}"}
+      # The device shows "route default" (an example of the Dial
+      # Technologies Command Reference); the page of the command says
+      # "default route". Both are read; the first is written.
+      - id: ppp2.ipcp.route
+        match: '^ppp ipcp (?:route default|default route)$'
+        emit:
+          - table: ppp_options
+            key: {if_name: "{{ parent.name | ifname }}"}
+            set: {ipcp_default_route: true}
+      - id: ppp2.ipcp.address
+        match: '^ppp ipcp address (?P<how>accept|required|unique)$'
+        emit:
+          - table: ppp_options
+            key: {if_name: "{{ parent.name | ifname }}"}
+            append: {ipcp_address: "{{ how }}"}
+      - id: ppp2.mtu.adaptive
+        match: '^ppp mtu adaptive(?: (?P<p>proxy))?$'
+        emit:
+          - table: ppp_options
+            key: {if_name: "{{ parent.name | ifname }}"}
+            set: {mtu_adaptive: "{{ 'proxy' if p else 'on' }}"}
+      - id: ppp2.lcp.delay
+        match: '^ppp lcp delay (?P<s>\d+)(?: (?P<ms>\d+))?(?: random (?P<r>\d+))?(?: (?P<d>discard))?$'
+        emit:
+          - table: ppp_options
+            key: {if_name: "{{ parent.name | ifname }}"}
+            set: {lcp_delay: "{{ s }}", lcp_delay_ms: "{{ ms }}", lcp_delay_random: "{{ r }}", lcp_delay_discard: "{{ 'true' if d else '' }}"}
+      - id: ppp2.lcp.fast_start
+        match: '^(?P<no>no )?ppp lcp fast-start$'
+        emit:
+          - table: ppp_options
+            key: {if_name: "{{ parent.name | ifname }}"}
+            set: {lcp_fast_start: "{{ 'false' if no else 'true' }}"}
+      - id: ppp2.lcp.predictive
+        match: '^ppp lcp predictive$'
+        emit:
+          - table: ppp_options
+            key: {if_name: "{{ parent.name | ifname }}"}
+            set: {lcp_predictive: true}
+      # In seconds. The form of "retry" with milliseconds stays unknown.
+      - id: ppp2.timeout
+        match: '^ppp timeout (?P<what>authentication|idle|ncp|retry) (?P<n>\d+)$'
+        emit:
+          - table: ppp_options
+            key: {if_name: "{{ parent.name | ifname }}"}
+            set: {"timeout_{{ what }}": "{{ n }}"}
+      - id: ppp2.timeout.aaa
+        match: '^ppp timeout aaa(?: (?P<i>inbound))?$'
+        emit:
+          - table: ppp_options
+            key: {if_name: "{{ parent.name | ifname }}"}
+            set: {timeout_aaa: "{{ 'inbound' if i else 'on' }}"}
+      - id: ppp2.timeout.multilink
+        match: '^ppp timeout multilink link (?P<what>add|remove) (?P<n>\d+)$'
+        emit:
+          - table: ppp_options
+            key: {if_name: "{{ parent.name | ifname }}"}
+            set: {"timeout_multilink_link_{{ what }}": "{{ n }}"}
+      - id: ppp2.max
+        match: '^ppp max-(?P<what>bad-auth|configure|failure|terminate) (?P<n>\d+)$'
+        emit:
+          - table: ppp_options
+            key: {if_name: "{{ parent.name | ifname }}"}
+            set: {"max_{{ what | replace('-', '_') }}": "{{ n }}"}
+      # Multilink PPP. "bap", "links minimum ... mandatory", a fragment
+      # delay with microseconds, "mrru" without "local" or "remote" and the
+      # other lines of a bundle stay unknown.
+      - id: ppp2.multilink
+        match: '^ppp multilink$'
+        emit:
+          - table: ppp_options
+            key: {if_name: "{{ parent.name | ifname }}"}
+            set: {multilink: true}
+      - id: ppp2.multilink.group
+        match: '^ppp multilink group (?P<n>\d+)$'
+        emit:
+          - table: ppp_options
+            key: {if_name: "{{ parent.name | ifname }}"}
+            set: {multilink_group: "{{ n }}"}
+      - id: ppp2.multilink.links
+        match: '^ppp multilink links (?P<what>minimum|maximum) (?P<n>\d+)$'
+        emit:
+          - table: ppp_options
+            key: {if_name: "{{ parent.name | ifname }}"}
+            set: {"multilink_links_{{ what[:3] }}": "{{ n }}"}
+      - id: ppp2.multilink.fragment
+        match: '^ppp multilink fragment delay (?P<n>\d+)$'
+        emit:
+          - table: ppp_options
+            key: {if_name: "{{ parent.name | ifname }}"}
+            set: {multilink_fragment_delay: "{{ n }}"}
+      - id: ppp2.multilink.interleave
+        match: '^ppp multilink interleave$'
+        emit:
+          - table: ppp_options
+            key: {if_name: "{{ parent.name | ifname }}"}
+            set: {multilink_interleave: true}
+      - id: ppp2.multilink.endpoint
+        match: '^ppp multilink endpoint (?P<v>hostname|none|ip \d+\.\d+\.\d+\.\d+|mac [A-Za-z][A-Za-z-]*\d[\d/.]*|phone \S+|string \S+)$'
+        emit:
+          - table: ppp_options
+            key: {if_name: "{{ parent.name | ifname }}"}
+            set: {multilink_endpoint: "{{ v }}"}
+      - id: ppp2.multilink.mrru
+        match: '^ppp multilink mrru (?P<side>local|remote) (?P<n>\d+)$'
+        emit:
+          - table: ppp_options
+            key: {if_name: "{{ parent.name | ifname }}"}
+            set: {"multilink_mrru_{{ side }}": "{{ n }}"}
+      # A dialer that stays connected: one of the three forms (command
+      # reference, "dialer persistent").
+      - id: ppp2.persistent
+        match: '^dialer persistent(?: (?P<what>delay initial|delay|max-attempts) (?P<n>\d+))?$'
+        emit:
+          - table: ppp_options
+            key: {if_name: "{{ parent.name | ifname }}"}
+            set:
+              persistent: true
+              persistent_delay: "{{ n if what == 'delay' else '' }}"
+              persistent_initial_delay: "{{ n if what == 'delay initial' else '' }}"
+              persistent_max_attempts: "{{ n if what == 'max-attempts' else '' }}"
+      # The form of a dialer profile; a subaddress (":") stays unknown.
+      - id: ppp2.dial.string
+        match: '^dialer string (?P<s>[^\s:]+)(?: class (?P<c>\S+))?$'
+        emit:
+          - table: ppp_options
+            key: {if_name: "{{ parent.name | ifname }}"}
+            set: {dial_string: "{{ s }}", dial_string_class: "{{ c }}"}
+      # Without a parity.
+      - id: ppp2.dial.in_band
+        match: '^dialer in-band$'
+        emit:
+          - table: ppp_options
+            key: {if_name: "{{ parent.name | ifname }}"}
+            set: {in_band: true}
+      - id: ppp2.watch.group
+        match: '^dialer watch-group (?P<n>\d+)$'
+        emit:
+          - table: ppp_options
+            key: {if_name: "{{ parent.name | ifname }}"}
+            set: {watch_group: "{{ n }}"}
 
       # ---- QoS (stage M6. cmdref 7.16 and 7.17) ----
       # The policy is joined in import/60_qos.yaml: a parent policy that only
@@ -998,6 +1458,524 @@ rules:
         match: '^lacp rate (?P<how>normal|fast)$'
         row: {table: lags, key: {if_name: "{{ parent.name | ifname }}"}}
         set: {lacp_short: "{{ 'true' if how == 'fast' else 'false' }}"}
+      # ==== the rest of the settings of an interface (appendix A 3.30,
+      # spec 14.33.3, README "インタフェースの細かい設定"). Syntax: cmdref
+      # "インタフェースの細かい設定（M31）". ====
+      - id: if.delay
+        match: '^delay (?P<n>\d+)$'
+        set: {delay: "{{ n }}"}
+      - id: if.load_interval
+        match: '^load-interval (?P<n>\d+)$'
+        set: {load_interval: "{{ n }}"}
+      # Kept in milliseconds. The form with "up" or "down" stays unknown.
+      - id: if.carrier_delay
+        match: '^carrier-delay (?:(?P<s>\d+)|msec (?P<ms>\d+))$'
+        set: {carrier_delay_ms: "{{ ms if ms else (s | int) * 1000 }}"}
+      # A tunnel keeps its keepalive in the row of the tunnel (above).
+      # On a Dialer interface too the keepalive of the interface: what it
+      # does there (PPP) the command reference does not say, so it is not
+      # taken for the keepalive of PPPoE (README).
+      - id: if.keepalive
+        match: '^keepalive (?P<n>\d+)$'
+        when: "not (parent.name is startingwith('Tunnel'))"
+        set: {keepalive: "{{ n }}"}
+      # Without "either" or "inbound" (Dial Technologies Configuration Guide,
+      # "Customized Profile Idle Timer"; the default 120 s is not shown).
+      - id: if.dialer.idle
+        match: '^dialer idle-timeout (?P<n>\d+)$'
+        emit:
+          - table: x_dialer
+            key: {if_name: "{{ parent.name | ifname }}"}
+            set: {idle_timeout: "{{ n }}"}
+      - id: if.keepalive.off
+        match: '^no keepalive$'
+        when: "not (parent.name is startingwith('Tunnel'))"
+        set: {keepalive: "off"}
+      - id: if.icmp
+        match: '^(?P<no>no )?ip (?P<what>redirects|unreachables|mask-reply)$'
+        set: {"icmp_{{ what | replace('-', '_') }}": "{{ 'false' if no else 'true' }}"}
+      # The form with an access list stays unknown.
+      - id: if.directed_broadcast
+        match: '^(?P<no>no )?ip directed-broadcast$'
+        set: {directed_broadcast: "{{ 'false' if no else 'true' }}"}
+      - id: if.local_proxy_arp
+        match: '^(?P<no>no )?ip local-proxy-arp$'
+        set: {local_proxy_arp: "{{ 'false' if no else 'true' }}"}
+      # Unicast RPF (IP Switching Command Reference). "l2-src" stays unknown.
+      - id: if.urpf
+        match: '^ip verify unicast source reachable-via (?P<how>rx|any)(?P<def> allow-default)?(?P<sp> allow-self-ping)?(?: (?P<acl>\d+))?$'
+        set:
+          urpf: "{{ 'strict' if how == 'rx' else 'loose' }}"
+          urpf_allow_default: "{{ 'true' if def else '' }}"
+          urpf_allow_self_ping: "{{ 'true' if sp else '' }}"
+          urpf_acl: "{{ acl }}"
+      # The older form of the strict check.
+      - id: if.urpf.old
+        match: '^ip verify unicast reverse-path(?: (?P<acl>\d+))?$'
+        set: {urpf: strict, urpf_acl: "{{ acl }}"}
+      # Without a direction: in. The forms with numbers stay unknown.
+      - id: if.vfr
+        match: '^ip virtual-reassembly(?: (?P<dir>in|out))?$'
+        append: {virtual_reassembly: "{{ dir if dir else 'in' }}"}
+      - id: if.route_cache
+        match: '^(?P<no>no )?ip route-cache(?: (?P<kw>cef|same-interface|policy))?$'
+        set: {"{{ {'': 'route_cache', 'cef': 'route_cache_cef', 'same-interface': 'route_cache_same_if', 'policy': 'route_cache_policy'}[kw or ''] }}": "{{ 'false' if no else 'true' }}"}
+      - id: if.mroute_cache
+        match: '^(?P<no>no )?ip mroute-cache$'
+        set: {mroute_cache: "{{ 'false' if no else 'true' }}"}
+      - id: if.flow
+        match: '^ip flow (?P<dir>ingress|egress)$'
+        append: {flow_collect: "{{ dir }}"}
+      - id: if.nbar
+        match: '^ip nbar protocol-discovery$'
+        set: {nbar_discovery: true}
+      # Without a word: the packets sent.
+      - id: if.accounting
+        match: '^ip accounting(?P<av> access-violations)?(?P<op> output-packets)?$'
+        append: {ip_accounting: "{{ ('access_violations' if av else '') ~ (' ' if av and op else '') ~ ('output_packets' if op or not av else '') }}"}
+      - id: if.arp_timeout
+        match: '^arp timeout (?P<n>\d+)$'
+        set: {arp_timeout: "{{ n }}"}
+      - id: if.hold_queue
+        match: '^hold-queue (?P<n>\d+) (?P<dir>in|out)$'
+        set: {"hold_queue_{{ dir }}": "{{ n }}"}
+      - id: if.log_link
+        match: '^(?P<no>no )?logging event link-status$'
+        set: {log_link_status: "{{ 'false' if no else 'true' }}"}
+      - id: if.snmp_link
+        match: '^(?P<no>no )?snmp trap link-status$'
+        set: {snmp_link_trap: "{{ 'false' if no else 'true' }}"}
+      - id: if.negotiation
+        match: '^(?P<no>no )?negotiation auto$'
+        set: {negotiation: "{{ 'false' if no else 'true' }}"}
+      - id: if.media_type
+        match: '^media-type (?P<m>rj45|sfp|gbic|auto-select)$'
+        set: {media_type: "{{ m | replace('-', '_') }}"}
+      - id: if.mdix
+        match: '^(?P<no>no )?mdix auto$'
+        set: {mdix_auto: "{{ 'false' if no else 'true' }}"}
+      - id: if.flowcontrol
+        match: '^flowcontrol (?P<dir>receive|send) (?P<v>on|off|desired)$'
+        set: {"flow_control_{{ dir }}": "{{ v }}"}
+      - id: if.autostate
+        match: '^(?P<no>no )?autostate$'
+        set: {autostate: "{{ 'false' if no else 'true' }}"}
+      - id: if.ipv4.dhcp.client_id
+        match: '^ip address dhcp client-id (?P<ifn>\S+)$'
+        set: {ipv4: dhcp, dhcp_client_id: "{{ ifn | ifname }}"}
+      - id: if.ipv6.icmp
+        match: '^(?P<no>no )?ipv6 (?P<what>redirects|unreachables)$'
+        row: {table: ipv6_interfaces, key: {if_name: "{{ parent.name | ifname }}"}}
+        set: {"icmp_{{ what }}": "{{ 'false' if no else 'true' }}"}
+      - id: if.tunnel.pmtud
+        match: '^tunnel path-mtu-discovery$'
+        row: {table: tunnels, key: {if_name: "{{ parent.name | ifname }}"}}
+        set: {path_mtu_discovery: true}
+      - id: if.tunnel.tos_ttl
+        match: '^tunnel (?P<what>tos|ttl) (?P<n>\d+)$'
+        row: {table: tunnels, key: {if_name: "{{ parent.name | ifname }}"}}
+        set: {"{{ what }}": "{{ n }}"}
+      - id: if.tunnel.checksum
+        match: '^tunnel checksum$'
+        row: {table: tunnels, key: {if_name: "{{ parent.name | ifname }}"}}
+        set: {checksum: true}
+      - id: if.tunnel.sequence
+        match: '^tunnel sequence-datagrams$'
+        row: {table: tunnels, key: {if_name: "{{ parent.name | ifname }}"}}
+        set: {sequence: true}
+      # ---- M31, switches and security (appendix A 3.32; cmdref,
+      # "スイッチ・セキュリティ・サービスの残り（M31）") ----
+      - id: if.sw2.pruning
+        match: '^switchport trunk pruning vlan (?P<list>none|\d[\d,-]*)$'
+        row: {table: switchports, key: {if_name: "{{ parent.name | ifname }}"}}
+        append: {trunk_pruning_vlans: "{{ list }}"}
+      - id: if.sw2.block
+        match: '^switchport block (?P<what>unicast|multicast)$'
+        row: {table: switchports, key: {if_name: "{{ parent.name | ifname }}"}}
+        set: {"block_{{ what }}": true}
+      - id: if.sw2.poe
+        match: '^power inline (?P<how>auto|static)(?: max (?P<n>\d+))?$'
+        row: {table: switchports, key: {if_name: "{{ parent.name | ifname }}"}}
+        set: {poe: "{{ how }}", poe_max: "{{ n }}"}
+      - id: if.sw2.poe.never
+        match: '^power inline never$'
+        row: {table: switchports, key: {if_name: "{{ parent.name | ifname }}"}}
+        set: {poe: never}
+      - id: if.sw2.poe.priority
+        match: '^power inline port priority (?P<how>high|low)$'
+        row: {table: switchports, key: {if_name: "{{ parent.name | ifname }}"}}
+        set: {poe_priority: "{{ how }}"}
+      - id: if.sw2.poe.police
+        match: '^power inline police$'
+        row: {table: switchports, key: {if_name: "{{ parent.name | ifname }}"}}
+        set: {poe_police: true}
+      - id: if.sw2.ipsg
+        match: '^ip verify source(?P<mac> mac-check)?$'
+        row: {table: switchports, key: {if_name: "{{ parent.name | ifname }}"}}
+        set: {ip_source_guard: "{{ 'ip_mac' if mac else 'ip' }}"}
+      - id: if.sw2.arp.limit
+        match: '^ip arp inspection limit rate (?P<n>\d+)(?: burst interval (?P<s>\d+))?$'
+        row: {table: switchports, key: {if_name: "{{ parent.name | ifname }}"}}
+        set: {arp_inspection_rate: "{{ n }}", arp_inspection_burst: "{{ s }}"}
+      - id: if.sw2.arp.none
+        match: '^ip arp inspection limit none$'
+        row: {table: switchports, key: {if_name: "{{ parent.name | ifname }}"}}
+        set: {arp_inspection_unlimited: true}
+      # 802.1X and MAB, the form with "authentication" (the form with
+      # "access-session" and a policy of the type "control subscriber" stays
+      # unknown: README).
+      - id: if.sw2.auth.control
+        match: '^authentication port-control (?P<how>auto|force-authorized|force-unauthorized)$'
+        row: {table: switchports, key: {if_name: "{{ parent.name | ifname }}"}}
+        set: {auth_port_control: "{{ how | replace('-', '_') }}"}
+      - id: if.sw2.auth.host
+        match: '^authentication host-mode (?P<how>single-host|multi-host|multi-auth|multi-domain)$'
+        row: {table: switchports, key: {if_name: "{{ parent.name | ifname }}"}}
+        set: {auth_host_mode: "{{ how | replace('-', '_') }}"}
+      - id: if.sw2.auth.order
+        match: '^authentication (?P<what>order|priority) (?P<list>(?:dot1x|mab|webauth)(?: (?:dot1x|mab|webauth))*)$'
+        row: {table: switchports, key: {if_name: "{{ parent.name | ifname }}"}}
+        append: {"auth_{{ what }}": "{{ list }}"}
+      - id: if.sw2.auth.periodic
+        match: '^authentication periodic$'
+        row: {table: switchports, key: {if_name: "{{ parent.name | ifname }}"}}
+        set: {auth_periodic: true}
+      - id: if.sw2.auth.reauth
+        match: '^authentication timer reauthenticate (?P<v>\d+|server)$'
+        row: {table: switchports, key: {if_name: "{{ parent.name | ifname }}"}}
+        set: {auth_reauth_period: "{{ v }}"}
+      - id: if.sw2.auth.open
+        match: '^authentication open$'
+        row: {table: switchports, key: {if_name: "{{ parent.name | ifname }}"}}
+        set: {auth_open: true}
+      - id: if.sw2.auth.violation
+        match: '^authentication violation (?P<how>protect|replace|restrict|shutdown)$'
+        row: {table: switchports, key: {if_name: "{{ parent.name | ifname }}"}}
+        set: {auth_violation: "{{ how }}"}
+      - id: if.sw2.mab
+        match: '^mab(?P<eap> eap)?$'
+        row: {table: switchports, key: {if_name: "{{ parent.name | ifname }}"}}
+        set: {mab: "{{ 'eap' if eap else 'on' }}"}
+      - id: if.sw2.dot1x.pae
+        match: '^dot1x pae (?P<how>authenticator|supplicant)$'
+        row: {table: switchports, key: {if_name: "{{ parent.name | ifname }}"}}
+        set: {dot1x_pae: "{{ how }}"}
+      - id: if.sw2.dot1x.tx
+        match: '^dot1x timeout tx-period (?P<n>\d+)$'
+        row: {table: switchports, key: {if_name: "{{ parent.name | ifname }}"}}
+        set: {dot1x_tx_period: "{{ n }}"}
+      - id: if.sw2.dot1x.reauth
+        match: '^dot1x max-reauth-req (?P<n>\d+)$'
+        row: {table: switchports, key: {if_name: "{{ parent.name | ifname }}"}}
+        set: {dot1x_max_reauth_req: "{{ n }}"}
+      # ---- M32 sw3 ----
+      # The rest of a switch port (M32; appendix A 3.37; cmdref, "スイッチの
+      # 残り（M32）").
+      - id: if.sw3.mode
+        match: '^switchport mode (?:(?P<tun>dot1q-tunnel)|private-vlan trunk (?P<pv>promiscuous|secondary))$'
+        row: {table: switchports, key: {if_name: "{{ parent.name | ifname }}"}}
+        set: {mode: "{{ 'dot1q_tunnel' if tun else 'pvlan_trunk_' ~ pv }}"}
+      - id: if.sw3.pvlan.trunk.allowed
+        match: '^switchport private-vlan trunk allowed vlan (?P<list>\d[\d,-]*)$'
+        row: {table: switchports, key: {if_name: "{{ parent.name | ifname }}"}}
+        append: {pvlan_trunk_allowed: "{{ list }}"}
+      - id: if.sw3.pvlan.trunk.native
+        match: '^switchport private-vlan trunk native vlan (?P<v>\d+)$'
+        row: {table: switchports, key: {if_name: "{{ parent.name | ifname }}"}}
+        set: {pvlan_trunk_native: "{{ v }}"}
+      - id: if.sw3.pvlan.trunk.pair
+        match: '^switchport private-vlan (?:association|mapping) trunk (?P<p>\d+) (?P<list>\d[\d,-]*)$'
+        row: {table: switchports, key: {if_name: "{{ parent.name | ifname }}"}}
+        append: {pvlan_trunk_pairs: "{{ p }}:{{ list | replace(',', ',' ~ p ~ ':') }}"}
+      - id: if.sw3.pvlan.mapping.add
+        match: '^switchport private-vlan mapping (?P<p>\d+) add (?P<list>\d[\d,-]*)$'
+        row: {table: switchports, key: {if_name: "{{ parent.name | ifname }}"}}
+        set: {pvlan_primary: "{{ p }}"}
+        append: {pvlan_secondaries: "{{ list }}"}
+      - id: if.sw3.psec.max.vlan
+        match: '^switchport port-security maximum (?P<n>\d+) vlan (?P<which>access|voice)$'
+        row: {table: switchports, key: {if_name: "{{ parent.name | ifname }}"}}
+        set: {"port_security_max_{{ which }}": "{{ n }}"}
+      - id: if.sw3.ipsg.tracking
+        match: '^ip verify source(?P<mac> mac-check)? tracking$'
+        row: {table: switchports, key: {if_name: "{{ parent.name | ifname }}"}}
+        set: {ip_source_guard: "{{ 'ip_mac' if mac else 'ip' }}", ip_source_guard_tracking: true}
+      - id: if.sw3.priority.trust
+        match: '^switchport priority extend trust$'
+        row: {table: switchports, key: {if_name: "{{ parent.name | ifname }}"}}
+        set: {priority_extend_trust: true}
+      - id: if.sw3.priority.cos
+        match: '^switchport priority extend cos (?P<n>\d)$'
+        row: {table: switchports, key: {if_name: "{{ parent.name | ifname }}"}}
+        set: {priority_extend_cos: "{{ n }}"}
+      - id: if.sw3.autostate
+        match: '^switchport autostate exclude$'
+        row: {table: switchports, key: {if_name: "{{ parent.name | ifname }}"}}
+        set: {autostate_exclude: true}
+      - id: if.sw3.backup
+        match: '^switchport backup interface (?P<port>[A-Za-z][A-Za-z-]*\d[\d/.]*)$'
+        row: {table: switchports, key: {if_name: "{{ parent.name | ifname }}"}}
+        set: {backup_if: "{{ port | ifname }}"}
+      - id: if.sw3.stp.vlan
+        match: '^spanning-tree (?P<kind>vlan|mst) (?P<ids>\d[\d,-]*) (?P<what>cost|port-priority) (?P<n>\d+)$'
+        emit:
+          - table: stp_port_vlans
+            key: {if_name: "{{ parent.name | ifname }}", kind: "{{ kind }}", ids: "{{ ids }}"}
+            set: {"{{ 'cost' if what == 'cost' else 'port_priority' }}": "{{ n }}"}
+      - id: if.sw3.igmp.tcn
+        match: '^(?P<no>no )?ip igmp snooping tcn flood$'
+        row: {table: switchports, key: {if_name: "{{ parent.name | ifname }}"}}
+        set: {igmp_tcn_flood: "{{ 'false' if no else 'true' }}"}
+      - id: if.sw3.link_state
+        match: '^link state group (?:(?P<n>\d+) )?(?P<role>upstream|downstream)$'
+        row: {table: switchports, key: {if_name: "{{ parent.name | ifname }}"}}
+        set: {link_state_group: "{{ n if n else '1' }}", link_state_role: "{{ role }}"}
+      - id: if.sw3.autoqos
+        match: '^auto qos (?P<what>voip (?:cisco-phone|cisco-softphone|trust)|trust (?:cos|dscp)|video (?:cts|ip-camera|media-player))$'
+        row: {table: switchports, key: {if_name: "{{ parent.name | ifname }}"}}
+        append: {auto_qos: "{{ what | replace(' ', '_') | replace('-', '_') }}"}
+      - id: if.sw3.poe.ha
+        match: '^power inline port (?P<what>poe-ha|perpetual-poe-ha)$'
+        row: {table: switchports, key: {if_name: "{{ parent.name | ifname }}"}}
+        set: {"{{ 'poe_ha' if what == 'poe-ha' else 'poe_perpetual' }}": true}
+      - id: if.sw3.poe.four
+        match: '^power inline four-pair forced$'
+        row: {table: switchports, key: {if_name: "{{ parent.name | ifname }}"}}
+        set: {poe_four_pair: true}
+      - id: if.sw3.lag.min
+        match: '^port-channel min-links (?P<n>\d+)$'
+        row: {table: lag_interfaces, key: {if_name: "{{ parent.name | ifname }}"}}
+        set: {min_links: "{{ n }}"}
+      - id: if.sw3.lag.max
+        match: '^lacp max-bundle (?P<n>\d+)$'
+        row: {table: lag_interfaces, key: {if_name: "{{ parent.name | ifname }}"}}
+        set: {max_bundle: "{{ n }}"}
+      - id: if.sw3.lag.fast
+        match: '^lacp fast-switchover(?: dampening (?P<n>\d+))?$'
+        row: {table: lag_interfaces, key: {if_name: "{{ parent.name | ifname }}"}}
+        set: {fast_switchover: true, fast_switchover_dampening: "{{ n }}"}
+      - id: if.sw3.svi.pvlan
+        match: '^private-vlan mapping (?P<list>\d[\d,-]*)$'
+        when: "parent.name is startingwith('Vlan')"
+        row: {table: vlans, key: {vlan_id: "{{ parent.name | replace('Vlan', '') }}"}}
+        append: {svi_pvlan_secondaries: "{{ list }}"}
+      # Flexible NetFlow on the interface (table flow_monitors).
+      - id: if.fnf.monitor
+        match: '^ip flow monitor (?P<m>\S+) (?P<dir>input|output)$'
+        emit:
+          - table: flow_monitors
+            key: {name: "{{ m }}"}
+            append: {"if_{{ dir }}": "{{ parent.name | ifname }}"}
+      # ---- M32 dx2 ----
+      # 802.1X: the new form (access-session; import/75_dot1x_new.yaml), the
+      # rest of the old form, and the guards of the hosts (appendix A 3.37;
+      # cmdref, "802.1X の新しい形・機器追跡・IPv6 の守り（M32）").
+      - id: if.dx2.policy
+        match: '^service-policy type control subscriber (?P<p>\S+)$'
+        row: {table: switchports, key: {if_name: "{{ parent.name | ifname }}"}}
+        set: {auth_policy: "{{ p }}"}
+      # The lines of the new form wait for the policy of the port (derive
+      # dx2.access_session).
+      - id: if.dx2.as.control
+        match: '^access-session port-control (?P<how>auto|force-authorized|force-unauthorized)$'
+        emit:
+          - {table: x_dx2_as, key: {if_name: "{{ parent.name | ifname }}", col: auth_port_control}, set: {v: "{{ how | replace('-', '_') }}"}}
+      - id: if.dx2.as.host
+        match: '^access-session host-mode (?P<how>single-host|multi-host|multi-auth|multi-domain)$'
+        emit:
+          - {table: x_dx2_as, key: {if_name: "{{ parent.name | ifname }}", col: auth_host_mode}, set: {v: "{{ how | replace('-', '_') }}"}}
+      - id: if.dx2.as.direction
+        match: '^access-session control-direction (?P<how>both|in)$'
+        emit:
+          - {table: x_dx2_as, key: {if_name: "{{ parent.name | ifname }}", col: auth_control_direction}, set: {v: "{{ how }}"}}
+      - id: if.dx2.as.closed
+        match: '^access-session closed$'
+        emit:
+          - {table: x_dx2_as, key: {if_name: "{{ parent.name | ifname }}", col: auth_open}, set: {v: "false"}}
+      - id: if.dx2.as.sticky
+        match: '^access-session interface-template sticky$'
+        row: {table: switchports, key: {if_name: "{{ parent.name | ifname }}"}}
+        set: {auth_template_sticky: true}
+      - id: if.dx2.as.autoconf
+        match: '^access-session inherit disable autoconf$'
+        row: {table: switchports, key: {if_name: "{{ parent.name | ifname }}"}}
+        set: {auth_autoconf_off: true}
+      # The rest of the old form.
+      - id: if.dx2.auth.direction
+        match: '^authentication control-direction (?P<how>both|in)$'
+        row: {table: switchports, key: {if_name: "{{ parent.name | ifname }}"}}
+        set: {auth_control_direction: "{{ how }}"}
+      - id: if.dx2.auth.fail
+        match: '^authentication event fail(?: retry (?P<n>\d+))? action (?:authorize vlan (?P<v>\d+)|(?P<next>next-method))$'
+        row: {table: switchports, key: {if_name: "{{ parent.name | ifname }}"}}
+        set: {auth_fail_retry: "{{ n }}", auth_fail_vlan: "{{ v }}", auth_fail_next_method: "{{ 'true' if next else '' }}"}
+      - id: if.dx2.auth.dead
+        match: '^authentication event server dead action (?P<how>authorize|reinitialize) vlan (?P<v>\d+)$'
+        row: {table: switchports, key: {if_name: "{{ parent.name | ifname }}"}}
+        set: {"{{ 'auth_dead_vlan' if how == 'authorize' else 'auth_dead_reinit_vlan' }}": "{{ v }}"}
+      - id: if.dx2.auth.dead.voice
+        match: '^authentication event server dead action authorize voice$'
+        row: {table: switchports, key: {if_name: "{{ parent.name | ifname }}"}}
+        set: {auth_dead_voice: true}
+      - id: if.dx2.auth.alive
+        match: '^authentication event server alive action reinitialize$'
+        row: {table: switchports, key: {if_name: "{{ parent.name | ifname }}"}}
+        set: {auth_alive_reinit: true}
+      - id: if.dx2.auth.noresponse
+        match: '^authentication event no-response action authorize vlan (?P<v>\d+)$'
+        row: {table: switchports, key: {if_name: "{{ parent.name | ifname }}"}}
+        set: {auth_noresponse_vlan: "{{ v }}"}
+      - id: if.dx2.auth.fallback
+        match: '^authentication fallback (?P<p>\S+)$'
+        row: {table: switchports, key: {if_name: "{{ parent.name | ifname }}"}}
+        set: {auth_webauth_fallback: "{{ p }}"}
+      - id: if.dx2.auth.restart
+        match: '^authentication timer restart (?P<n>\d+)$'
+        row: {table: switchports, key: {if_name: "{{ parent.name | ifname }}"}}
+        set: {auth_restart: "{{ n }}"}
+      - id: if.dx2.auth.inactivity
+        match: '^authentication timer inactivity (?P<v>\d+|server)$'
+        row: {table: switchports, key: {if_name: "{{ parent.name | ifname }}"}}
+        set: {auth_inactivity: "{{ v }}"}
+      - id: if.dx2.auth.linksec
+        match: '^authentication linksec policy (?P<how>must-secure|must-not-secure|should-secure)$'
+        row: {table: switchports, key: {if_name: "{{ parent.name | ifname }}"}}
+        set: {auth_linksec: "{{ how | replace('-', '_') }}"}
+      # 802.1X of the port, the rest.
+      - id: if.dx2.dot1x.timeout
+        match: '^dot1x timeout (?P<what>auth-period|held-period|quiet-period|ratelimit-period|server-timeout|start-period|supp-timeout) (?P<n>\d+)$'
+        row: {table: switchports, key: {if_name: "{{ parent.name | ifname }}"}}
+        set: {"dot1x_{{ what | replace('-', '_') }}": "{{ n }}"}
+      - id: if.dx2.dot1x.maxreq
+        match: '^dot1x max-req (?P<n>\d+)$'
+        row: {table: switchports, key: {if_name: "{{ parent.name | ifname }}"}}
+        set: {dot1x_max_req: "{{ n }}"}
+      - id: if.dx2.dot1x.credentials
+        match: '^dot1x credentials (?P<p>\S+)$'
+        row: {table: switchports, key: {if_name: "{{ parent.name | ifname }}"}}
+        set: {dot1x_credentials: "{{ p }}"}
+      - id: if.dx2.dot1x.both
+        match: '^dot1x pae both$'
+        row: {table: switchports, key: {if_name: "{{ parent.name | ifname }}"}}
+        set: {dot1x_pae: both}
+      # The guards of the hosts on the port.
+      - id: if.dx2.ipdt.max
+        match: '^ip device tracking maximum (?P<n>\d+)$'
+        row: {table: switchports, key: {if_name: "{{ parent.name | ifname }}"}}
+        set: {ip_device_tracking_max: "{{ n }}"}
+      - id: if.dx2.fhs
+        match: '^(?P<what>device-tracking|ipv6 nd raguard|ipv6 snooping|ipv6 dhcp guard) attach-policy (?P<p>\S+)$'
+        row: {table: switchports, key: {if_name: "{{ parent.name | ifname }}"}}
+        set: {"fhs_{{ {'device-tracking': 'device_tracking', 'ipv6 nd raguard': 'ra_guard', 'ipv6 snooping': 'ipv6_snooping', 'ipv6 dhcp guard': 'dhcpv6_guard'}[what] }}_policy": "{{ p }}"}
+      # ---- M32 lte ----
+      # How long the modem is held down when the line goes down (Interface
+      # and Hardware Component Command Reference, "pulse-time"; a Cellular
+      # interface in the Cellular Pluggable Interface Module Configuration
+      # Guide). "msec" stays unknown.
+      - id: ppp2.lte.pulse
+        match: '^pulse-time (?P<n>\d+)$'
+        emit:
+          - table: ppp_options
+            key: {if_name: "{{ parent.name | ifname }}"}
+            set: {pulse_time: "{{ n }}"}
+      # ---- the zone-based firewall and the old inspection (appendix A
+      # 3.33; the rest in 78_zone_fw.yaml) ----
+      # The interface is put into the zone: the row of the zone lists it.
+      - id: if.zfw.member
+        match: '^zone-member security (?P<zn>\S+)$'
+        emit:
+          - table: fw_zones
+            key: {name: "{{ zn }}"}
+            append: {interfaces: "{{ parent.name | ifname }}"}
+      # CBAC on the interface. The forms with "redundancy" stay unknown.
+      - id: if.zfw.cbac
+        match: '^ip inspect (?P<iname>\S+) (?P<dir>in|out)$'
+        emit:
+          - table: fw_inspect_bindings
+            key: {if_name: "{{ parent.name | ifname }}", direction: "{{ dir }}"}
+            set: {name: "{{ iname }}"}
+
+      # ---- M32 catqos: the QoS of a port of an older Catalyst (MLS QoS;
+      # appendix A 3.37, switch_qos_ports; the switch as a whole is in
+      # 13q_cat_qos.yaml). "mls qos trust" without a word trusts DSCP. ----
+      - id: if.cq.trust
+        match: '^mls qos trust(?: (?P<k>cos|dscp|ip-precedence))?$'
+        row: {table: switch_qos_ports, key: {if_name: "{{ parent.name | ifname }}"}}
+        set: {trust: "{{ 'precedence' if k == 'ip-precedence' else (k or 'dscp') }}"}
+      - id: if.cq.trust_phone
+        match: '^mls qos trust device cisco-phone$'
+        row: {table: switch_qos_ports, key: {if_name: "{{ parent.name | ifname }}"}}
+        set: {trust_phone: true}
+      - id: if.cq.cos
+        match: '^mls qos cos (?P<n>[0-7])$'
+        row: {table: switch_qos_ports, key: {if_name: "{{ parent.name | ifname }}"}}
+        set: {default_cos: "{{ n }}"}
+      - id: if.cq.cos_override
+        match: '^mls qos cos override$'
+        row: {table: switch_qos_ports, key: {if_name: "{{ parent.name | ifname }}"}}
+        set: {cos_override: true}
+      - id: if.cq.vlan_based
+        match: '^mls qos vlan-based$'
+        row: {table: switch_qos_ports, key: {if_name: "{{ parent.name | ifname }}"}}
+        set: {vlan_based: true}
+      - id: if.cq.mutation
+        match: '^mls qos dscp-mutation (?P<name>\S+)$'
+        row: {table: switch_qos_ports, key: {if_name: "{{ parent.name | ifname }}"}}
+        set: {dscp_mutation: "{{ name }}"}
+      - id: if.cq.queue_set
+        match: '^queue-set (?P<n>[12])$'
+        row: {table: switch_qos_ports, key: {if_name: "{{ parent.name | ifname }}"}}
+        set: {queue_set: "{{ n }}"}
+      - id: if.cq.share
+        match: '^srr-queue bandwidth share (?P<a>\d+) (?P<b>\d+) (?P<c>\d+) (?P<d>\d+)$'
+        row: {table: switch_qos_ports, key: {if_name: "{{ parent.name | ifname }}"}}
+        set: {share1: "{{ a }}", share2: "{{ b }}", share3: "{{ c }}", share4: "{{ d }}"}
+      - id: if.cq.shape
+        match: '^srr-queue bandwidth shape (?P<a>\d+) (?P<b>\d+) (?P<c>\d+) (?P<d>\d+)$'
+        row: {table: switch_qos_ports, key: {if_name: "{{ parent.name | ifname }}"}}
+        set: {shape1: "{{ a }}", shape2: "{{ b }}", shape3: "{{ c }}", shape4: "{{ d }}"}
+      - id: if.cq.limit
+        match: '^srr-queue bandwidth limit (?P<n>\d+)$'
+        row: {table: switch_qos_ports, key: {if_name: "{{ parent.name | ifname }}"}}
+        set: {limit_percent: "{{ n }}"}
+      - id: if.cq.priority
+        match: '^priority-queue out$'
+        row: {table: switch_qos_ports, key: {if_name: "{{ parent.name | ifname }}"}}
+        set: {priority_queue: true}
+      # ---- M32 catqos2: the power budgeted for the device on a PoE port
+      # (2960-X Consolidated Platform Configuration Guide 15.2(7)E,
+      # "Budgeting Power to a Specific PoE Port"; 4000 to 30000 mW). ----
+      - id: if.cq2.poe.consumption
+        match: '^power inline consumption (?P<n>\d+)$'
+        row: {table: switchports, key: {if_name: "{{ parent.name | ifname }}"}}
+        set: {poe_consumption: "{{ n }}"}
+      # Power policing with its action (Catalyst 9300 Command Reference,
+      # "power inline police [action {errdisable | log}]"): errdisable is
+      # what the line without the action does; log keeps the power on.
+      - id: if.cq2.poe.police
+        match: '^power inline police action (?P<a>errdisable|log)$'
+        row: {table: switchports, key: {if_name: "{{ parent.name | ifname }}"}}
+        set: {poe_police: true, poe_police_log: "{{ 'true' if a == 'log' else '' }}"}
+
+      # ---- the lines of the platform under an interface (M32; appendix A
+      # 3.35; the rules of the top level are in 14_platform.yaml) ----
+      # MOP, the maintenance protocol of DECnet: on by default on an Ethernet
+      # interface (Configuration Fundamentals Command Reference, "mop
+      # enabled", "mop sysid").
+      - id: plt.if.mop
+        match: '^(?P<no>no )?mop enabled$'
+        set: {mop_enabled: "{{ 'false' if no else 'true' }}"}
+      - id: plt.if.mop_sysid
+        match: '^(?P<no>no )?mop sysid$'
+        set: {mop_sysid: "{{ 'false' if no else 'true' }}"}
+      # Lines only the platform has: the links of StackWise Virtual. Kept as
+      # they are (MLS QoS of a port is read into columns: "M32 catqos").
+      - id: plt.if.line
+        match: '^(?P<txt>stackwise-virtual link \d+|stackwise-virtual dual-active-detection)$'
+        emit:
+          - table: platform_lines
+            key: {if_name: "{{ parent.name | ifname }}", section: "", line: "{{ txt }}"}
+            set: {vendor: cisco_ios, seq: "{{ rows('platform_lines') | length + 1 }}"}
 
   # A virtual template of the type "tunnel": the device makes an interface
   # from it for each peer that connects (a dynamic virtual tunnel interface;

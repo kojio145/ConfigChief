@@ -1,0 +1,15 @@
+# NetFlow, the older form, appendix A 3.37 (M32; made-up values).
+tables:
+  devices:
+    - hostname: rt-f02
+      vendor: cisco_ios
+  vrfs:
+    - {name: SAMPLE-A}
+  interfaces:
+    - {name: Loopback0, enabled: true, ipv4: 192.0.2.1/32}
+    - {name: GigabitEthernet0/0/0, enabled: true, ipv4: 198.51.100.1/24, flow_collect: [ingress, egress]}
+  netflow_settings:
+    - {source_if: Loopback0, version: "9", version_as: origin-as, template_refresh: 20, template_timeout: 30, active_timeout: 1, inactive_timeout: 15, cache_entries: 8192, top_talkers: 10, top_talkers_sort: bytes, top_talkers_timeout: 5000}
+  netflow_destinations:
+    - {address: 192.0.2.50, port: 2055}
+    - {address: 192.0.2.51, port: 9996, vrf: SAMPLE-A}

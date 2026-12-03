@@ -1,0 +1,299 @@
+# 802.1X in the new form (IBNS 2.0), device tracking, the guards of IPv6
+# hosts and the RADIUS settings of the device (M32; appendix A 3.37, spec
+# 14.34.5). Syntax: cmdref, "802.1X の新しい形・機器追跡・IPv6 の守り（M32）".
+# The lines under an interface stand in import/20_interfaces.yaml (the rules
+# "if.dx2. ...").
+rules:
+  # ---- the conditions of a control policy (class-map type control
+  # subscriber). The conditions get the numbers 10, 20, 30 ... ----
+  - id: dx2.class
+    match: '^class-map type control subscriber match-(?P<how>all|any|none) (?P<name>\S+)$'
+    row: {table: auth_classes, key: {name: "{{ name }}"}}
+    set: {match: "{{ how }}"}
+    children:
+      - id: dx2.class.method
+        match: '^(?P<no>no-)?match method (?P<m>dot1x|mab|webauth)$'
+        emit:
+          - table: auth_class_conditions
+            key: {class: "{{ name }}", seq: "{{ (rows('auth_class_conditions', class=name) | length + 1) * 10 }}"}
+            set: {negate: "{{ 'true' if no else '' }}", kind: method, method: "{{ m }}"}
+      - id: dx2.class.result
+        match: '^(?P<no>no-)?match result-type(?: method (?P<m>dot1x|mab|webauth))? (?P<r>success|authoritative|aaa-timeout|agent-not-found|method-timeout|none)$'
+        emit:
+          - table: auth_class_conditions
+            key: {class: "{{ name }}", seq: "{{ (rows('auth_class_conditions', class=name) | length + 1) * 10 }}"}
+            set: {negate: "{{ 'true' if no else '' }}", kind: result_type, method: "{{ m }}", value: "{{ r }}"}
+      - id: dx2.class.template
+        match: '^(?P<no>no-)?match activated-service-template (?P<v>\S+)$'
+        emit:
+          - table: auth_class_conditions
+            key: {class: "{{ name }}", seq: "{{ (rows('auth_class_conditions', class=name) | length + 1) * 10 }}"}
+            set: {negate: "{{ 'true' if no else '' }}", kind: activated_template, value: "{{ v }}"}
+      - id: dx2.class.status
+        match: '^(?P<no>no-)?match authorization-status (?P<v>authorized|unauthorized)$'
+        emit:
+          - table: auth_class_conditions
+            key: {class: "{{ name }}", seq: "{{ (rows('auth_class_conditions', class=name) | length + 1) * 10 }}"}
+            set: {negate: "{{ 'true' if no else '' }}", kind: authorization_status, value: "{{ v }}"}
+      - id: dx2.class.priority
+        match: '^(?P<no>no-)?match (?P<which>authorizing|current)-method-priority (?P<op>eq|gt|lt) (?P<n>\d+)$'
+        emit:
+          - table: auth_class_conditions
+            key: {class: "{{ name }}", seq: "{{ (rows('auth_class_conditions', class=name) | length + 1) * 10 }}"}
+            set: {negate: "{{ 'true' if no else '' }}", kind: "{{ which }}_method_priority", value: "{{ op }} {{ n }}"}
+
+  # ---- a control policy (policy-map type control subscriber): an event, the
+  # classes under it with their number, the actions under a class with
+  # theirs. The lines of the event and of the class are the holders of the
+  # actions: one row a action. ----
+  - id: dx2.policy
+    match: '^policy-map type control subscriber (?P<pol>\S+)$'
+    children:
+      - id: dx2.policy.event
+        match: '^event (?P<ev>[a-z][a-z0-9-]*)(?: match-(?P<em>all|first))?$'
+        children:
+          - id: dx2.policy.class
+            match: '^(?P<cseq>\d+) class (?P<cls>\S+)(?: (?P<crun>do-all|do-until-failure|do-until-success))?$'
+            children:
+              - id: dx2.policy.authenticate
+                match: '^(?P<aseq>\d+) authenticate using (?P<m>dot1x|mab|webauth)(?: parameter-map (?P<pm>\S+))?(?: priority (?P<pri>\d+))?(?: retries (?P<rt>\d+) retry-time (?P<rtt>\d+))?$'
+                emit:
+                  - table: auth_policy_rules
+                    key: {policy: "{{ pol }}", event: "{{ ev }}", class_seq: "{{ cseq }}", action_seq: "{{ aseq }}"}
+                    set: {event_match: "{{ em }}", class: "{{ cls }}", class_run: "{{ crun | replace('do-until-', 'until_') | replace('do-all', 'all') }}", action: authenticate, method: "{{ m }}", webauth_params: "{{ pm }}", priority: "{{ pri }}", retries: "{{ rt }}", retry_time: "{{ rtt }}"}
+              - id: dx2.policy.terminate
+                match: '^(?P<aseq>\d+) terminate (?P<m>dot1x|mab|webauth)$'
+                emit:
+                  - table: auth_policy_rules
+                    key: {policy: "{{ pol }}", event: "{{ ev }}", class_seq: "{{ cseq }}", action_seq: "{{ aseq }}"}
+                    set: {event_match: "{{ em }}", class: "{{ cls }}", class_run: "{{ crun | replace('do-until-', 'until_') | replace('do-all', 'all') }}", action: terminate, method: "{{ m }}"}
+              - id: dx2.policy.template
+                match: '^(?P<aseq>\d+) (?P<v>activate|deactivate) service-template (?P<tpl>\S+)$'
+                emit:
+                  - table: auth_policy_rules
+                    key: {policy: "{{ pol }}", event: "{{ ev }}", class_seq: "{{ cseq }}", action_seq: "{{ aseq }}"}
+                    set: {event_match: "{{ em }}", class: "{{ cls }}", class_run: "{{ crun | replace('do-until-', 'until_') | replace('do-all', 'all') }}", action: "{{ v }}_template", template: "{{ tpl }}"}
+              - id: dx2.policy.reauth
+                match: '^(?P<aseq>\d+) (?P<v>pause|resume) reauthentication$'
+                emit:
+                  - table: auth_policy_rules
+                    key: {policy: "{{ pol }}", event: "{{ ev }}", class_seq: "{{ cseq }}", action_seq: "{{ aseq }}"}
+                    set: {event_match: "{{ em }}", class: "{{ cls }}", class_run: "{{ crun | replace('do-until-', 'until_') | replace('do-all', 'all') }}", action: "{{ v }}_reauth"}
+              - id: dx2.policy.restart
+                match: '^(?P<aseq>\d+) authentication-restart (?P<n>\d+)$'
+                emit:
+                  - table: auth_policy_rules
+                    key: {policy: "{{ pol }}", event: "{{ ev }}", class_seq: "{{ cseq }}", action_seq: "{{ aseq }}"}
+                    set: {event_match: "{{ em }}", class: "{{ cls }}", class_run: "{{ crun | replace('do-until-', 'until_') | replace('do-all', 'all') }}", action: restart, seconds: "{{ n }}"}
+              - id: dx2.policy.hosts
+                match: '^(?P<aseq>\d+) clear-authenticated-data-hosts-on-port$'
+                emit:
+                  - table: auth_policy_rules
+                    key: {policy: "{{ pol }}", event: "{{ ev }}", class_seq: "{{ cseq }}", action_seq: "{{ aseq }}"}
+                    set: {event_match: "{{ em }}", class: "{{ cls }}", class_run: "{{ crun | replace('do-until-', 'until_') | replace('do-all', 'all') }}", action: clear_auth_hosts}
+              - id: dx2.policy.simple
+                match: '^(?P<aseq>\d+) (?P<v>authorize|unauthorize|clear-session|restrict|protect|replace|err-disable)$'
+                emit:
+                  - table: auth_policy_rules
+                    key: {policy: "{{ pol }}", event: "{{ ev }}", class_seq: "{{ cseq }}", action_seq: "{{ aseq }}"}
+                    set: {event_match: "{{ em }}", class: "{{ cls }}", class_run: "{{ crun | replace('do-until-', 'until_') | replace('do-all', 'all') }}", action: "{{ v | replace('-', '_') }}"}
+
+  # ---- what an authorized session gets (service-template) ----
+  - id: dx2.template
+    match: '^service-template (?P<name>\S+)$'
+    row: {table: service_templates, key: {name: "{{ name }}"}}
+    children:
+      - id: dx2.template.description
+        match: '^description (?P<text>.+)$'
+        set: {description: "{{ text }}"}
+      - id: dx2.template.vlan
+        match: '^vlan (?P<v>\d+)$'
+        set: {vlan: "{{ v }}"}
+      - id: dx2.template.voice
+        match: '^voice vlan$'
+        set: {voice_vlan: true}
+      - id: dx2.template.acl
+        match: '^access-group (?P<acl>\S+)$'
+        set: {acl: "{{ acl }}"}
+      - id: dx2.template.inactivity
+        match: '^inactivity-timer (?P<n>\d+)(?P<probe> probe)?$'
+        set: {inactivity_minutes: "{{ n }}", inactivity_probe: "{{ 'true' if probe else '' }}"}
+      - id: dx2.template.absolute
+        match: '^absolute-timer (?P<n>\d+)$'
+        set: {absolute_minutes: "{{ n }}"}
+      - id: dx2.template.linksec
+        match: '^linksec policy (?P<how>must-secure|must-not-secure|should-secure)$'
+        set: {linksec: "{{ how | replace('-', '_') }}"}
+
+  # ---- the guards of the hosts: device tracking (SISF) and IPv6 snooping
+  # share their lines ----
+  - id: dx2.dt
+    match: '^device-tracking policy (?P<name>\S+)$'
+    row: {table: fhs_policies, key: {kind: device_tracking, name: "{{ name }}"}}
+    children:
+      - id: dx2.dt.role
+        match: '^device-role (?P<r>node|switch)$'
+        set: {device_role: "{{ r }}"}
+      - id: dx2.dt.level
+        match: '^security-level (?P<l>glean|guard|inspect)$'
+        set: {security_level: "{{ l }}"}
+      - id: dx2.dt.tracking
+        match: '^tracking (?P<t>enable|disable)$'
+        set: {tracking: "{{ t }}"}
+      - id: dx2.dt.trusted
+        match: '^trusted-port$'
+        set: {trusted_port: true}
+      - id: dx2.dt.limit
+        match: '^limit address-count (?P<n>\d+)$'
+        set: {limit_address_count: "{{ n }}"}
+      - id: dx2.dt.protocol
+        match: '^no protocol (?P<p>arp|dhcp4|dhcp6|ndp)$'
+        when: "row.kind == 'device_tracking'"
+        append: {protocols_off: "{{ p }}"}
+  - id: dx2.snooping
+    match: '^ipv6 snooping policy (?P<name>\S+)$'
+    row: {table: fhs_policies, key: {kind: ipv6_snooping, name: "{{ name }}"}}
+    children:
+      - id: dx2.snooping.protocol
+        match: '^no protocol (?P<p>dhcp|ndp)$'
+        append: {protocols_off: "{{ p }}"}
+    children_from: dx2.dt
+  - id: dx2.raguard
+    match: '^ipv6 nd raguard policy (?P<name>\S+)$'
+    row: {table: fhs_policies, key: {kind: ra_guard, name: "{{ name }}"}}
+    children:
+      - id: dx2.raguard.role
+        match: '^device-role (?P<r>host|monitor|router|switch)$'
+        set: {device_role: "{{ r }}"}
+      - id: dx2.raguard.trusted
+        match: '^trusted-port$'
+        set: {trusted_port: true}
+      - id: dx2.raguard.flag
+        match: '^(?P<f>managed|other)-config-flag (?P<v>on|off)$'
+        set: {"{{ f }}_flag": "{{ v }}"}
+      - id: dx2.raguard.pref
+        match: '^router-preference maximum (?P<v>high|medium|low)$'
+        set: {router_preference_max: "{{ v }}"}
+      - id: dx2.raguard.hop
+        match: '^hop-limit (?P<w>maximum|minimum) (?P<n>\d+)$'
+        set: {"hop_limit_{{ w[:3] }}": "{{ n }}"}
+      - id: dx2.raguard.prefix
+        match: '^match ra prefix-list (?P<v>\S+)$'
+        set: {ra_prefix_list: "{{ v }}"}
+      - id: dx2.raguard.acl
+        match: '^match ipv6 access-list (?P<v>\S+)$'
+        set: {ra_acl: "{{ v }}"}
+  - id: dx2.dhcpguard
+    match: '^ipv6 dhcp guard policy (?P<name>\S+)$'
+    row: {table: fhs_policies, key: {kind: dhcpv6_guard, name: "{{ name }}"}}
+    children:
+      - id: dx2.dhcpguard.role
+        match: '^device-role (?P<r>client|server)$'
+        set: {device_role: "{{ r }}"}
+      - id: dx2.dhcpguard.trusted
+        match: '^trusted-port$'
+        set: {trusted_port: true}
+      - id: dx2.dhcpguard.server
+        match: '^match server access-list (?P<v>\S+)$'
+        set: {server_acl: "{{ v }}"}
+      - id: dx2.dhcpguard.reply
+        match: '^match reply prefix-list (?P<v>\S+)$'
+        set: {reply_prefix_list: "{{ v }}"}
+      - id: dx2.dhcpguard.pref
+        match: '^preference (?P<w>min|max) (?P<n>\d+)$'
+        set: {"preference_{{ w }}": "{{ n }}"}
+
+  # ---- the guards attached to VLANs. The line of the VLANs holds the
+  # lines under it (the switch adds its own lines there too). ----
+  - id: dx2.vlancfg
+    match: '^vlan configuration (?P<vl>\d[\d,-]*)$'
+    children:
+      - id: dx2.vlancfg.attach
+        match: '^(?P<what>device-tracking|ipv6 nd raguard|ipv6 snooping|ipv6 dhcp guard) attach-policy (?P<p>\S+)$'
+        row: {table: vlan_fhs, key: {vlans: "{{ vl }}"}}
+        set: {"{{ {'device-tracking': 'device_tracking', 'ipv6 nd raguard': 'ra_guard', 'ipv6 snooping': 'ipv6_snooping', 'ipv6 dhcp guard': 'dhcpv6_guard'}[what] }}_policy": "{{ p }}"}
+
+  # ---- the device as a whole ----
+  - id: dx2.macmove.permit
+    match: '^authentication mac-move permit$'
+    row: {table: auth_settings, key: {}}
+    set: {mac_move: permit}
+  - id: dx2.macmove.deny
+    match: '^access-session mac-move deny$'
+    row: {table: auth_settings, key: {}}
+    set: {mac_move: deny}
+  - id: dx2.acct.filter
+    match: '^access-session accounting attributes filter-list list (?P<v>\S+)$'
+    row: {table: auth_settings, key: {}}
+    set: {accounting_filter_list: "{{ v }}"}
+  - id: dx2.critical.eapol
+    match: '^dot1x critical eapol$'
+    row: {table: auth_settings, key: {}}
+    set: {dot1x_critical_eapol: true}
+  - id: dx2.critical.delay
+    match: '^(?P<w>dot1x|authentication) critical recovery delay (?P<n>\d+)$'
+    row: {table: auth_settings, key: {}}
+    set: {"{{ 'dot1x' if w == 'dot1x' else 'auth' }}_critical_recovery_delay": "{{ n }}"}
+  - id: dx2.test.timeout
+    match: '^dot1x test timeout (?P<n>\d+)$'
+    row: {table: auth_settings, key: {}}
+    set: {dot1x_test_timeout: "{{ n }}"}
+  - id: dx2.ipdt
+    match: '^ip device tracking$'
+    row: {table: auth_settings, key: {}}
+    set: {ip_device_tracking: true}
+  - id: dx2.dt.polling
+    match: '^device-tracking tracking$'
+    row: {table: auth_settings, key: {}}
+    set: {device_tracking_polling: true}
+  - id: dx2.dt.autosource
+    match: '^device-tracking tracking auto-source$'
+    row: {table: auth_settings, key: {}}
+    set: {device_tracking_auto_source: true}
+  - id: dx2.radius.attr6
+    match: '^radius-server attribute 6 (?P<v>mandatory|on-for-login-auth|support-multiple)$'
+    row: {table: auth_settings, key: {}}
+    set: {radius_service_type: "{{ v | replace('-', '_') }}"}
+  - id: dx2.radius.attr8
+    match: '^radius-server attribute 8 include-in-access-req$'
+    row: {table: auth_settings, key: {}}
+    set: {radius_framed_ip: true}
+  - id: dx2.radius.attr25
+    match: '^radius-server attribute 25 access-request include$'
+    row: {table: auth_settings, key: {}}
+    set: {radius_class: true}
+  - id: dx2.radius.macformat
+    match: '^radius-server attribute 31 mac format (?P<f>default|ietf|unformatted)(?: (?P<c>lower|upper)-case)?$'
+    when: "f == 'ietf' or not c"
+    row: {table: auth_settings, key: {}}
+    set: {radius_mac_format: "{{ f }}{{ '_' ~ c if c else '' }}"}
+  - id: dx2.radius.nasport
+    match: '^radius-server attribute 31 send nas-port-detail(?P<mac> mac-only)?$'
+    row: {table: auth_settings, key: {}}
+    set: {radius_nas_port_detail: "{{ 'mac_only' if mac else 'on' }}"}
+  - id: dx2.radius.deadtime
+    match: '^radius-server deadtime (?P<n>\d+)$'
+    row: {table: auth_settings, key: {}}
+    set: {radius_dead_time: "{{ n }}"}
+  - id: dx2.radius.deadcriteria
+    match: '^radius-server dead-criteria(?: time (?P<s>\d+))?(?: tries (?P<t>\d+))?$'
+    when: "s or t"
+    row: {table: auth_settings, key: {}}
+    set: {radius_dead_seconds: "{{ s }}", radius_dead_tries: "{{ t }}"}
+  - id: dx2.radius.vsa
+    match: '^radius-server vsa send(?: (?P<w>accounting|authentication))?$'
+    row: {table: auth_settings, key: {}}
+    append: {radius_vsa_send: "{{ w if w else 'all' }}"}
+
+derive:
+  # The lines of the new form ("access-session ...") under an interface:
+  # the port writes them so only with a control policy (service-policy type
+  # control subscriber). Without one, the template would write the old form
+  # ("authentication ..."): the line stays unknown, with the reason.
+  - id: dx2.access_session
+    for: x_dx2_as
+    as: a
+    let:
+      s: "lookup('switchports', if_name=a.if_name)"
+    row: {table: switchports, key: {if_name: "{{ a.if_name }}"}}
+    set: {"{{ a.col }}": "{{ a.v if s.auth_policy else fail('access-session の行は、認証の進め方のポリシー（service-policy type control subscriber）のあるポートでだけ読みます（ポリシーの無いポートの行は、古い形 authentication で書き戻すことになるため）') }}"}

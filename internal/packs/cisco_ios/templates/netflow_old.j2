@@ -1,0 +1,64 @@
+{# NetFlow, the older form: the export of the whole device (M32; appendix
+   A 3.37; NetFlow Command Reference). The interfaces it watches are
+   written with the interface ("ip flow ingress|egress"). #}
+{% set nf = namespace(line=false) %}
+{% for n in t.netflow_settings %}
+{% if n.source_if %}
+{% set nf.line = true %}
+ip flow-export source {{ n.source_if }}
+{% endif %}
+{% if n.version %}
+{% set nf.line = true %}
+{% if n.version == '1' and (n.version_as or n.version_bgp_nexthop == true) %}
+{{ fail('NetFlow の全体設定: 形式 1 には「AS 番号の入れ方」「BGP のネクストホップを入れる」を書けません') }}
+{% endif %}
+ip flow-export version {{ n.version }}{{ ' ' ~ n.version_as if n.version_as else '' }}{{ ' bgp-nexthop' if n.version_bgp_nexthop == true else '' }}
+{% elif n.version_as or n.version_bgp_nexthop == true %}
+{{ fail('NetFlow の全体設定: 「AS 番号の入れ方」「BGP のネクストホップを入れる」は、「形式」（5 か 9）と一緒に書きます') }}
+{% endif %}
+{% if n.template_refresh != '' %}
+{% set nf.line = true %}
+ip flow-export template refresh-rate {{ n.template_refresh }}
+{% endif %}
+{% if n.template_timeout != '' %}
+{% set nf.line = true %}
+ip flow-export template timeout-rate {{ n.template_timeout }}
+{% endif %}
+{% endfor %}
+{% for d in t.netflow_destinations %}
+{% set nf.line = true %}
+ip flow-export destination {{ d.address }} {{ d.port }}{{ ' vrf ' ~ d.vrf if d.vrf else '' }}
+{% endfor %}
+{% for n in t.netflow_settings %}
+{% if n.active_timeout != '' %}
+{% set nf.line = true %}
+ip flow-cache timeout active {{ n.active_timeout }}
+{% endif %}
+{% if n.inactive_timeout != '' %}
+{% set nf.line = true %}
+ip flow-cache timeout inactive {{ n.inactive_timeout }}
+{% endif %}
+{% if n.cache_entries != '' %}
+{% set nf.line = true %}
+ip flow-cache entries {{ n.cache_entries }}
+{% endif %}
+{% if n.top_talkers != '' %}
+{% set nf.line = true %}
+ip flow-top-talkers
+ top {{ n.top_talkers }}
+{% if n.top_talkers_sort %}
+ sort-by {{ n.top_talkers_sort }}
+{% endif %}
+{% if n.top_talkers_timeout != '' %}
+ cache-timeout {{ n.top_talkers_timeout }}
+{% endif %}
+{% elif n.top_talkers_sort or n.top_talkers_timeout != '' %}
+{{ fail('NetFlow の全体設定: 「多い相手の並べ方」「多い相手の一覧を保つ時間」は、「通信量の多い相手を数える数」と一緒に書きます') }}
+{% endif %}
+{% endfor %}
+{% if t.netflow_destinations | length > 2 %}
+{{ fail('NetFlow の送り先は 2 つまでです（Cisco の ip flow-export destination）') }}
+{% endif %}
+{% if nf.line %}
+!
+{% endif %}

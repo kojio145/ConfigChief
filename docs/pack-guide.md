@@ -356,6 +356,23 @@ models:
 - 機種が空か、定義にない機器は、情報（V-114）を出すだけです。定義の ID に似た打ち間違い（英字と数字だけで 2 字以内の違い）は警告（V-116）にします
 - ID の重なり、空の `ports`、`range` の形、知らない `role`・`logical` の名前、`other_names` の知らない印、`unsupported` の空の `name`・`table` は、パックの検査で誤りになります。`unsupported` の知らない表と読めない `when` は、パックの試験（`ConfigChief pack test <フォルダ>`）で誤りになります
 - 同梱のパックの機種は、それぞれの README の「機種の定義」の節にあります。案件フォルダのパックに `models.yaml` を置けば、機種を足せます
+- `since`（`models:` と同じ段に書く。パックに 1 つで、全部の機種に当たります）: パックが書く機能のうち、メーカーの OS のある版から入ったものの並び。`name`（指摘に出す名前）・`version`（入った版。例 `"10.4"`）・`table`・`column`（省けます。その列に値がある行が使う）・`when`（省けます。`unsupported` と同じ行ごとの式）。機器の表の「生成先の OS 版」が書いてあり、それより新しい版の機能を使う行があればエラー（G-615）、空なら機器に 1 件の情報（G-616）にします。版は、文字の中の数を左から比べます（`Ver.10.4.16` は 10・4・16。無い桁は 0）。資料に「この版から」とある機能だけを書き、根拠を README に書きます（同梱では NEC IX の README「OS の版」）
+
+  ```yaml
+  since:
+    - {name: BSR の候補, version: "10.4", table: routing_settings, column: pim_bsr_candidate_if}
+    - {name: IKEv2, version: "8.7", table: ipsec_tunnels, when: "row.ike_version == '2'"}
+  ```
+- `series`（`models:` と同じ段に書く。パックに 1 つ）: ポートの形の機種とは別の、シリーズの並び。`id`（機器の表の「生成先のシリーズ」に書く名前）・`title`（言語ごと。`id` と同じく名前として当たります）・`unsupported`（機種の `unsupported` と同じ書き方）。機器の「生成先のシリーズ」が `id` か `title` に当たれば（大文字小文字は見ません）、そのシリーズの `unsupported` を使う行をエラー（G-607）にします。どれにも当たらない名前もエラー（G-607）、空なら、どれかのシリーズに無い機能を書いた機器に 1 件の情報（G-617）を出します。資料で「そのシリーズに無い」と確かめた機能だけを書き、根拠を README に書きます（同梱では NEC QX の README「シリーズ」）。シリーズに順は無いので、`since` とは別にしています
+
+  ```yaml
+  series:
+    - id: SAMPLE-L2
+      title: {ja: 見本の L2 シリーズ, en: Sample L2 series}
+      unsupported:
+        - {name: OSPF, table: ospf_processes, hint: "スタティック経路で設計し直してください"}
+        - {name: L3 のポート, table: switchports, when: "row.mode == 'routed'"}
+  ```
 
 案の作り方:
 

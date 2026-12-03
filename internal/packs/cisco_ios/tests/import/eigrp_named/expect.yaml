@@ -1,0 +1,54 @@
+# EIGRP, named mode (appendix A 3.28; made-up values). The address families of
+# one name; af-interface says what an interface does, "af-interface default"
+# with passive-interface is the passive default. IPv6 runs on every interface
+# with an IPv6 address unless af-interface shuts it (GigabitEthernet0/1).
+# GigabitEthernet0/3 is no interface of the device: what is said of it stays
+# unknown.
+tables:
+  eigrp_processes:
+    - family: ipv4
+      vrf: ""
+      as_number: 64498
+      name: EIGRP-SAMPLE
+      router_id: 203.0.113.11
+      auto_summary: false
+      passive_default: true
+      stub: [connected, static]
+      default_metric_bandwidth: 10000
+      default_metric_delay: 100
+      default_metric_reliability: 255
+      default_metric_load: 1
+      default_metric_mtu: 1500
+      distance_internal: 80
+      distance_external: 160
+      variance: 2
+      maximum_paths: 6
+      active_time: disabled
+      filter_in_prefix_list: PL-SAMPLE-IN
+    - {family: ipv6, vrf: "", as_number: 64498, name: EIGRP-SAMPLE, router_id: 203.0.113.11, filter_out_prefix_list: PL6-SAMPLE-OUT}
+    - {family: ipv4, vrf: VRF-SAMPLE, as_number: 64499, name: EIGRP-SAMPLE}
+  eigrp_interfaces:
+    - {family: ipv4, if_name: Loopback0, passive: ""}
+    - family: ipv4
+      if_name: GigabitEthernet0/0
+      passive: false
+      hello: 2
+      hold: 6
+      auth_mode: md5
+      auth_key: Example-Eigrp-2
+      auth_key_id: 2
+      summary: ["198.51.100.0/25"]
+      split_horizon: false
+      next_hop_self: false
+      bandwidth_percent: 25
+    - {family: ipv4, if_name: GigabitEthernet0/1}
+    - {family: ipv4, if_name: GigabitEthernet0/2}
+    - {family: ipv6, if_name: Loopback0, passive: true}
+    - {family: ipv6, if_name: GigabitEthernet0/0, passive: ""}
+  eigrp_redistribute:
+    - {family: ipv4, vrf: "", source: static, metric_bandwidth: 10000, metric_delay: 100, metric_reliability: 255, metric_load: 1, metric_mtu: 1500}
+    - {family: ipv4, vrf: "", source: eigrp, process_id: 64500}
+    - {family: ipv6, vrf: "", source: connected}
+unknown:
+  - "hello-interval 3"
+ignored_min: 1

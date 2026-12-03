@@ -1,0 +1,404 @@
+!
+version 17.9
+service timestamps debug datetime msec
+service timestamps log datetime msec
+service password-encryption
+no service pad
+no service config
+service nagle
+service linenumber
+service compress-config
+service counters max age 5
+no service finger
+no service udp-small-servers
+no service tcp-small-servers
+service exec-wait
+service prompt config
+service slave-log
+service pt-vty-logging
+!
+hostname rt-g01
+!
+logging buffered 65536
+logging buffered informational
+logging userinfo
+logging discriminator DSC-SAMPLE severity drops 7 facility drops SYS mnemonics drops CONFIG_I
+logging buffered discriminator DSC-SAMPLE 32768
+logging count
+logging message-counter syslog
+no logging rate-limit
+logging queue-limit 200
+logging history size 100
+logging history warnings
+logging on
+logging reload message-limit 1000 notifications
+logging esm config
+enable algorithm-type scrypt secret dummySampleEnable01
+enable secret level 5 9 $9$dummySampleSalt$dummySampleHashValueForTestsOnly2
+!
+security passwords min-length 10
+security authentication failure rate 5 log
+enable algorithm-type sha256
+aaa local authentication attempts max-fail 5
+!
+memory free low-watermark processor 20000
+memory free low-watermark IO 10000
+exception memory ignore overflow processor
+exception memory ignore overflow io
+exception crashinfo maximum files 5
+exception crashinfo buffersize 64
+exception core-file sample-core
+exception protocol ftp
+exception dump 192.0.2.69
+process cpu threshold type total rising 80 interval 5 falling 40 interval 5
+process cpu statistics limit entry-percentage 30 size 600
+scheduler allocate 20000 1000
+scheduler interval 500
+!
+clock timezone JST 9 0
+clock save interval 8
+!
+no ip source-route
+no ip bootp server
+no ip finger
+no ip gratuitous-arps
+ip tcp synwait-time 10
+ip tcp path-mtu-discovery
+ip tcp selective-ack
+ip tcp timestamp
+ip tcp window-size 65535
+ip tcp mss 1460
+ip tcp ecn
+ip tcp queuemax 50
+ip tcp keepalive retries 5
+ip tcp keepalive interval 10
+ip telnet source-interface Loopback0
+ip domain list example.com
+ip domain list sample.example.com
+ip domain timeout 2
+ip domain retry 3
+ip domain round-robin
+ip host sv-a01 192.0.2.80
+ip host sv-b01 192.0.2.81 192.0.2.82
+ip host vrf VRF-SAMPLE-MGMT sv-c01 192.0.2.83
+ip dns server
+!
+login block-for 120 attempts 3 within 60
+login quiet-mode access-class ACL-SAMPLE-QUIET
+login delay 2
+login on-failure log
+login on-failure log every 3
+login on-success log
+login on-success log every 2
+!
+username admin privilege 15 algorithm-type scrypt secret dummySampleAdmin01
+username operator privilege 5 secret 9 $9$dummySampleSalt$dummySampleHashValueForTestsOnly3
+username monitor secret 8 $8$dummySampleSalt$dummySampleHashValueForTestsOnly4
+username netops algorithm-type sha256 secret dummySampleOper03
+username backup privilege 1 autocommand show ip interface brief
+username backup secret 9 $9$dummySampleSalt$dummySampleHashValueForTestsOnly5
+username example-user nopassword
+username sample-user access-class 10
+username sample-user5 view VIEW-SAMPLE
+username sample-user2 one-time secret 0 dummySampleOper07
+username sample-user3 nohangup autocommand show version
+username sample-user4 noescape
+username sample-user6 privilege 15
+!
+!
+crypto pki trustpoint TP-self-signed-1234567890
+ enrollment selfsigned
+ subject-name cn=IOS-Self-Signed-Certificate-1234567890
+ revocation-check none
+ rsakeypair TP-self-signed-1234567890
+!
+crypto pki trustpoint TP-SAMPLE-CA
+ enrollment url http://192.0.2.90:80
+ serial-number none
+ ip-address none
+ subject-name cn=rt-g01.example.com,o=Example
+ revocation-check crl none
+ rsakeypair KP-SAMPLE 2048
+ source interface Loopback0
+ vrf VRF-SAMPLE-MGMT
+ auto-enroll 80 regenerate
+ hash sha256
+!
+crypto pki trustpoint TP-SAMPLE-PASTE
+ enrollment terminal pem
+ revocation-check none
+!
+crypto pki certificate chain TP-self-signed-1234567890
+ certificate self-signed 01
+  30820330 30820218 A0030201 02020101 300D0609 2A864886 F70D0101 05050030
+  31312F30 2D060355 04031326 494F532D 53656C66 2D536967 6E65642D 43657274
+  	quit
+crypto pki certificate chain TP-SAMPLE-CA
+!
+archive
+ log config
+  logging enable
+  logging size 500
+  notify syslog contenttype plaintext
+  hidekeys
+ path flash:sample-archive
+ write-memory
+ maximum 5
+!
+file prompt quiet
+file verify auto
+!
+vrf definition VRF-SAMPLE-MGMT
+ !
+ address-family ipv4
+ exit-address-family
+!
+interface Loopback0
+ ip address 192.0.2.1 255.255.255.255
+!
+interface GigabitEthernet0/0
+ ip address 198.51.100.1 255.255.255.0
+!
+ip http server
+ip http secure-server
+ip http timeout-policy idle 60 life 3600 requests 100
+ip http max-connections 4
+ip http secure-ciphersuite aes-256-cbc-sha
+ip http secure-trustpoint TP-SAMPLE-CA
+ip http client source-interface Loopback0
+ip http port 8080
+ip http secure-port 8443
+ip http path flash:
+ip http session-idle-timeout 600
+ip http secure-active-session-modules none
+ip http active-session-modules none
+ip http secure-client-auth
+ip ssh version 2
+ip ssh server algorithm encryption aes256-ctr aes192-ctr aes128-ctr
+ip ssh server algorithm mac hmac-sha2-256 hmac-sha2-512
+ip ssh server algorithm kex diffie-hellman-group14-sha1
+ip ssh server algorithm hostkey rsa-sha2-256 rsa-sha2-512
+ip ssh server algorithm publickey ssh-rsa
+ip ssh server algorithm authentication publickey password keyboard
+ip ssh client algorithm encryption aes256-ctr
+ip ssh client algorithm mac hmac-sha2-256
+ip ssh dh min size 2048
+ip ssh logging events
+ip ssh rsa keypair-name KP-SAMPLE
+ip ssh port 2022 rotary 1
+ip ssh dscp 16
+ip ssh pubkey-chain
+ username admin
+  key-hash ssh-rsa 0123456789ABCDEF0123456789ABCDEF sample@example.com
+ username operator
+  key-string
+   AAAAB3NzaC1yc2EAAAADAQABAAABAQDdummySampleValueForTestsOnly00000000
+   exit
+!
+ip access-list standard ACL-SAMPLE-QUIET
+ permit 192.0.2.0 0.0.0.255
+ip access-list standard ACL-SAMPLE-SNMP
+ permit 192.0.2.0 0.0.0.255
+ip access-list standard ACL-SAMPLE-VTY
+ permit 192.0.2.0 0.0.0.255
+ipv6 access-list ACL6-SAMPLE-VTY
+ permit ipv6 2001:DB8:1::/64 any
+!
+logging facility local5
+logging source-interface Loopback0
+logging source-interface Loopback0 vrf VRF-SAMPLE-MGMT
+logging trap warnings
+logging host 192.0.2.50
+logging host 192.0.2.51 transport udp port 5514
+logging host 192.0.2.52 transport tcp port 1514
+logging host 192.0.2.54 vrf VRF-SAMPLE-MGMT transport udp port 514
+logging host 192.0.2.55 discriminator DSC-SAMPLE
+logging 192.0.2.59
+!
+snmp-server engineID local 800000090300AABBCCDDEEFF
+snmp-server engineID remote 192.0.2.60 800000090300112233445566
+snmp-server group GRP-SAMPLE-RO v3 priv read VIEW-SAMPLE-RO access ACL-SAMPLE-SNMP
+snmp-server group GRP-SAMPLE-RW v3 auth read VIEW-SAMPLE-RO write VIEW-SAMPLE-RW notify VIEW-SAMPLE-RO
+snmp-server group GRP-SAMPLE-NA v3 noauth
+snmp-server group GRP-SAMPLE-V2 v2c read VIEW-SAMPLE-RO
+snmp-server group GRP-SAMPLE-V1 v1
+snmp-server group GRP-SAMPLE-CTX v3 priv context ctx-sample read VIEW-SAMPLE-RO
+snmp-server group GRP-SAMPLE-6 v3 priv access ipv6 ACL6-SAMPLE-VTY
+snmp-server view VIEW-SAMPLE-RO iso included
+snmp-server view VIEW-SAMPLE-RO internet.6.3.15 excluded
+snmp-server view VIEW-SAMPLE-RW system included
+snmp-server user usr-sample-a GRP-SAMPLE-RO v3 auth sha dummySampleAuthA priv aes 128 dummySamplePrivA
+snmp-server user usr-sample-b GRP-SAMPLE-RW v3 auth md5 dummySampleAuthB
+snmp-server user usr-sample-c GRP-SAMPLE-NA v3
+snmp-server user usr-sample-d GRP-SAMPLE-RO v3 encrypted auth sha 00112233445566778899AABBCCDDEEFF00112233 priv aes 256 00112233445566778899AABBCCDDEEFF access ACL-SAMPLE-SNMP
+snmp-server user usr-sample-e GRP-SAMPLE-V2 v2c
+snmp-server user usr-sample-f GRP-SAMPLE-RO remote 192.0.2.60 v3 auth sha dummySampleAuthF
+snmp-server community dummy-sample-ro RO ACL-SAMPLE-SNMP
+snmp-server community dummy-sample-vw view VIEW-SAMPLE-RO RO ACL-SAMPLE-SNMP
+snmp-server community dummy-sample-v6 RO ipv6 ACL6-SAMPLE-VTY
+snmp-server trap-source Loopback0
+snmp-server source-interface informs Loopback0
+snmp-server packetsize 1400
+snmp-server queue-length 50
+snmp-server trap timeout 60
+snmp-server trap link ietf
+snmp-server location Sample Room 1
+snmp-server contact noc@example.com
+snmp-server chassis-id sample-chassis-01
+snmp-server system-shutdown
+snmp-server ifindex persist
+snmp ifmib ifindex persist
+snmp-server enable traps snmp linkdown linkup
+snmp-server manager
+snmp-server tftp-server-list 10
+snmp-server ip dscp 16
+snmp-server context ctx-sample
+snmp-server inform retries 5 timeout 30
+snmp-server host 192.0.2.60 version 3 priv usr-sample-a
+snmp-server host 192.0.2.61 informs version 3 auth usr-sample-b
+snmp-server host 192.0.2.62 traps version 2c dummy-sample-trap
+snmp-server host 192.0.2.63 version 2c dummy-sample-trap udp-port 1162
+snmp-server host 192.0.2.64 vrf VRF-SAMPLE-MGMT version 2c dummy-sample-trap
+snmp-server host 192.0.2.65 informs version 2c dummy-sample-trap
+snmp-server host 192.0.2.66 version 2c dummy-sample-trap config snmp
+snmp-server host 192.0.2.67 dummy-sample-trap
+snmp-server host 192.0.2.68 version 3 noauth usr-sample-c
+!
+privilege exec level 5 show running-config
+privilege exec level 5 show
+privilege configure level 7 interface
+privilege interface level 7 shutdown
+alias exec sib show ip interface brief
+alias configure sh do show
+!
+menu MENU-SAMPLE title ^C Sample Menu ^C
+menu MENU-SAMPLE text 1 Show the version
+menu MENU-SAMPLE command 1 show version
+menu MENU-SAMPLE prompt ^C Choose: ^C
+menu MENU-SAMPLE clear-screen
+menu MENU-SAMPLE single-space
+!
+kron occurrence OCC-SAMPLE at 3:00 recurring
+ policy-list PL-SAMPLE
+kron occurrence OCC-SAMPLE2 in 1:0:0 oneshot
+ policy-list PL-SAMPLE
+kron policy-list PL-SAMPLE
+ cli write memory
+ cli show version
+!
+event manager environment _sample_var sample-value
+event manager applet APPLET-SAMPLE
+ description sample applet
+ event syslog pattern "SAMPLE-5-UPDOWN"
+ action 1.0 cli command "enable"
+ action 2.0 cli command "show ip interface brief"
+ action 3.0 syslog msg "sample applet ran"
+event manager applet APPLET-SAMPLE2 authorization bypass
+ event timer cron cron-entry "0 3 * * *"
+ action 1.0 cli command "enable"
+!
+line con 0
+ exec-timeout 15 0
+ session-timeout 30
+ absolute-timeout 120
+ privilege level 15
+ password 7 dummy7sampleBB22
+ logging synchronous
+ login local
+ transport output none
+ transport preferred none
+ escape-character 3
+ length 0
+ width 132
+ history size 100
+ stopbits 1
+ speed 115200
+ flowcontrol hardware
+ databits 8
+ parity none
+ exec prompt timestamp
+ timeout login response 60
+ no exec-banner
+ no motd-banner
+line aux 0
+ no exec
+ exec-timeout 0 1
+ transport input none
+ transport output none
+line vty 0 4
+ access-class ACL-SAMPLE-VTY in vrf-also
+ access-class ACL-SAMPLE-VTY out
+ ipv6 access-class ACL6-SAMPLE-VTY in
+ exec-timeout 10 0
+ session-timeout 20
+ absolute-timeout 240
+ privilege level 15
+ logging synchronous
+ login local
+ rotary 1
+ session-limit 3
+ length 0
+ width 132
+ history size 100
+ escape-character 3
+ transport preferred none
+ transport input ssh
+ transport output ssh telnet
+ autocommand show clock
+ exec prompt timestamp
+ no exec
+ lockable
+ terminal-type vt100
+ international
+ ip netmask-format bit-count
+line vty 5 15
+ access-class ACL-SAMPLE-VTY in vrf-also
+ access-class ACL-SAMPLE-VTY out
+ ipv6 access-class ACL6-SAMPLE-VTY in
+ exec-timeout 10 0
+ session-timeout 20
+ absolute-timeout 240
+ privilege level 15
+ logging synchronous
+ login local
+ rotary 1
+ session-limit 3
+ length 0
+ width 132
+ history size 100
+ escape-character 3
+ transport preferred none
+ transport input ssh
+ transport output ssh telnet
+ autocommand show clock
+ exec prompt timestamp
+ no exec
+ lockable
+ terminal-type vt100
+ international
+ ip netmask-format bit-count
+!
+ntp logging
+ntp authenticate
+ntp authentication-key 1 md5 dummy7sample5E6F 7
+ntp trusted-key 1
+ntp source Loopback0
+ntp max-associations 10
+ntp maxdistance 16
+ntp panic update
+ntp orphan 10
+ntp broadcastdelay 3000
+ntp clock-period 17179869
+ntp update-calendar
+ntp server 192.0.2.123 key 1 prefer
+ntp server 192.0.2.124 version 3
+ntp server 192.0.2.125 minpoll 6 maxpoll 10
+ntp server 192.0.2.126 burst iburst
+ntp server vrf VRF-SAMPLE-MGMT 192.0.2.127 source Loopback0
+ntp server ntp.example.com
+ntp server ip ntp2.example.com
+ntp server 2001:DB8::123 prefer
+ntp peer 192.0.2.128 key 1
+ntp peer vrf VRF-SAMPLE-MGMT 192.0.2.129 version 4 prefer
+!
+end

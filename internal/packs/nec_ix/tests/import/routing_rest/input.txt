@@ -1,0 +1,22 @@
+hostname ix-r01
+!
+ip router ospf 1
+  router-id 192.0.2.1
+  compatible rfc1583
+  default-metric 25
+  network GigaEthernet0.0 area 0
+!
+router bgp 64496
+  router-id 192.0.2.1
+  cluster-id 192.0.2.100
+  default-metric 100
+  neighbor 203.0.113.2 remote-as 64497
+  neighbor 203.0.113.2 passive
+!
+interface GigaEthernet0.0
+  ip address 203.0.113.1/24
+  ip ospf mtu-ignore
+  ip ospf retransmit-interval 7
+  ip ospf transmit-delay 2
+  no shutdown
+!

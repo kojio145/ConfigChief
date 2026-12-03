@@ -1,0 +1,15 @@
+# EIGRP (appendix A 3.28; made-up values): with the model of the device
+# known, the template does not stop; check G-607 tells of the rows (the
+# definition of the model), and the rows are written nowhere (G-602).
+tables:
+  devices:
+    - hostname: ix-w21
+      vendor: nec_ix
+      model: ix-2ge-8sw
+  interfaces:
+    - {name: GigaEthernet0.0, enabled: true, ipv4: 192.0.2.1/30}
+  eigrp_processes:
+    - {family: ipv4, as_number: 64496}
+  eigrp_interfaces:
+    - {family: ipv4, if_name: GigaEthernet0.0}
+findings: [G-602, G-602]

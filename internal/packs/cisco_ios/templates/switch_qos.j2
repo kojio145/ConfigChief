@@ -1,0 +1,170 @@
+{# The QoS of an older Catalyst switch as a whole (MLS QoS; M32, appendix A
+   3.37, switch_qos_maps, switch_qos_queues and two columns of l2_settings).
+   Syntax: cmdref, "古い Catalyst の QoS". The ports are written by
+   if_switch_qos.j2.
+   A map is written as the device writes it: the values that go to the same
+   place on one line, up to eight a line, from the smallest. #}
+{% set cq = namespace(line=false) %}
+{% set maps = t.switch_qos_maps %}
+{% for m in maps %}
+{% set what = 'スイッチの QoS の対応表（' ~ m.kind ~ (' ' ~ m.map_name if m.map_name else '') ~ ' の ' ~ m.from_value ~ '）' %}
+{% if m.kind in ['cos_dscp', 'prec_dscp', 'in_cos_queue', 'out_cos_queue'] and m.from_value > 7 %}
+{{ fail(what ~ ': 元の値（CoS・precedence）は 0〜7 です') }}
+{% endif %}
+{% if m.kind == 'dscp_cos' and m.to_value > 7 %}
+{{ fail(what ~ ': 行き先の CoS は 0〜7 です') }}
+{% endif %}
+{% if m.kind in ['in_cos_queue', 'in_dscp_queue'] and m.to_value not in [1, 2] %}
+{{ fail(what ~ ': 受信の待ち行列は 1 か 2 です') }}
+{% endif %}
+{% if m.kind in ['out_cos_queue', 'out_dscp_queue'] and m.to_value not in [1, 2, 3, 4] %}
+{{ fail(what ~ ': 出力の待ち行列は 1〜4 です') }}
+{% endif %}
+{% if m.threshold != '' and m.kind not in ['in_cos_queue', 'in_dscp_queue', 'out_cos_queue', 'out_dscp_queue'] %}
+{{ fail(what ~ ': 「捨て始める段」は、待ち行列の対応にだけ書けます') }}
+{% endif %}
+{% if (m.map_name != '') != (m.kind == 'dscp_mutation') %}
+{{ fail(what ~ ': 「表の名前」は dscp_mutation にだけ書き、dscp_mutation には必ず書きます') }}
+{% endif %}
+{% endfor %}
+{# policed-DSCP, then the two maps of eight values, then DSCP to CoS #}
+{% set rows = maps | selectattr('kind', 'equalto', 'policed_dscp') | list %}
+{% for to in rows | map(attribute='to_value') | unique | sort %}
+{% for b in rows | selectattr('to_value', 'equalto', to) | map(attribute='from_value') | sort | batch(8) %}
+{% set cq.line = true %}
+mls qos map policed-dscp {{ b | join(' ') }} to {{ to }}
+{% endfor %}
+{% endfor %}
+{% for k in ['cos_dscp', 'prec_dscp'] %}
+{% set rows = maps | selectattr('kind', 'equalto', k) | sort(attribute='from_value') | list %}
+{% if rows %}
+{% if rows | map(attribute='from_value') | list != [0, 1, 2, 3, 4, 5, 6, 7] %}
+{{ fail('スイッチの QoS の対応表 ' ~ k ~ ': Cisco では 0〜7 の 8 つをそろえて書きます（足りない値を足してください）') }}
+{% endif %}
+{% set cq.line = true %}
+mls qos map {{ 'cos-dscp' if k == 'cos_dscp' else 'ip-prec-dscp' }} {{ rows | map(attribute='to_value') | join(' ') }}
+{% endif %}
+{% endfor %}
+{% set rows = maps | selectattr('kind', 'equalto', 'dscp_cos') | list %}
+{% for to in rows | map(attribute='to_value') | unique | sort %}
+{% for b in rows | selectattr('to_value', 'equalto', to) | map(attribute='from_value') | sort | batch(8) %}
+{% set cq.line = true %}
+mls qos map dscp-cos {{ b | join(' ') }} to {{ to }}
+{% endfor %}
+{% endfor %}
+{% set rows = maps | selectattr('kind', 'equalto', 'dscp_mutation') | list %}
+{% for nm in rows | map(attribute='map_name') | unique %}
+{% set own = rows | selectattr('map_name', 'equalto', nm) | list %}
+{% for to in own | map(attribute='to_value') | unique | sort %}
+{% for b in own | selectattr('to_value', 'equalto', to) | map(attribute='from_value') | sort | batch(8) %}
+{% set cq.line = true %}
+mls qos map dscp-mutation {{ nm }} {{ b | join(' ') }} to {{ to }}
+{% endfor %}
+{% endfor %}
+{% endfor %}
+{# the ingress queues #}
+{% set qs = t.switch_qos_queues %}
+{% for q in qs %}
+{% set what = 'スイッチの QoS の待ち行列（' ~ q.direction ~ (' の組 ' ~ q.queue_set if q.queue_set != '' else '') ~ ' の ' ~ q.queue ~ '）' %}
+{% if q.direction == 'input' %}
+{% if q.queue_set != '' or q.queue > 2 or q.reserved_percent != '' or q.max_percent != '' %}
+{{ fail(what ~ ': 受信の待ち行列は 1 と 2 で、組・確保するバッファ・最大はありません') }}
+{% endif %}
+{% else %}
+{% if q.queue_set == '' or q.weight != '' or q.priority_percent != '' %}
+{{ fail(what ~ ': 出力の待ち行列には「待ち行列の組」（1 か 2）を書きます。帯域の比・優先の帯域は受信だけです（ポートの比は「スイッチの QoS（ポート）」）') }}
+{% endif %}
+{% endif %}
+{% if (q.drop1_percent != '') != (q.drop2_percent != '') %}
+{{ fail(what ~ ': 捨て始める段 1 と 2 は組で書きます') }}
+{% endif %}
+{% endfor %}
+{% set ins = qs | selectattr('direction', 'equalto', 'input') | sort(attribute='queue') | list %}
+{% if ins | selectattr('weight', 'ne', '') | list %}
+{% if ins | selectattr('weight', 'ne', '') | list | length != 2 %}
+{{ fail('スイッチの QoS の受信の待ち行列: 帯域の比は、待ち行列 1 と 2 の両方に書きます') }}
+{% endif %}
+{% set cq.line = true %}
+mls qos srr-queue input bandwidth {{ ins | map(attribute='weight') | join(' ') }}
+{% endif %}
+{% for q in ins %}
+{% if q.drop1_percent != '' %}
+{% set cq.line = true %}
+mls qos srr-queue input threshold {{ q.queue }} {{ q.drop1_percent }} {{ q.drop2_percent }}
+{% endif %}
+{% endfor %}
+{% set pq = ins | selectattr('priority_percent', 'ne', '') | list %}
+{% if pq | length > 1 %}
+{{ fail('スイッチの QoS の受信の待ち行列: 優先の帯域を書けるのは 1 つの待ち行列だけです') }}
+{% endif %}
+{% for q in pq %}
+{% set cq.line = true %}
+mls qos srr-queue input priority-queue {{ q.queue }} bandwidth {{ q.priority_percent }}
+{% endfor %}
+{% if ins | selectattr('buffer_percent', 'ne', '') | list %}
+{% if ins | selectattr('buffer_percent', 'ne', '') | list | length != 2 %}
+{{ fail('スイッチの QoS の受信の待ち行列: バッファの割合は、待ち行列 1 と 2 の両方に書きます') }}
+{% endif %}
+{% set cq.line = true %}
+mls qos srr-queue input buffers {{ ins | map(attribute='buffer_percent') | join(' ') }}
+{% endif %}
+{# the marks to the queues #}
+{% for k in ['in_cos_queue', 'in_dscp_queue', 'out_cos_queue', 'out_dscp_queue'] %}
+{% set rows = maps | selectattr('kind', 'equalto', k) | list %}
+{% for q in rows | map(attribute='to_value') | unique | sort %}
+{% for th in ['', 1, 2, 3] %}
+{% for b in rows | selectattr('to_value', 'equalto', q) | selectattr('threshold', 'equalto', th) | map(attribute='from_value') | sort | batch(8) %}
+{% set cq.line = true %}
+mls qos srr-queue {{ 'input' if k in ['in_cos_queue', 'in_dscp_queue'] else 'output' }} {{ 'cos' if k in ['in_cos_queue', 'out_cos_queue'] else 'dscp' }}-map queue {{ q }}{{ ' threshold ' ~ th if th != '' else '' }} {{ b | join(' ') }}
+{% endfor %}
+{% endfor %}
+{% endfor %}
+{% endfor %}
+{# the egress queue sets: the thresholds of every set, then the buffers #}
+{% set outs = qs | selectattr('direction', 'equalto', 'output') | list %}
+{% for s in [1, 2] %}
+{% for q in outs | selectattr('queue_set', 'equalto', s) | sort(attribute='queue') %}
+{% if q.drop1_percent != '' or q.reserved_percent != '' or q.max_percent != '' %}
+{% set what = 'スイッチの QoS の出力の待ち行列（組 ' ~ s ~ ' の ' ~ q.queue ~ '）' %}
+{% set cq.line = true %}
+mls qos queue-set output {{ s }} threshold {{ q.queue }} {{ q.drop1_percent | required(what ~ ' の捨て始める段 1') }} {{ q.drop2_percent | required(what ~ ' の捨て始める段 2') }} {{ q.reserved_percent | required(what ~ ' の確保するバッファ') }} {{ q.max_percent | required(what ~ ' の使えるバッファの最大') }}
+{% endif %}
+{% endfor %}
+{% endfor %}
+{% for s in [1, 2] %}
+{% set own = outs | selectattr('queue_set', 'equalto', s) | sort(attribute='queue') | list %}
+{% if own | selectattr('buffer_percent', 'ne', '') | list %}
+{% if own | selectattr('buffer_percent', 'ne', '') | map(attribute='queue') | list != [1, 2, 3, 4] %}
+{{ fail('スイッチの QoS の出力の待ち行列の組 ' ~ s ~ ': バッファの割合は、待ち行列 1〜4 のすべてに書きます') }}
+{% endif %}
+{% set cq.line = true %}
+mls qos queue-set output {{ s }} buffers {{ own | map(attribute='buffer_percent') | join(' ') }}
+{% endif %}
+{% endfor %}
+{% for g in t.l2_settings %}
+{% if g.qos_dscp_rewrite == false %}
+{% set cq.line = true %}
+no mls qos rewrite ip dscp
+{% elif g.qos_dscp_rewrite == true %}
+{% set cq.line = true %}
+mls qos rewrite ip dscp
+{% endif %}
+{% if g.qos_enabled == true %}
+{% set cq.line = true %}
+mls qos
+{% elif g.qos_enabled == false %}
+{% set cq.line = true %}
+no mls qos
+{% endif %}
+{% endfor %}
+{% for p in t.switch_qos_ports %}
+{% if not (t.interfaces | selectattr('name', 'equalto', p.if_name) | list) %}
+{{ fail('スイッチの QoS（ポート）' ~ p.if_name ~ ': インタフェースが「インタフェース」の表にありません') }}
+{% endif %}
+{% if p.dscp_mutation and not (maps | selectattr('kind', 'equalto', 'dscp_mutation') | selectattr('map_name', 'equalto', p.dscp_mutation) | list) %}
+{{ fail('スイッチの QoS（ポート）' ~ p.if_name ~ ': DSCP の付け替えの表 ' ~ p.dscp_mutation ~ ' が「スイッチの QoS の対応表」にありません') }}
+{% endif %}
+{% endfor %}
+{% if cq.line %}
+!
+{% endif %}

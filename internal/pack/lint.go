@@ -217,6 +217,37 @@ func Lint(p *Pack, sc *schema.Set) *LintResult {
 			}
 		}
 	}
+	// What a series does not have (G-607), as for a model.
+	for _, sr := range p.Series {
+		for _, u := range sr.Unsupported {
+			where := fmt.Sprintf("models.yaml series %s unsupported %s", sr.ID, u.Name)
+			if table(where, u.Table) == nil {
+				continue
+			}
+			if u.When != "" {
+				if err := eng.Check(where, "{{ "+u.When+" }}"); err != nil {
+					problem("%s: when「%s」が読めません（%v）", where, u.When, err)
+				}
+			}
+		}
+	}
+	// The functions that came with a version (G-615, G-616): a table, a
+	// column of it, and an expression that can be read.
+	for _, v := range p.Since {
+		where := fmt.Sprintf("models.yaml since %s（%s）", v.Name, v.Version)
+		t := table(where, v.Table)
+		if t == nil {
+			continue
+		}
+		if v.Column != "" && t.Column(v.Column) == nil {
+			problem("%s: 表 %s に列 %s がありません", where, v.Table, v.Column)
+		}
+		if v.When != "" {
+			if err := eng.Check(where, "{{ "+v.When+" }}"); err != nil {
+				problem("%s: when「%s」が読めません（%v）", where, v.When, err)
+			}
+		}
+	}
 
 	for id := range valueless {
 		res.Valueless = append(res.Valueless, id)
@@ -324,7 +355,11 @@ func (p *Pack) exprs() []expr {
 		where, place = at(d.File, d.Line, kind+" "+d.ID), at(d.File, d.Line, d.ID)
 		code("when", d.When)
 		code("only_if", d.OnlyIf)
-		code("each "+d.EachAs, d.Each)
+		if tmpl.IsTemplate(d.Each) {
+			out = append(out, expr{where, place, "each " + d.EachAs, d.Each, false})
+		} else {
+			code("each "+d.EachAs, d.Each)
+		}
 		lets(d.Let)
 		if d.Row != nil {
 			pairs("key", d.Row.Key)

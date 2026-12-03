@@ -1,0 +1,130 @@
+{# The plan of the scheduled commands of another vendor on this device
+   (appendix B 12.4.2, "kron・EEM・PKI を NEC IX・NEC QX へ"). The steps
+   "mg3.kron.*" of adapt.yaml include it through kron_check.j2 (mode
+   "check") and kron_rows.j2 (mode "rows"); every line is one item:
+
+     fail|<why>                          stops (G-601; all reasons in one)
+     note|<text>                         told (G-614)
+     kc|<list>|<seq>|<command>           the command in the words of this
+                                         device (its vendor becomes nec_ix)
+     ko|<name>|<schedule>|<repeat>|<list>  a schedule, put the way the import
+                                         reads it, one list a schedule
+
+   A command of Cisco is put into a command of this device only where the
+   CRM shows the same command (a command list runs in the global
+   configuration mode, FD 2.29.2 の 1, where these commands are taken); any
+   other stops: the pack never lets the device run a command nobody chose.
+   A row a person wrote in the words of this device (vendor nec_ix) is
+   written as it is. #}
+{% set target = 'NEC IX' %}
+{% set me = 'nec_ix' %}
+{% set cmdmap = {'write memory': 'write memory', 'write': 'write memory', 'copy running-config startup-config': 'write memory', 'copy system:running-config nvram:startup-config': 'write memory', 'show running-config': 'show running-config', 'show startup-config': 'show startup-config', 'show version': 'show version', 'show clock': 'show clock', 'show interfaces': 'show interfaces', 'show ip interface brief': 'show ip interface', 'show ip interface': 'show ip interface', 'show ip route': 'show ip route', 'show tech-support': 'show tech-support', 'clear counters': 'clear counters', 'reload': 'reload'} %}
+{% set stops = {'show logging': 'コマンドリストでは show logging を打てません（FD 2.29.6）'} %}
+{% set fails = namespace(v=[]) %}
+{% set months = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'] %}
+{% set wdays = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'] %}
+{# ---- the commands ---- #}
+{% set names = namespace(v=[]) %}
+{% for k in rows('kron_policies') | natural(attribute='name') %}
+{% if k.name not in names.v %}
+{% set names.v = names.v + [k.name] %}
+{% endif %}
+{% endfor %}
+{% for n in names.v %}
+{% set what = '決まった時刻に打つコマンド ' ~ n %}
+{% set c = namespace(why=[], pairs=[], items=[]) %}
+{% for r in rows('kron_policies', name=n) | natural(attribute='seq') %}
+{% set key = r.command | string | lower | split | join(' ') %}
+{% if r.vendor == me %}
+{% elif r.vendor != 'cisco_ios' %}
+{% set c.why = c.why + [what ~ ' の ' ~ r.seq ~ ' 番は、書き方のメーカーが ' ~ r.vendor ~ ' のコマンドです（' ~ target ~ ' へ直せるのは Cisco〈cisco_ios〉のコマンドだけです。' ~ target ~ ' のコマンドに書き直し、「書き方のメーカー」を ' ~ me ~ ' にしてください）'] %}
+{% elif key in stops %}
+{% set c.why = c.why + [what ~ ': 「' ~ r.command ~ '」は書けません（' ~ stops[key] ~ '）'] %}
+{% elif key in cmdmap %}
+{% set c.items = c.items + ['kc|' ~ n ~ '|' ~ r.seq ~ '|' ~ cmdmap[key]] %}
+{% if cmdmap[key] != r.command %}
+{% set c.pairs = c.pairs + [r.command ~ ' → ' ~ cmdmap[key]] %}
+{% endif %}
+{% else %}
+{% set c.why = c.why + [what ~ ': 「' ~ r.command ~ '」を ' ~ target ~ ' の同じ意味のコマンドに直せません（直せるのは write memory・show running-config・show version などの、' ~ target ~ ' で同じことを確かめたコマンドだけです）。' ~ target ~ ' のコマンドに書き直し、「書き方のメーカー」を ' ~ me ~ ' にしてください'] %}
+{% endif %}
+{% endfor %}
+{% if mode == 'check' %}
+{% for y in c.why %}
+{% set fails.v = fails.v + [(y)] %}
+{% endfor %}
+{% if c.pairs and not c.why %}
+note|{{ what }}: コマンドを {{ target }} の書き方に直して書きます（{{ c.pairs | join('、') }}）
+{% endif %}
+{% elif not c.why %}
+{% for it in c.items %}
+{{ it }}
+{% endfor %}
+{% endif %}
+{% endfor %}
+{# ---- the schedules ---- #}
+{% for o in rows('kron_occurrences') | natural(attribute='name') %}
+{% set what = 'コマンドを打つ予定 ' ~ o.name %}
+{% set w = o.schedule | string | lower | split %}
+{% set s = namespace(v='', ok=false, h=-1, m=-1, day='', mon='', wd='', bad=false) %}
+{% if w | length >= 2 and w[0] == 'at' and (w[1] | split(':')) | length == 2 %}
+{% set hm = w[1] | split(':') %}
+{% if hm[0] is digits and hm[1] is digits and hm[0] | int <= 23 and hm[1] | int <= 59 %}
+{% set s.h = hm[0] | int %}
+{% set s.m = hm[1] | int %}
+{% else %}
+{% set s.bad = true %}
+{% endif %}
+{% for t in w[2:] %}
+{% if t is digits and t | int >= 1 and t | int <= 31 and not s.day %}
+{% set s.day = t | int %}
+{% elif t | length >= 3 and t[:3] in months and not s.mon and not s.day %}
+{% set s.mon = t[:3] %}
+{% elif t | length >= 3 and t[:3] in wdays and not s.wd %}
+{% set s.wd = t[:3] %}
+{% else %}
+{% set s.bad = true %}
+{% endif %}
+{% endfor %}
+{% if s.mon and not s.day %}
+{% set s.bad = true %}
+{% endif %}
+{% if not s.bad %}
+{% set s.ok = true %}
+{% set s.v = 'at ' ~ s.h ~ ':' ~ ('0' if s.m < 10 else '') ~ s.m ~ ((' ' ~ s.mon ~ ' ' ~ s.day) if s.mon else ((' ' ~ s.day) if s.day else '')) ~ ((' ' ~ s.wd) if s.wd else '') %}
+{% endif %}
+{% elif w | length == 2 and w[0] == 'in' %}
+{% set ps = w[1] | split(':') %}
+{% set bad = namespace(v=ps | length > 3) %}
+{% for x in ps %}
+{% if not (x is digits) %}
+{% set bad.v = true %}
+{% endif %}
+{% endfor %}
+{% if not bad.v %}
+{% set t = ps[-1] | int + (ps[-2] | int * 60 if ps | length >= 2 else 0) + (ps[-3] | int * 1440 if ps | length == 3 else 0) %}
+{% set s.ok = t > 0 %}
+{% set s.v = 'in ' ~ (t // 60) ~ ':' ~ ('0' if t % 60 < 10 else '') ~ (t % 60) %}
+{% endif %}
+{% endif %}
+{% set pols = o.policies | list %}
+{% if mode == 'check' %}
+{% if not s.ok %}
+{% set fails.v = fails.v + [(what) ~ ': 時刻の決まり「' ~ (o.schedule) ~ '」が読めません（at 時:分 [月 日 | 日] [曜日] か in [[日:]時:]分 で書きます）'] %}
+{% else %}
+{% for p in pols %}
+{% if not loop.first and rows('kron_occurrences', name=o.name ~ '-' ~ loop.index) %}
+{% set fails.v = fails.v + [(what) ~ ': コマンドの名前ごとに予定を分けてできる名前 ' ~ (o.name) ~ '-' ~ (loop.index) ~ ' が、もう表にあります（' ~ (target) ~ ' は、コマンドリストごとに予定を書きます。名前を変えてください）'] %}
+{% endif %}
+{% endfor %}
+{% endif %}
+{% elif s.ok and (s.v != o.schedule or pols | length > 1) %}
+{% for p in pols %}
+ko|{{ o.name if loop.first else o.name ~ '-' ~ loop.index }}|{{ s.v }}|{{ o.repeat }}|{{ p }}
+{% endfor %}
+{% endif %}
+{% endfor %}
+{# Every reason in one item: a step stops at its first failing item. #}
+{% if mode == 'check' and fails.v %}
+fail|{{ fails.v | join(' ／ ') }}
+{% endif %}

@@ -1,0 +1,66 @@
+#
+ sysname sw-k01
+#
+interface Vlan-interface10
+ ip address 192.0.2.2 255.255.255.0
+#
+scheduler job APPLET-SAMPLE2
+ command 1 display clock
+#
+scheduler job APPLET-SAMPLE3
+ command 1 display current-configuration
+#
+scheduler job APPLET-SAMPLE4
+ command 1 save force
+#
+scheduler job PL-SAMPLE
+ command 1 save force
+ command 2 display ip interface brief
+#
+scheduler job PL-SAMPLE2
+ command 1 display version
+#
+scheduler schedule APPLET-SAMPLE2
+ job APPLET-SAMPLE2
+ time repeating at 8:30 week-day mon
+#
+scheduler schedule APPLET-SAMPLE2-2
+ job APPLET-SAMPLE2
+ time repeating at 8:30 week-day wed
+#
+scheduler schedule APPLET-SAMPLE3
+ job APPLET-SAMPLE3
+ time repeating interval 2:00
+#
+scheduler schedule OCC-SAMPLE
+ job PL-SAMPLE
+ job PL-SAMPLE2
+ time repeating at 3:00
+#
+scheduler schedule OCC-SAMPLE2
+ job PL-SAMPLE2
+ time repeating interval 1:30
+#
+scheduler schedule OCC-SAMPLE3
+ job PL-SAMPLE
+ time once at 6:30 month-date 15
+#
+scheduler schedule OCC-SAMPLE4
+ job PL-SAMPLE
+ time once delay 45
+#
+pki entity TP-SAMPLE-CA
+ common-name sw-k01.example.com
+ organization Example
+ country JP
+ ip 192.0.2.2
+#
+pki domain TP-SAMPLE-CA
+ certificate request url http://192.0.2.90/certsrv/mscep/mscep.dll
+ certificate request entity TP-SAMPLE-CA
+ public-key rsa general name KP-SAMPLE length 2048
+#
+pki domain TP-SAMPLE-PASTE
+ undo crl check enable
+#
+return

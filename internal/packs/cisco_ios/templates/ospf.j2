@@ -19,6 +19,83 @@ router ospf {{ p.process_id }}{{ ' vrf ' ~ p.vrf if p.vrf else '' }}
 {% if p.max_metric == true %}
  max-metric router-lsa
 {% endif %}
+{# The rest of the process (appendix A 3.31; OSPF Command Reference). #}
+{% if p.max_metric_on_startup != '' and p.max_metric_wait_bgp == true %}
+{{ fail(what ~ ': 「起動後に通過させない時間」と「起動後 BGP がそろうまで通過させない」は、どちらか 1 つだけ書けます') }}
+{% elif p.max_metric_on_startup != '' %}
+ max-metric router-lsa on-startup {{ p.max_metric_on_startup }}
+{% elif p.max_metric_wait_bgp == true %}
+ max-metric router-lsa on-startup wait-for-bgp
+{% endif %}
+{% if p.spf_start != '' or p.spf_hold != '' or p.spf_max != '' %}
+ timers throttle spf {{ p.spf_start | required(what ~ ' の SPF の計算を始めるまでの待ち（3 つは組で書きます）') }} {{ p.spf_hold | required(what ~ ' の SPF の計算の間隔（3 つは組で書きます）') }} {{ p.spf_max | required(what ~ ' の SPF の計算の間隔の上限（3 つは組で書きます）') }}
+{% endif %}
+{% if p.lsa_start != '' or p.lsa_hold != '' or p.lsa_max != '' %}
+ timers throttle lsa all {{ p.lsa_start | required(what ~ ' の LSA を作るまでの待ち（3 つは組で書きます）') }} {{ p.lsa_hold | required(what ~ ' の LSA を作る間隔（3 つは組で書きます）') }} {{ p.lsa_max | required(what ~ ' の LSA を作る間隔の上限（3 つは組で書きます）') }}
+{% endif %}
+{% if p.graceful_restart %}
+ nsf {{ p.graceful_restart }}
+{% endif %}
+{% if p.gr_helper == false %}
+ nsf ietf helper disable
+{% endif %}
+{# The rest of a process (appendix A 3.36; OSPF Command Reference, "nsf
+   ietf restart-interval", "nsf cisco helper disable", "timers lsa
+   arrival", "timers pacing", "ttl-security all-interfaces",
+   "prefix-suppression"; MPLS Command Reference, "mpls ldp sync", "mpls ldp
+   autoconfig"). #}
+{% if p.gr_restart_interval != '' %}
+{% if p.graceful_restart != 'ietf' %}
+{{ fail(what ~ ': 「再起動を待ってもらう時間」は、グレースフルリスタートが ietf の行にだけ書けます') }}
+{% endif %}
+ nsf ietf restart-interval {{ p.gr_restart_interval }}
+{% endif %}
+{% if p.gr_cisco_helper == false %}
+ nsf cisco helper disable
+{% endif %}
+{% if p.lsa_arrival != '' %}
+ timers lsa arrival {{ p.lsa_arrival }}
+{% endif %}
+{% if p.pacing_flood != '' %}
+ timers pacing flood {{ p.pacing_flood }}
+{% endif %}
+{% if p.pacing_lsa_group != '' %}
+ timers pacing lsa-group {{ p.pacing_lsa_group }}
+{% endif %}
+{% if p.pacing_retransmission != '' %}
+ timers pacing retransmission {{ p.pacing_retransmission }}
+{% endif %}
+{% if p.ttl_security == true %}
+ ttl-security all-interfaces{{ ' hops ' ~ p.ttl_security_hops if p.ttl_security_hops != '' else '' }}
+{% elif p.ttl_security_hops != '' %}
+{{ fail(what ~ ': 「TTL で確かめる距離（ホップ数）」は、「TTL で隣との距離を確かめる」が有効の行にだけ書けます') }}
+{% endif %}
+{% if p.prefix_suppression == true %}
+ prefix-suppression
+{% endif %}
+{% if p.mpls_ldp_sync == true %}
+ mpls ldp sync
+{% endif %}
+{% if p.mpls_ldp_autoconfig == true %}
+ mpls ldp autoconfig
+{% endif %}
+{% if p.bfd_all == true %}
+ bfd all-interfaces
+{% endif %}
+{% if p.rfc1583_compatible == false %}
+ no compatible rfc1583
+{% elif p.rfc1583_compatible == true %}
+ compatible rfc1583
+{% endif %}
+{% if p.vrf_lite == true %}
+{% if not p.vrf %}
+{{ fail(what ~ ': 「VRF-Lite で使う」は、VRF のある OSPF にだけ書けます') }}
+{% endif %}
+ capability vrf-lite
+{% endif %}
+{% if p.redist_default_metric != '' %}
+ default-metric {{ p.redist_default_metric }}
+{% endif %}
 {% if p.distance != '' %}
  distance {{ p.distance }}
 {% endif %}
@@ -36,16 +113,39 @@ router ospf {{ p.process_id }}{{ ' vrf ' ~ p.vrf if p.vrf else '' }}
 {% endif %}
 {% for a in t.ospf_areas %}
 {% if a.process_id == p.process_id %}
+{% set what_a = what ~ ' のエリア ' ~ a.area %}
+{% if a.auth %}
+ area {{ a.area }} authentication{{ ' message-digest' if a.auth == 'md5' else '' }}
+{% endif %}
 {% if a.type in ['stub', 'totally_stub'] %}
  area {{ a.area }} stub{{ ' no-summary' if a.type == 'totally_stub' else '' }}
 {% elif a.type in ['nssa', 'totally_nssa'] %}
- area {{ a.area }} nssa{{ ' no-summary' if a.type == 'totally_nssa' else '' }}
+ area {{ a.area }} nssa{{ ' no-redistribution' if a.nssa_no_redistribution == true else '' }}{{ ' default-information-originate' if a.nssa_default_originate == true else '' }}{{ ' metric ' ~ a.nssa_default_metric if a.nssa_default_originate == true and a.nssa_default_metric != '' else '' }}{{ ' metric-type ' ~ a.nssa_default_metric_type if a.nssa_default_originate == true and a.nssa_default_metric_type else '' }}{{ ' no-summary' if a.type == 'totally_nssa' else '' }}
+{% endif %}
+{% if a.type not in ['nssa', 'totally_nssa'] and (a.nssa_no_redistribution == true or a.nssa_default_originate == true) %}
+{{ fail(what_a ~ ': NSSA の設定は、種類が nssa か totally_nssa のエリアにだけ書けます') }}
+{% elif a.nssa_default_originate != true and (a.nssa_default_metric != '' or a.nssa_default_metric_type) %}
+{{ fail(what_a ~ ': NSSA のデフォルト経路のメトリックと種類は、「NSSA にデフォルト経路を入れる」が有効のときだけ書けます') }}
+{% endif %}
+{% if a.default_cost != '' %}
+ area {{ a.area }} default-cost {{ a.default_cost }}
+{% endif %}
+{% if a.filter_in %}
+ area {{ a.area }} filter-list prefix {{ a.filter_in }} in
+{% endif %}
+{% if a.filter_out %}
+ area {{ a.area }} filter-list prefix {{ a.filter_out }} out
 {% endif %}
 {% endif %}
 {% endfor %}
 {% for r in t.ospf_ranges %}
 {% if r.process_id == p.process_id %}
- area {{ r.area }} range {{ r.prefix | ip }} {{ r.prefix | mask }}{{ ' advertise' if r.advertise == true else (' not-advertise' if r.advertise == false else '') }}
+ area {{ r.area }} range {{ r.prefix | ip }} {{ r.prefix | mask }}{{ ' advertise' if r.advertise == true else (' not-advertise' if r.advertise == false else '') }}{{ ' cost ' ~ r.cost if r.cost != '' else '' }}
+{% endif %}
+{% endfor %}
+{% for m in t.ospf_summaries %}
+{% if m.process_id == p.process_id %}
+ summary-address {{ m.prefix | ip }} {{ m.prefix | mask }}{{ ' not-advertise' if m.advertise == false else '' }}{{ ' tag ' ~ m.tag if m.tag != '' else '' }}
 {% endif %}
 {% endfor %}
 {% for v in t.ospf_virtual_links %}
@@ -89,6 +189,17 @@ router ospf {{ p.process_id }}{{ ' vrf ' ~ p.vrf if p.vrf else '' }}
 {% endif %}
 {% endfor %}
 !
+{% endfor %}
+{% for m in t.ospf_summaries %}
+{% set known = namespace(v=false) %}
+{% for p in t.ospf_processes %}
+{% if p.process_id == m.process_id %}
+{% set known.v = true %}
+{% endif %}
+{% endfor %}
+{% if not known.v %}
+{{ fail('OSPF 外部経路の集約 ' ~ m.prefix ~ ' のプロセス番号 ' ~ m.process_id ~ ' が、OSPF の表にありません') }}
+{% endif %}
 {% endfor %}
 {# What stands under the interfaces needs its process here. #}
 {% for o in t.ospf_interfaces %}

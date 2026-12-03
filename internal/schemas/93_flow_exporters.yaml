@@ -1,0 +1,15 @@
+table: flow_exporters
+title: {ja: フローの送り先, en: Flow exporters}
+since: M31
+key: [device, name]
+columns:
+  - {name: device, title: {ja: 機器, en: Device}, type: ref, ref: devices.hostname, required: true, note: {ja: "ホスト名。* は全機器、@グループ名 はそのグループの機器", en: "Host name. * = every device, @group = the devices of the group"}}
+  - {name: name, title: {ja: 名前, en: Name}, type: string, required: true}
+  - {name: description, title: {ja: 説明, en: Description}, type: string}
+  - {name: destination, title: {ja: 送り先（コレクタ）, en: Destination}, type: ip4}
+  - {name: vrf, title: {ja: 送り先の VRF, en: VRF}, type: ref, ref: vrfs.name}
+  - {name: source_if, title: {ja: 送信元 IF, en: Source interface}, type: ifname}
+  - {name: port, title: {ja: 送り先の UDP ポート, en: UDP port}, type: int, min: 1, max: 65535}
+  - {name: version, title: {ja: 形式, en: Export protocol}, type: enum, values: [netflow-v5, netflow-v9, ipfix], note: {ja: "空 = 機器の既定（NetFlow v9）", en: "Empty = the default (NetFlow v9)"}}
+  - {name: template_timeout, title: {ja: テンプレートを送り直す間隔（秒）, en: Template timeout (s)}, type: int, min: 1, max: 86400}
+  - {name: dscp, title: {ja: 送る通信の DSCP, en: DSCP}, type: int, min: 0, max: 63}

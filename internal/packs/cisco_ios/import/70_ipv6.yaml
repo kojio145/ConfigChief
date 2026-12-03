@@ -13,7 +13,7 @@ rules:
   # both). "tag", "nexthop-vrf", "unicast" / "multicast" and the second
   # distance have no column: such a line stays unknown.
   - id: route6.static
-    match: '^ipv6 route(?: vrf (?P<vrf>\S+))? (?P<p>[0-9A-Fa-f:]+/\d+)(?: (?P<ifn>[A-Za-z][A-Za-z-]*\d[\w/.]*))?(?: (?P<nh>[0-9A-Fa-f]*:[0-9A-Fa-f:]*))?(?: (?P<dist>\d+))?(?: name (?P<name>\S+))?$'
+    match: '^ipv6 route(?: vrf (?P<vrf>\S+))? (?P<p>[0-9A-Fa-f:]+/\d+)(?: (?P<ifn>[A-Za-z][A-Za-z-]*\d[\w/.]*))?(?: (?P<nh>[0-9A-Fa-f]*:[0-9A-Fa-f:]*))?(?: (?P<dist>\d+))?(?: name (?P<name>\S+)| tag (?P<tag>\d+))*$'
     when: "ifn or nh"
     row:
       table: ipv6_routes
@@ -22,7 +22,7 @@ rules:
         prefix: "{{ p | network }}"
         next_hop: "{{ nh }}"
         out_if: "{{ ifn | ifname }}"
-    set: {distance: "{{ dist }}", description: "{{ name }}"}
+    set: {distance: "{{ dist }}", description: "{{ name }}", tag: "{{ tag }}"}
 
   # ---- access lists ----
   # The line of the list only holds its entries. The device shows the number

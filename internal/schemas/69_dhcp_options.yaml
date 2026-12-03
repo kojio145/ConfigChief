@@ -1,0 +1,10 @@
+table: dhcp_options
+title: {ja: DHCP のオプション, en: DHCP options}
+since: M31
+key: [device, pool, code]
+columns:
+  - {name: device, title: {ja: 機器, en: Device}, type: ref, ref: devices.hostname, required: true, note: {ja: "ホスト名。* は全機器、@グループ名 はそのグループの機器", en: "Host name. * = every device, @group = the devices of the group"}}
+  - {name: pool, title: {ja: プール名, en: Pool}, type: ref, ref: dhcp_pools.name, required: true}
+  - {name: code, title: {ja: オプションの番号, en: Option code}, type: int, min: 0, max: 254, required: true, note: {ja: "例 150（TFTP サーバ）、43（ベンダー固有の情報）、66（TFTP サーバの名前）", en: "e.g. 150 (TFTP servers), 43 (vendor specific), 66 (TFTP server name)"}}
+  - {name: kind, title: {ja: 値の形, en: Value type}, type: enum, values: [ip, hex, ascii], required: true, note: {ja: "ip = IPv4 アドレスの並び。hex = 16 進の文字（0102ab の形）。ascii = 文字", en: "ip = IPv4 addresses. hex = hexadecimal digits (like 0102ab). ascii = text"}}
+  - {name: value, title: {ja: 値, en: Value}, type: string, required: true, note: {ja: "ip はカンマで並べる（192.0.2.150,192.0.2.151）。hex は区切りの点を入れずに書く", en: "ip: separated by commas (192.0.2.150,192.0.2.151). hex: written without dots"}}

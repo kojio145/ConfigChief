@@ -1,0 +1,22 @@
+hostname ix-r11
+!
+ip multicast-routing
+ip pim rp-address 192.0.2.11
+ip pim rp-address 192.0.2.12 233.252.0.0/24
+!
+ip route default 203.0.113.254
+!
+interface GigaEthernet0.0
+  ip address 203.0.113.1/24
+  ip pim sparse-mode
+  no shutdown
+!
+interface GigaEthernet1.0
+  ip address 198.51.100.1/24
+  ip pim sparse-mode
+  no shutdown
+!
+interface Loopback0.0
+  ip address 192.0.2.11/32
+  ip pim sparse-mode
+!

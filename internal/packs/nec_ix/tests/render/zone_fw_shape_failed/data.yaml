@@ -1,0 +1,41 @@
+# The zone-based firewall in shapes the filters of NEC IX cannot hold
+# (made-up values; appendix B 12.4.1): an interface with an address in no
+# zone, a list of the data on an interface of both zones, a protocol the
+# plan has no port for, a class of two conditions to meet at once, and an
+# application (Layer 7) policy put on an inspected class. The
+# replacement stops with all the reasons in one finding (G-601), and the
+# template stops on the rows left (G-601).
+tables:
+  devices:
+    - hostname: ix-z51
+      vendor: nec_ix
+  interfaces:
+    - {name: GigaEthernet0.0, enabled: true, ipv4: 203.0.113.14/30, acl_in: acl-wan}
+    - {name: GigaEthernet1.0, enabled: true, ipv4: 198.51.100.65/26, acl_out: acl-lan}
+    - {name: GigaEthernet2.0, enabled: true, ipv4: 198.51.100.129/26}
+  acls:
+    - {name: acl-wan, type: extended}
+    - {name: acl-lan, type: extended}
+  acl_entries:
+    - {acl: acl-wan, seq: 10, action: permit, protocol: ip, src: any, dst: any}
+    - {acl: acl-lan, seq: 10, action: permit, protocol: ip, src: any, dst: any}
+  fw_zones:
+    - {name: INSIDE, interfaces: [GigaEthernet1.0]}
+    - {name: OUTSIDE, interfaces: [GigaEthernet0.0]}
+  fw_zone_pairs:
+    - {name: ZP-IN-OUT, source: INSIDE, destination: OUTSIDE, policy: PM-IN-OUT}
+  fw_classes:
+    - {name: CM-ODD, match: any}
+    - {name: CM-TWO, match: all}
+    - {name: CM-HTTP, match: any, app: http}
+  fw_class_matches:
+    - {class: CM-ODD, seq: 10, protocol: sample-app}
+    - {class: CM-TWO, seq: 10, protocol: tcp}
+    - {class: CM-TWO, seq: 20, acl: acl-lan}
+    - {class: CM-HTTP, seq: 10, app_match: request method connect}
+  fw_policies:
+    - {policy: PM-IN-OUT, class: CM-ODD, seq: 10, action: inspect, app_policy: PM-HTTP}
+    - {policy: PM-HTTP, class: CM-HTTP, seq: 10, app: http, action: reset}
+    - {policy: PM-IN-OUT, class: CM-TWO, seq: 20, action: pass}
+    - {policy: PM-IN-OUT, class: default, seq: 30, action: drop}
+findings: [G-601, G-601]

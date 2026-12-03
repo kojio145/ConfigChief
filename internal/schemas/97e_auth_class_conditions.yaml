@@ -1,0 +1,18 @@
+# One condition of an authentication class (Cisco: match … / no-match …
+# under class-map type control subscriber; appendix A 3.37; M32).
+table: auth_class_conditions
+title: {ja: 認証の条件の中身, en: Authentication class conditions}
+since: M32
+key: [device, class, seq]
+columns:
+  - {name: device, title: {ja: 機器, en: Device}, type: ref, ref: devices.hostname, required: true, note: {ja: "ホスト名。* は全機器、@グループ名 はそのグループの機器", en: "Host name. * = every device, @group = the devices of the group"}}
+  - {name: class, title: {ja: 条件の名前, en: Class}, type: string, required: true, note: {ja: "「認証の条件」の名前", en: "A name of the table of authentication classes"}}
+  - {name: seq, title: {ja: 順番, en: Sequence}, type: int, min: 1, required: true, note: {ja: "取り込みは書いた順に 10・20・30 …", en: "Import numbers them 10, 20, 30 ... in their order"}}
+  - {name: negate, title: {ja: 合わないとき, en: Negate}, type: bool, note: {ja: "有効 = この条件に合わないときに真（Cisco の no-match）", en: "true = true when it does not match (Cisco: no-match)"}}
+  - {name: kind, title: {ja: 見るもの, en: Kind}, type: enum, values: [method, result_type, activated_template, authorization_status, authorizing_method_priority, current_method_priority], required: true, note: {ja: "method = 認証の方式。result_type = 認証の結果。activated_template = 使っているサービスのテンプレート。authorization_status = 許可の状態。…_priority = 方式の優先度", en: "method = the method, result_type = the result, activated_template = the service template in use, authorization_status = the state, …_priority = the priority of a method"}}
+  - {name: method, title: {ja: 方式, en: Method}, type: enum, values: [dot1x, mab, webauth], note: {ja: "kind が method のとき必須。result_type では、その方式の結果だけを見る", en: "Required for method. With result_type, only the result of that method"}}
+  - {name: value, title: {ja: 値, en: Value}, type: string, note: {ja: "result_type = 結果（success、authoritative、aaa-timeout、agent-not-found、method-timeout、none）。activated_template = テンプレートの名前。authorization_status = authorized か unauthorized。…_priority = 比べ方と優先度（eq 10・gt 20・lt 30）", en: "result_type = the result (success, authoritative, aaa-timeout, agent-not-found, method-timeout, none). activated_template = the template. authorization_status = authorized or unauthorized. …_priority = how and the priority (eq 10, gt 20, lt 30)"}}
+checks:
+  - id: V-380
+    when: "(row.kind == 'method' and not row.method) or (row.kind != 'method' and not row.value)"
+    message: {ja: "認証の条件に、見るものの値（方式か値）がありません", en: "The condition has no method or value"}

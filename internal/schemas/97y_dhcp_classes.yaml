@@ -1,0 +1,10 @@
+# DHCP classes: clients told apart by the relay information (option 82)
+# (appendix A 3.37; M32).
+table: dhcp_classes
+title: {ja: DHCP のクラス, en: DHCP classes}
+since: M32
+key: [device, name]
+columns:
+  - {name: device, title: {ja: 機器, en: Device}, type: ref, ref: devices.hostname, required: true, note: {ja: "ホスト名。* は全機器、@グループ名 はそのグループの機器", en: "Host name. * = every device, @group = the devices of the group"}}
+  - {name: name, title: {ja: "名前", en: "Name"}, type: string, required: true}
+  - {name: relay_info, title: {ja: "中継情報の形", en: "Relay information patterns"}, type: "list<string>", note: {ja: "中継の機器が付ける情報（option 82）を 16 進で。末尾の * はそれ以降を問わない（例 0104000102*）。どれかに合えばこのクラス。空 = どの端末も当てはまる", en: "The relay agent information (option 82) in hex; a final * matches the rest (e.g. 0104000102*). Any one matches. Empty = every client"}}

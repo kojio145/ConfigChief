@@ -1,0 +1,12 @@
+table: fw_class_matches
+title: {ja: ファイアウォールの見分け方の条件, en: Firewall class conditions}
+since: M32
+key: [device, class, seq]
+columns:
+  - {name: device, title: {ja: 機器, en: Device}, type: ref, ref: devices.hostname, required: true, note: {ja: "ホスト名。* は全機器、@グループ名 はそのグループの機器", en: "Host name. * = every device, @group = the devices of the group"}}
+  - {name: class, title: {ja: クラス名, en: Class}, type: ref, ref: fw_classes.name, required: true}
+  - {name: seq, title: {ja: 順番, en: Sequence}, type: int, required: true, order_only: true, note: {ja: "書いた順に 10 刻みで振る。条件は上から順に見る", en: "Counted in steps of 10 in the written order. The conditions are looked at from the top"}}
+  - {name: protocol, title: {ja: プロトコル, en: Protocol}, type: string, note: {ja: "条件の列（プロトコル・ACL・ほかのクラス）は 1 行に 1 つだけ（V-344）。機器が見分けるプロトコルの名前（tcp・udp・icmp・http・dns など）", en: "One condition (protocol, ACL, other class) per row (V-344). The name of a protocol the device recognizes (tcp, udp, icmp, http, dns and so on)"}}
+  - {name: acl, title: {ja: ACL, en: ACL}, type: string, note: {ja: "ACL の名前か番号（IPv6 の ACL の名前でもよい。V-340）", en: "The name or number of an access list (an IPv6 access list too; V-340)"}}
+  - {name: class_ref, title: {ja: ほかのクラス, en: Other class}, type: ref, ref: fw_classes.name, note: {ja: "ほかのクラスに合う通信", en: "The packets of another class"}}
+  - {name: app_match, title: {ja: アプリケーションの条件, en: Application condition}, type: string, note: {ja: "アプリケーションのクラスの条件を、機器の書き方の match の後ろの語で（例: request method post、request uri regex RE-SAMPLE、req-resp protocol violation）", en: "A condition of an application class, as the words after match of the device (request method post, request uri regex RE-SAMPLE, req-resp protocol violation)"}}

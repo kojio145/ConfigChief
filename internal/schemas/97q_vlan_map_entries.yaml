@@ -1,0 +1,12 @@
+# VLAN access maps (VACL; appendix A 3.37; M32).
+table: vlan_map_entries
+title: {ja: VLAN のアクセスマップ, en: VLAN access maps}
+since: M32
+key: [device, map, seq]
+columns:
+  - {name: device, title: {ja: 機器, en: Device}, type: ref, ref: devices.hostname, required: true, note: {ja: "ホスト名。* は全機器、@グループ名 はそのグループの機器", en: "Host name. * = every device, @group = the devices of the group"}}
+  - {name: map, title: {ja: マップ名, en: Map}, type: string, required: true}
+  - {name: seq, title: {ja: 順番, en: Sequence}, type: int, min: 0, max: 65535, required: true}
+  - {name: match_ip_acls, title: {ja: 当てる IP の ACL, en: IP ACLs}, type: "list<string>"}
+  - {name: match_mac_acls, title: {ja: 当てる MAC の ACL, en: MAC ACLs}, type: "list<string>"}
+  - {name: action, title: {ja: 動作, en: Action}, type: enum, values: [forward, drop], note: {ja: "空 = 機器の既定（forward）", en: "Empty = the default (forward)"}}

@@ -1,0 +1,25 @@
+# PoE on a NEC QX switch with PoE ports (made-up values; spec 14.34.6, the
+# addition of 2026-12-03; appendix B 12.4.6): on, off, a limit, the
+# priorities, and static as the priority that keeps power aside. A port
+# has a priority, so the device shares power by it. Written as the PoE
+# chapter of the command manuals says and read back the same
+# (tests/import/poe).
+tables:
+  devices:
+    - {hostname: sw-q31, vendor: nec_qx}
+  vlans:
+    - {vlan_id: 10}
+  interfaces:
+    - {name: GigabitEthernet1/0/1, enabled: true}
+    - {name: GigabitEthernet1/0/2, enabled: true}
+    - {name: GigabitEthernet1/0/3, enabled: true}
+    - {name: GigabitEthernet1/0/4, enabled: true}
+    - {name: GigabitEthernet1/0/5, enabled: true}
+  switchports:
+    - {if_name: GigabitEthernet1/0/1, mode: access, access_vlan: 10, poe: auto, poe_priority: high}
+    - {if_name: GigabitEthernet1/0/2, mode: access, access_vlan: 10, poe: auto, poe_max: 15400, poe_priority: low}
+    - {if_name: GigabitEthernet1/0/3, mode: access, access_vlan: 10, poe: static, poe_max: 30000}
+    - {if_name: GigabitEthernet1/0/4, mode: access, access_vlan: 10, poe: never}
+    - {if_name: GigabitEthernet1/0/5, mode: access, access_vlan: 10}
+  l2_settings:
+    - {stp_enabled: true}

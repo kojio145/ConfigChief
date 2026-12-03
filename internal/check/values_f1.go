@@ -223,7 +223,7 @@ func (x *values) trackLists() {
 				}
 			}
 			if r.Get("list_rule") == "" {
-				x.add("V-281", t, r, "list_rule", "監視の方法が list の行に、「まとめ方」がありません（all_up か any_up）")
+				x.add("V-281", t, r, "list_rule", "監視の方法が list の行に、「まとめ方」がありません（all_up・any_up など）")
 			}
 			continue
 		}
@@ -234,15 +234,23 @@ func (x *values) trackLists() {
 			x.add("V-281", t, r, "source_ip", "「送信元 IF」と「送信元アドレス」の両方が書かれています（どちらか 1 つにします）", model.KV{Name: "値", Value: r.Get("source_ip")})
 		}
 		x.trackFamily(t, r, dev, kind)
-		if kind != "icmp" {
+		// The kinds that probe a target (icmp, and since M32 the other IP
+		// SLA operations: appendix A 3.36) share these columns; "ip_routing"
+		// is the one condition of a watch of an interface (appendix A 3.31).
+		if !probeKinds[kind] {
 			for _, col := range []string{"source_ip", "threshold", "up_when"} {
-				if v := r.Get(col); v != "" {
-					x.add("V-281", t, r, col, fmt.Sprintf("「%s」は、監視の方法が icmp の行にだけ書けます（この行は %s）", t.Column(col).Title.JA, kind), model.KV{Name: "値", Value: v}, model.KV{Name: "監視の方法", Value: orNone(kind)})
+				v := r.Get(col)
+				if v == "" || (col == "up_when" && kind == "interface" && v == "ip_routing") {
+					continue
 				}
+				x.add("V-281", t, r, col, fmt.Sprintf("「%s」は、監視の方法が icmp など相手に確かめにいく行にだけ書けます（この行は %s）", t.Column(col).Title.JA, kind), model.KV{Name: "値", Value: v}, model.KV{Name: "監視の方法", Value: orNone(kind)})
 			}
 		}
 	}
 }
+
+// probeKinds are the kinds of line monitoring that send probes to a target.
+var probeKinds = map[string]bool{"icmp": true, "tcp": true, "udp_echo": true, "udp_jitter": true, "http": true, "dns": true}
 
 // trackFamily looks at the target of a watch by ping or of a route, and at
 // the addresses that go with it (V-229): the target is an address or a

@@ -1,0 +1,22 @@
+# The rest of routing on NEC IX, second round (appendix A 3.36, spec
+# 14.34.4): multicast routing, PIM sparse mode and a rendezvous point are
+# written; the switch of BGP that changes nothing while every neighbor
+# exchanges IPv4 routes is taken away silently, the description of a prefix
+# list is taken away and told. Made-up values.
+tables:
+  devices:
+    - {hostname: ix-r12, vendor: nec_ix}
+  routing_settings:
+    - {multicast_routing: true}
+  pim_rps:
+    - {vrf: "", address: 192.0.2.11}
+  interfaces:
+    - {name: GigaEthernet0.0, enabled: true, ipv4: 203.0.113.1/24, pim_mode: sparse}
+    - {name: GigaEthernet1.0, enabled: true, ipv4: 198.51.100.1/24, pim_mode: sparse}
+  bgp_processes:
+    - {vrf: "", asn: 64496, router_id: 192.0.2.12, default_ipv4_unicast: false}
+  bgp_neighbors:
+    - {vrf: "", neighbor: 203.0.113.2, remote_as: 64497, prefix_list_in: pl-sample-a}
+  prefix_lists:
+    - {name: pl-sample-a, seq: 5, action: permit, prefix: 198.51.100.0/24, description: sample prefix list}
+findings: [G-614]

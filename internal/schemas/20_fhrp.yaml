@@ -19,3 +19,16 @@ columns:
   - {name: track, title: {ja: 回線監視, en: Track}, type: ref, ref: tracks.id}
   - {name: track_decrement, title: {ja: 監視断のときの減点, en: Track decrement}, type: int}
   - {name: vrrpv2, title: {ja: 版 2 の相手とも話す, en: Talk to VRRPv2}, type: bool, note: {ja: "VRRP の版（IPv4）が 3 の機器の IPv4 のグループを、版 2 だけの機器ともつなぐ", en: "Lets an IPv4 group of a device on VRRP version 3 work with devices of version 2 only"}}
+  - {name: virtual_ip_secondary, title: {ja: 仮想 IP（2 つ目以降）, en: Secondary virtual IPs}, type: "list<ip4>"}
+  - {name: description, title: {ja: 説明, en: Description}, type: string, note: {ja: "VRRP だけ", en: "VRRP only"}}
+  - {name: name, title: {ja: グループ名, en: Group name}, type: string, note: {ja: "グループに付ける名前（ほかの設定から指す）。Cisco だけ", en: "A name of the group (other settings name it). Cisco only"}}
+  - {name: advert_interval_ms, title: {ja: 広告・Hello 間隔（ミリ秒）, en: Advertisement interval (ms)}, type: int, min: 1, note: {ja: "秒の列と、どちらか 1 つ", en: "Either this or the column in seconds"}}
+  - {name: hold_ms, title: {ja: Hold（ミリ秒）, en: Hold (ms)}, type: int, min: 1, note: {ja: "hsrp だけ。秒の列と、どちらか 1 つ", en: "hsrp only. Either this or the column in seconds"}}
+  - {name: timers_learn, title: {ja: 広告間隔をマスタに合わせる, en: Learn timers}, type: bool, note: {ja: "有効 = バックアップのとき、マスタの広告間隔を使う。VRRP だけ。Cisco だけ", en: "On = a backup takes the interval of the master. VRRP only. Cisco only"}}
+  - {name: auth_key_chain, title: {ja: 認証のキーチェーン, en: Authentication key chain}, type: ref, ref: key_chains.name, note: {ja: "認証が md5 のとき、鍵の代わりにキーチェーンで。Cisco だけ", en: "With the authentication md5: a key chain instead of a key. Cisco only"}}
+  - {name: enabled, title: {ja: 有効, en: Enabled}, type: bool, note: {ja: "無効 = グループを止める。空 = 有効", en: "Off = the group is stopped. Empty = on"}}
+  - {name: preempt_reload, title: {ja: 起動後の切り戻し待ち（秒）, en: Preempt delay after reload (s)}, type: int, min: 0, max: 3600, note: {ja: "hsrp だけ", en: "hsrp only"}}
+  - {name: preempt_sync, title: {ja: 切り戻しで同期を待つ上限（秒）, en: Preempt sync (s)}, type: int, min: 0, max: 3600, note: {ja: "hsrp だけ", en: "hsrp only"}}
+  - {name: virtual_mac, title: {ja: 仮想 MAC アドレス, en: Virtual MAC}, type: string, note: {ja: "0000.0c9f.f001 の形。空 = グループ番号から決まるもの。hsrp だけ", en: "Like 0000.0c9f.f001. Empty = the one of the group number. hsrp only"}}
+  - {name: follow, title: {ja: "ついていくグループ名", en: "Follow"}, type: string, note: {ja: "HSRP。このグループは自分で Hello を出さず、この名前のグループの状態に合わせる。Cisco だけ", en: "HSRP. The group sends no hellos and follows the state of the group of this name. Cisco only"}}
+  - {name: track_shutdown, title: {ja: "監視断のときグループを止める", en: "Track shutdown"}, type: bool, note: {ja: "HSRP。「回線監視」が断のとき、優先度を下げる代わりにグループを止める。Cisco だけ", en: "HSRP. The group is shut while the track is down, instead of a lower priority. Cisco only"}}

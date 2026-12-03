@@ -1,0 +1,36 @@
+# The application (Layer 7) inspection of the zone-based firewall (appendix
+# A 3.33; made-up values): the regular expressions, the classes and the
+# policies of the applications, written before the policy of the zone pair
+# that puts them on its inspect classes.
+tables:
+  devices:
+    - hostname: rt-z42
+      vendor: cisco_ios
+  interfaces:
+    - {name: GigabitEthernet0/0, enabled: true, ipv4: 203.0.113.26/30}
+    - {name: GigabitEthernet0/1, enabled: true, ipv4: 198.51.100.193/26}
+  fw_regex:
+    - {name: RE-SAMPLE-URI, seq: 10, pattern: '".*sample-admin"'}
+    - {name: RE-SAMPLE-URI, seq: 20, pattern: '".*\.example\.com/cgi"'}
+  fw_zones:
+    - {name: INSIDE, interfaces: [GigabitEthernet0/1]}
+    - {name: OUTSIDE, interfaces: [GigabitEthernet0/0]}
+  fw_zone_pairs:
+    - {name: ZP-IN-OUT, source: INSIDE, destination: OUTSIDE, policy: PM-IN-OUT}
+  fw_classes:
+    - {name: CM-HTTP-BAD, match: any, app: http}
+    - {name: CM-SMTP-BIG, match: all, app: smtp}
+    - {name: CM-WEB, match: any}
+  fw_class_matches:
+    - {class: CM-HTTP-BAD, seq: 10, app_match: request method connect}
+    - {class: CM-HTTP-BAD, seq: 20, app_match: request uri regex RE-SAMPLE-URI}
+    - {class: CM-SMTP-BIG, seq: 10, app_match: data-length gt 5000000}
+    - {class: CM-WEB, seq: 10, protocol: http}
+    - {class: CM-WEB, seq: 20, protocol: smtp}
+  fw_policies:
+    - {policy: PM-HTTP, class: CM-HTTP-BAD, seq: 10, app: http, action: reset, log: true}
+    - {policy: PM-HTTP, class: default, seq: 20, app: http, action: allow}
+    - {policy: PM-SMTP, class: CM-SMTP-BIG, seq: 10, app: smtp, action: reset}
+    - {policy: PM-IN-OUT, class: CM-WEB, seq: 10, action: inspect, app_policy: PM-HTTP}
+    - {policy: PM-IN-OUT, class: default, seq: 20, action: drop}
+findings: []

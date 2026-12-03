@@ -1,0 +1,20 @@
+# What NEC QX cannot take of the scheduled commands, the EEM applets and the
+# trustpoints of Cisco (made-up values; appendix B 12.4.2): reload (the
+# reboot of the device answers yes to saving), a schedule once a year, an
+# applet that runs on a change of a track, and a trustpoint checked by OCSP.
+# Each stops with the reason (G-601).
+tables:
+  devices:
+    - hostname: sw-k02
+      vendor: nec_qx
+  kron_policies:
+    - {name: PL-SAMPLE, seq: 1, command: "reload", vendor: cisco_ios}
+    - {name: PL-SAMPLE2, seq: 1, command: "show version", vendor: cisco_ios}
+  kron_occurrences:
+    - {name: OCC-SAMPLE, schedule: "at 6:30 May 20", repeat: recurring, policies: [PL-SAMPLE2]}
+  event_applets:
+    - {name: APPLET-SAMPLE, seq: 1, statement: "event track 1 state down", vendor: cisco_ios}
+    - {name: APPLET-SAMPLE, seq: 2, statement: "action 1.0 cli command \"show clock\"", vendor: cisco_ios}
+  pki_trustpoints:
+    - {name: TP-SAMPLE-CA, enrollment: url, enrollment_url: "http://192.0.2.90/certsrv/mscep/mscep.dll", revocation_check: [ocsp]}
+findings: [G-601, G-614]

@@ -1,0 +1,55 @@
+hostname ix-z31
+!
+ip access-list acl-block permit ip src 203.0.113.128/25 dest any
+ip access-list acl-mgmt permit icmp src any dest any
+ip access-list acl-web-srv permit tcp src any dest 198.51.100.10/32 dport eq 443
+ip access-list zfs1 permit ip src any dest 203.0.113.2/32
+ip access-list zfs1 permit ip src any dest 198.51.100.1/32
+ip access-list zfs1 permit ip src any dest 192.0.2.1/32
+ip access-list zfs1 permit ip src any dest 224.0.0.0/24
+ip access-list zfs1 permit ip src any dest 255.255.255.255/32
+ip access-list zfa2 permit tcp src any dest any
+ip access-list zfa2 permit udp src any dest any
+ip access-list zfa2 permit icmp src any dest any
+ip access-list zfd4 deny ip src 203.0.113.128/25 dest any
+ip access-list zfs6 permit tcp src any dest 203.0.113.2/32 dport eq 22
+ip access-list zfs6 permit tcp src any dest 198.51.100.1/32 dport eq 22
+ip access-list zfs6 permit tcp src any dest 192.0.2.1/32 dport eq 22
+ip access-list zfs6 permit icmp src any dest 203.0.113.2/32
+ip access-list zfs6 permit icmp src any dest 198.51.100.1/32
+ip access-list zfs6 permit icmp src any dest 192.0.2.1/32
+ip access-list zfs6 permit icmp src any dest 224.0.0.0/24
+ip access-list zfs6 permit icmp src any dest 255.255.255.255/32
+ip access-list zfs6 deny ip src any dest 203.0.113.2/32
+ip access-list zfs6 deny ip src any dest 198.51.100.1/32
+ip access-list zfs6 deny ip src any dest 192.0.2.1/32
+ip access-list zfs6 deny ip src any dest 224.0.0.0/24
+ip access-list zfs6 deny ip src any dest 255.255.255.255/32
+ip access-list zf-any permit ip src any dest any
+ip access-list dynamic zfi3 access zfa2
+ip access-list dynamic zfi5 access acl-web-srv
+!
+ip access-list dynamic timer tcp-syn-timeout 30
+ip access-list dynamic timer tcp-fin-timeout 5
+ip access-list dynamic timer tcp-idle-time 1800
+ip access-list dynamic timer udp-idle-time 30
+ip access-list dynamic timer dns-timeout 5
+ip access-list dynamic timer icmp-timeout 10
+!
+interface GigaEthernet0.0
+  ip address 203.0.113.2/30
+  ip filter zfs6 1 in
+  ip filter zf-any 2 in
+  no shutdown
+!
+interface GigaEthernet1.0
+  ip address 198.51.100.1/24
+  ip filter zfs1 1 in
+  ip filter zfi3 2 in
+  ip filter zfd4 1 out
+  ip filter zfi5 2 out
+  no shutdown
+!
+interface Loopback0.0
+  ip address 192.0.2.1/32
+!

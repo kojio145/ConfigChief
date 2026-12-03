@@ -51,6 +51,11 @@ time-range {{ r.name }}
 {% endif %}
 {% endfor %}
 {% for a in t.acls %}
+{# The type stateful (the dynamic filter of NEC IX; appendix A 3.33): not
+   of this device. #}
+{% if a.type == 'stateful' %}
+{{ fail('ACL ' ~ a.name ~ ' は種類 stateful（NEC IX の動的フィルタ: 通した通信の戻りを通すリスト）です。Cisco には同じ形のリストがありません（ゾーンのファイアウォールの検査（inspect）で設計し直してください）') }}
+{% endif %}
 {% set kind = a.type | required('ACL ' ~ a.name ~ ' の種類') %}
 ip access-list {{ kind }} {{ a.name }}
 {% set n = namespace(i=0, plain=true) %}
@@ -76,8 +81,14 @@ ip access-list {{ kind }} {{ a.name }}
 {% set ad = namespace(s='', d='') %}
 {% for side in ['s', 'd'] %}
 {% set v = x.src if side == 's' else x.dst %}
+{% set grp = x.src_group if side == 's' else x.dst_group %}
 {% set w = '' %}
-{% if v == 'any' %}
+{% if grp %}
+{% if v %}
+{{ fail(what ~ ': ' ~ ('送信元' if side == 's' else '宛先') ~ 'と、そのグループは、どちらか 1 つだけ書きます') }}
+{% endif %}
+{% set w = 'object-group ' ~ grp %}
+{% elif v == 'any' %}
 {% set w = 'any' %}
 {% elif v is cidr %}
 {% set w = (v | ip) ~ ' ' ~ (v | wildcard) %}
@@ -93,6 +104,9 @@ ip access-list {{ kind }} {{ a.name }}
 {% endif %}
 {% endfor %}
 {% if kind == 'standard' %}
+{% if x.src_group or x.dst_group or x.service_group %}
+{{ fail(what ~ ': オブジェクトグループは、標準 ACL には書けません（種類を extended にしてください）') }}
+{% endif %}
 {% for f in x.flags %}
 {% if f != 'log' %}
 {{ fail(what ~ 'の付加条件「' ~ f ~ '」は、標準 ACL には書けません（書けるのは log だけです）') }}
@@ -103,11 +117,18 @@ ip access-list {{ kind }} {{ a.name }}
 {% endif %}
  {{ no }}{{ x.action }} {{ ad.s | required(what ~ 'の送信元') }}{{ ' log' if 'log' in x.flags else '' }}
 {% else %}
+{% if x.service_group %}
+{% if x.protocol or x.src_port or x.dst_port or x.icmp_type %}
+{{ fail(what ~ ': 「サービスのグループ」は、プロトコル・ポート・ICMP の種類と一緒には書けません') }}
+{% endif %}
+{% set proto = 'object-group ' ~ x.service_group %}
+{% else %}
 {% set proto = x.protocol | required(what ~ 'のプロトコル') %}
+{% endif %}
 {% if proto == 'ah' %}
 {% set proto = 'ahp' %}
 {% endif %}
-{% if not (proto in ['ip', 'tcp', 'udp', 'icmp', 'gre', 'esp', 'ahp', 'ospf'] or proto is digits) %}
+{% if not (proto in ['ip', 'tcp', 'udp', 'icmp', 'gre', 'esp', 'ahp', 'ospf'] or proto is digits or x.service_group) %}
 {{ fail(what ~ 'のプロトコル「' ~ x.protocol ~ '」は書けません（ip tcp udp icmp esp ah gre ospf か番号で書きます）') }}
 {% endif %}
 {# A port: 80, 1000-2000, >1023, <1024, !80. Numbers only. #}
@@ -205,7 +226,17 @@ ip access-list {{ kind }} {{ a.name }}
 {% endfor %}
 !
 {% endfor %}
+{# The description of a list stands on its first row (appendix A 3.36; BGP
+   Command Reference, "ip prefix-list list-name description text"). #}
+{% set pl = namespace(seen=[]) %}
 {% for p in t.prefix_lists %}
+{% if p.description %}
+{% if p.name in pl.seen %}
+{{ fail('プレフィックスリスト ' ~ p.name ~ ' の説明は、リストの最初の行（順番 ' ~ p.seq ~ ' より前の行）に書きます') }}
+{% endif %}
+ip prefix-list {{ p.name }} description {{ p.description }}
+{% endif %}
+{% set pl.seen = pl.seen + [p.name] %}
 ip prefix-list {{ p.name }} seq {{ p.seq }} {{ p.action }} {{ p.prefix }}{{ ' ge ' ~ p.ge if p.ge != '' else '' }}{{ ' le ' ~ p.le if p.le != '' else '' }}
 {% endfor %}
 {% if t.prefix_lists %}
