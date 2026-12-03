@@ -82,6 +82,18 @@ var helps = []help{
 	}, nil, []string{
 		"check --project " + exCase,
 	}},
+	{"check-configs", "input/new の新規コンフィグを、パラメータブックを作らずにまとめてチェックします", []string{
+		"--project <案件フォルダ> [--base book,old,customer,generated,samples|none] [--device <ホスト名>[,<ホスト名>…]]",
+		"--project <案件フォルダ> --rules-template",
+	}, []string{
+		"--base は突き合わせる基準です（book = パラメータブック、old = 旧コンフィグ、customer = 外部一覧、generated = 生成元、samples = 見本コンフィグ）。省くと置いてあるもの全部、none は使いません",
+		"--device は、結果に出す機器です（対向と、機器の間のルールは全台を見ます）",
+		"--rules-template は、ルールの表のひな形 rules/rules.xlsx を書きます（あれば書きません）",
+		"パラメータブックは書きません。結果は out/<日時>/reports/config_check.xlsx と .html です",
+	}, []string{
+		"check-configs --project " + exCase,
+		"check-configs --project " + exCase + " --base book --device rt-a01,rt-a02",
+	}},
 	{"approve", "指摘を承認します。承認を取り消します", []string{
 		"--project <案件フォルダ> --finding <指摘 ID> --reason <理由> --by <名前>",
 		"--project <案件フォルダ> --rule <ID> --devices <*|@グループ|ホスト名,…> [--table <表>] [--column <列>] --reason <理由> --by <名前>",

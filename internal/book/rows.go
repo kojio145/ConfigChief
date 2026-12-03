@@ -26,7 +26,7 @@ const maxCellChars = 32767
 // reader of the format take). The parts of the file come out in the order
 // and with the settings of the frame, so the same grids give the same
 // bytes.
-func fillRows(w io.Writer, frame []byte, grids []Grid, text int) error {
+func fillRows(w io.Writer, frame []byte, grids []Grid, text int, paints map[Paint]int) error {
 	zr, err := zip.NewReader(bytes.NewReader(frame), int64(len(frame)))
 	if err != nil {
 		return err
@@ -70,7 +70,11 @@ func fillRows(w io.Writer, frame []byte, grids []Grid, text int) error {
 		var buf bytes.Buffer
 		buf.Write(data[:at])
 		for r, row := range g.Rows {
-			writeRow(&buf, r+2, row, len(g.Header), text)
+			var paint []Paint
+			if r < len(g.Paint) {
+				paint = g.Paint[r]
+			}
+			writeRow(&buf, r+2, row, len(g.Header), text, paint, paints)
 			if buf.Len() > 1<<20 {
 				if _, err := out.Write(buf.Bytes()); err != nil {
 					return err
@@ -91,23 +95,32 @@ func fillRows(w io.Writer, frame []byte, grids []Grid, text int) error {
 }
 
 // writeRow writes row n (from 1) of a sheet. An empty cell is left out. The
-// cells under a heading have the text format, like their columns.
-func writeRow(buf *bytes.Buffer, n int, row []string, width, text int) {
+// cells under a heading have the text format, like their columns; a painted
+// cell has the style of its Paint, empty or not.
+func writeRow(buf *bytes.Buffer, n int, row []string, width, text int, paint []Paint, paints map[Paint]int) {
 	num := strconv.Itoa(n)
 	buf.WriteString(`<row r="`)
 	buf.WriteString(num)
 	buf.WriteString(`">`)
 	for c, v := range row {
-		if v == "" {
+		style, painted := text, false
+		if c < len(paint) && paint[c] != (Paint{}) {
+			style, painted = paints[paint[c]], true
+		}
+		if v == "" && !painted {
 			continue
 		}
 		col, _ := excelize.ColumnNumberToName(c + 1)
 		buf.WriteString(`<c r="`)
 		buf.WriteString(col)
 		buf.WriteString(num)
-		if c < width {
+		if c < width || painted {
 			buf.WriteString(`" s="`)
-			buf.WriteString(strconv.Itoa(text))
+			buf.WriteString(strconv.Itoa(style))
+		}
+		if v == "" {
+			buf.WriteString(`"/>`)
+			continue
 		}
 		buf.WriteString(`" t="inlineStr"><is><t`)
 		if first, last := v[0], v[len(v)-1]; edge(first) || edge(last) {

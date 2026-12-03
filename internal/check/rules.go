@@ -291,6 +291,38 @@ var loaded = []Rule{
 	{ID: "L-705", Severity: Error, Title: "ログのプロンプトのホスト名と、流したコンフィグのホスト名が合わない（機器の取り違えの疑い）"},
 }
 
+// The checks of new configurations checked at once, without a book
+// (appendix C 7, spec 14.35). They come from the step that reads input/new
+// as it is.
+var newConfig = []Rule{
+	{ID: "N-901", Severity: Warning, Title: "読めなかった行がある（打ち間違い・未対応の疑い）"},
+	{ID: "N-902", Severity: Error, Title: "ファイルを取り込めなかった（空・読めない・メーカーを判定できない）"},
+	{ID: "N-903", Severity: Error, Title: "含むべき行が無い（案件のルール・基本ルール）", PerDevice: true},
+	{ID: "N-904", Severity: Error, Title: "含んではいけない行がある（案件のルール・基本ルール）", PerDevice: true},
+	{ID: "N-905", Severity: Error, Title: "表のルール（行ごとの式・値の重複・機器の間でそろえる値）に合わない"},
+	{ID: "N-906", Severity: Warning, Title: "見本にある行が無い", PerDevice: true},
+	{ID: "N-907", Severity: Warning, Title: "見本の {{#sync}} の中に、見本に無い行がある", PerDevice: true},
+	{ID: "N-911", Severity: Error, Title: "パラメータブックにある行が、新コンフィグに無い"},
+	{ID: "N-912", Severity: Warning, Title: "新コンフィグにある行が、パラメータブックに無い"},
+	{ID: "N-913", Severity: Error, Title: "パラメータブックと値が違う"},
+	{ID: "N-914", Severity: Warning, Title: "今のブックから生成したコンフィグと違う（手で直した所）", PerDevice: true},
+}
+
+// NewConfig tells whether the check is one of new configurations checked at
+// once.
+func NewConfig(id string) bool {
+	for _, r := range newConfig {
+		if r.ID == id {
+			return true
+		}
+	}
+	return false
+}
+
+// NewConfigRules lists the checks of new configurations, in the order of
+// appendix C 7.
+func NewConfigRules() []Rule { return append([]Rule{}, newConfig...) }
+
 // Loaded tells whether the check is one of the logs of the work.
 func Loaded(id string) bool {
 	for _, r := range loaded {
@@ -326,6 +358,9 @@ var ruleByID = func() map[string]Rule {
 		m[r.ID] = r
 	}
 	for _, r := range loaded {
+		m[r.ID] = r
+	}
+	for _, r := range newConfig {
 		m[r.ID] = r
 	}
 	return m
@@ -374,6 +409,8 @@ func KindTitle(kind string) string {
 		return "検証機のログ"
 	case "R":
 		return "投入後の確認"
+	case "N":
+		return "新規コンフィグ"
 	}
 	return kind
 }
@@ -407,7 +444,7 @@ func Blocks(id string) bool {
 // right (appendix C 3.2).
 func Approvable(id string) bool {
 	switch id {
-	case "G-601", "G-603", "G-606", "G-608", "G-613":
+	case "G-601", "G-603", "G-606", "G-608", "G-613", "N-902":
 		return false
 	}
 	return !Blocks(id)
@@ -417,7 +454,7 @@ func Approvable(id string) bool {
 // (appendix C 3.2).
 func ScopeOK(id string) bool {
 	switch id {
-	case "M-403", "M-404", "M-405", "S-503":
+	case "M-403", "M-404", "M-405", "S-503", "N-911", "N-913":
 		return true
 	}
 	return false
@@ -473,5 +510,6 @@ func AllRules() []Rule {
 	out = append(out, migration...)
 	out = append(out, source...)
 	out = append(out, loaded...)
-	return append(out, applied...)
+	out = append(out, applied...)
+	return append(out, newConfig...)
 }

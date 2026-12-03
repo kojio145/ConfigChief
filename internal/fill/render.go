@@ -250,7 +250,7 @@ func Bind(t *Template, src *Sources) (*Bound, []error) {
 			b.Lists = append(b.Lists, l)
 		}
 	}
-	if len(errs) == 0 && len(b.Lists) == 0 && !b.UsesBook {
+	if len(errs) == 0 && len(b.Lists) == 0 && !b.UsesBook && !t.Sample {
 		errs = append(errs, errAt(0, "ひな形に変数もブックの値もありません。どの機器の分を作るか決められません（{{変数}} か {{表.列}} を書きます）"))
 	}
 	return b, errs
@@ -298,6 +298,9 @@ type Line struct {
 	// Sync is 1 + the index of the {{#sync}} part the line stands in (0 =
 	// none).
 	Sync int
+	// Wild tells a line of a sample that holds {{*}} or {{**}}: those
+	// places match anything (appendix C 4.6).
+	Wild bool
 }
 
 // Sync is one {{#sync}} part as it was filled.
@@ -440,7 +443,7 @@ func (b *Bound) fill(ns []*node, c ctx, out *Output) error {
 			if len(out.Lines) >= maxOutLines {
 				return &Stop{n.line, fmt.Sprintf("出す行が多すぎます（%d 行まで）", maxOutLines)}
 			}
-			out.Lines = append(out.Lines, Line{Text: text, TLine: n.line, Sync: c.sync})
+			out.Lines = append(out.Lines, Line{Text: text, TLine: n.line, Sync: c.sync, Wild: b.T.Sample && wildRe.MatchString(n.text)})
 		case kIf:
 			ok, err := b.test(n, c)
 			if err != nil {

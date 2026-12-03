@@ -45,13 +45,13 @@ func (e *Env) CheckSettings() *CheckSettings {
 	}
 	out := &CheckSettings{Checks: []CheckSetting{}, Unknown: []string{}}
 	known := map[string]bool{}
-	for _, r := range check.AllRules() {
+	for _, r := range e.settingRules() {
 		if known[r.ID] {
 			continue
 		}
 		known[r.ID] = true
 		s := CheckSetting{ID: r.ID, Title: r.Title, Default: r.Severity, Now: c.Severity[r.ID], Stays: check.Blocks(r.ID)}
-		if off[r.ID] && !s.Stays {
+		if (off[r.ID] || off[allBasic] && isBasic(r.ID)) && !s.Stays {
 			s.Now = "off"
 		}
 		if s.Now == r.Severity {
@@ -73,6 +73,12 @@ func (e *Env) CheckSettings() *CheckSettings {
 	return out
 }
 
+// settingRules is the checks the list of the checks shows: those of the
+// tool, then the rules bundled with the packs (appendix C 4.7).
+func (e *Env) settingRules() []check.Rule {
+	return append(check.AllRules(), e.basicSettings()...)
+}
+
 // SaveCheckSettings writes what the case says of the checks into
 // project.yaml: checks.severity and checks.disable, nothing else (spec 4.2,
 // 14.11.5). set is ID → "" (the default) | error | warning | info | off, for
@@ -81,7 +87,7 @@ func (e *Env) CheckSettings() *CheckSettings {
 // nothing changed).
 func (e *Env) SaveCheckSettings(set map[string]string, now time.Time) (string, error) {
 	rules := map[string]check.Rule{}
-	for _, r := range check.AllRules() {
+	for _, r := range e.settingRules() {
 		if _, dup := rules[r.ID]; !dup {
 			rules[r.ID] = r
 		}
@@ -123,7 +129,10 @@ func (e *Env) SaveCheckSettings(set map[string]string, now time.Time) (string, e
 			if check.Blocks(id) {
 				return "", fmt.Errorf("%s（%s）は止められません。値の誤りがある機器を生成しないためのチェックです", id, r.Title)
 			}
-			off = append(off, id)
+			// "B-*" stops every bundled rule already.
+			if !(isBasic(id) && has(off, allBasic)) {
+				off = append(off, id)
+			}
 		default:
 			return "", fmt.Errorf("%s に「%s」は使えません（エラー・警告・情報・止める、または既定のまま）", id, v)
 		}

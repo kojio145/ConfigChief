@@ -55,6 +55,7 @@ type Session struct {
 	// approves from its own list, whatever the others showed since.
 	mig   map[string]*ops.Verdicts
 	tree  *ops.TreeOutcome // the comparison of every device the screen showed last (nil = none)
+	cc    *ccShown         // the check of new configurations the screen showed last (nil = none)
 	wrote written          // what the last generation or check wrote
 	// draft tells that shown is a check over the draft of the table (spec
 	// 14.12.3): nothing is approved on it. kept is what wrote was before.
@@ -396,7 +397,7 @@ func (s *Session) open(dir string) (*Home, error) {
 // forget drops the outcomes of the case that was open before.
 func (s *Session) forget() {
 	s.imports = map[string]*ops.ImportOutcome{}
-	s.mig, s.tree = map[string]*ops.Verdicts{}, nil
+	s.mig, s.tree, s.cc = map[string]*ops.Verdicts{}, nil, nil
 	s.shown, s.wrote, s.draft, s.kept = nil, written{}, false, written{}
 }
 

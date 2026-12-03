@@ -75,6 +75,11 @@ type Pack struct {
 	// makes no change commands.
 	Change *Change
 
+	// BasicRules is rules.yaml as it was read: the rules bundled with the
+	// pack (appendix C 4.7). Nil: the pack has none. It is read by
+	// caserule.ParseBasic (Lint checks it).
+	BasicRules []byte
+
 	Warnings []string // what the checks of appendix B 8 found but allow
 }
 
@@ -676,6 +681,11 @@ func Load(fsys fs.FS) (*Pack, error) {
 	}
 	l.render()
 	l.exprs()
+	if data, err := fs.ReadFile(fsys, "rules.yaml"); err == nil {
+		p.BasicRules = data
+	} else if !errors.Is(err, fs.ErrNotExist) {
+		l.errf("rules.yaml: 読めません（%s）", fsx.Why(err))
+	}
 
 	if len(l.errs) > 0 {
 		return nil, errors.New(strings.Join(l.errs, "\n"))

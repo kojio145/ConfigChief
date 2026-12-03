@@ -1,0 +1,61 @@
+# The rules bundled with the pack (appendix C 4.7): lines a configuration of
+# this vendor ought to have, or ought not to have, after the security advice
+# of the vendor's public manuals. They are used by the check of new
+# configurations only (not by the generation). A case stops them with
+# checks.disable in project.yaml (an ID such as B-301, or "B-*" for all) and
+# changes their weight with checks.severity.
+#
+# Each rule names in "note" the public manual it rests on (NEC, the product
+# manuals of the QX series on the vendor's support site):
+#   CMD  QX-S5600G Series Ethernet Switches Command References, 1.28 (English)
+#   OPR  QX-S5600G シリーズ Ethernet スイッチ オペレーションマニュアル, 1.28
+#
+# The patterns are matched against a line without its indentation (appendix
+# C 4.2). The device leaves out a setting that is at its default, so a
+# default that is not safe is asked for with require_line.
+rules:
+  - id: B-301
+    title: コンソール・遠隔ログインの回線に認証がない（authentication-mode）
+    severity: warning
+    devices: "vendor:nec_qx"
+    under: '^line (aux|vty) '
+    require_line: '^authentication-mode (password|scheme)$'
+    note: 'CMD, Fundamentals, 3.1.1 authentication-mode: the default is none; "To improve device security, use the password or scheme authentication mode." OPR, はじめに, 3 章 ログイン and 5.1.2 ログイン認証モード.'
+
+  - id: B-302
+    title: 回線の認証を止めている（authentication-mode none）
+    severity: error
+    devices: "vendor:nec_qx"
+    under: '^line '
+    forbid_line: '^authentication-mode none$'
+    note: 'OPR, はじめに, 5.1.2 ログイン認証モード: "None — 認証なし。このモードはセキュリティの保護がありません。" CMD, Fundamentals, 3.1.1 authentication-mode.'
+
+  - id: B-303
+    title: ISP ドメインのログインの認証が「認証なし」になっている
+    severity: error
+    devices: "vendor:nec_qx"
+    under: '^domain '
+    forbid_line: '^authentication (default|login) none$'
+    note: 'OPR, セキュリティ, 1 章 AAA, AAA 認証方式: "認証なし … セキュリティのため、この方式を使用しないでください。" CMD, Security, 1.1.9 authentication login.'
+
+  - id: B-304
+    title: ISP ドメインのログインの認証の控えに「認証なし」がある
+    severity: warning
+    devices: "vendor:nec_qx"
+    under: '^domain '
+    forbid_line: '^authentication (default|login) \S.* none$'
+    note: 'OPR, セキュリティ, 1 章 AAA, AAA 認証方式 (do not use "no authentication"); CMD, Security, 1.1.9 authentication login: with a backup method none, the device does not authenticate when the methods before it are invalid.'
+
+  - id: B-305
+    title: SSH の版 1 の相手を受け入れている
+    severity: warning
+    devices: "vendor:nec_qx"
+    forbid_line: '^ssh server compatible-ssh1x enable$'
+    note: 'OPR, セキュリティ, 11.1 概要 (SSH): "SSH2 は SSH1 よりも性能とセキュリティを向上しています。" CMD, Security, 9 SSH commands, ssh server compatible-ssh1x enable (the default does not take SSH1 clients).'
+
+  - id: B-306
+    title: Telnet のサーバが動いている（SSH を使う）
+    severity: info
+    devices: "vendor:nec_qx"
+    forbid_line: '^telnet server enable$'
+    note: 'OPR, セキュリティ, 11.1.1 SSH アプリケーション: Stelnet (SSH) protects the device against attacks such as the theft of plain-text passwords; CMD, Fundamentals, 3.1.28 telnet server enable (the default is disabled).'

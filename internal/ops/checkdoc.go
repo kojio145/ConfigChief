@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/kojio145/configchief/internal/caserule"
 	"github.com/kojio145/configchief/internal/check"
 	"github.com/kojio145/configchief/internal/project"
 	"github.com/kojio145/configchief/internal/render"
@@ -78,6 +79,12 @@ func (o *GenerateOutcome) ran(r check.Rule, disabled bool, host string) (ran boo
 // after them what each rule of the case came to. Every check is there: one
 // that did not run says so, with the reason.
 func (e *Env) RuleStats(o *GenerateOutcome) []RuleStat {
+	return e.ruleStats(o, check.Rules(), (*caserule.Rule).CheckID)
+}
+
+// ruleStats gives what each of the checks and each rule of the case came to;
+// under names the check the findings of a rule of the case go under.
+func (e *Env) ruleStats(o *GenerateOutcome, checks []check.Rule, under func(*caserule.Rule) string) []RuleStat {
 	type count struct{ open, approved, all int }
 	byRule := map[string]*count{}
 	byDevice := map[string]map[string]*count{}
@@ -111,11 +118,11 @@ func (e *Env) RuleStats(o *GenerateOutcome) []RuleStat {
 		under string
 	}
 	var entries []entry
-	for _, r := range check.Rules() {
+	for _, r := range checks {
 		entries = append(entries, entry{r: r})
 	}
 	for _, cr := range o.CaseRules {
-		entries = append(entries, entry{check.Rule{ID: cr.ID, Severity: cr.Severity, Title: cr.Title, PerDevice: cr.OfLines()}, cr.CheckID()})
+		entries = append(entries, entry{check.Rule{ID: cr.ID, Severity: cr.Severity, Title: cr.Title, PerDevice: cr.OfLines()}, under(cr)})
 	}
 
 	var stats []RuleStat

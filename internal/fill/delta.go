@@ -80,14 +80,27 @@ func MakeDeltaBy(out *Output, current string, p *pack.Pack, judge Judge) (*Delta
 	if err != nil {
 		return nil, err
 	}
-	d := &differ{p: p, ch: p.Change, out: out, delta: &Delta{}, syncAll: map[*conftree.Node]bool{}, prefixes: map[*conftree.Node][]string{}, judge: judge}
-	// Which lines of the template stand in which {{#sync}}.
+	d := &differ{p: p, ch: p.Change, out: out, delta: &Delta{}, judge: judge}
+	d.syncAll, d.prefixes = syncMarks(out, tt, p.Syntax)
+	lines := d.walk(tt.Root, ct.Root, false, nil)
+	if len(lines) > 0 {
+		d.delta.Commands = append(append(append([]string{}, p.Change.Begin...), lines...), p.Change.End...)
+	}
+	return d.delta, nil
+}
+
+// syncMarks finds what the {{#sync}} parts of a filled template stand over,
+// in its tree: the lines inside a {{#sync}} (their children not in the
+// template go), and, for a {{#sync 語}}, the line the words stand below
+// (its children that start with the words and are not in the template go).
+func syncMarks(out *Output, tt *conftree.Tree, syntax string) (all map[*conftree.Node]bool, prefixes map[*conftree.Node][]string) {
+	all, prefixes = map[*conftree.Node]bool{}, map[*conftree.Node][]string{}
 	byLine := map[int]*conftree.Node{}
 	conftree.Walk(tt.Root, func(n *conftree.Node, _ []*conftree.Node) {
 		byLine[n.Line] = n
 		if i := n.Line - 1; i >= 0 && i < len(out.Lines) {
 			if s := out.Lines[i].Sync; s > 0 && out.Syncs[s-1].Words == "" {
-				d.syncAll[n] = true
+				all[n] = true
 			}
 		}
 	})
@@ -96,7 +109,7 @@ func MakeDeltaBy(out *Output, current string, p *pack.Pack, judge Judge) (*Delta
 			continue
 		}
 		anchor := tt.Root
-		if p.Syntax == "indent" {
+		if syntax == "indent" {
 			for j := s.Start - 1; j >= 0; j-- {
 				n := byLine[j+1]
 				if n == nil || n.Body {
@@ -108,13 +121,9 @@ func MakeDeltaBy(out *Output, current string, p *pack.Pack, judge Judge) (*Delta
 				}
 			}
 		}
-		d.prefixes[anchor] = append(d.prefixes[anchor], strings.ToLower(s.Words))
+		prefixes[anchor] = append(prefixes[anchor], strings.ToLower(s.Words))
 	}
-	lines := d.walk(tt.Root, ct.Root, false, nil)
-	if len(lines) > 0 {
-		d.delta.Commands = append(append(append([]string{}, p.Change.Begin...), lines...), p.Change.End...)
-	}
-	return d.delta, nil
+	return all, prefixes
 }
 
 type differ struct {

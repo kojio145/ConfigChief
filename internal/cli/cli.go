@@ -24,8 +24,8 @@ var Version = "0.0.0-dev"
 
 // Commands are the first words that make an invocation a command. Anything
 // else given to the program of the window is a case folder to open.
-var Commands = []string{"version", "--version", "help", "--help", "-h", "init", "import", "book", "clone", "compare", "generate", "check", "approve",
-	"judge", "customer", "fill", "case", "sites", "logs", "verify", "export", "diff", "pack"}
+var Commands = []string{"version", "--version", "help", "--help", "-h", "init", "import", "book", "clone", "compare", "generate", "check", "check-configs",
+	"approve", "judge", "customer", "fill", "case", "sites", "logs", "verify", "export", "diff", "pack"}
 
 // IsCommand tells whether the arguments of the program are a command.
 func IsCommand(args []string) bool {
@@ -101,6 +101,8 @@ func Run(args []string, out, errOut io.Writer) (code int) {
 		return cmdGenerate(args[1:], out, errOut)
 	case "check":
 		return cmdCheck(args[1:], out, errOut)
+	case "check-configs":
+		return cmdCheckConfigs(args[1:], out, errOut)
 	case "approve":
 		return cmdApprove(args[1:], out, errOut)
 	case "judge":
@@ -273,6 +275,8 @@ func writesCase(args []string) bool {
 		return hasArg(args, "--draft")
 	case "export":
 		return hasArg(args, "--revision")
+	case "check-configs": // the check writes into out/ alone
+		return hasArg(args, "--rules-template")
 	}
 	return false
 }

@@ -1,0 +1,173 @@
+# The rules bundled with the pack (appendix C 4.7): lines a configuration of
+# this vendor ought to have, or ought not to have, after the vendor's public
+# advice on hardening the device. They are used by the check of new
+# configurations only (not by the generation). A case stops them with
+# checks.disable in project.yaml (an ID such as B-104, or "B-*" for all)
+# and changes their weight with checks.severity.
+#
+# Each rule names in "note" the public document it rests on. The document
+# for all of them: Cisco, "Harden IOS Devices" (Document ID 13608, updated
+# 2024-09-12), https://www.cisco.com/c/en/us/support/docs/ip/access-lists/13608-21.html
+#
+# The patterns are matched against a line without its indentation (appendix
+# C 4.2). The device leaves out a setting that is at its default, so a
+# default that is not safe is asked for with require_line ("no ..." lines).
+rules:
+  - id: B-101
+    title: enable password を使っている（enable secret を使う）
+    severity: error
+    devices: "vendor:cisco_ios"
+    forbid_line: '^enable password '
+    note: 'Harden IOS Devices, "Password Management": "The enable secret command must be used, rather than the older enable password command"; enable password uses a weak algorithm.'
+
+  - id: B-102
+    title: enable secret がない
+    severity: warning
+    devices: "vendor:cisco_ios"
+    require_line: '^enable secret '
+    note: 'Harden IOS Devices, "Password Management": the enable secret command must be used (a local privileged password is kept as a fallback to the AAA server).'
+
+  - id: B-103
+    title: ローカルユーザのパスワードを平文で持っている（secret を使う）
+    severity: error
+    devices: "vendor:cisco_ios"
+    forbid_line: '^username \S+ (.* )?password (0 \S|[^07 ]|[07]\S)'
+    note: 'Harden IOS Devices, "Password Management" and "Enhanced Password Security": hash the passwords of local users with "username <name> secret <password>".'
+
+  - id: B-104
+    title: ローカルユーザのパスワードを元に戻せる形（password 7）で持っている（secret を使う）
+    severity: warning
+    devices: "vendor:cisco_ios"
+    forbid_line: '^username \S+ (.* )?password 7 '
+    note: 'Harden IOS Devices, "Password Management": "Avoid the use of Type 7 passwords unless required by a feature in use"; "Enhanced Password Security": use "username <name> secret <password>".'
+
+  - id: B-105
+    title: 回線（con・vty・aux）のパスワードを平文で持っている
+    severity: error
+    devices: "vendor:cisco_ios"
+    under: '^line '
+    forbid_line: '^password (0 \S|[^07 ]|[07]\S)'
+    note: 'Harden IOS Devices, "Password Management": the password line command uses a weak algorithm, "This type of passwords must be eliminated"; passwords are to be managed with an AAA server or local users with secret.'
+
+  - id: B-106
+    title: service password-encryption がない
+    severity: warning
+    devices: "vendor:cisco_ios"
+    require_line: '^service password-encryption$'
+    note: 'Harden IOS Devices, "Password Management": service password-encryption keeps passwords out of the sight of casual observers (the guide adds that it is weak and the file must still be kept like a list of passwords).'
+
+  - id: B-107
+    title: vty で SSH だけを受ける設定（transport input ssh）がない
+    severity: warning
+    devices: "vendor:cisco_ios"
+    under: '^line vty '
+    require_line: '^transport input (ssh|none)$'
+    note: 'Harden IOS Devices, "Encrypt Management Sessions" and "Control vty and tty Lines": "use transport input ssh instead of clear-text protocols, such as Telnet and rlogin" (transport input none on lines not used).'
+
+  - id: B-108
+    title: vty で Telnet だけを受けている
+    severity: error
+    devices: "vendor:cisco_ios"
+    under: '^line vty '
+    forbid_line: '^transport input telnet$'
+    note: 'Harden IOS Devices, "Encrypt Management Sessions": management traffic "must be encrypted"; "Control vty and tty Lines": use transport input ssh instead of Telnet.'
+
+  - id: B-109
+    title: SSH の版 2 を指定していない（ip ssh version 2）
+    severity: warning
+    devices: "vendor:cisco_ios"
+    require_line: '^ip ssh version 2$'
+    note: 'Harden IOS Devices, "Encrypt Management Sessions": SSHv1 "is insecure and not standardized"; it is recommended to disable SSHv1 with ip ssh version 2.'
+
+  - id: B-110
+    title: 無操作で切断しない回線がある（exec-timeout 0）
+    severity: warning
+    devices: "vendor:cisco_ios"
+    under: '^line '
+    forbid_line: '^exec-timeout 0( 0)?$'
+    note: 'Harden IOS Devices, "EXEC Timeout": the exec-timeout command must be used to log out sessions on vty or tty lines that are left idle.'
+
+  - id: B-111
+    title: HTTP のサーバが動いている（ip http server）
+    severity: warning
+    devices: "vendor:cisco_ios"
+    forbid_line: '^ip http server$'
+    note: 'Harden IOS Devices, "Disable Unused Services": no ip http server (HTTP is clear text; "Encrypt Management Sessions" names ip http secure-server for management over the web).'
+
+  - id: B-112
+    title: TCP・UDP の小さなサービスが動いている
+    severity: warning
+    devices: "vendor:cisco_ios"
+    forbid_line: '^service (tcp|udp)-small-servers( .*)?$'
+    note: 'Harden IOS Devices, "Disable Unused Services": disable the TCP and UDP small services (echo, discard, daytime, chargen) with no service tcp-small-servers and no service udp-small-servers.'
+
+  - id: B-113
+    title: finger のサービスが動いている
+    severity: warning
+    devices: "vendor:cisco_ios"
+    forbid_line: '^(ip|service) finger( .*)?$'
+    note: 'Harden IOS Devices, "Disable Unused Services": disable the Finger service with no ip finger.'
+
+  - id: B-114
+    title: 起動時にネットワークから設定を取りに行く（service config）
+    severity: warning
+    devices: "vendor:cisco_ios"
+    forbid_line: '^service config$'
+    note: 'Harden IOS Devices, "Disable Unused Services": unless the device takes its configuration from the network when it starts, "the no service config global configuration command must be used".'
+
+  - id: B-115
+    title: IP のソースルーティングを止めていない（no ip source-route）
+    severity: warning
+    devices: "vendor:cisco_ios"
+    require_line: '^no ip source-route$'
+    note: 'Harden IOS Devices, "Disable IP Source Routing": source routing is enabled by default and can be used to bypass security controls; disable it with no ip source-route.'
+
+  - id: B-116
+    title: 受けた TCP の接続のキープアライブがない（service tcp-keepalives-in）
+    severity: warning
+    devices: "vendor:cisco_ios"
+    require_line: '^service tcp-keepalives-in$'
+    note: 'Harden IOS Devices, "Keepalives for TCP Sessions": "The service tcp-keepalives-in command must also be used" to remove orphaned sessions.'
+
+  - id: B-117
+    title: 機器内にログを溜めていない（logging buffered）
+    severity: warning
+    devices: "vendor:cisco_ios"
+    require_line: '^logging buffered( .*)?$'
+    note: 'Harden IOS Devices, "Logging" (Management Plane): "The use of buffered logs is highly recommended versus logs to either the console or monitor sessions."'
+
+  - id: B-118
+    title: ログの時刻に日時を付けていない（service timestamps log datetime）
+    severity: warning
+    devices: "vendor:cisco_ios"
+    require_line: '^service timestamps log datetime( .*)?$'
+    note: 'Harden IOS Devices, "Logging" (Management Plane): configure log timestamps to include the date and time (service timestamps log datetime msec show-timezone).'
+
+  - id: B-119
+    title: SNMP のコミュニティに接続元のアクセスリストがない
+    severity: warning
+    devices: "vendor:cisco_ios"
+    forbid_line: '^snmp-server community \S+( view \S+)? (RO|RW|ro|rw)$'
+    note: 'Harden IOS Devices, "SNMP" (Management Plane): "In addition to the community string, apply an ACL that further restricts SNMP access" (snmp-server community READONLY RO 98).'
+
+  - id: B-120
+    title: BOOTP のサーバを止めていない（no ip bootp server）
+    severity: info
+    devices: "vendor:cisco_ios"
+    require_line: '^(no ip bootp server|ip dhcp bootp ignore)$'
+    note: 'Harden IOS Devices, "Disable Unused Services": disable BOOTP with no ip bootp server, or ip dhcp bootp ignore.'
+
+  - id: B-121
+    title: PAD のサービスを止めていない（no service pad）
+    severity: info
+    devices: "vendor:cisco_ios"
+    require_line: '^no service pad$'
+    note: 'Harden IOS Devices, "Disable Unused Services": disable the PAD service with no service pad.'
+
+  - id: B-122
+    title: 回線（con・vty・aux）のパスワードを元に戻せる形（password 7）で持っている
+    severity: warning
+    devices: "vendor:cisco_ios"
+    under: '^line '
+    forbid_line: '^password 7 '
+    note: 'Harden IOS Devices, "Password Management": the password line command uses a weak algorithm, "This type of passwords must be eliminated"; "Avoid the use of Type 7 passwords unless required by a feature in use".'

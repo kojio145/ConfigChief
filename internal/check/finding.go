@@ -114,3 +114,12 @@ func CellAt(r *model.Row, column string) string {
 	}
 	return ""
 }
+
+// As gives the same finding under another check, with the key made again:
+// a rule of the case run on new configurations (appendix C 7) goes under
+// N-903 to N-905 instead of G-610 to G-612.
+func (f Finding) As(id string) Finding {
+	f.RuleID = id
+	f.Key = f.fingerprint()
+	return f
+}

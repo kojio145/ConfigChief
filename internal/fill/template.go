@@ -18,13 +18,21 @@ import (
 //	{{#if cond}} … {{#else}} … {{/if}}            a condition
 //	{{#sync}} {{#sync words}} … {{/sync}}         what a change may remove
 //	{{! note}}                                   a note, not put out
+//
+// A sample (appendix C 4.6, ParseSample) holds two more, which match
+// anything in their place when a configuration is matched with it:
+//
+//	{{*}}   one word (no blank in it)
+//	{{**}}  the rest of the line
 var (
 	// valueRe is a value: a name, "." between a table and its column.
 	valueRe = regexp.MustCompile(`\{\{\s*([\p{L}_][\p{L}\p{N}_\-]*(?:\.[\p{L}_][\p{L}\p{N}_\-]*)?)\s*(\?)?\s*\}\}`)
 	// directiveRe is a line of its own that starts or ends a part.
 	directiveRe = regexp.MustCompile(`^\{\{\s*([#/!])\s*(.*?)\s*\}\}$`)
 	nameRe      = regexp.MustCompile(`^[\p{L}_][\p{L}\p{N}_\-]*(?:\.[\p{L}_][\p{L}\p{N}_\-]*)?$`)
-	condRe      = regexp.MustCompile(`^(!)?\s*([\p{L}_][\p{L}\p{N}_\-]*(?:\.[\p{L}_][\p{L}\p{N}_\-]*)?)\s*(?:(!=|=)\s*(.*))?$`)
+	// wildRe is a place of a sample that matches anything.
+	wildRe = regexp.MustCompile(`\{\{\s*(\*\*?)\s*\}\}`)
+	condRe = regexp.MustCompile(`^(!)?\s*([\p{L}_][\p{L}\p{N}_\-]*(?:\.[\p{L}_][\p{L}\p{N}_\-]*)?)\s*(?:(!=|=)\s*(.*))?$`)
 )
 
 const (
@@ -66,6 +74,9 @@ type Template struct {
 	Name  string
 	nodes []*node
 	CRLF  bool // the file ends its lines with CR LF
+	// Sample tells a sample read by ParseSample: it may hold {{*}} and
+	// {{**}}, and it needs no name (the file name tells its devices).
+	Sample bool
 }
 
 // Error is a fault of a template, with its line.
@@ -88,7 +99,18 @@ func errAt(line int, format string, a ...any) *Error {
 // Parse reads a template. Every fault is one of the form: the first one stops
 // the reading, with its line.
 func Parse(name, text string) (*Template, error) {
-	t := &Template{Name: name, CRLF: strings.Contains(text, "\r\n")}
+	return parse(name, text, false)
+}
+
+// ParseSample reads a sample configuration (appendix C 4.6): a template that
+// may also hold {{*}} (one word) and {{**}} (the rest of the line). These
+// stay in the filled lines as {{*}} and {{**}}, and the line is marked Wild.
+func ParseSample(name, text string) (*Template, error) {
+	return parse(name, text, true)
+}
+
+func parse(name, text string, sample bool) (*Template, error) {
+	t := &Template{Name: name, CRLF: strings.Contains(text, "\r\n"), Sample: sample}
 	text = strings.TrimPrefix(text, string(rune(0xFEFF)))
 	text = strings.ReplaceAll(text, "\r\n", "\n")
 	text = strings.ReplaceAll(text, "\r", "\n")
@@ -176,8 +198,26 @@ func Parse(name, text string) (*Template, error) {
 			continue
 		}
 		// A text line: its values, and nothing else in braces.
+		if sample {
+			if ws := wildRe.FindAllStringSubmatchIndex(raw, -1); len(ws) > 0 {
+				last := ws[len(ws)-1]
+				for _, w := range ws {
+					if raw[w[2]:w[3]] == "**" && (w[0] != last[0] || strings.TrimSpace(raw[w[1]:]) != "") {
+						return nil, errAt(ln, "{{**}} は行の残り全部に当たります。行の終わりに書きます")
+					}
+				}
+				// The marks are kept in one form: {{*}} and {{**}}.
+				raw = wildRe.ReplaceAllString(raw, "{{$1}}")
+			}
+		}
 		rest := valueRe.ReplaceAllString(raw, "")
+		if sample {
+			rest = wildRe.ReplaceAllString(rest, "")
+		}
 		if j := strings.Index(rest, "{{"); j >= 0 {
+			if !sample && wildRe.MatchString(rest) {
+				return nil, errAt(ln, "「%s」は見本コンフィグ（samples/）でだけ書けます（ひな形には {{名前}}・{{名前?}}・{{表.列}} の形で書きます）", snippet(rest[j:]))
+			}
 			return nil, errAt(ln, "「%s」が読めません（{{名前}}・{{名前?}}・{{表.列}} の形で書きます。{{#…}}・{{/…}} は 1 行に単独で書きます）", snippet(rest[j:]))
 		}
 		*top().into = append(*top().into, &node{kind: kText, line: ln, text: raw})

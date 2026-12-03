@@ -1,0 +1,24 @@
+hostname rt-a02
+!
+ip domain name example.com
+ip ssh version 2
+!
+interface Loopback0
+ ip address 198.51.100.2 255.255.255.255
+!
+interface GigabitEthernet0/0
+ description to rt-a01
+ ip address 192.0.2.2 255.255.255.252
+ no shutdown
+!
+router ospf 1
+ router-id 198.51.100.2
+ network 192.0.2.0 0.0.0.3 area 1
+!
+ntp server 203.0.113.124
+!
+line vty 0 4
+ exec-timeout 10 0
+ transport input ssh
+!
+end

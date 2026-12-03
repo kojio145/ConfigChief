@@ -764,3 +764,31 @@ table.rz-on td.wide { min-width: 0; }
 .tag.tab-look { background: #d5d9df; color: #4d535c; }
 .tag.tab-act { background: var(--accent); color: #fff; }
 #rewrite-kinds button.on { background: #35507a; border-color: #35507a; color: #fff; }
+
+/* M33 (spec 14.35): the check of new configurations. The colours of the
+   tones (.tn-*) come from the tool (ops.ToneColors), as the reports have
+   them; here is only the layout. */
+.cc-base { margin-right: 6px; white-space: nowrap; }
+.cc-num { font-weight: 700; padding: 1px 6px; border-radius: 4px; text-decoration: none; }
+#cc-ctl input[type="search"] { width: 14em; }
+.cc-wrap { max-height: 64vh; }
+table.cc-sig td.cc-s, table.cc-sig th.cc-s, .cc-cells td.cc-s, .cc-cells th.cc-s { text-align: center; white-space: nowrap; }
+table.cc-sig tr.cc-whole td { border-bottom: 2px solid #8c959f; }
+table.cc-sig tr.cc-grp th { position: sticky; top: 29px; z-index: 1; background: #e3e8ef; cursor: pointer; font-weight: 700; }
+.cc-pane > .findings-list { flex: 2; }
+.cc-pane > .cc-side { flex: 3; min-width: 360px; max-height: 86vh; overflow: auto; }
+.cc-side h2 { margin: 0 0 4px; font-size: 16px; }
+.cc-side h3 { font-size: 14px; margin: 12px 0 4px; }
+.cc-side .table-wrap { max-height: 30vh; }
+.cc-cells { overflow-x: auto; }
+.cc-text { max-height: none; overflow: visible; }
+.cc-line { border-left-width: 4px; }
+.cc-line .cc-why { flex: none; max-width: 38%; font-family: "Yu Gothic UI", "Meiryo UI", sans-serif; font-size: 12px; padding: 1px 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cc-findings tr.sel td, .cc-missing tr.sel td { box-shadow: inset 0 1px 0 var(--accent), inset 0 -1px 0 var(--accent); }
+#cc-many input[type="text"] { min-width: 12em; }
+#cc-many input.short { min-width: 6em; width: 8em; }
+/* A narrow window: the device goes under the table (spec 14.35.6). */
+@media (max-width: 1150px) {
+  .cc-pane { flex-direction: column; align-items: stretch; }
+  .cc-pane > .cc-side { position: static; min-width: 0; max-height: none; }
+}

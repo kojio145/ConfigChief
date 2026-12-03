@@ -1412,3 +1412,24 @@ NEC IX は、OS の版で使える機能が違います。このパックが書�
 | 2.0 | DHCP サーバ | `dhcp_pools` | 全部の行 |
 | 2.0 | 動的フィルタ | `acls` | `row.type == 'stateful'` |
 | 2.0 | 動的フィルタ（ゾーンのファイアウォールの置き換え） | `fw_zone_pairs` | 全部の行 |
+
+## 同梱の基本ルール
+
+`rules.yaml` に、NEC の公開ページの注意事項から作った行のルールがあります（別紙 C 4.7）。使うのは新規コンフィグのチェックだけで、指摘は N-903・N-904 として出ます。止めるときは `project.yaml` の `checks.disable` に ID か `B-*`、重さは `checks.severity` で変えます。
+
+根拠にした資料（NEC の UNIVERGE IX シリーズの技術情報。2026-12-03 に読みました）:
+
+| 略号 | 資料 |
+|---|---|
+| SEC | 「HTTPサーバやtelnetサーバの外部インターネット公開に関する注意事項」（2017-12-22 初版。https://jpn.nec.com/univerge/ix/Support/Security-Info/cyber-security.html ） |
+| NV25 | 「脆弱性レポート（NV25-005）」（2025-09-17 初版、2025-10-03 改版。https://jpn.nec.com/univerge/ix/Support/Security-Info/NV25-005.html ） |
+| JVN | 「脆弱性レポート（JVN#53958863）」（2024-11-29 初版、2025-09-02 改版。https://jpn.nec.com/univerge/ix/Support/Security-Info/JVN/JVN53958863.html ） |
+
+| ID | 題名 | 重さ | 見る行 | 根拠 |
+|---|---|---|---|---|
+| B-201 | Web の管理（HTTP サーバ）が動いている | 警告 | `http-server ip enable`・`http-server ipv6 enable` | NV25・JVN の「回避策」（`no http-server ip enable`・`no http-server ipv6 enable` で HTTP(S) サーバを止める。止められなければ、フィルタで接続元を絞る）、SEC の「はじめに」 |
+| B-202 | Telnet のサーバが動いている（接続元を絞っているか確かめる） | 警告 | `telnet-server ip enable` | SEC の「はじめに」「IXルータにおける防御について」「アクセスリストによる防御例」（`telnet-server ip access-list`） |
+| B-203 | SSH のサーバの接続元をアクセスリストで絞っていない | 情報 | `ssh-server ip access-list <名前>` が無ければ | SEC の「アクセスリストによる防御例」 |
+
+- 行のルールは、ほかの行があるかどうかを条件にできません。そのため B-202 は、アクセスリストで絞っていても、トンネル IF の下に書いた形（SEC の L2TP/IPsec の例）でも指摘します。確かめたうえで承認してください。B-203 は、SSH を使わない機器にも出ます（情報）
+- 入れなかったもの: コマンドリファレンスの「パスワード長は 8 文字以上に設定することを推奨」（2 章 `username`・`password`）は、コンフィグにはハッシュしか出ないため、行では確かめられません。`service password-encryption` は、資料に推奨の記述が見つからなかったため入れていません

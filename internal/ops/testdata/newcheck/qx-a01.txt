@@ -1,0 +1,10 @@
+#
+ sysname qx-a01
+#
+vlan 10
+ name sample-office
+#
+interface Vlan-interface10
+ ip address 192.0.2.9 255.255.255.252
+#
+return

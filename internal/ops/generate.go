@@ -85,7 +85,8 @@ type GenerateOutcome struct {
 	BookNotes []string
 	Notes     []string
 	Inputs    []InputFile
-	// CaseRules is the rules of the case that were read (rules/*.yaml).
+	// CaseRules is the rules of the case that were read (rules/*.yaml and
+	// rules/*.xlsx).
 	CaseRules []*caserule.Rule
 	Approvals []project.Approval
 	// Hits counts the findings each approval covers; Refused tells why an
@@ -737,6 +738,9 @@ func (e *Env) judge(out *GenerateOutcome, findings []check.Finding) {
 		id = strings.TrimSpace(id)
 		switch _, known := check.Lookup(id); {
 		case id == "":
+		case isBasic(id):
+			// A rule bundled with a pack (appendix C 4.7): basicRules
+			// takes it out.
 		case !known:
 			out.Notes = append(out.Notes, fmt.Sprintf("案件の設定で止めた %s は、この版にないチェックです", id))
 		case check.Blocks(id):
@@ -751,7 +755,7 @@ func (e *Env) judge(out *GenerateOutcome, findings []check.Finding) {
 	}
 	sort.Strings(ids)
 	for _, id := range ids {
-		if _, known := check.Lookup(id); !known {
+		if _, known := check.Lookup(id); !known && !isBasic(id) {
 			out.Notes = append(out.Notes, fmt.Sprintf("案件の設定で重大度を変えた %s は、この版にないチェックです", id))
 		}
 	}

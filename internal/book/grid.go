@@ -15,6 +15,17 @@ type Grid struct {
 	Rows    [][]string
 	Notes   map[int]string   // column index → comment on the header cell
 	Choices map[int][]string // column index → values of the drop-down list
+	// Paint, if set, colours the cells of the value rows: Paint[r][c] is
+	// for Rows[r][c] (the zero Paint = none). It may be shorter than Rows
+	// and a row of it shorter than the row.
+	Paint [][]Paint
+}
+
+// Paint is how a cell is coloured: the fill and the colour of the text as
+// "RRGGBB" ("" = as the sheet has it), and bold text.
+type Paint struct {
+	Fill, Ink string
+	Bold      bool
 }
 
 // fixedTime goes into the document properties so that the same grids always
@@ -41,6 +52,12 @@ func WriteGrids(w io.Writer, grids []Grid) error {
 	if err != nil {
 		return err
 	}
+	// The styles of painted cells come after the others: a report without
+	// colours is the file it was.
+	paints, err := paintStyles(f, grids)
+	if err != nil {
+		return err
+	}
 	for gi, g := range grids {
 		if gi == 0 {
 			err = f.SetSheetName("Sheet1", g.Name)
@@ -63,7 +80,35 @@ func WriteGrids(w io.Writer, grids []Grid) error {
 	if err != nil {
 		return err
 	}
-	return fillRows(w, frame.Bytes(), grids, st.text)
+	return fillRows(w, frame.Bytes(), grids, st.text, paints)
+}
+
+// paintStyles makes a style for each Paint the grids use, in the order they
+// are first used, so that the same grids give the same file.
+func paintStyles(f *excelize.File, grids []Grid) (map[Paint]int, error) {
+	out := map[Paint]int{}
+	for _, g := range grids {
+		for _, row := range g.Paint {
+			for _, p := range row {
+				if _, ok := out[p]; ok || p == (Paint{}) {
+					continue
+				}
+				st := &excelize.Style{NumFmt: 49}
+				if p.Fill != "" {
+					st.Fill = excelize.Fill{Type: "pattern", Pattern: 1, Color: []string{p.Fill}}
+				}
+				if p.Ink != "" || p.Bold {
+					st.Font = &excelize.Font{Color: p.Ink, Bold: p.Bold}
+				}
+				id, err := f.NewStyle(st)
+				if err != nil {
+					return nil, err
+				}
+				out[p] = id
+			}
+		}
+	}
+	return out, nil
 }
 
 // styles are the cell styles of a sheet the tool writes.

@@ -607,3 +607,27 @@ QX-S5600G のコマンドマニュアル（1.27）の Fundamentals 10 章（`sch
 - **書かずに知らせるもの**: 新しいポートの速さ以上になる上限（働きません）、待ち行列 1 を優先して送るポートの待ち行列 1 の上限（元の機器でも使われません）。「IF 全体を絞る速さ」に前から値があれば小さい方を書きます
 - **機種の違い**: CIR の範囲は QX-S5600G・QX-S5300G が 1000〜、QX-S5100G・QX-S4200G・QX-S3800 が 8〜（8 の倍数）。上は GE 1048576（QX-S3800 は 1000000）、10GE 10485760。**QX-S4200G は `qos lr` が受信の向きしか無い**ので、出力の上限は書けません。機器の表の「生成先のシリーズ」に QX-S4200G と書くと止まります（G-607。上の「シリーズ」）
 - **Cisco と動きが違うところ**: Cisco の上限のある待ち行列（shaped mode）は、上限までの帯域が保証され、比（share）を使いません。QX の `qos gts` は上限だけで、その待ち行列の WRR の比はそのまま働くので、混んでいるときは上限まで出ないことがあります。また、Cisco は何も書かないポートで待ち行列 1 を速さの 1/25 に絞りますが（既定）、表には書かれた値しか無いので持っていきません
+
+## 同梱の基本ルール
+
+`rules.yaml` に、NEC の公開のマニュアルにある安全のための記述から作った行のルールがあります（別紙 C 4.7）。使うのは新規コンフィグのチェックだけで、指摘は N-903・N-904 として出ます。止めるときは `project.yaml` の `checks.disable` に ID か `B-*`、重さは `checks.severity` で変えます。
+
+根拠にした資料（NEC のサポートページの QX シリーズの製品マニュアル。2026-12-03 に入手して読みました）:
+
+| 略号 | 資料 |
+|---|---|
+| CMD | QX-S5600G Series Ethernet Switches Command References（1.28。英語） |
+| OPR | QX-S5600G シリーズ Ethernet スイッチ オペレーションマニュアル（1.28） |
+
+| ID | 題名 | 重さ | 見る行 | 根拠 |
+|---|---|---|---|---|
+| B-301 | コンソール・遠隔ログインの回線に認証がない | 警告 | `line aux …`・`line vty …` の下に `authentication-mode password\|scheme` が無ければ（既定は none で、表示されません） | CMD Fundamentals 3.1.1 `authentication-mode`（「To improve device security, use the password or scheme authentication mode」）、OPR はじめに 3 章・5.1.2 |
+| B-302 | 回線の認証を止めている | エラー | `line …` の下の `authentication-mode none` | OPR はじめに 5.1.2（「None — 認証なし。このモードはセキュリティの保護がありません」） |
+| B-303 | ISP ドメインのログインの認証が「認証なし」 | エラー | `domain …` の下の `authentication login none`・`authentication default none` | OPR セキュリティ 1 章 AAA の「AAA 認証方式」（「セキュリティのため、この方式を使用しないでください」）、CMD Security 1.1.9 `authentication login` |
+| B-304 | ISP ドメインのログインの認証の控えに「認証なし」がある | 警告 | `domain …` の下の `authentication login\|default … none`（最後が none） | 同上（控えの none は、前の方式が使えないとき認証しない） |
+| B-305 | SSH の版 1 の相手を受け入れている | 警告 | `ssh server compatible-ssh1x enable` | OPR セキュリティ 11.1（「SSH2 は SSH1 よりも性能とセキュリティを向上しています」）、CMD Security 9 章 |
+| B-306 | Telnet のサーバが動いている（SSH を使う） | 情報 | `telnet server enable` | OPR セキュリティ 11.1.1（SSH はプレーンテキストのパスワードの乗っ取りなどから守る）、CMD Fundamentals 3.1.28（既定は無効） |
+
+- B-301 は `line class vty` の設定を見ません。回線ごとの設定を書かず、`line class vty` で認証を決めているときは、指摘を確かめて承認するか、止めてください
+- B-306 は、資料に「Telnet を使わない」とまでは書かれていないため、情報にしています
+- 入れなかったもの: 平文のパスワード（`password simple`）は、資料に「For security purposes, the password specified in plaintext form will be stored in hashed form」とあり、機器が平文のまま持たないため入れていません。Web の管理（`ip http enable`）は、資料に推奨の記述が見つからなかったため入れていません

@@ -249,6 +249,10 @@ func Lint(p *Pack, sc *schema.Set) *LintResult {
 		}
 	}
 
+	for _, s := range lintBasic(p, sc, eng) {
+		problem("%s", s)
+	}
+
 	for id := range valueless {
 		res.Valueless = append(res.Valueless, id)
 	}

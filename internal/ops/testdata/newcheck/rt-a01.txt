@@ -1,0 +1,28 @@
+hostname rt-a01
+!
+ip domain name example.com
+ip http server
+!
+made-up-feature alpha
+ made-up-setting beta
+!
+interface Loopback0
+ ip address 198.51.100.1 255.255.255.255
+!
+interface GigabitEthernet0/0
+ description to rt-a02
+ ip address 192.0.2.1 255.255.255.252
+ ip access-group acl-missing in
+ no shutdown
+!
+router ospf 1
+ router-id 198.51.100.1
+ network 192.0.2.0 0.0.0.3 area 0
+!
+ntp server 203.0.113.123
+!
+line vty 0 4
+ exec-timeout 10 0
+ transport input ssh
+!
+end

@@ -1,0 +1,39 @@
+# The rules bundled with the pack (appendix C 4.7): lines a configuration of
+# this vendor ought not to have, after the vendor's public notices on
+# security. They are used by the check of new configurations only (not by
+# the generation). A case stops them with checks.disable in project.yaml (an
+# ID such as B-201, or "B-*" for all) and changes their weight with
+# checks.severity.
+#
+# Each rule names in "note" the public page it rests on (NEC, UNIVERGE IX
+# series, technical information and vulnerability reports):
+#   SEC  "HTTPサーバやtelnetサーバの外部インターネット公開に関する注意事項" (2017-12-22),
+#        https://jpn.nec.com/univerge/ix/Support/Security-Info/cyber-security.html
+#   NV25 "脆弱性レポート（NV25-005）" (2025-09-17, revised 2025-10-03),
+#        https://jpn.nec.com/univerge/ix/Support/Security-Info/NV25-005.html
+#   JVN  "脆弱性レポート（JVN#53958863）" (2024-11-29, revised 2025-09-02),
+#        https://jpn.nec.com/univerge/ix/Support/Security-Info/JVN/JVN53958863.html
+#
+# The patterns are matched against a line without its indentation (appendix
+# C 4.2).
+rules:
+  - id: B-201
+    title: Web の管理（HTTP サーバ）が動いている
+    severity: warning
+    devices: "vendor:nec_ix"
+    forbid_line: '^http-server (ip|ipv6) enable$'
+    note: 'NV25 and JVN, "回避策": stop the HTTP(S) server with "no http-server ip enable" and "no http-server ipv6 enable" (or, where that cannot be done, restrict the source by a filter); SEC, "はじめに": a router whose HTTP server is open to the internet is at risk.'
+
+  - id: B-202
+    title: Telnet のサーバが動いている（接続元を絞っているか確かめる）
+    severity: warning
+    devices: "vendor:nec_ix"
+    forbid_line: '^telnet-server ip enable$'
+    note: 'SEC, "はじめに" and "IXルータにおける防御について": unauthorized access to telnet from the internet is increasing; restrict where access comes from ("アクセスリストによる防御例": telnet-server ip access-list).'
+
+  - id: B-203
+    title: SSH のサーバの接続元をアクセスリストで絞っていない
+    severity: info
+    devices: "vendor:nec_ix"
+    require_line: '^ssh-server ip access-list \S+$'
+    note: 'SEC, "アクセスリストによる防御例": allow SSH to the router from the given source addresses only, with ssh-server ip access-list.'

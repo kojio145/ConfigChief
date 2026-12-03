@@ -1693,3 +1693,36 @@ NEC IX のデータから来た ACL の種類 stateful（NEC IX の動的フィ�
 - **上限の元になる速さ**: 出力の上限（`srr-queue bandwidth limit`）か 0 でない待ち行列の上限（`shape`）のあるポートに、IF の名前の種類から決まる最大の速さ（Ethernet 10・FastEthernet 100・GigabitEthernet 1000・TwoGigabitEthernet 2500・FiveGigabitEthernet 5000・TenGigabitEthernet 10000・TwentyFiveGigE 25000・FortyGigabitEthernet 40000・HundredGigE 100000 Mbps）を「上限の元になる速さ（Mbps）」に入れます（`import/13r_catqos2.yaml`）。Cisco へは書かない列で、別メーカー（NEC QX）が % ・1/値を kbps にするときに使います
 - **Cisco に書けない列**: スイッチの QoS（ポート）の「帯域の上限（待ち行列 1〜4。bps）」（NEC QX の `qos gts` から来る値）は、Cisco の上限が速さの比なので書きません（G-602）
 - **PoE の再起動の間の給電**: `power inline port perpetual-poe-ha` は「再起動の間も給電を続ける（Perpetual PoE）」、`power inline port poe-ha` は「電源が戻ったらすぐ給電する（Fast PoE）」（Catalyst 9300 Interface and Hardware Components Configuration Guide 17.12「Configuring Perpetual PoE and Fast POE」。2026-12-03 に見出しを直しました）
+
+## 同梱の基本ルール
+
+`rules.yaml` に、Cisco の公開資料の「安全のための推奨設定」から作った行のルールがあります（別紙 C 4.7）。使うのは新規コンフィグのチェックだけで、指摘は N-903・N-904 として出ます。止めるときは `project.yaml` の `checks.disable` に ID か `B-*`、重さは `checks.severity` で変えます。
+
+根拠はどれも Cisco の技術資料「Harden IOS Devices」（Document ID 13608。2024-09-12 更新。https://www.cisco.com/c/en/us/support/docs/ip/access-lists/13608-21.html 。2026-12-03 に読みました）で、右の列はその節の名前です。機器は既定の設定を表示しないので、既定が安全でないもの（ソースルーティングなど）は「`no …` の行があること」で確かめます。
+
+| ID | 題名 | 重さ | 見る行 | 根拠（節） |
+|---|---|---|---|---|
+| B-101 | enable password を使っている（enable secret を使う） | エラー | `enable password …` があれば | Password Management（「The enable secret command must be used, rather than the older enable password command」） |
+| B-102 | enable secret がない | 警告 | `enable secret …` が無ければ | Password Management |
+| B-103 | ローカルユーザのパスワードを平文で持っている | エラー | `username … password 0 <値>` と、種類の数の無い `username … password <値>` | Password Management、Enhanced Password Security（`username <name> secret <password>`） |
+| B-104 | ローカルユーザのパスワードを元に戻せる形（password 7）で持っている | 警告 | `username … password 7 …` | Password Management（「Avoid the use of Type 7 passwords」）、Enhanced Password Security |
+| B-105 | 回線（con・vty・aux）のパスワードを平文で持っている | エラー | `line …` の下の `password 0 <値>`・`password <値>` | Password Management（回線の `password` の形は「must be eliminated」） |
+| B-106 | service password-encryption がない | 警告 | `service password-encryption` が無ければ | Password Management（資料は、弱い暗号で、肩越しに見られるのを防ぐためのものとしています） |
+| B-107 | vty で SSH だけを受ける設定がない | 警告 | `line vty …` の下に `transport input ssh`（使わない線は `none`）が無ければ | Encrypt Management Sessions、Control vty and tty Lines |
+| B-108 | vty で Telnet だけを受けている | エラー | `line vty …` の下の `transport input telnet` | Encrypt Management Sessions、Control vty and tty Lines |
+| B-109 | SSH の版 2 を指定していない | 警告 | `ip ssh version 2` が無ければ | Encrypt Management Sessions（SSHv1 は「insecure and not standardized」） |
+| B-110 | 無操作で切断しない回線がある | 警告 | `line …` の下の `exec-timeout 0` / `exec-timeout 0 0` | EXEC Timeout |
+| B-111 | HTTP のサーバが動いている | 警告 | `ip http server` | Disable Unused Services（Web で管理するなら `ip http secure-server`。Encrypt Management Sessions） |
+| B-112 | TCP・UDP の小さなサービスが動いている | 警告 | `service tcp-small-servers`・`service udp-small-servers` | Disable Unused Services |
+| B-113 | finger のサービスが動いている | 警告 | `ip finger`・`service finger` | Disable Unused Services |
+| B-114 | 起動時にネットワークから設定を取りに行く | 警告 | `service config` | Disable Unused Services |
+| B-115 | IP のソースルーティングを止めていない | 警告 | `no ip source-route` が無ければ | Disable IP Source Routing |
+| B-116 | 受けた TCP の接続のキープアライブがない | 警告 | `service tcp-keepalives-in` が無ければ | Keepalives for TCP Sessions |
+| B-117 | 機器内にログを溜めていない | 警告 | `logging buffered …` が無ければ | 管理プレーンのログの節（「The use of buffered logs is highly recommended」） |
+| B-118 | ログの時刻に日時を付けていない | 警告 | `service timestamps log datetime …` が無ければ | 管理プレーンのログの節 |
+| B-119 | SNMP のコミュニティに接続元のアクセスリストがない | 警告 | 末尾にリストの無い `snmp-server community <名前> [view <名前>] RO\|RW` | 管理プレーンの SNMP の節（「apply an ACL that further restricts SNMP access」） |
+| B-120 | BOOTP のサーバを止めていない | 情報 | `no ip bootp server`・`ip dhcp bootp ignore` のどちらも無ければ | Disable Unused Services |
+| B-121 | PAD のサービスを止めていない | 情報 | `no service pad` が無ければ | Disable Unused Services |
+| B-122 | 回線のパスワードを元に戻せる形（password 7）で持っている | 警告 | `line …` の下の `password 7 …` | Password Management |
+
+- 入れなかったもの: 機器の役目で変わるもの（IF ごとの `no ip redirects`・`no ip proxy-arp`・`no ip unreachables`・CDP・LLDP、DNS の名前解決、DHCP）は、誤った指摘が多くなるため入れていません。`no service password-recovery` は、元に戻す手段が無くなるため入れていません

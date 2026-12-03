@@ -36,6 +36,9 @@ type Sheet struct {
 	// every row.
 	HTMLRows []int
 	HTMLNote string
+	// Paint colours cells of the xlsx form (book.Grid.Paint); the HTML
+	// form leaves it to Marks.
+	Paint [][]book.Paint
 }
 
 // Doc is a report: a title, the numbers at the top and the lists.
@@ -74,7 +77,7 @@ func (d *Doc) WriteXLSX(w io.Writer) error {
 	}
 	grids := []book.Grid{sum}
 	for _, s := range d.Sheets {
-		grids = append(grids, book.Grid{Name: s.Name, Header: s.Header, Rows: s.Rows})
+		grids = append(grids, book.Grid{Name: s.Name, Header: s.Header, Rows: s.Rows, Paint: s.Paint})
 	}
 	return book.WriteGrids(w, grids)
 }

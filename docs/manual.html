@@ -274,6 +274,7 @@
 </ol>
 <h3>コンフィグを先に手で書く進め方</h3>
 <p>手で書いたコンフィグを <code>input/new/</code> に置いて取り込み、<code>book --from new</code> でパラメータブックにできます。旧コンフィグがあれば、「比較」で旧と新を比べて、入れ忘れと値の違いを確かめられます。</p>
+<p>パラメータブックを作らずに、置いたコンフィグそのものを何台でもまとめて確かめるときは、「<a href="#config-check">コンフィグチェック</a>」（6 章）を使います。</p>
 <h2>5. パラメータブック</h2>
 <ul>
 <li>1 つのシートが 1 種類の設定、1 行が設定 1 件です。設計データのシートは 68 種類あり、ほかに管理用のシート「新旧対照表（機器）」「新旧対照表（ポート）」「共通値」があります。値のない表のシートは、ブックに作らないこともあります（画面の表の編集で作れます）。シートと列の一覧は <a href="tables.html">tables.md</a></li>
@@ -351,6 +352,50 @@
 <li>承認は <code>state/approvals.yaml</code> に残り、チェック結果表の「承認」のシートに出ます</li>
 <li><b>チェックの設定</b>: 「生成とチェック」の画面の「チェックの設定」で、チェックごとに、この案件での重大度（エラー・警告・情報）を変えたり、止めたりできます。「既定と違うものだけ」で、変えたものを見られます。「保存（n 個）」を押すと <code>project.yaml</code> の <code>checks.severity</code>・<code>checks.disable</code> に書きます（ほかの行とコメントは変えません。書く前の <code>project.yaml</code> は <code>state/backup/</code> に控えます）。保存すると欄は閉じます。次のチェックから効きます。値の誤りがある機器を生成しないためのチェック（V-101〜V-107・V-109）は止められません。<code>project.yaml</code> に直接書いてもかまいません</li>
 </ul>
+<p><a id="config-check"></a></p>
+<h3>コンフィグチェック（新規コンフィグをまとめて確かめる）</h3>
+<p>手で書いたもの・人から受け取ったもの・別のツールで作ったものなど、作り方を問わず、<code>input/new/</code> に置いた新規コンフィグを、パラメータブックを作らずに 1 回でまとめて確かめます。結果は、1 行 1 台・列ごとに信号を並べた「信号の表」で出ます。画面は左のメニューの「そのほか」の「<b>コンフィグチェック</b>」です（更改・新規どちらの案件にもあります）。コマンドラインは <code>check-configs</code>（9 章）です。</p>
+<p><img src="img/config-check.png" alt="コンフィグチェックの画面。基準の選択と、台ごとの判定と列ごとの信号を並べた信号の表（値はすべて架空の見本）"></p>
+<ol>
+<li><b>置く</b>: コンフィグを 1 台 1 ファイルで <code>input/new/</code> に置きます。画面の上の「ファイルを足す」か、ファイル・フォルダを落としても置けます（この画面では、置いたファイルを取り込みの画面へ送らず、そのまま数えます）。メーカーの判定と、同じホスト名のファイルの選び方は、取り込みと同じです</li>
+<li><b>基準を選ぶ</b>: 突き合わせる基準（下の表）にチェックを付けます。置いてある基準だけを選べ、既定は置いてあるもの全部です。押せない基準は、ⓘ に理由があります</li>
+<li><b>押す</b>: 「チェックする」を押します。基準のほかに、読めない行（パックの規則に当たらない行＝打ち間違い・未対応の疑い）・値（必須・形式・範囲・重複・参照先の有無など）・対向（相手の台と値が合っているか）・<a href="#case-rules">案件のルール</a>と<a href="#basic-rules">同梱の基本ルール</a>を、いつも見ます。生成のチェック（G）はかけません<ul><li>書くのは、出力フォルダ（<code>out/&lt;日時&gt;/reports/</code>）の <code>config_check.html</code>・<code>config_check.xlsx</code> と、承認したときの <code>state/approvals.yaml</code> だけです。<b>パラメータブック・新旧対照表・取り込みの判定は書き換えません</b>（ブックのある案件で使っても、ブックは変わりません）</li><li>取り込みの画面で「追加コンフィグで書く」「要らない」と判定した読めなかった行は、読めない行に数えません</li></ul></li>
+<li><b>結果を読む</b>: 上に 1 行で「✕ 不合格 n 台・▲ 要確認 n 台・● 合格 n 台」が出ます（押すと、その判定で表を絞り込みます）。その下が信号の表です（判定とセルの意味は下の表）<ul><li>列は 機器・メーカー・機種・判定と、読めない行・値・対向・ルール・見本・ブック・旧・一覧・生成元です。並びは 不合格 → 要確認 → 合格（同じ判定の中はホスト名の順）</li><li>機器を 1 台に決められない指摘（取り込めなかったファイルなど）は、先頭の「（案件全体）」の行に出ます</li><li>表の上で、表示（全部・要確認以上・不合格だけ）・ホスト名の一部での検索・まとめ方（なし・メーカー・機種・グループ〈ブックのグループがあるとき〉・ホスト名の頭の n 文字）を選べます。まとめると、まとまりごとに見出しの行（台数と、不合格・要確認の台数）が付き、見出しを押すと畳めます。台が多いときは 500 台ずつ出します（「さらに表示」）</li></ul></li>
+<li><b>台の全文を見る</b>: 表の機器を押すと、右（狭い窓では下）に、その台の信号・無い行（含むべき行・見本の行・ブックにある行のうち、コンフィグに無いもの。入るはずの親の行を添えます）・指摘の一覧と、<b>コンフィグの全文</b>（行番号つき）が出ます。指摘のある行は色が付き（赤・黄・青〈承認済み〉、読めなかった行は薄い赤、判定済みの行は灰色）、行の右に短く理由が出ます。行を押すとその行の指摘に、指摘を押すとその行に印が付きます。無い行は畳んであります（押すと開きます）</li>
+<li><b>承認する</b>: 意図したものは、指摘の一覧の左の箱で選び（Shift を押しながら押すと、間の行もまとめて選べます）、理由を書いて「選んだ n 件を承認する」を押します。承認は 1 件ずつ <code>state/approvals.yaml</code> に残り、信号の表と全文の色がすぐ変わります。承認した指摘の「取り消す」で取り消せます<ul><li>取り込めなかったファイル（N-902）は承認できません（ファイルを直します）。読むだけの案件では承認できません</li><li>承認は、生成とチェック・比較の承認と共通です（同じ場所・同じ値なら同じ指摘です）。行番号は承認の印に入れないので、ほかの行が増えても承認は外れません</li><li>承認の後の画面は、チェックをやり直したものです。レポートは「チェックする」を押したときのものなので、承認をレポートに載せるには、もう一度「チェックする」を押します</li></ul></li>
+<li><b>レポートを開く</b>: 「HTML を開く」で <code>config_check.html</code>（1 ファイルで完結し、ブラウザで開くだけで、画面と同じ信号の表・絞り込み・台ごとの全文が見られます。外への読み込み・通信はしません）、「Excel を開く」で提出用の <code>config_check.xlsx</code>（表紙・一覧・指摘・無い行・読めなかった行・チェック項目・承認のシート）、「出力フォルダを開く」でそのフォルダを開きます。秘密の値は、レポートの文面でも根拠でも伏せます</li>
+</ol>
+<p><img src="img/config-check-device.png" alt="台を押したところ。右に指摘の一覧と、色と理由の付いたコンフィグの全文が出る（値はすべて架空の見本）"></p>
+<table>
+<tr><th>基準</th><th>使える条件</th><th>比べ方</th></tr>
+<tr><td>パラメータブック</td><td>ブックがある</td><td>ブックの値と新コンフィグの違い（ブックにある行が無い・値が違う・ブックに無い行）</td></tr>
+<tr><td>旧コンフィグ</td><td><code>input/old/</code> にファイルがあり、新旧対照表がある</td><td>旧との違い（新旧対照表を当てた後）</td></tr>
+<tr><td>外部一覧</td><td><code>mappings/</code> に列の割り当てがある</td><td>外部一覧の値と、新コンフィグから組んだ値の違い</td></tr>
+<tr><td>生成元</td><td>ブックがある</td><td>今のブックから生成したもの（書き出しません）と違う所＝手で直した所</td></tr>
+<tr><td>見本コンフィグ</td><td><code>samples/</code> に見本がある</td><td><a href="#samples">見本</a>の行が無い・印の中に見本に無い行がある</td></tr>
+</table>
+<table>
+<tr><th>判定</th><th>条件</th></tr>
+<tr><td>✕ 不合格（赤）</td><td>未承認のエラーが 1 件以上、またはファイルを取り込めなかった</td></tr>
+<tr><td>▲ 要確認（黄）</td><td>未承認のエラーは無いが、未承認の警告が 1 件以上</td></tr>
+<tr><td>● 合格（緑）</td><td>未承認のエラー・警告が無い（情報・承認済みはあってよい）</td></tr>
+</table>
+<table>
+<tr><th>セル</th><th>意味</th></tr>
+<tr><td><code>●</code>（緑）</td><td>見て、指摘なし（情報だけのときは件数を添えます）</td></tr>
+<tr><td><code>✕n</code>（赤）</td><td>未承認のエラーが n 件（警告もあれば <code>✕2 ▲3</code> と並べます）</td></tr>
+<tr><td><code>▲n</code>（黄）</td><td>未承認の警告が n 件</td></tr>
+<tr><td><code>✓n</code>（青）</td><td>指摘はすべて承認済み</td></tr>
+<tr><td><code>―</code>（灰）</td><td>見ていない（未実施・対象なし・基準を使わない。セルにマウスを置くと理由が出ます）</td></tr>
+</table>
+<p>社内の決まりは、形に合わせて次のように渡します。</p>
+<ul>
+<li><b>Excel のチェックリスト</b>: <a href="#rules-table">ルールの表</a>に写します。画面の「ルールの表のひな形」で、案件の <code>rules/rules.xlsx</code> にひな形を書けます（既にあれば上書きしません）</li>
+<li><b>Word・PDF の文書</b>: 文章を自動では読みません（同じ入力から同じ出力にするためと、読み違いを避けるため）。同じルールの表に、人が写します</li>
+<li><b>口伝え</b>: <a href="#basic-rules">同梱の基本ルール</a>を土台に、表で止めたり足したりします</li>
+<li><b>見本のコンフィグ</b>: <code>samples/</code> に置きます（<a href="#samples">見本コンフィグ</a>）</li>
+</ul>
+<p><a id="case-rules"></a></p>
 <h3>案件ごとのルール</h3>
 <p><code>rules/*.yaml</code> に、その案件だけの決まりを書けます。生成とチェックのたびに全機器に当てます。</p>
 <pre><code>rules:
@@ -373,7 +418,43 @@
     title: NTP サーバは全機器で同じ
     severity: warning
     equal_across: {table: ntp_servers, column: server}</code></pre>
-<p>種類は 5 つです: <code>require_line</code>（含むべき行）、<code>forbid_line</code>（含んではいけない行）、<code>expr</code>（行ごとの式）、<code>unique</code>（値の重複）、<code>equal_across</code>（全機器で値がそろっているか）。<code>devices</code> で機器を絞れます（ホスト名・<code>@グループ</code>・<code>vendor:パックの ID</code>）。</p>
+<p>種類は 5 つです: <code>require_line</code>（含むべき行）、<code>forbid_line</code>（含んではいけない行）、<code>expr</code>（行ごとの式）、<code>unique</code>（値の重複）、<code>equal_across</code>（全機器で値がそろっているか）。<code>devices</code> で機器を絞れます（ホスト名・<code>rt-*</code> のような <code>*</code> を含むホスト名・<code>@グループ</code>・<code>vendor:パックの ID</code>・<code>model:機種</code>。コンマで区切って並べられます）。</p>
+<p>ID は <code>P-001</code> のように書きます。<code>V-101</code> のようなツールのチェックの形と、<code>B-</code> で始まる形（パックに同梱する基本ルール）は使えません。</p>
+<p><a id="rules-table"></a></p>
+<h4>ルールの表（Excel）で書く</h4>
+<p>決まりを Excel のチェックリストから写すときは、<code>rules/</code> に Excel のファイル（<code>*.xlsx</code>）を置いても書けます。<code>*.yaml</code> と両方あれば両方読みます（名前の順。ID は両方をまたいで重複させません）。</p>
+<ul>
+<li><b>ひな形</b>: 「<a href="#config-check">コンフィグチェック</a>」の画面の「ルールの表のひな形」か、<code>check-configs --rules-template</code> で <code>rules/rules.xlsx</code> を作ります（既にあれば書きません）。見出し・選択肢（▼）・見出しのメモ（説明）と、<code>#</code> で始まる記入例の行が入っています。記入例の <code>#</code> を消すと、そのルールが効きます</li>
+<li>シート「ルール」の 1 行目が見出し、2 行目から 1 行に 1 ルールです。列の順は自由で、知らない見出しの列はメモとして読みません。<b>ID が空の行と、<code>#</code> で始まる行は読みません</b>（書きかけ・止めたルールに使えます）</li>
+</ul>
+<table>
+<tr><th>見出し</th><th>書くこと</th></tr>
+<tr><td>ID・題名</td><td>必ず書きます</td></tr>
+<tr><td>重さ</td><td><code>エラー</code>・<code>警告</code>・<code>情報</code></td></tr>
+<tr><td>対象の機器</td><td>空なら全台。書き方は上の <code>devices</code> と同じ</td></tr>
+<tr><td>種類</td><td><code>含むべき行</code>・<code>含んではいけない行</code>・<code>行ごとの式</code>・<code>値の重複</code>・<code>機器の間でそろえる値</code></td></tr>
+<tr><td>文面・書き方・親の行</td><td>含むべき行・含んではいけない行で探す行と、その当て方。親の行を書くと、その行の下だけを見ます</td></tr>
+<tr><td>表・列・条件・式・範囲</td><td>表のルールの <code>table</code>・<code>column</code>・<code>where</code>・<code>expr</code>。表と列は、パラメータブックのシート名・見出しでも書けます。範囲は値の重複で <code>機器の中</code> と書くと、機器ごとに重複を見ます</td></tr>
+</table>
+<p>書き方は 4 つです。<code>そのまま</code>（既定。行の全体が同じ）・<code>で始まる</code>・<code>を含む</code> は、前後の空白、間の空白の数、大文字小文字を見ません。<code>*</code> は何でも（0 字以上）、<code>?</code> は 1 字です。<code>正規表現</code> は YAML の <code>require_line</code> などと同じ正規表現です（<code>*</code> そのものを探すときも、こちらを使います）。</p>
+<table>
+<tr><th>文面</th><th>書き方</th><th>当たる行の例</th></tr>
+<tr><td><code>ip ssh version 2</code></td><td>そのまま</td><td><code>ip ssh version 2</code>、<code>IP SSH  version 2</code></td></tr>
+<tr><td><code>snmp-server community *</code></td><td>そのまま</td><td><code>snmp-server community sample RO</code></td></tr>
+<tr><td><code>service</code></td><td>で始まる</td><td><code>service password-encryption</code></td></tr>
+<tr><td><code>telnet</code>（親の行 <code>line vty *</code>）</td><td>を含む</td><td><code>line vty 0 4</code> の下の <code>transport input telnet ssh</code></td></tr>
+</table>
+<p>書き方の誤り（知らない種類、表にない列、読めない正規表現、ID の重複など）があると、YAML と同じく何も始めません。誤りは、ファイル名・シート名・行番号を付けて、すべて出ます。読んだ表は、チェック結果表の表紙に、SHA-256 と一緒に載ります。</p>
+<p><a id="basic-rules"></a></p>
+<h3>パックに同梱の基本ルール</h3>
+<p>案件のルールを書いていなくても土台になるように、各パックは、メーカーの公開資料の「安全のための推奨設定」から作った行のルールを持っています（パックの <code>rules.yaml</code>。ID は <code>B-</code> で始まり、Cisco IOS が <code>B-101</code>〜、NEC IX が <code>B-201</code>〜、NEC QX が <code>B-301</code>〜）。一覧と、それぞれの根拠の資料は、各パックの README の「同梱の基本ルール」にあります。</p>
+<ul>
+<li>使うのは<b>新規コンフィグのチェックだけ</b>です。生成のチェックでは使いません（生成したコンフィグは、パックのテンプレートが書いた行だけだからです）</li>
+<li>指摘は N-903（含むべき行が無い）・N-904（含んではいけない行がある）として、題名に基本ルールの ID を付けて出ます</li>
+<li>止めるときは <code>project.yaml</code> の <code>checks.disable</code> に ID（<code>B-104</code> など）か、全部なら <code>B-*</code> を書きます。重さは <code>checks.severity</code> で変えられます。画面の「チェックの設定」の一覧にも載っています</li>
+<li>案件の決まりと違うときは、止めたうえで、案件のルール（上）で書き直してください</li>
+<li>自作のパック（案件の <code>packs/</code>）にも <code>rules.yaml</code> を置けます。書き方は案件のルールと同じで、ID は <code>B-</code>、<code>devices</code> は <code>vendor:&lt;そのパックの ID&gt;</code> だけ、行のルールだけ、1 つずつに根拠を <code>note:</code> で書きます。誤りがあれば <code>pack test</code> が示し、そのパックは使われません</li>
+</ul>
 <h2>7. パックが書けない設定（追加コンフィグ）</h2>
 <p>パックが対応していない設定は、<code>extra/</code> に書いて差し込みます。画面は左のメニューの「<b>追加コンフィグ</b>」です。</p>
 <ul>
@@ -463,6 +544,42 @@ ip route {{dst}} {{nh}}
 <li>作らなかった機器は、理由（値が空・一覧に行がない・ブックにない・今のコンフィグがない・文字コードに変換できない・ファイル名が重なる、など）と一緒に一覧に出ます</li>
 <li>レポート <code>out/&lt;日時&gt;/reports/fill.xlsx</code>・<code>.html</code> に、機器ごとの結果・変数の値・差（足す・消す・残る）が出ます。変数の名前に <code>password</code>・<code>secret</code>・<code>key</code> などを含む値と、ブックの秘密の列は伏せます</li>
 </ul>
+<p><a id="samples"></a></p>
+<h3>4. 見本コンフィグ（samples/）</h3>
+<p>「この形で書く」という見本を <code>samples/</code> に置くと、新規コンフィグのチェックで、新コンフィグと見本を照合します（見本の基準）。</p>
+<ul>
+<li>置くのは <code>samples/</code> の直下の <code>.txt</code> です（<code>.</code>・<code>~$</code> で始まる名前は読みません）。どの機器に当てるかは、ファイル名で決まります。1 台に複数当たれば、全部を当てます</li>
+</ul>
+<table>
+<tr><th>ファイル</th><th>当たる機器</th></tr>
+<tr><td><code>samples/_all.txt</code></td><td>全機器</td></tr>
+<tr><td><code>samples/cisco_ios.txt</code>（パックの ID）</td><td>そのメーカーの全機器</td></tr>
+<tr><td><code>samples/@グループ名.txt</code></td><td>パラメータブックのそのグループの機器</td></tr>
+<tr><td><code>samples/ホスト名.txt</code></td><td>その機器</td></tr>
+</table>
+<ul>
+<li>書き方はひな形と同じです（<code>{{名前}}</code>・<code>{{表.列}}</code>・<code>{{#each}}</code>・<code>{{#if}}</code>・<code>{{#sync}}</code>・<code>{{! メモ}}</code>）。見本では、次の 2 つも書けます</li>
+</ul>
+<table>
+<tr><th>書き方</th><th>当たるもの</th></tr>
+<tr><td><code>{{*}}</code></td><td>空白を含まない何か 1 語（機器ごとに違う値。例: <code>hostname {{*}}</code>・<code>interface {{*}}</code>）</td></tr>
+<tr><td><code>{{**}}</code></td><td>行の残り全部（1 字以上。行の終わりに書きます。例: <code>description {{**}}</code>）</td></tr>
+</table>
+<pre><code>hostname {{*}}
+interface GigabitEthernet0/0
+ description {{**}}
+ ip address {{wan}} {{*}}
+ no ip proxy-arp
+{{#sync}}
+line vty 0 4
+ transport input ssh
+{{/sync}}</code></pre>
+<ul>
+<li>見本の行が新コンフィグに無ければ、1 行ごとに指摘（N-906）になります。照合は、ひな形の「今との差」と同じく、同じ親の行の下で、空白の数をそろえて比べます。親の行に <code>{{*}}</code> があるとき（<code>interface {{*}}</code>）は、当たるブロックのうち、見本の行がいちばん多くそろっているものと比べます</li>
+<li><code>{{#sync}}</code> の印の中では、見本に無い行が新コンフィグにあっても指摘（N-907）になります。印の外の、見本に無い行は指摘しません</li>
+<li><code>{{名前}}</code> の値が空の機器・一覧に行が無い機器には、その見本を当てません（理由がチェック結果に出ます）。<code>{{表.列}}</code> は、パラメータブックが無いと使えません</li>
+<li>書き方に誤りのある見本は使わず、「（案件全体）」の指摘（N-906 のエラー）になります。<code>{{*}}</code>・<code>{{**}}</code> は見本だけの書き方で、<code>fill/</code> のひな形に書くと誤りです</li>
+</ul>
 <h2>9. コマンドライン</h2>
 <p>画面と同じ処理を、窓を開かずに行えます。バッチファイルから呼ぶと、終わるまで待ち、<code>%ERRORLEVEL%</code> で終了コードを見られます（0 = 見るものなし、1 = 人が見るものが残っている〈未承認の指摘など〉、2 = 実行できなかった）。</p>
 <pre><code>ConfigChief.exe init &lt;案件フォルダ&gt; [--name &lt;案件名&gt;] [--kind migration|new] [--from &lt;設定を写す元の案件フォルダ&gt;]
@@ -475,6 +592,8 @@ ConfigChief.exe compare --project &lt;案件フォルダ&gt; --a old|new|book --
 ConfigChief.exe generate --project &lt;案件フォルダ&gt; [--device &lt;ホスト名&gt;]
 ConfigChief.exe generate --project &lt;案件フォルダ&gt; --delta old|new|logs [--device &lt;ホスト名&gt;[,&lt;ホスト名&gt;…]]
 ConfigChief.exe check --project &lt;案件フォルダ&gt;
+ConfigChief.exe check-configs --project &lt;案件フォルダ&gt; [--base book,old,customer,generated,samples|none] [--device &lt;ホスト名&gt;[,&lt;ホスト名&gt;…]]
+ConfigChief.exe check-configs --project &lt;案件フォルダ&gt; --rules-template
 ConfigChief.exe approve --project &lt;案件フォルダ&gt; --finding &lt;指摘 ID&gt; --reason &lt;理由&gt; --by &lt;名前&gt;
 ConfigChief.exe approve --project &lt;案件フォルダ&gt; --rule &lt;ID&gt; --devices &lt;*|@グループ|ホスト名,…&gt; [--table &lt;表&gt;] [--column &lt;列&gt;] --reason &lt;理由&gt; --by &lt;名前&gt;
 ConfigChief.exe approve --project &lt;案件フォルダ&gt; --remove &lt;承認の ID&gt;
@@ -509,6 +628,7 @@ ConfigChief.exe help [&lt;コマンド&gt;]</code></pre>
 <li><code>import --pack &lt;ID&gt;</code>: メーカーを自動で決められないファイルを、そのパックで読みます。<code>import --use &lt;ファイル&gt;</code>: 同じホスト名のファイルが 2 つ以上あるとき、取り込むファイルを選びます（ファイル名だけか、<code>input/old/&lt;ファイル名&gt;</code> の形）。どちらも、選んだ結果は案件に残ります。読むだけの案件（2 章）では、<code>import</code> は何も書かずに終了コード 2 で止まります</li>
 <li><code>book --new</code>: 見出しだけのパラメータブックを作ります（新規構築）。<code>book --replace</code>: 設計データのシートを空にしてから書きます（新旧対照表（機器）・新旧対照表（ポート）のシートは変えません）</li>
 <li><code>generate --device &lt;ホスト名&gt;</code>: 1 台だけ生成します（納品一式は、全機器で生成した後に作れます）。<code>generate --delta old|new|logs</code>: 今のコンフィグとの差から投入を作ります（10 章）</li>
+<li><code>check-configs</code>: <code>input/new/</code> の新規コンフィグを、パラメータブックを作らずにまとめて確かめます（6 章の「<a href="#config-check">コンフィグチェック</a>」）。<code>--base</code> は使う基準（<code>book</code> パラメータブック・<code>old</code> 旧コンフィグ・<code>customer</code> 外部一覧・<code>generated</code> 生成元・<code>samples</code> 見本コンフィグ）をコンマで並べます。省くと置いてあるもの全部、<code>none</code> で基準なしです。<code>--device</code> で結果に出す機器を絞れます（対向と、機器の間でそろえる値のルールは、絞っても全台を見ます）。<code>--rules-template</code> は、ルールの表のひな形 <code>rules/rules.xlsx</code> を書くだけです（既にあれば書かずに終了コード 2）。終了コードは、未承認のエラー・警告か取り込めなかったファイルがあれば 1、無ければ 0、使えない基準を <code>--base</code> で指定したときなど実行できなかったときは 2 です</li>
 <li><code>approve --finding &lt;指摘 ID&gt;</code>: 指摘 ID は、<code>generate</code>・<code>check</code> の出力の <code>[ ]</code> の中か、レポートの「指摘 ID」の欄にあります（先頭の 6 字以上）</li>
 <li><code>judge</code>: 何も付けなければ、未判定と保留のまとまりを一覧にします（<code>--all</code> ですべて。何も書きません）</li>
 <li><code>init --sample</code>: 見本の案件を作ります。<code>init --from &lt;元の案件&gt;</code>: 前の案件の設定を写して作ります（機器ごとの追加コンフィグは写しません）</li>

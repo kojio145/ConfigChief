@@ -38,14 +38,23 @@ type Rule struct {
 	Title    string
 	Severity string
 	File     string // the file it was read from, for the messages
-	Kind     string
-	// Devices is what the rule looks at: "*", "@group", a host name or
-	// "vendor:<pack>", any of them.
+	// Place is where in the file the rule is, when the file tells it by
+	// more than the ID ("シート「ルール」の 5 行目" of a table of rules).
+	Place string
+	Kind  string
+	// Devices is what the rule looks at: "*", "@group", a host name, a host
+	// name with "*" in it, "vendor:<pack>" or "model:<model>", any of them.
 	Devices []string
 
-	// Pattern and Under are the expressions of a rule of lines, as written.
+	// Pattern and Under are the regular expressions of a rule of lines: as
+	// written in a file of YAML, or made from what a table of rules says
+	// (appendix C 4.5).
 	Pattern, Under string
 	line, under    *regexp.Regexp
+	// Text, UnderText and Match are what a table of rules says of a rule of
+	// lines, as a person wrote it: the line, the line above, and how they
+	// are matched (MatchExact... ). Empty for a rule of YAML.
+	Text, UnderText, Match string
 
 	// Table, Column, Where and Expr are those of a rule of rows.
 	Table, Column, Where, Expr string
@@ -107,18 +116,46 @@ type ruleY struct {
 	Expr     *string  `yaml:"expr"`
 	Unique   *columnY `yaml:"unique"`
 	Equal    *columnY `yaml:"equal_across"`
+	// Note tells what the rule rests on (the bundled rules of a pack give
+	// the public document; appendix C 4.7). Nothing reads it.
+	Note string `yaml:"note"`
 }
 
 type fileY struct {
 	Rules []ruleY `yaml:"rules"`
 }
 
-var reToolID = regexp.MustCompile(`^[VXMSGLR]-[0-9]+$`)
+// reToolID is the form of the IDs of the checks of the tool.
+var reToolID = regexp.MustCompile(`(?i)^[VXMSGLRN]-[0-9]+$`)
+
+// basicID tells whether an ID has the form of a bundled rule of a pack
+// (appendix C 4.7).
+func basicID(id string) bool { return len(id) >= 2 && (id[0] == 'B' || id[0] == 'b') && id[1] == '-' }
+
+// badID tells what is wrong with the ID of a rule ("" = nothing). basic
+// tells that the rule is a bundled one of a pack.
+func badID(id string, basic bool) string {
+	switch {
+	case id == "":
+		return "id が要ります"
+	case reToolID.MatchString(id):
+		return fmt.Sprintf("id「%s」は、ツールのチェックと同じ形なので使えません（P-001 のように書きます）", id)
+	case basic && !basicID(id):
+		return fmt.Sprintf("id「%s」は使えません（パックに同梱するルールの id は B- で始めます）", id)
+	case !basic && basicID(id):
+		return fmt.Sprintf("id「%s」は、パックに同梱する基本ルールと同じ形なので使えません（P-001 のように書きます）", id)
+	}
+	return ""
+}
 
 // Parse reads one file of rules. It gives the rules that are well written
 // and, for the others, what is wrong with them: a case with a fault in its
 // rules is not checked at all (appendix C 4.1).
 func Parse(file string, data []byte, sc *schema.Set, eng *tmpl.Engine) ([]*Rule, []string) {
+	return parseYAML(file, data, sc, eng, false)
+}
+
+func parseYAML(file string, data []byte, sc *schema.Set, eng *tmpl.Engine, basic bool) ([]*Rule, []string) {
 	var y fileY
 	dec := yaml.NewDecoder(bytes.NewReader(data))
 	dec.KnownFields(true)
@@ -137,11 +174,8 @@ func Parse(file string, data []byte, sc *schema.Set, eng *tmpl.Engine) ([]*Rule,
 		}
 		n := len(problems)
 		r := &Rule{ID: strings.TrimSpace(ry.ID), Title: strings.TrimSpace(ry.Title), Severity: ry.Severity, File: file}
-		switch {
-		case r.ID == "":
-			bad("id が要ります")
-		case reToolID.MatchString(r.ID):
-			bad("id「%s」は、ツールのチェックと同じ形なので使えません（P-001 のように書きます）", r.ID)
+		if why := badID(r.ID, basic); why != "" {
+			bad("%s", why)
 		}
 		if r.Title == "" {
 			bad("title が要ります")
@@ -276,23 +310,55 @@ func Doubled(rules []*Rule) []string {
 	first := map[string]*Rule{}
 	var problems []string
 	for _, r := range rules {
-		if f := first[r.ID]; f != nil {
-			problems = append(problems, fmt.Sprintf("%s の %s: 同じ id が %s にもあります", r.File, r.ID, f.File))
+		id := strings.ToUpper(r.ID)
+		if f := first[id]; f != nil {
+			problems = append(problems, fmt.Sprintf("%s: 同じ id が %s にもあります", r.name(), f.name()))
 			continue
 		}
-		first[r.ID] = r
+		first[id] = r
 	}
 	return problems
 }
 
+// name tells a rule in a message: the file, the place in it and the ID.
+func (r *Rule) name() string {
+	if r.Place != "" {
+		return fmt.Sprintf("%s の%s（%s）", r.File, r.Place, r.ID)
+	}
+	return fmt.Sprintf("%s の %s", r.File, r.ID)
+}
+
 // Targets gives the devices a rule looks at, in the order of the book.
-// vendor gives the pack of a device.
+// vendor gives the pack of a device. Besides what the book can name, a rule
+// can name the devices of a model (the column of the devices table) and the
+// host names a pattern with "*" fits, the case not looked at (appendix C
+// 4.5).
 func (r *Rule) Targets(ds *model.Dataset, vendor func(host string) string) []string {
 	hit := map[string]bool{}
 	for _, d := range r.Devices {
 		if id, ok := strings.CutPrefix(d, "vendor:"); ok {
 			for _, h := range book.Hosts(ds) {
 				if vendor(h) == strings.TrimSpace(id) {
+					hit[h] = true
+				}
+			}
+			continue
+		}
+		if m, ok := strings.CutPrefix(d, "model:"); ok {
+			m = strings.TrimSpace(m)
+			if t := ds.Tables["devices"]; t != nil && m != "" {
+				for _, row := range t.Rows {
+					if h := row.Get("hostname"); h != "" && strings.EqualFold(strings.TrimSpace(row.Get("model")), m) {
+						hit[h] = true
+					}
+				}
+			}
+			continue
+		}
+		if d != "*" && strings.Contains(d, "*") {
+			re := hostPattern(d)
+			for _, h := range book.Hosts(ds) {
+				if re.MatchString(h) {
 					hit[h] = true
 				}
 			}
@@ -309,6 +375,16 @@ func (r *Rule) Targets(ds *model.Dataset, vendor func(host string) string) []str
 		}
 	}
 	return out
+}
+
+// hostPattern makes the expression of a host name with "*" in it: "*" is
+// anything (none too), and the case is not looked at.
+func hostPattern(p string) *regexp.Regexp {
+	parts := strings.Split(strings.TrimSpace(p), "*")
+	for i, s := range parts {
+		parts[i] = regexp.QuoteMeta(s)
+	}
+	return regexp.MustCompile("(?i)^" + strings.Join(parts, ".*") + "$")
 }
 
 // Text is the generated configuration of a device, as a rule of lines sees
@@ -351,6 +427,17 @@ func layout(t Text) []textLine {
 		stack = append(stack, i)
 	}
 	return out
+}
+
+// wanted tells what a rule of lines looks for, as a finding shows it: the
+// regular expression of a file of YAML, or the line and the way of matching
+// of a table of rules (what the person wrote, not the expression made of
+// it).
+func (r *Rule) wanted() model.KV {
+	if r.Text != "" {
+		return model.KV{Name: "探す行", Value: fmt.Sprintf("%s（%s）", r.Text, r.Match)}
+	}
+	return model.KV{Name: "正規表現", Value: r.Pattern}
 }
 
 // Lines runs a rule of lines on the generated configuration of a device
@@ -409,7 +496,7 @@ func (r *Rule) Lines(device string, t Text) []check.Finding {
 					return nil
 				}
 			}
-			add(0, "含むべき行がありません", model.KV{Name: "正規表現", Value: r.Pattern})
+			add(0, "含むべき行がありません", r.wanted())
 			return findings
 		}
 		// Each line the expression of `under` hits has to have the line
@@ -428,7 +515,7 @@ func (r *Rule) Lines(device string, t Text) []check.Finding {
 				continue
 			}
 			add(i+1, "この行の下に、含むべき行がありません",
-				model.KV{Name: "正規表現", Value: r.Pattern}, model.KV{Name: "上の行", Value: shown(i)})
+				r.wanted(), model.KV{Name: "上の行", Value: shown(i)})
 		}
 	}
 	return findings
