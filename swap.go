@@ -69,11 +69,13 @@ func (a *App) SwapAndRestart() (err error) {
 		reopen()
 		return err
 	}
-	cmd := exec.Command(run)
+	// The new exe is started by the name it has now (that of the running
+	// one, or its own when the running one was named by its version).
+	cmd := exec.Command(sw.Running)
 	if caseDir != "" {
 		cmd.Args = append(cmd.Args, caseDir)
 	}
-	cmd.Dir = filepath.Dir(run)
+	cmd.Dir = filepath.Dir(sw.Running)
 	if err := cmd.Start(); err != nil {
 		if back := sw.Undo(); back != nil {
 			reopen()

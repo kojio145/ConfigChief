@@ -785,6 +785,9 @@ table.rz-on td.wide { min-width: 0; }
 .cc-bstate.no { color: #8a5a00; }
 .cc-old { flex: 1 1 100%; margin-left: 24px; }
 .cc-old .drop { margin: 4px 0; }
+.cc-pairs { margin-top: 8px; }
+.cc-pairs .table-wrap { max-height: 360px; overflow: auto; }
+.cc-pair-how.todo { color: #8a5a00; font-weight: bold; }
 .cc-legend p { margin: 6px 0; }
 .cc-legend-cols { display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: flex-start; }
 .cc-legend-cols table { margin: 4px 0; width: auto; flex: 0 1 auto; }

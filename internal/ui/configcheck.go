@@ -78,6 +78,44 @@ type ConfigCheckStartView struct {
 	Tones      map[string]ToneView `json:"tones"`
 	ReadOnly   bool                `json:"readOnly"` // nothing can be approved
 	By         string              `json:"by"`
+	// Pairs is how the next check sets the new devices beside the old ones
+	// (spec 14.40.3); Shown false when one side has no file or cannot be read.
+	Pairs *PairTableView `json:"pairs"`
+	// PairsErr is why the pairs cannot be told ("" = they can).
+	PairsErr string `json:"pairsErr"`
+}
+
+// PairTableView is the table of the pairs of old and new devices.
+type PairTableView struct {
+	Shown    bool          `json:"shown"`
+	Rows     []PairRowView `json:"rows"`
+	Old      []string      `json:"old"`      // the old devices that can be chosen
+	OldAlone []string      `json:"oldAlone"` // no new device is set beside them
+}
+
+// PairRowView is one new configuration and its old device.
+type PairRowView struct {
+	New     string   `json:"new"`
+	Old     string   `json:"old"`     // "" = none
+	How     string   `json:"how"`     // ops.PairMapping, PairPicked, PairSame; "" = none
+	HowWord string   `json:"howWord"` // 新旧対照表, 選んだ組, 同じホスト名, 組にしない, 未決
+	Hints   []string `json:"hints"`
+}
+
+func pairTableView(t *ops.PairTable) *PairTableView {
+	v := &PairTableView{Shown: true, Rows: []PairRowView{}, Old: append([]string{}, t.Old...), OldAlone: append([]string{}, t.OldAlone...)}
+	for _, r := range t.Rows {
+		w := ops.PairTitle(r.How)
+		switch {
+		case r.How != "":
+		case r.Refused:
+			w = "組にしない"
+		default:
+			w = "未決"
+		}
+		v.Rows = append(v.Rows, PairRowView{New: r.New, Old: r.Old, How: r.How, HowWord: w, Hints: append([]string{}, r.Hints...)})
+	}
+	return v
 }
 
 // SignalView is one cell of the table of signals.
@@ -308,6 +346,12 @@ func (s *Session) ConfigCheckStart() (*ConfigCheckStartView, error) {
 	if _, err := os.Stat(e.Proj.BookPath()); err == nil {
 		v.HasBook = true
 	}
+	v.Pairs = &PairTableView{Rows: []PairRowView{}, Old: []string{}, OldAlone: []string{}}
+	if t, err := e.ConfigCheckPairs(); err != nil {
+		v.PairsErr = err.Error()
+	} else if t != nil {
+		v.Pairs = pairTableView(t)
+	}
 	return v, nil
 }
 
@@ -331,8 +375,9 @@ func (s *Session) SetConfigCheckPair(newHost, oldHost string) (string, error) {
 	}
 	var next []project.CcPair
 	for _, p := range list {
-		// One old device for a new one, and an old device once.
-		if p.New != newHost && (oldHost == "" || p.Old != oldHost) {
+		// One old device for a new one, and an old device once ("-", none,
+		// is no device).
+		if p.New != newHost && (oldHost == "" || oldHost == ops.PairNone || p.Old != oldHost) {
 			next = append(next, p)
 		}
 	}
@@ -344,6 +389,9 @@ func (s *Session) SetConfigCheckPair(newHost, oldHost string) (string, error) {
 	}
 	if oldHost == "" {
 		return fmt.Sprintf("%s の旧機器の選択を外しました。次の「チェックする」から使います", newHost), nil
+	}
+	if oldHost == ops.PairNone {
+		return fmt.Sprintf("%s は旧機器と組にしません（旧と比べません）。次の「チェックする」から使います", newHost), nil
 	}
 	return fmt.Sprintf("%s を旧機器 %s と組にしました。次の「チェックする」から使います", newHost, oldHost), nil
 }

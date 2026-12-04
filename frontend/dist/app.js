@@ -938,7 +938,7 @@
     st.hint = "";
     st.imp = { source: "old", views: {}, tab: {}, lines: {}, pick: {}, onlyBad: false };
     st.jdg = newJdg();
-    st.map = { view: null, tab: "open", pin: "", book: null, redo: null, link: null, dform: null };
+    st.map = { view: null, tab: "open", pin: "", book: null, redo: null, link: null, dform: null, back: "" };
     st.xtra = newXtra();
     st.cks = null;
     st.cmp = { a: "old", b: "new", view: null, tab: 0 };
@@ -1041,6 +1041,8 @@
       return;
     }
     if (st.page === "edit") st.edit.back = "";
+    // The way back from 新旧対照表 to the check is for one visit.
+    if (page !== "mapping" && page !== "edit") st.map.back = "";
     if (page === "home") {
       st.nb.devices = null;
       run("案件を読んでいます", async () => {
@@ -1712,7 +1714,7 @@
             // told (r.step; spec 14.31.7). Nothing is counted for the list.
             h("td", { class: "whole" }, (isOpen(r) && nowStep) || r.step || ""),
             h("td", { class: "whole" }, r.wrote || ""),
-            h("td", { class: "whole" }, isOpen(r) ? h("span", { class: "tag taken", id: "case-open" }, "開いています") : button("開く", () => open(r.dir), { disabled: !!r.err })))))))
+            h("td", { class: "whole" }, isOpen(r) ? h("span", { class: "tag taken", id: "case-open" }, "開いています") : button("開く", () => open(r.dir), { class: "primary", disabled: !!r.err })))))))
           : h("p", { class: "dim" }, pl ? "まだ案件がありません。上の「新しい案件を作る」か、下の「見本の案件を作る」で作ります。" : "読んでいます…"),
         h("div", { class: "row" },
           button("置き場所をエクスプローラで開く", showPlace),
@@ -1731,7 +1733,7 @@
             h("td", null, r.name || "（名前なし）"),
             h("td", { class: "path" }, r.dir, r.missing ? h("div", { class: "dim" }, "案件フォルダが見つかりません") : null, r.err ? h("div", { class: "dim" }, r.err) : null),
             h("td", null, h("div", { class: "row" },
-              button("開く", () => open(r.dir), { disabled: r.missing || !!r.err }),
+              button("開く", () => open(r.dir), { class: "primary", disabled: r.missing || !!r.err }),
               button("一覧から外す", () => forget(r.dir)))))))))) : null,
       // Without frames: two buttons (spec 14.25.3).
       h("div", { class: "row", id: "cases-more" },
@@ -4346,6 +4348,7 @@ async function readCase() {
     const mp = st.map;
     const v = mp.view;
     const out = [
+      mp.back === "ccheck" ? h("div", { class: "row" }, button("◀ コンフィグチェックへ戻る", () => go("ccheck"), { class: "primary", id: "map-back-cc" })) : null,
       h("h1", null, "新旧対照表"),
       lead("旧機器と新しい機器の割り当てを、下の段の左から順に決めます。押した段の中に、することとボタンが出ます。", "dim"),
       draftNote(),
@@ -6049,10 +6052,10 @@ async function readCase() {
     // Folded, the part tells which bases are ticked, and that new devices
     // wait for an old one to be chosen (something to do in it).
     const names = s.bases.filter((b) => b.usable && c.bases[b.name]).map((b) => b.title).join("・");
-    const wait = v && v.old && v.newAlone.length && v.oldAlone.length ? v.newAlone.length : 0;
+    const wait = s.pairs && s.pairs.shown ? s.pairs.rows.filter((r) => !r.how && r.howWord === "未決").length : 0;
     const head = ccHead(2, "突き合わせる基準を選ぶ（しなくてよい）", used ? `${used} 個を使う` : "使わない", used ? "done" : "", true,
       [names ? h("span", { class: "dim small cc-fold-note" }, names) : null,
-        wait ? h("span", { class: "cc-state todo", id: "cc-alone-n" }, `旧機器を選べる台 ${wait}`) : null]);
+        wait ? h("span", { class: "cc-state todo", id: "cc-alone-n" }, `旧機器が未決の台 ${wait}`) : null]);
     if (ccFolded(2)) return h("div", { class: "card cc-part folded", id: "cc-part2" }, head);
     return h("div", { class: "card cc-part", id: "cc-part2" },
       head,
@@ -6071,58 +6074,66 @@ async function readCase() {
       dropZone("old", true),
       st.xl && st.xl.source === "old" ? excelCard() : null,
     ];
-    if (v && v.old) {
-      const by = {};
-      for (const p of v.pairs) by[p.howWord] = (by[p.howWord] || 0) + 1;
-      const words = Object.keys(by).map((k) => `${k} ${by[k]}`).join("・");
-      parts.push(h("p", { id: "cc-pairs-sum" }, h("b", null, `旧と組にした台: ${v.pairs.length} 台`), words ? `（${words}）` : ""));
-      if (v.pairs.length) {
-        parts.push(h("details", { class: "fold-menu", id: "cc-pairs" }, h("summary", null, "組の一覧"),
-          h("div", { class: "table-wrap" }, h("table", { class: "plain" },
-            h("thead", null, h("tr", null, h("th", null, "新コンフィグ"), h("th", null, "旧機器"), h("th", null, "決め方"), h("th", null, ""))),
-            h("tbody", null, v.pairs.map((p) => h("tr", { "data-new": p.new },
-              h("td", null, p.new), h("td", null, p.old), h("td", null, p.howWord),
-              h("td", null, p.how === "picked" && !s.readOnly ? button("外す", () => ccPair(p.new, ""), { class: "link" }) : null))))))));
-      }
-      if (v.newAlone.length && !v.oldAlone.length) {
-        // No old device is left to choose: the names in a line, no table
-        // of boxes with nothing in them (spec 14.37.3).
-        const few = v.newAlone.slice(0, 10).join("、") + (v.newAlone.length > 10 ? ` ほか ${v.newAlone.length - 10} 台` : "");
-        parts.push(h("div", { class: "box info one", id: "cc-alone" },
-          `旧と組にならなかった新コンフィグ ${v.newAlone.length} 台（${few}）は、旧と比べていません（「旧」の列は「―」）。新しく足す台なら、このままでかまいません。旧機器があるなら、上の枠に旧コンフィグを足してください。`));
-      } else if (v.newAlone.length) {
-        const opts = (host) => {
-          const list = v.oldAlone.slice();
-          const was = v.picked[host];
-          if (was && !list.includes(was)) list.unshift(was);
-          return [["", "選ばない"]].concat(list.map((x) => [x, x]));
-        };
-        parts.push(h("div", { class: "box warn", id: "cc-alone" },
-          h("div", null, `旧と組にならなかった新コンフィグが ${v.newAlone.length} 台あります。この台の「旧」の列は「―」です。旧機器を選ぶと、次の「チェックする」から突き合わせます。`,
-            s.migration && s.hasBook ? " 新旧対照表（機器）に書くと、ほかの画面にも効きます。" : ""),
-          v.oldAlone.length ? null : h("div", { class: "dim small" }, "組にしていない旧機器がありません（旧コンフィグを置くと選べます）。"),
-          h("div", { class: "table-wrap" }, h("table", { class: "plain" },
-            h("thead", null, h("tr", null, h("th", null, "新コンフィグ"), h("th", null, "旧機器"))),
-            h("tbody", null, v.newAlone.map((host) => {
-              const sel = select(opts(host), v.picked[host] || "", (x) => ccPair(host, x));
-              sel.disabled = s.readOnly;
-              sel.dataset.new = host;
-              return h("tr", null, h("td", null, host), h("td", null, sel));
-            })))),
-          s.migration && s.hasBook ? h("div", { class: "row" }, button("新旧対照表（機器）で書く", () => go("mapping"), { id: "cc-to-mapping" })) : null));
-      }
-    }
+    if (s.pairs && s.pairs.shown) parts.push(ccPairTable(s));
+    else if (s.pairsErr && s.oldFiles && s.newFiles) parts.push(h("div", { class: "box warn one", id: "cc-pairs-err" }, "旧と新の組を出せません: " + s.pairsErr));
     return h("div", { class: "cc-old", id: "cc-old" }, parts);
+  }
+
+  // ccPairTable is the pairs of the old and the new devices as the next
+  // check sets them, shown as soon as both sides have files (spec 14.40.3):
+  // no pair first. A pair of 新旧対照表 is changed there, not here.
+  function ccPairTable(s) {
+    const c = st.cc, t = s.pairs;
+    const open = t.rows.filter((r) => !r.how && r.howWord === "未決");
+    const by = {};
+    for (const r of t.rows) by[r.howWord] = (by[r.howWord] || 0) + 1;
+    const words = ["新旧対照表", "選んだ組", "同じホスト名", "組にしない", "未決"].filter((k) => by[k]).map((k) => `${k} ${by[k]}`).join("・");
+    const paired = t.rows.filter((r) => r.how).length;
+    const inUse = {};
+    for (const r of t.rows) if (r.how && r.how !== "mapping") inUse[r.old] = r.new;
+    const book = s.migration && s.hasBook;
+    const toMap = () => { st.map.back = "ccheck"; go("mapping"); };
+    const sel = (r) => {
+      const seen = new Set();
+      const o = [["", r.how === "same" ? `${r.old}（同じホスト名）` : "未決（選ばない）"], ["-", "組にしない（旧と比べない）"]];
+      for (const x of r.hints || []) { seen.add(x); o.push([x, `${x}（似た名前）`]); }
+      if (r.how === "picked" && !seen.has(r.old)) { seen.add(r.old); o.push([r.old, r.old]); }
+      for (const x of t.old) {
+        if (seen.has(x) || (r.how === "same" && x === r.old)) continue;
+        seen.add(x);
+        o.push([x, inUse[x] && inUse[x] !== r.new ? `${x}（今は ${inUse[x]} と組）` : x]);
+      }
+      const val = r.how === "picked" ? r.old : r.howWord === "組にしない" ? "-" : "";
+      const el = select(o, val, (x) => ccPair(r.new, x));
+      el.disabled = s.readOnly;
+      el.dataset.new = r.new;
+      return el;
+    };
+    const rows = (c.pairOpen ? open : t.rows).map((r) => h("tr", { "data-new": r.new, class: cls(r.how === "mapping" && "dim", !r.how && r.howWord === "未決" && "cc-pair-open") },
+      h("td", null, r.new),
+      h("td", null, r.how === "mapping"
+        ? h("span", { title: "新旧対照表（機器）で決まった組です。変えるときは新旧対照表で書きます" }, r.old)
+        : sel(r)),
+      h("td", null, h("span", { class: cls("cc-pair-how", !r.how && r.howWord === "未決" && "todo") }, r.howWord))));
+    return h("div", { class: "cc-pairs", id: "cc-pairs" },
+      h("div", { class: "row" },
+        h("b", { id: "cc-pairs-sum" }, `旧と新の組: 組にした台 ${paired} / ${t.rows.length} 台`), words ? h("span", { class: "dim small" }, `（${words}）`) : null,
+        tip("組は、新旧対照表（機器）の新ホスト名 → この表で選んだ組 → 同じホスト名 の順に決めます。似た名前の旧機器は ▼ の上に案として出ます（自動では入れません）。選んだ組は state/cc_pairs.yaml に残り、次の「チェックする」から使います。組にならない台は、旧とは比べません（新しく足す台なら、そのままでかまいません）。")),
+      open.length ? h("div", { class: "box warn one", id: "cc-alone" },
+        `旧機器が未決の台が ${open.length} 台あります。▼ で旧機器を選ぶか、新しく足す台なら「組にしない」を選びます。`) : null,
+      t.oldAlone.length ? h("div", { class: "dim small", id: "cc-old-alone" }, `どの台とも組にしていない旧機器: ${t.oldAlone.slice(0, 10).join("、")}${t.oldAlone.length > 10 ? ` ほか ${t.oldAlone.length - 10} 台` : ""}`) : null,
+      h("div", { class: "row" },
+        h("label", null, h("input", { type: "checkbox", id: "cc-pair-open", checked: !!c.pairOpen, onchange: (e) => { c.pairOpen = e.target.checked; render(); } }), " 未決だけ"),
+        book ? button("新旧対照表で開く", toMap, { id: "cc-to-mapping", title: "灰色の組（新旧対照表で決まった組）を変えるときは、新旧対照表（機器）で書きます。「コンフィグチェックへ戻る」でこの画面へ戻ります" }) : null),
+      h("div", { class: "table-wrap" }, h("table", { class: "plain", id: "cc-pair-table" },
+        h("thead", null, h("tr", null, h("th", null, "新コンフィグ"), h("th", null, "組にした旧機器"), h("th", null, "決め方"))),
+        h("tbody", null, rows.length ? rows : h("tr", null, h("td", { colspan: 3, class: "dim" }, "未決の台はありません"))))));
   }
 
   function ccPair(host, old) {
     run("旧と新の組を書いています", async () => {
       const said = await api().SetConfigCheckPair(host, old);
-      const v = st.cc.view;
-      if (v) {
-        if (old) v.picked[host] = old;
-        else delete v.picked[host];
-      }
+      ccStart(await api().ConfigCheckStart());
       st.cc.pairsChanged = true;
       toast(said);
     });
@@ -11076,7 +11087,7 @@ async function readCase() {
     // (spec 14.11.1).
     const swap = async () => {
       const ok = await ask("入れ替えて起動し直す",
-        `ConfigChief を閉じて、v${i.latest} で起動し直します。今の exe は ConfigChief-v${i.current}.exe の名前で同じフォルダに残します（戻すときは名前を戻します）。`
+        `ConfigChief を閉じて、v${i.latest} で起動し直します。今の exe は、同じフォルダの old フォルダに ConfigChief-v${i.current}.exe の名前で移します（戻すときは、old から出して名前を戻します）。`
         + (st.cas ? "開いている案件は、新しい版で開き直します。表の編集の下書きは案件に残っています。" : "") + "入れ替えますか。", "入れ替える");
       if (!ok) return;
       u.busy = "swap";
@@ -11110,7 +11121,7 @@ async function readCase() {
             : [h("p", null, "✓ ダウンロードしました: " + u.path),
               u.swap ? h("div", { class: "row" },
                 button("入れ替えて起動し直す", swap, { class: "primary", id: "upd-swap", disabled: !!u.busy }),
-                tip(`今の exe は ConfigChief-v${i.current}.exe の名前で同じフォルダに残します（戻すときは名前を戻します）。開いている案件は、新しい版で開き直します`)) : null,
+                tip(`今の exe は、同じフォルダの old フォルダに ConfigChief-v${i.current}.exe の名前で移します（戻すときは、old から出して名前を戻します）。開いている案件は、新しい版で開き直します`)) : null,
               h("div", { class: "section-label" }, u.swap ? "手で入れ替えるときの手順" : "あとの手順"),
               h("ol", null,
                 h("li", null, "ConfigChief の窓を閉じます。"),

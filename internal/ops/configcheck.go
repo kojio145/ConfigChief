@@ -1003,74 +1003,96 @@ func (e *Env) oldBase(bk *book.Book, src *Source, newSet map[string]bool, out *C
 	return findings, nil
 }
 
-// ccPairs sets each new device beside an old one (spec 14.36.3): by
+// pairing is how the new devices were set beside the old ones.
+type pairing struct {
+	have     []book.DeviceMap
+	how      map[string]string // new host → how ("" = no pair)
+	taken    map[string]bool   // old hosts set already
+	fromBook map[string]bool   // new hosts paired by 新旧対照表
+	bookIfs  []book.IfMap
+	oldHosts []string
+}
+
+// pairUp sets each new device beside an old one (spec 14.36.3): by
 // 新旧対照表（機器）, then by the pairs chosen on the screen, then by the
-// same host name. It gives the rows of the two mappings Apply takes, the new
-// hosts paired by 新旧対照表, and puts the pairs and the devices that are
-// no pair into out.
-func (e *Env) ccPairs(bk *book.Book, old, nw *model.Dataset, newSet map[string]bool, picks []project.CcPair, out *ConfigCheckOutcome) ([]book.DeviceMap, []book.IfMap, map[string]bool) {
-	oldHosts := book.Hosts(old)
+// same host name. A pair chosen as PairNone keeps the new device from any
+// old one (also of the same host name).
+func pairUp(bk *book.Book, old, nw *model.Dataset, newSet map[string]bool, picks []project.CcPair) *pairing {
+	pr := &pairing{how: map[string]string{}, taken: map[string]bool{}, fromBook: map[string]bool{}, oldHosts: book.Hosts(old)}
 	oldSet := map[string]bool{}
-	for _, h := range oldHosts {
+	for _, h := range pr.oldHosts {
 		oldSet[h] = true
 	}
 	newRow := map[string]*model.Row{}
-	if t := nw.Tables["devices"]; t != nil {
-		for _, r := range t.Rows {
-			newRow[r.Get("hostname")] = r
+	if nw != nil {
+		if t := nw.Tables["devices"]; t != nil {
+			for _, r := range t.Rows {
+				newRow[r.Get("hostname")] = r
+			}
 		}
 	}
-	var have []book.DeviceMap
-	how := map[string]string{}    // new host → how
-	taken := map[string]bool{}    // old hosts set already
-	fromBook := map[string]bool{} // new hosts paired by 新旧対照表
-	var bookIfs []book.IfMap
 	if bk != nil {
 		for _, d := range bk.Devices {
-			if !oldSet[d.OldHost] || taken[d.OldHost] {
+			if !oldSet[d.OldHost] || pr.taken[d.OldHost] {
 				continue
 			}
 			switch {
 			case d.Out:
 				// Not carried over: no pair, and no other pair either.
-				taken[d.OldHost] = true
-				have = append(have, d)
+				pr.taken[d.OldHost] = true
+				pr.have = append(pr.have, d)
 			case d.NewHost != "":
 				// 新旧対照表 says where the old device goes: it is no pair
 				// of another device, also when that one is not in input/new.
-				taken[d.OldHost] = true
-				if newSet[d.NewHost] && how[d.NewHost] == "" {
-					how[d.NewHost] = PairMapping
-					fromBook[d.NewHost] = true
-					have = append(have, d)
+				pr.taken[d.OldHost] = true
+				if newSet[d.NewHost] && pr.how[d.NewHost] == "" {
+					pr.how[d.NewHost] = PairMapping
+					pr.fromBook[d.NewHost] = true
+					pr.have = append(pr.have, d)
 				}
 			}
 		}
 		for _, m := range bk.Ifs {
-			if fromBook[m.NewHost] {
-				bookIfs = append(bookIfs, m)
+			if pr.fromBook[m.NewHost] {
+				pr.bookIfs = append(pr.bookIfs, m)
 			}
 		}
 	}
 	mapped := func(newHost, oldHost, kind string) {
-		taken[oldHost] = true
-		how[newHost] = kind
+		pr.taken[oldHost] = true
+		pr.how[newHost] = kind
 		d := book.DeviceMap{OldHost: oldHost, NewHost: newHost}
 		if r := newRow[newHost]; r != nil {
 			d.NewVendor, d.NewModel = r.Get("vendor"), r.Get("model")
 		}
-		have = append(have, d)
+		pr.have = append(pr.have, d)
 	}
+	refused := map[string]bool{}
 	for _, p := range picks {
-		if newSet[p.New] && oldSet[p.Old] && how[p.New] == "" && !taken[p.Old] {
+		if p.Old == PairNone {
+			if pr.how[p.New] == "" {
+				refused[p.New] = true
+			}
+			continue
+		}
+		if newSet[p.New] && oldSet[p.Old] && pr.how[p.New] == "" && !pr.taken[p.Old] {
 			mapped(p.New, p.Old, PairPicked)
 		}
 	}
-	for _, h := range oldHosts {
-		if !taken[h] && newSet[h] && how[h] == "" {
+	for _, h := range pr.oldHosts {
+		if !pr.taken[h] && newSet[h] && pr.how[h] == "" && !refused[h] {
 			mapped(h, h, PairSame)
 		}
 	}
+	return pr
+}
+
+// ccPairs sets each new device beside an old one (pairUp). It gives the rows
+// of the two mappings Apply takes, the new hosts paired by 新旧対照表, and
+// puts the pairs and the devices that are no pair into out.
+func (e *Env) ccPairs(bk *book.Book, old, nw *model.Dataset, newSet map[string]bool, picks []project.CcPair, out *ConfigCheckOutcome) ([]book.DeviceMap, []book.IfMap, map[string]bool) {
+	pr := pairUp(bk, old, nw, newSet, picks)
+	have, how, taken, fromBook, bookIfs, oldHosts := pr.have, pr.how, pr.taken, pr.fromBook, pr.bookIfs, pr.oldHosts
 	// The interfaces of the pairs not of 新旧対照表: the proposal of the
 	// models, then the same name; what is still open keeps its name.
 	_, proposed := convert.ProposeWith(old, nw, have, e.shapes, e.names)

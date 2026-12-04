@@ -189,3 +189,51 @@ func fileOf(src *Source, path string) *File {
 	}
 	return nil
 }
+
+// The table of the pairs is told before a check (spec 14.40.3): no pair
+// first with the old devices of a like name offered, and a new device set
+// beside none is no pair of the old device of its name either.
+func TestConfigCheckPairTable(t *testing.T) {
+	files := map[string]string{}
+	for k, v := range ccFiles(t, nil) {
+		if strings.Contains(k, "/rt-") {
+			files[k] = v
+		}
+	}
+	files["input/old/rt-a01.txt"] = files["input/new/rt-a01.txt"]
+	files["input/old/rt-a92.txt"] = strings.Replace(files["input/new/rt-a02.txt"], "hostname rt-a02", "hostname rt-a92", 1)
+	files["input/old/sw-q77.txt"] = strings.Replace(files["input/new/rt-a02.txt"], "hostname rt-a02", "hostname sw-q77", 1)
+	e := newCase(t, files)
+	pt, err := e.ConfigCheckPairs()
+	if err != nil || pt == nil {
+		t.Fatal(pt, err)
+	}
+	if len(pt.Rows) != 2 || pt.Rows[0].New != "rt-a02" || pt.Rows[0].How != "" || strings.Join(pt.Rows[0].Hints, ",") != "rt-a92" ||
+		pt.Rows[1].New != "rt-a01" || pt.Rows[1].How != PairSame || pt.Rows[1].Old != "rt-a01" {
+		t.Fatalf("rows = %+v", pt.Rows)
+	}
+	if strings.Join(pt.Old, ",") != "rt-a01,rt-a92,sw-q77" || strings.Join(pt.OldAlone, ",") != "rt-a92,sw-q77" {
+		t.Errorf("old %v alone %v", pt.Old, pt.OldAlone)
+	}
+	if err := e.Proj.SaveCcPairs([]project.CcPair{{New: "rt-a01", Old: PairNone}, {New: "rt-a02", Old: "rt-a92"}}); err != nil {
+		t.Fatal(err)
+	}
+	pt, err = e.ConfigCheckPairs()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if pt.Rows[0].New != "rt-a01" || pt.Rows[0].How != "" || !pt.Rows[0].Refused || len(pt.Rows[0].Hints) != 0 ||
+		pt.Rows[1].How != PairPicked || pt.Rows[1].Old != "rt-a92" {
+		t.Fatalf("rows = %+v", pt.Rows)
+	}
+	o, err := e.RecheckConfigs(ConfigCheckOptions{Bases: []string{"old"}, BasesGiven: true}, at)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(o.OldPairs) != 1 || o.OldPairs[0].New != "rt-a02" || strings.Join(o.NewAlone, ",") != "rt-a01" {
+		t.Errorf("check: pairs %+v alone %v", o.OldPairs, o.NewAlone)
+	}
+	if got := LikeNames("rt-a02", []string{"sw-q77", "rt-a92", "RT-A02x", "rt-b03"}, 3); strings.Join(got, ",") != "RT-A02x,rt-a92,rt-b03" {
+		t.Errorf("like names = %v", got)
+	}
+}

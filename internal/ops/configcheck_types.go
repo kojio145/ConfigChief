@@ -287,6 +287,9 @@ const (
 	PairMapping = "mapping" // 新旧対照表（機器）
 	PairPicked  = "picked"  // chosen on the screen (state/cc_pairs.yaml)
 	PairSame    = "same"    // the same host name
+	// PairNone is kept in state/cc_pairs.yaml as the old device of a new
+	// one a person set beside none (not even one of the same host name).
+	PairNone = "-"
 )
 
 // PairTitle names how a pair was made, for a person.

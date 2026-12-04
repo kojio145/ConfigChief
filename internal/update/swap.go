@@ -8,15 +8,18 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 
 	"github.com/kojio145/configchief/internal/fsx"
 )
 
 // The downloaded exe takes the place of the running one (spec 14.11.1).
-// Windows lets a running exe be renamed, not deleted: the running one goes
-// by the name of its version, and the downloaded one by the name the
-// running one had. Nothing here talks to the network.
+// Windows lets a running exe be renamed (and moved within its drive), not
+// deleted: the running one goes to the folder old by the name of its
+// version, and the downloaded one takes the name the running one had, or
+// keeps its own when the running one was named by its version too. Nothing
+// here talks to the network.
 
 // FileSHA256 is the SHA-256 of a file, in hexadecimal.
 func FileSHA256(path string) (string, error) {
@@ -34,15 +37,27 @@ func FileSHA256(path string) (string, error) {
 
 // Swapped is what Swap did: Undo puts both files back.
 type Swapped struct {
-	Running string // the path the new exe has now (that of the running one)
-	Kept    string // the path the running exe has now
+	Running string // the path of the new exe now: the one to start
+	Kept    string // the path the running exe has now (in the folder old)
+	was     string // the path the running exe had
 	from    string // the path the downloaded exe had
 }
 
-// Swap renames the running exe to ConfigChief-v<current>.exe (with _2 and
-// on when the name is taken) and the downloaded exe to the name the running
-// one had. The downloaded file is checked against the SHA-256 it had when it
-// was downloaded, and has to be in the folder of the running exe.
+// OldDir is the folder, beside the running exe, the replaced exe goes to.
+const OldDir = "old"
+
+// versioned is a name a downloaded release is saved under
+// (ConfigChief-v1.3.0.exe; FileName).
+var versioned = regexp.MustCompile(`(?i)^ConfigChief-v[0-9][0-9A-Za-z._-]*\.exe$`)
+
+// Swap moves the running exe to old\ConfigChief-v<current>.exe (the folder
+// old is made when it is not there; a file of that name in it is of the
+// same version and is replaced: no _2) and puts the downloaded exe in its
+// place: by the name the running one had, or, when that was the name of a
+// version (ConfigChief-v1.6.0.exe), by its own name (ConfigChief-v1.6.2.exe),
+// so that the name tells the version. The downloaded file is checked
+// against the SHA-256 it had when it was downloaded, and has to be in the
+// folder of the running exe.
 func Swap(running, downloaded, wantSHA, current string) (*Swapped, error) {
 	if downloaded == "" {
 		return nil, errors.New("この起動の間にダウンロードした最新版がありません。先に「最新版をダウンロード」を押してください")
@@ -60,35 +75,46 @@ func Swap(running, downloaded, wantSHA, current string) (*Swapped, error) {
 	if wantSHA == "" || !strings.EqualFold(got, wantSHA) {
 		return nil, errors.New("ダウンロードした exe が、ダウンロードしたときと変わっています。もう一度「最新版をダウンロード」を押してください")
 	}
-	dir := filepath.Dir(running)
-	name := FileName(current)
-	base := strings.TrimSuffix(name, ".exe")
-	kept := filepath.Join(dir, name)
-	for n := 2; ; n++ {
-		if _, err := os.Lstat(kept); err != nil {
-			break
+	oldDir := filepath.Join(filepath.Dir(running), OldDir)
+	if err := os.MkdirAll(oldDir, 0o755); err != nil {
+		return nil, fmt.Errorf("今の exe を移す %s フォルダを作れません（%s）", oldDir, fsx.Why(err))
+	}
+	kept := filepath.Join(oldDir, FileName(current))
+	if st, err := os.Lstat(kept); err == nil {
+		if st.IsDir() {
+			return nil, fmt.Errorf("%s がフォルダなので、今の exe を移せません", kept)
 		}
-		kept = filepath.Join(dir, fmt.Sprintf("%s_%d.exe", base, n))
+		if err := os.Remove(kept); err != nil {
+			return nil, fmt.Errorf("old フォルダの %s を置き換えられません（%s）", filepath.Base(kept), fsx.Why(err))
+		}
+	}
+	target := running
+	if versioned.MatchString(filepath.Base(running)) {
+		target = downloaded
 	}
 	if err := os.Rename(running, kept); err != nil {
 		return nil, fmt.Errorf("今の exe の名前を変えられません（%s）", fsx.Why(err))
 	}
-	if err := os.Rename(downloaded, running); err != nil {
-		if back := os.Rename(kept, running); back != nil {
-			return nil, fmt.Errorf("新しい exe を置けず（%s）、今の exe の名前も戻せませんでした（%s）。%s の名前を %s に戻してください", fsx.Why(err), fsx.Why(back), kept, filepath.Base(running))
+	if target != downloaded {
+		if err := os.Rename(downloaded, target); err != nil {
+			if back := os.Rename(kept, running); back != nil {
+				return nil, fmt.Errorf("新しい exe を置けず（%s）、今の exe も戻せませんでした（%s）。%s を %s に戻してください", fsx.Why(err), fsx.Why(back), kept, running)
+			}
+			return nil, fmt.Errorf("新しい exe を置けません（%s）", fsx.Why(err))
 		}
-		return nil, fmt.Errorf("新しい exe を置けません（%s）", fsx.Why(err))
 	}
-	return &Swapped{Running: running, Kept: kept, from: downloaded}, nil
+	return &Swapped{Running: target, Kept: kept, was: running, from: downloaded}, nil
 }
 
 // Undo puts the files back as they were before Swap.
 func (s *Swapped) Undo() error {
-	if err := os.Rename(s.Running, s.from); err != nil {
-		return fmt.Errorf("新しい exe を元の名前に戻せません（%s）", fsx.Why(err))
+	if s.Running != s.from {
+		if err := os.Rename(s.Running, s.from); err != nil {
+			return fmt.Errorf("新しい exe を元の名前に戻せません（%s）", fsx.Why(err))
+		}
 	}
-	if err := os.Rename(s.Kept, s.Running); err != nil {
-		return fmt.Errorf("今の exe の名前を戻せません（%s）。%s の名前を %s に戻してください", fsx.Why(err), s.Kept, filepath.Base(s.Running))
+	if err := os.Rename(s.Kept, s.was); err != nil {
+		return fmt.Errorf("今の exe を戻せません（%s）。%s を %s に戻してください", fsx.Why(err), s.Kept, s.was)
 	}
 	return nil
 }
