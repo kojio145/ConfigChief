@@ -184,6 +184,10 @@ stp region-configuration
  instance {{ x.instance }} vlan {{ part | join(' ') | replace('-', ' to ') }}
 {% endfor %}
 {% endfor %}
+{% set blk = 'stp region-configuration' %}
+{% set ind = '' %}
+{% set only = '' %}
+{% include 'blk_platform.j2' %}
  active region-configuration
 #
 {% endif %}
@@ -201,5 +205,9 @@ vlan {{ v.vlan_id }}
  arp detection enable
 {% endif %}
 {% endfor %}
+{% set blk = 'vlan ' ~ v.vlan_id %}
+{% set ind = '' %}
+{% set only = '' %}
+{% include 'blk_platform.j2' %}
 #
 {% endfor %}

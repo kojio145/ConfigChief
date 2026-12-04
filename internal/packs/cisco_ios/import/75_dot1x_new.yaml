@@ -288,12 +288,23 @@ rules:
 derive:
   # The lines of the new form ("access-session ...") under an interface:
   # the port writes them so only with a control policy (service-policy type
-  # control subscriber). Without one, the template would write the old form
-  # ("authentication ..."): the line stays unknown, with the reason.
+  # control subscriber).
   - id: dx2.access_session
     for: x_dx2_as
     as: a
     let:
       s: "lookup('switchports', if_name=a.if_name)"
+    when: "s.auth_policy and read_all(a) > 0"
     row: {table: switchports, key: {if_name: "{{ a.if_name }}"}}
-    set: {"{{ a.col }}": "{{ a.v if s.auth_policy else fail('access-session の行は、認証の進め方のポリシー（service-policy type control subscriber）のあるポートでだけ読みます（ポリシーの無いポートの行は、古い形 authentication で書き戻すことになるため）') }}"}
+    set: {"{{ a.col }}": "{{ a.v }}"}
+  # Without a policy the template would write the old form ("authentication
+  # ..."): the lines are kept as the device writes them under the port
+  # (spec 14.44.2).
+  - id: dx2.access_session.keep
+    for: x_dx2_as
+    as: a
+    let:
+      s: "lookup('switchports', if_name=a.if_name)"
+    when: "not s.auth_policy and read_all(a) > 0"
+    row: {table: platform_lines, key: {if_name: "{{ a.if_name }}", section: "", line: "{{ a.text }}"}}
+    set: {vendor: cisco_ios, seq: "{{ rows('platform_lines') | length + 1 }}"}

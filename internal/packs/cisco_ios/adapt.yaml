@@ -135,13 +135,14 @@ adapt:
     remove: true
     note: "{{ '' }}"
   # A row of class-default with nothing in it says nothing (the import
-  # makes no row of such a line either): it is not a row.
+  # makes no row of such a line either): it is not a row. A line of the
+  # platform under it is something (spec 14.44.2).
   - id: qos.adapt.bare
     for: qos_policies
     as: p
     let:
       more: "p.priority or p.priority_level or p.bandwidth_kbps or p.bandwidth_percent or p.bandwidth_remaining or p.priority_burst or p.shape_bps or p.shape_bc or p.shape_be or p.police_bps or p.police_bc or p.police_be or p.police_exceed or p.police_exceed_value or p.set_dscp or p.set_precedence or p.queue_limit or p.fair_queue or p.set_cos or p.set_qos_group or p.set_ipv6_dscp or p.set_ipv6_precedence or p.shape_mode or p.shape_percent or p.police_percent or p.police_pir_bps or p.police_violate or p.police_violate_value or p.random_detect or p.queue_limit_unit"
-    when: "p.class in ['default'] and not more"
+    when: "p.class in ['default'] and not more and not rows('platform_lines', section='policy-map ' ~ p.policy ~ ' / class class-default', vendor='cisco_ios')"
     remove: true
     note: "{{ '' }}"
 

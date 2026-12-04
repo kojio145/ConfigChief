@@ -47,11 +47,9 @@ tables:
     - {id: 4, list_rule: percentage, members: [1, 2], threshold_up: 60, type: list}
   vrfs:
     - {name: VRF-E, rd: "64496:50"}
-unknown:
-  - "maximum routes 200 75 reinstall 60"
-  - "neighbor 198.18.99.2 GigabitEthernet0/9"
-  - "neighbor PG-SAMPLE send-label"
-  - "neighbor 192.0.2.23 send-label explicit-null"
-  - "match ip route-source prefix-list PL-SAMPLE-A"
-  - "set ip next-hop 203.0.113.9 peer-address"
+  # A neighbor on an interface that does not run EIGRP, kept as the device
+  # writes it (spec 14.44.2).
+  platform_lines:
+    - {if_name: "", section: "router eigrp SAMPLE-NAMED / address-family ipv4 autonomous-system 64501", line: "neighbor 198.18.99.2 GigabitEthernet0/9"}
+unknown: []
 ignored_min: 8

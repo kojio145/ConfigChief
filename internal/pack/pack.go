@@ -118,6 +118,10 @@ type Rule struct {
 	// unknown (appendix B 3.2). The rule may write what the line itself
 	// says (the range it stands for), and only when the lines are the same.
 	SameAs string
+	// IfDifferent "next" (with SameAs): when the lines below differ, the
+	// rule counts as not hit and the rules after it are tried (spec
+	// 14.44.3: a range of lines set in its own way is kept as it is).
+	IfDifferent string
 
 	// Scope holds the captured names in sight where the rule is written: its
 	// own and those of the rules above it. Where the rule is borrowed, a name
@@ -311,6 +315,7 @@ type ruleY struct {
 	Ignore         string  `yaml:"ignore"`
 	IgnoreChildren bool    `yaml:"ignore_children"`
 	SameAs         string  `yaml:"same_as"`
+	IfDifferent    string  `yaml:"if_different"`
 }
 
 type deriveY struct {
@@ -364,6 +369,9 @@ type packY struct {
 		ID    string `yaml:"id"`
 		Start string `yaml:"start"`
 		EndBy string `yaml:"end_by"`
+		// EndMark: a block whose first line has no mark ends at the
+		// first line that holds this mark (spec 14.44.3).
+		EndMark string `yaml:"end_mark"`
 	} `yaml:"blocks"`
 	Hostname   string `yaml:"hostname"`
 	Interfaces struct {
@@ -430,7 +438,7 @@ type ChangeForm struct {
 }
 
 // reserved are the names a rule's values use for themselves (appendix B 3.4).
-var reserved = map[string]bool{"parent": true, "row": true, "device": true, "line": true, "body": true}
+var reserved = map[string]bool{"parent": true, "row": true, "device": true, "line": true, "body": true, "block": true}
 
 type loader struct {
 	fsys  fs.FS
@@ -509,8 +517,12 @@ func Load(fsys fs.FS) (*Pack, error) {
 		if re == nil {
 			continue
 		}
+		if b.EndMark != "" && b.EndBy == "" {
+			p.Options.Blocks = append(p.Options.Blocks, conftree.Block{ID: b.ID, Start: re, EndMark: b.EndMark})
+			continue
+		}
 		if b.EndBy != "delim" || re.SubexpIndex("delim") < 0 {
-			l.errf("pack.yaml blocks %s: end_by は delim だけが使えます（start に (?P<delim>…) が要ります）", b.ID)
+			l.errf("pack.yaml blocks %s: end_by は delim だけが使えます（start に (?P<delim>…) が要ります。決まった終わりの印なら end_by の代わりに end_mark）", b.ID)
 			continue
 		}
 		p.Options.Blocks = append(p.Options.Blocks, conftree.Block{ID: b.ID, Start: re, EndBy: b.EndBy})
@@ -737,7 +749,10 @@ func (l *loader) rule(file string, y *ruleY, hasRow bool, scope []string) *Rule 
 			l.errf("%s: 取り出しの名前「%s」は使えません（parent・row・device・line・body は決まった値の名前）", where, n)
 		}
 	}
-	r := &Rule{ID: y.ID, File: file, Line: y.Line, Match: re, When: y.When, Set: toKV(y.Set), Append: toKV(y.Append), From: y.ChildrenFrom, Ignore: y.Ignore, IgnoreChildren: y.IgnoreChildren, SameAs: y.SameAs}
+	r := &Rule{ID: y.ID, File: file, Line: y.Line, Match: re, When: y.When, Set: toKV(y.Set), Append: toKV(y.Append), From: y.ChildrenFrom, Ignore: y.Ignore, IgnoreChildren: y.IgnoreChildren, SameAs: y.SameAs, IfDifferent: y.IfDifferent}
+	if r.IfDifferent != "" && (r.IfDifferent != "next" || r.SameAs == "") {
+		l.errf("%s: if_different に書けるのは next だけで、same_as の規則にだけ書けます", where)
+	}
 	if r.SameAs != "" && (len(y.Children) > 0 || y.ChildrenFrom != "" || r.Ignore != "" || r.IgnoreChildren) {
 		l.errf("%s: same_as の規則に書けるのは id・match・when と、その行そのものが言う値（row・set・append・emit）だけです（下の行の値は、比べる相手の規則が入れます）", where)
 	}

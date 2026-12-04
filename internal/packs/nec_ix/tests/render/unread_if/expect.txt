@@ -1,0 +1,30 @@
+hostname rt-a08
+!
+ip access-list acl-in-a permit ip src 198.51.100.0/24 dest any
+ip access-list acl-in-b deny ip src 203.0.113.64/26 dest any
+!
+ipv6 route 2001:db8:300::/48 2001:db8:0:1::2 tag 7
+!
+system interfaces tunnel 64
+ipv6 hop-limit 32
+ipv6 route 2001:db8:400::/48 2001:db8:0:1::2 metric 3 tag 8 distance 20
+!
+vrrp enable
+!
+interface GigaEthernet0.0
+  ip address 203.0.113.1/29
+  ip filter acl-in-a 2 in
+  ip filter acl-in-b 1 in suppress-logging
+  ipv6 nd ns-interval 2000
+  no shutdown
+!
+interface GigaEthernet2.0
+  ip address 192.0.2.129/25
+  no ip proxy-arp
+  vrrp 1 ip 192.0.2.130
+  vrrp 1 priority 110
+  vrrp 1 preempt
+  vrrp 1 timers advertisement csec 150
+  ip rip send version 2
+  no shutdown
+!

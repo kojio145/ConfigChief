@@ -31,5 +31,3 @@ tables:
   acl_entries:
     - {acl: acl-q-voice, seq: 20, dscp: 46}
     - {acl: acl-q-voice, seq: 30, dst: 203.0.113.9, precedence: 5}
-unknown:
-  - "qos pre-classify"

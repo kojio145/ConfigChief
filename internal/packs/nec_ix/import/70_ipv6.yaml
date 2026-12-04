@@ -5,9 +5,22 @@
 rules:
   # ---- static routes (CRM p.9-17) ----
   # A next hop or an interface. A link-local next hop names its interface
-  # behind "%". "metric" and "tag" have no column: such a line stays unknown.
+  # behind "%". "tag" is a column (CRM p.9-16; spec 14.44.1); "metric" has
+  # no column of IPv6: the route is read, and the whole line is kept in
+  # platform_lines as well (ipv6.j2 writes it in place of its own).
   - id: route6.static
-    match: '^ipv6 route (?P<dst>default|[0-9A-Fa-f:]+/\d+)(?: (?P<nh>[0-9A-Fa-f]*:[0-9A-Fa-f:]*)(?:%(?P<llif>[A-Za-z][A-Za-z-]*\d+(?::\d+)?\.\d+))?)?(?: (?P<ifn>[A-Za-z][A-Za-z-]*\d+(?::\d+)?\.\d+|BVI\d+)(?: (?P<from>dhcp|ra))?)?(?: distance (?P<dist>\d+))?$'
+    match: '^(?P<txt>ipv6 route (?P<dst>default|[0-9A-Fa-f:]+/\d+)(?: (?P<nh>[0-9A-Fa-f]*:[0-9A-Fa-f:]*)(?:%(?P<llif>[A-Za-z][A-Za-z-]*\d+(?::\d+)?\.\d+))?)?(?: (?P<ifn>[A-Za-z][A-Za-z-]*\d+(?::\d+)?\.\d+|BVI\d+)(?: (?P<from>dhcp|ra))?)?(?: metric (?P<metric>\d+))?(?: tag (?P<tag>\d+))?(?: distance (?P<dist>\d+))?)$'
+    when: "(nh or ifn) and not (nh and ifn) and not metric"
+    row:
+      table: ipv6_routes
+      key:
+        vrf: ""
+        prefix: "{{ '::/0' if dst == 'default' else (dst | network) }}"
+        next_hop: "{{ nh }}"
+        out_if: "{{ (llif if llif else ifn) | ifname }}"
+    set: {gateway_from: "{{ from }}", distance: "{{ dist }}", tag: "{{ tag }}"}
+  - id: route6.static.metric
+    match: '^(?P<txt>ipv6 route (?P<dst>default|[0-9A-Fa-f:]+/\d+)(?: (?P<nh>[0-9A-Fa-f]*:[0-9A-Fa-f:]*)(?:%(?P<llif>[A-Za-z][A-Za-z-]*\d+(?::\d+)?\.\d+))?)?(?: (?P<ifn>[A-Za-z][A-Za-z-]*\d+(?::\d+)?\.\d+|BVI\d+)(?: (?P<from>dhcp|ra))?)? metric \d+(?: tag (?P<tag>\d+))?(?: distance (?P<dist>\d+))?)$'
     when: "(nh or ifn) and not (nh and ifn)"
     row:
       table: ipv6_routes
@@ -16,7 +29,11 @@ rules:
         prefix: "{{ '::/0' if dst == 'default' else (dst | network) }}"
         next_hop: "{{ nh }}"
         out_if: "{{ (llif if llif else ifn) | ifname }}"
-    set: {gateway_from: "{{ from }}", distance: "{{ dist }}"}
+    set: {gateway_from: "{{ from }}", distance: "{{ dist }}", tag: "{{ tag }}"}
+    emit:
+      - table: platform_lines
+        key: {if_name: "", section: "", line: "{{ txt }}"}
+        set: {vendor: nec_ix, seq: "{{ rows('platform_lines') | length + 1 }}"}
 
   # ---- access lists (CRM p.24-11 and on) ----
   # One entry on a line; the list has no line of its own. Without numbers
@@ -41,6 +58,10 @@ rules:
       dst_port: "{{ (dop | replace('neq', '!') | replace('eq', '') | replace('gt', '>') | replace('lt', '<')) ~ dp }}{{ (dp1 ~ '-' ~ dp2) if dp1 else '' }}"
       dscp: "{{ dscp }}"
     append: {flags: "{{ flag }} {{ 'fragments' if frag else '' }}"}
+    emit:
+      - table: x_acl_line
+        key: {fam: "6", acl: "{{ acl }}", n: "{{ line.number }}"}
+        set: {text: "{{ line.text | trim }}"}
   # The kind of message stands before "src": a number behind "type", or one
   # of the names of the device.
   - id: acl6.icmp
@@ -60,6 +81,10 @@ rules:
       icmp_code: "{{ code }}"
       dscp: "{{ dscp }}"
     append: {flags: "{{ 'fragments' if frag else '' }}"}
+    emit:
+      - table: x_acl_line
+        key: {fam: "6", acl: "{{ acl }}", n: "{{ line.number }}"}
+        set: {text: "{{ line.text | trim }}"}
   # "ip" is every protocol; another protocol is a number.
   - id: acl6.ip
     match: '^ipv6 access-list (?P<acl>\S+)(?: (?P<seq>\d+))? (?P<action>permit|deny) (?P<proto>ip|\d+) src (?P<src>any|[0-9A-Fa-f:]+/\d+) dest (?P<dst>any|[0-9A-Fa-f:]+/\d+)(?: dscp (?P<dscp>\d+))?(?P<frag> fragments)?$'
@@ -76,6 +101,23 @@ rules:
       dst: "{{ 'any' if dst == 'any' else (dst | network | replace('/128', '')) }}"
       dscp: "{{ dscp }}"
     append: {flags: "{{ 'fragments' if frag else '' }}"}
+    emit:
+      - table: x_acl_line
+        key: {fam: "6", acl: "{{ acl }}", n: "{{ line.number }}"}
+        set: {text: "{{ line.text | trim }}"}
+
+  # A line the table cannot hold, and "sequence-mode" (the IPv6 table has no
+  # step): the whole list is kept as it is (acl.keep.*, 40_policy.yaml;
+  # spec 14.44.1).
+  - id: acl6.odd
+    match: '^ipv6 access-list (?P<acl>[\w-]+)(?:(?: \d+)? (?:permit|deny) \S.*| sequence-mode(?: \d+)?)$'
+    when: "acl not in ['cache', 'dynamic', 'disregard-case']"
+    emit:
+      - table: x_acl_odd
+        key: {fam: "6", acl: "{{ acl }}"}
+      - table: x_acl_line
+        key: {fam: "6", acl: "{{ acl }}", n: "{{ line.number }}"}
+        set: {text: "{{ line.text | trim }}"}
 
   # ---- prefix lists (CRM p.23-15) ----
   # "any" is every prefix: ::/0 with the longest length 128.
@@ -93,6 +135,14 @@ rules:
     match: '^ipv6 router ospf (?P<pid>\d+)$'
     row: {table: ospfv3_processes, key: {process_id: "{{ pid }}"}}
     children:
+      # Lines without a column (CRM p.10-40 to 10-48; spec 14.44.1): kept in the block.
+      - id: plt.ospf3
+        match: '^(?P<txt>redistribute ospf \d+(?: metric \d+)?(?: metric-type [12])?(?: tag \d+)?(?: route-map \S+)?|originate-default(?: metric \d+)?(?: metric-type [12])?(?: route-map \S+)?(?: tag \d+)?|distance(?: external \d+)?(?: inter-area \d+)?(?: intra-area \d+)?|timers(?: delay \d+)?(?: hold \d+)?)$'
+        when: "not (txt is startingwith('originate-default')) or 'metric-type' in txt or 'route-map' in txt or ' tag ' in txt"
+        emit:
+          - table: platform_lines
+            key: {if_name: "", section: "ipv6 router ospf {{ pid }}", line: "{{ txt }}"}
+            set: {vendor: nec_ix, seq: "{{ rows('platform_lines') | length + 1 }}"}
       - id: ospf3.router_id
         match: '^router-id (?P<id>\d+\.\d+\.\d+\.\d+)$'
         set: {router_id: "{{ id }}"}
@@ -144,13 +194,14 @@ rules:
 
   # ---- the prefixes of router advertisements (CRM p.9-16) ----
   # A prefix has a name here, and an interface advertises it by the name;
-  # the dataset keeps no name. "infinity" has no form in the dataset.
+  # the dataset keeps no name. "infinity" is 4294967295 seconds (CRM
+  # p.9-15; spec 14.44.1).
   - id: ra.prefix
-    match: '^ipv6 prefix (?P<name>\S+) (?P<p>[0-9A-Fa-f:]+/\d+)(?: (?P<valid>\d+) (?P<pref>\d+))?(?P<onlink> on-link)?(?P<auto> autonomous)?$'
+    match: '^ipv6 prefix (?P<name>\S+) (?P<p>[0-9A-Fa-f:]+/\d+)(?: (?P<valid>\d+|infinity) (?P<pref>\d+|infinity))?(?P<onlink> on-link)?(?P<auto> autonomous)?$'
     emit:
       - table: x_prefix
         key: {name: "{{ name }}"}
-        set: {prefix: "{{ p | network }}", valid: "{{ valid }}", pref: "{{ pref }}", onlink: "{{ 'true' if onlink else 'false' }}", auto: "{{ 'true' if auto else 'false' }}"}
+        set: {prefix: "{{ p | network }}", valid: "{{ 4294967295 if valid == 'infinity' else valid }}", pref: "{{ 4294967295 if pref == 'infinity' else pref }}", onlink: "{{ 'true' if onlink else 'false' }}", auto: "{{ 'true' if auto else 'false' }}"}
 
   # ---- DHCPv6 (CRM chapter 9): a profile is bound to an interface by its
   # name. The line of a profile only holds its settings. ----
@@ -162,6 +213,15 @@ rules:
   - id: dhcp6.client
     match: '^ipv6 dhcp client-profile (?P<name>\S+)$'
     children:
+      # A line without a column (CRM p.9-33 to 9-40; spec 14.44.1): kept in
+      # the block of the profile, by the name the generation gives it
+      # ("dhcp6.keep.*").
+      - id: dhcp6.client.odd
+        match: '^(?P<txt>ia-option (?:ia-pd(?: \d+(?: \d+)?)?|prefixdel)|client-identifier \S+|no auto-default|no reconfigure-accept)$'
+        emit:
+          - table: x_dhcp6_odd
+            key: {n: "{{ line.number }}"}
+            set: {kind: client, prof: "{{ name }}", text: "{{ txt }}"}
       - id: dhcp6.client.option
         match: '^option-request (?P<opt>dns-servers|domain-search-list|ntp-servers)$'
         emit:
@@ -180,7 +240,7 @@ rules:
         emit:
           - table: x_dhcp6c_redist
             key: {pool: "{{ pool }}"}
-            set: {profile: "{{ name }}", prefix: "{{ p }}", nla: "{{ nla if nla else '0' }}"}
+            set: {profile: "{{ name }}", prefix: "{{ p }}", nla: "{{ nla if nla else '0' }}", text: "{{ line.text | trim }}"}
       - id: dhcp6.client.inform
         match: '^information-request$'
         emit:
@@ -196,6 +256,15 @@ rules:
   - id: dhcp6.server
     match: '^ipv6 dhcp server-profile (?P<name>\S+)$'
     children:
+      # A line without a column (CRM p.9-33 to 9-40; spec 14.44.1): kept in
+      # the block of the profile, by the name the generation gives it
+      # ("dhcp6.keep.*").
+      - id: dhcp6.server.odd
+        match: '^(?P<txt>ia-option (?:ia-pd(?: \d+(?: \d+)?)?|prefixdel)|dns-server autoconfig|ia-pd static \S+(?: \S+)? [0-9A-Fa-f:]+/\d+(?: life-time \d+ \d+)?|ia-pd redistribute-static \S+(?: \S+)? pool \S+|no auto-static)$'
+        emit:
+          - table: x_dhcp6_odd
+            key: {n: "{{ line.number }}"}
+            set: {kind: server, prof: "{{ name }}", text: "{{ txt }}"}
       - id: dhcp6.server.dns
         match: '^dns-server (?P<a>dhcp|[0-9A-Fa-f]*:[0-9A-Fa-f:]+)$'
         emit:
@@ -213,7 +282,7 @@ rules:
         emit:
           - table: x_dhcp6s_pd
             key: {profile: "{{ name }}"}
-            set: {prefix: "{{ p }}", nla: "{{ nla }}", valid: "{{ 'infinite' if valid == 'infinity' else valid }}", pref: "{{ 'infinite' if pref == 'infinity' else pref }}"}
+            set: {prefix: "{{ p }}", nla: "{{ nla }}", valid: "{{ 'infinite' if valid == 'infinity' else valid }}", pref: "{{ 'infinite' if pref == 'infinity' else pref }}", text: "{{ line.text | trim }}"}
       - id: dhcp6.server.redistribute
         match: '^ia-pd redistribute-prefix pool (?P<pool>\S+)$'
         emit:
@@ -323,3 +392,70 @@ derive:
     when: "b.if_name and c.profile and (c.prefix | prefixlen | int) >= (c.nla | int) and (pool | ip) == (c.prefix | network | ip)"
     row: {table: ipv6_interfaces, key: {if_name: "{{ b.if_name }}"}}
     set: {dhcp_pd_from: "{{ c.profile }}", dhcp_pd_pool: "{{ pool }}", dhcp_pd_length: "{{ c.prefix | prefixlen }}"}
+  # "expire" (CRM p.9-14: the lifetimes are told as they count down): no
+  # column; the line is kept under the interface with the name the
+  # generation gives the prefix ("ra<k>", the k-th row of ipv6_ra_prefixes;
+  # ipv6_if.j2 writes it in place of its own; spec 14.44.1).
+  - id: ra.keep.expire
+    for: x_ra_adv
+    as: a
+    let:
+      p: "lookup('x_prefix', name=a.name)"
+    each: {k: "{% for r in rows('ipv6_ra_prefixes') %}{% if r.if_name == a.if_name and r.prefix == p.prefix %}{{ loop.index }}{% endif %}{% endfor %}"}
+    when: "a.expire and p.prefix"
+    row: {table: platform_lines, key: {if_name: "{{ a.if_name }}", section: "", line: "ipv6 nd ra prefix-advertisement ra{{ k }} expire"}}
+    set: {vendor: nec_ix, seq: "{{ rows('platform_lines') | length + 1 }}"}
+  # The lines of a profile of DHCPv6 without a column (dhcp6.*.odd): in the
+  # block of the profile the generation writes (a server keeps its name; a
+  # client its name where it asks for a prefix, else "dhcpv6-<k>", k the
+  # place of its interface among the rows of ipv6_interfaces; ipv6.j2).
+  - id: dhcp6.keep.server
+    for: x_dhcp6_odd
+    as: o
+    let: {b: "lookup('x_dhcp6s_bind', profile=o.prof)"}
+    when: "o.kind == 'server' and b.if_name"
+    row: {table: platform_lines, key: {if_name: "", section: "ipv6 dhcp server-profile {{ o.prof }}", line: "{{ o.text }}"}}
+    set: {vendor: nec_ix, seq: "{{ rows('platform_lines') | length + 1 }}"}
+  - id: dhcp6.keep.client
+    for: x_dhcp6_odd
+    as: o
+    let:
+      b: "lookup('x_dhcp6c_bind', profile=o.prof)"
+      p: "lookup('x_dhcp6c', name=o.prof)"
+    each: {nm: "{% if not p.only %}{{ o.prof }}{% else %}{% for r in rows('ipv6_interfaces') %}{% if r.if_name == b.if_name %}dhcpv6-{{ loop.index }}{% endif %}{% endfor %}{% endif %}"}
+    when: "o.kind == 'client' and b.if_name"
+    row: {table: platform_lines, key: {if_name: "", section: "ipv6 dhcp client-profile {{ nm }}", line: "{{ o.text }}"}}
+    set: {vendor: nec_ix, seq: "{{ rows('platform_lines') | length + 1 }}"}
+  # A delegated prefix whose bits to fill in are not 0, and a part of the
+  # received prefix no server profile delegates on (or not at its head):
+  # the table cannot hold them; kept in the block of the profile (spec
+  # 14.44.1). The text of the others is read.
+  - id: dhcp6.keep.pd
+    for: x_dhcp6s_pd
+    as: d
+    let:
+      b: "lookup('x_dhcp6s_bind', profile=d.profile)"
+      pool: "((d.prefix | ip) ~ '/' ~ ((d.prefix | prefixlen | int) - (d.nla | int))) | network if (d.prefix | prefixlen | int) >= (d.nla | int) else ''"
+    when: "b.if_name and not (pool and (pool | ip) == (d.prefix | network | ip))"
+    row: {table: platform_lines, key: {if_name: "", section: "ipv6 dhcp server-profile {{ d.profile }}", line: "{{ d.text }}"}}
+    set: {vendor: nec_ix, seq: "{{ rows('platform_lines') | length + 1 }}"}
+  - id: dhcp6.keep.redist
+    for: x_dhcp6c_redist
+    as: c
+    let:
+      b: "lookup('x_dhcp6c_bind', profile=c.profile)"
+      srv: "rows('x_dhcp6s_redist', pool=c.pool)"
+      pool: "((c.prefix | ip) ~ '/' ~ ((c.prefix | prefixlen | int) - (c.nla | int))) | network if (c.prefix | prefixlen | int) >= (c.nla | int) else ''"
+    when: "b.if_name and (not srv or not (pool and (pool | ip) == (c.prefix | network | ip)))"
+    row: {table: platform_lines, key: {if_name: "", section: "ipv6 dhcp client-profile {{ c.profile }}", line: "{{ c.text }}"}}
+    set: {vendor: nec_ix, seq: "{{ rows('platform_lines') | length + 1 }}"}
+  - id: dhcp6.keep.read.pd
+    for: x_dhcp6s_pd
+    as: d
+    when: "read_all(d) > 0"
+    row: {table: devices, key: {}}
+  - id: dhcp6.keep.read.redist
+    for: x_dhcp6c_redist
+    as: c
+    when: "read_all(c) > 0"
+    row: {table: devices, key: {}}

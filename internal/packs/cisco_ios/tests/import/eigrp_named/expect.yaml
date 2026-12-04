@@ -49,6 +49,10 @@ tables:
     - {family: ipv4, vrf: "", source: static, metric_bandwidth: 10000, metric_delay: 100, metric_reliability: 255, metric_load: 1, metric_mtu: 1500}
     - {family: ipv4, vrf: "", source: eigrp, process_id: 64500}
     - {family: ipv6, vrf: "", source: connected}
-unknown:
-  - "hello-interval 3"
+  # The settings of an interface that does not run in the address family,
+  # kept as the device writes them (spec 14.44.2).
+  platform_lines:
+    - {if_name: "", section: "router eigrp EIGRP-SAMPLE / address-family ipv4 autonomous-system 64498", line: "af-interface GigabitEthernet0/3"}
+    - {if_name: "", section: "router eigrp EIGRP-SAMPLE / address-family ipv4 autonomous-system 64498 / af-interface GigabitEthernet0/3", line: "hello-interval 3"}
+unknown: []
 ignored_min: 1

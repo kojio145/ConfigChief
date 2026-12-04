@@ -1,0 +1,8 @@
+# "idle-time" with a direction, and a fixed entry of a bridge (spec 14.44.1;
+# made-up values): kept as they are.
+tables:
+  pppoe:
+    - {name: ppp-b, logical_if: GigaEthernet0.2, on_demand: true, idle_timeout: ""}
+  platform_lines:
+    - {if_name: GigaEthernet0.2, section: "", line: "idle-time 300 outbound", vendor: nec_ix}
+    - {if_name: GigaEthernet2.0, line: "bridge-group 1 permanent-address 00:00:5e:00:53:02", vendor: nec_ix}

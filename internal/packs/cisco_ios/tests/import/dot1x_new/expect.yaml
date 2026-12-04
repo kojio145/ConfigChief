@@ -44,6 +44,10 @@ tables:
     - {if_name: GigabitEthernet1/0/2, ip_device_tracking_max: "8", auth_control_direction: in, auth_fail_retry: "2", auth_fail_vlan: "40", auth_dead_vlan: "30", auth_dead_voice: "true", auth_alive_reinit: "true", auth_noresponse_vlan: "50", auth_webauth_fallback: SAMPLE-WEBAUTH, auth_host_mode: multi_auth, auth_restart: "60", auth_inactivity: server, auth_linksec: should_secure}
     - {if_name: GigabitEthernet1/0/3, auth_fail_next_method: "true", auth_dead_reinit_vlan: "30", dot1x_pae: both, dot1x_credentials: SAMPLE-CRED}
     - {if_name: GigabitEthernet1/0/4, auth_port_control: ""}
+  # The new form on a port without a control policy, kept as the device
+  # writes it (spec 14.44.2).
+  platform_lines:
+    - {if_name: "GigabitEthernet1/0/4", section: "", line: "access-session port-control auto"}
 unknown:
   # Not in the public references (cmdref): the form without "accounting",
   # the probes of the old device tracking, the retries written before the
@@ -54,6 +58,3 @@ unknown:
   - "20 authenticate using dot1x retries 2 retry-time 0 priority 10"
   - "ipv6 nd raguard attach-policy SAMPLE-RA-HOST vlan 10"
   - "access-session interface-template sticky timer 30"
-  # The new form on a port without a control policy (it would be written
-  # back in the old form).
-  - "access-session port-control auto"

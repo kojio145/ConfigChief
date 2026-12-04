@@ -24,6 +24,21 @@ vrf definition VRF-SAMPLE-MGMT
  address-family ipv4
  exit-address-family
 !
+crypto pki trustpoint TP-SAMPLE-CA
+ enrollment url http://192.0.2.90:80
+ serial-number none
+ ip-address none
+ subject-name cn=rt-g01.example.com,o=Example
+ vrf VRF-SAMPLE-MGMT
+ revocation-check crl none
+ rsakeypair KP-SAMPLE 2048
+ auto-enroll 80 regenerate
+ hash sha256
+!
+crypto pki trustpoint TP-SAMPLE-PASTE
+ enrollment terminal pem
+ revocation-check none
+!
 interface GigabitEthernet0/0
  ip address 198.51.100.1 255.255.255.0
  no shutdown
@@ -278,20 +293,7 @@ ip ssh pubkey-chain
   key-hash ssh-rsa 0123456789ABCDEF0123456789ABCDEF sample@example.com
 !
 crypto pki trustpoint TP-SAMPLE-CA
- enrollment url http://192.0.2.90:80
- serial-number none
- ip-address none
- subject-name cn=rt-g01.example.com,o=Example
- vrf VRF-SAMPLE-MGMT
  source interface Loopback0
- revocation-check crl none
- rsakeypair KP-SAMPLE 2048
- auto-enroll 80 regenerate
- hash sha256
-!
-crypto pki trustpoint TP-SAMPLE-PASTE
- enrollment terminal pem
- revocation-check none
 !
 line con 0
  exec-timeout 15 0

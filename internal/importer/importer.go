@@ -157,6 +157,9 @@ type scope struct {
 	caps map[string]string // every captured name in sight
 	own  map[string]string // the names of the nearest rule above (`parent`)
 	row  *model.Row        // the open row
+	// path: the lines above, from the top, as written without the indent
+	// (`block` joins them with " / ").
+	path []string
 }
 
 // Import reads one configuration text with a pack. With table definitions,
@@ -186,6 +189,13 @@ func Import(p *pack.Pack, sc *schema.Set, file, text string) (*Result, error) {
 	x.eng.SetFunc("rows", x.fnRows)
 	x.eng.SetFunc("covering", x.fnCovering)
 	x.eng.SetFunc("read_all", x.fnReadAll)
+	x.eng.SetFunc("unused", x.fnUnused)
+	// A step may include a template of the pack (a template "each";
+	// appendix B 3.6), as a step of the adaptation does.
+	x.eng.SetLoader(func(name string) (string, bool) {
+		s, ok := p.Templates[name]
+		return s, ok
+	})
 
 	for i := range tree.Lines {
 		l := LineState{File: file, Line: i + 1, Text: cut.Shown[i], State: Unknown}
@@ -394,6 +404,7 @@ func (x *run) apply(nodes []*conftree.Node, rules []*pack.Rule, sc scope) {
 				}
 			}
 			vars := x.vars(n, caps, sc.own, sc.row)
+			vars["block"] = strings.Join(sc.path, " / ")
 			if r.When != "" {
 				v, err := x.eng.Eval(r.When, vars)
 				if err != nil {
@@ -402,6 +413,13 @@ func (x *run) apply(nodes []*conftree.Node, rules []*pack.Rule, sc scope) {
 					break
 				}
 				if !tmpl.Truth(v) {
+					continue
+				}
+			}
+			// A line that repeats a setting in its own way: with
+			// if_different next, the rules after this one are tried.
+			if r.SameAs != "" && r.IfDifferent == "next" {
+				if first := x.took[r.SameAs]; first == nil || !sameBelow(first, n) {
 					continue
 				}
 			}
@@ -490,7 +508,8 @@ type write struct {
 // fire carries out a rule that hit a line. Every value is worked out before
 // anything is written, so a line that fails leaves no half-made row behind.
 func (x *run) fire(n *conftree.Node, r *pack.Rule, sc scope, caps, own map[string]string, vars map[string]any) {
-	child := scope{caps: caps, own: own, row: sc.row}
+	child := scope{caps: caps, own: own, row: sc.row,
+		path: append(sc.path[:len(sc.path):len(sc.path)], strings.TrimSpace(n.Text))}
 	if r.SameAs != "" {
 		// The line says a setting once more: only if the lines below it
 		// are the same does it go on, and then it only writes what the
@@ -1006,15 +1025,63 @@ func (x *run) fnRows(args []any, kwargs map[string]any) (any, error) {
 // values.
 func (x *run) fnReadAll(args []any, kwargs map[string]any) (any, error) {
 	n := 0
+	var read func(a any)
+	read = func(a any) {
+		switch w := a.(type) {
+		case workRec:
+			x.touch(w.r, "")
+			for _, c := range w.r.Columns() {
+				x.touch(w.r, c)
+				n++
+			}
+		case []any:
+			// A list of rows (what rows(…) gives).
+			for _, v := range w {
+				read(v)
+			}
+		}
+	}
 	for _, a := range args {
-		w, ok := a.(workRec)
+		read(a)
+	}
+	return n, nil
+}
+
+// fnUnused counts what of the work tables it is named no step has used so
+// far: unused('x_a', 'x_b'). A row no step used counts one, and so does each
+// value (not of the key) of a used row that no step read: what would go
+// back to "unknown" if no later step used it (the end of derive). It marks
+// nothing as used. It is for a step that keeps a whole group of lines as
+// they are when a part of them makes no row (spec 14.44.2).
+func (x *run) fnUnused(args []any, kwargs map[string]any) (any, error) {
+	n := 0
+	for _, a := range args {
+		name, ok := a.(string)
 		if !ok {
+			return nil, fmt.Errorf("unused には、作業用の表の名前を書いてください")
+		}
+		if !strings.HasPrefix(name, "x_") {
+			return nil, fmt.Errorf("unused に書けるのは作業用の表（x_ で始まる名前）だけです: %s", name)
+		}
+		t := x.ds.Tables[name]
+		if t == nil {
 			continue
 		}
-		x.touch(w.r, "")
-		for _, c := range w.r.Columns() {
-			x.touch(w.r, c)
-			n++
+		for _, r := range t.Rows {
+			cols, ok := x.used[r]
+			if !ok {
+				n++
+				continue
+			}
+			isKey := map[string]bool{}
+			for _, k := range r.Key {
+				isKey[k.Name] = true
+			}
+			for _, c := range r.Columns() {
+				if !isKey[c] && !cols[c] {
+					n++
+				}
+			}
 		}
 	}
 	return n, nil
@@ -1613,6 +1680,7 @@ func Adapt(p *pack.Pack, sc *schema.Set, ds *model.Dataset, device string) ([]No
 	x.eng.SetFunc("rows", x.fnRows)
 	x.eng.SetFunc("covering", x.fnCovering)
 	x.eng.SetFunc("read_all", x.fnReadAll)
+	x.eng.SetFunc("unused", x.fnUnused)
 	// A step may include a template of the pack (in a template "each").
 	x.eng.SetLoader(func(name string) (string, bool) {
 		s, ok := p.Templates[name]

@@ -7,7 +7,7 @@ interface GigabitEthernet0/0
  ip load-sharing per-packet
 !
 ip sla 30
- icmp-echo 192.0.2.254
+ icmp-jitter 192.0.2.254
 ip sla schedule 30 life forever start-time now
 !
 line vty 0 4

@@ -1,0 +1,90 @@
+!
+hostname rt-r02
+!
+crypto isakmp policy 10
+ encryption aes 256
+ hash sha256
+ authentication pre-share
+ group 14
+ lifetime 28800
+crypto isakmp key dummy-psk-review-d address 203.0.113.20
+crypto isakmp key dummy-psk-review-e address 203.0.113.30
+!
+crypto ipsec transform-set TS-REVIEW esp-aes 256 esp-sha256-hmac
+ mode tunnel
+crypto ipsec profile PROF-REVIEW
+ set transform-set TS-REVIEW
+ set pfs group14
+!
+crypto map CMAP-REVIEW 10 ipsec-isakmp
+ set peer 203.0.113.30
+ set transform-set TS-REVIEW
+ match address ACL-REVIEW-A
+crypto map CMAP-REVIEW 20 ipsec-isakmp
+ set peer 203.0.113.20
+ set transform-set TS-REVIEW
+ match address ACL-REVIEW-A
+!
+interface Tunnel1
+ description to-site-a
+ ip address 192.0.2.209 255.255.255.252
+ tunnel source GigabitEthernet0/0
+ tunnel mode ipsec ipv4
+ tunnel destination 203.0.113.20
+ tunnel protection ipsec policy ipv4 ACL-REVIEW-B
+ tunnel protection ipsec profile PROF-REVIEW
+!
+interface Tunnel2
+ description to-site-b
+ ip address 192.0.2.213 255.255.255.252
+ tunnel source GigabitEthernet0/0
+ tunnel mode ipsec ipv4
+ tunnel destination 203.0.113.30
+ tunnel protection ipsec policy ipv4 ACL-REVIEW-B
+ tunnel protection ipsec profile PROF-REVIEW
+!
+interface GigabitEthernet0/0
+ description wan-a
+ ip address 203.0.113.9 255.255.255.248
+ crypto map CMAP-REVIEW
+!
+interface GigabitEthernet0/1
+ description wan-b
+ ip address 203.0.113.17 255.255.255.248
+ crypto map CMAP-REVIEW
+!
+interface GigabitEthernet0/2
+ description lan
+ ip address 198.51.100.1 255.255.255.0
+!
+ip access-list extended ACL-REVIEW-A
+ 10 permit ip 198.51.100.0 0.0.0.255 192.0.2.0 0.0.0.127
+ip access-list extended ACL-REVIEW-B
+ 10 permit ip 198.51.100.0 0.0.0.255 192.0.2.128 0.0.0.127
+!
+interface GigabitEthernet0/2
+ description sample port 2
+ ip address 198.51.100.137 255.255.255.252
+ no shutdown
+!
+interface GigabitEthernet0/3
+ description sample port 3
+ ip address 198.51.100.141 255.255.255.252
+ no shutdown
+!
+interface GigabitEthernet0/4
+ description sample port 4
+ ip address 198.51.100.145 255.255.255.252
+ no shutdown
+!
+interface GigabitEthernet0/5
+ description sample port 5
+ ip address 198.51.100.149 255.255.255.252
+ no shutdown
+!
+interface GigabitEthernet0/6
+ description sample port 6
+ ip address 198.51.100.153 255.255.255.252
+ no shutdown
+!
+end

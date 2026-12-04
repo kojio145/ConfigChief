@@ -1,0 +1,96 @@
+# The IPsec of tests/import/unread_ipsec_forms, kept as the device writes it
+# and written back (spec 14.44.2, the sixth round; made-up values): the
+# lines at the top before the interfaces (ipsec.j2), those under an
+# interface in it, the keys put back from the secrets of the line. Read
+# back, they give the same rows.
+tables:
+  devices:
+    - {hostname: "rt-u10", domain_name: "example.com", vendor: "cisco_ios"}
+  interfaces:
+    - {name: "Loopback0", enabled: "true", ipv4: "192.0.2.250/32", kind: "loopback"}
+    - {name: "Tunnel1", description: "to-site-e", enabled: "true", ipv4: "192.0.2.225/30", kind: "tunnel"}
+    - {name: "Tunnel2", description: "gre over ipsec", enabled: "true", ipv4: "192.0.2.229/30", kind: "tunnel"}
+    - {name: "Tunnel3", description: "dmvpn hub", enabled: "true", ipv4: "192.0.2.193/27", kind: "tunnel"}
+    - {name: "GigabitEthernet0/0", description: "wan", enabled: "true", ipv4: "203.0.113.9/29", kind: "physical"}
+    - {name: "GigabitEthernet0/1", description: "lan", enabled: "true", ipv4: "198.51.100.1/24", kind: "physical"}
+  tunnels:
+    - {if_name: "Tunnel1", destination: "203.0.113.70", source: "GigabitEthernet0/0", type: "ipsec"}
+    - {if_name: "Tunnel2", destination: "203.0.113.80", source: "GigabitEthernet0/0", type: "gre"}
+    - {if_name: "Tunnel3", source: "GigabitEthernet0/0", type: "gre_multipoint"}
+  acls:
+    - {name: "ACL-FORMS", type: "extended"}
+    - {name: "ACL-FORMS-M", type: "extended"}
+  acl_entries:
+    - {acl: "ACL-FORMS", seq: "10", action: "permit", dst: "192.0.2.0/25", protocol: "ip", src: "198.51.100.0/24"}
+    - {acl: "ACL-FORMS-M", seq: "10", action: "permit", dst: "192.0.2.128/27", protocol: "ip", src: "198.51.100.0/24"}
+  static_routes:
+    - {prefix: "0.0.0.0/0", next_hop: "203.0.113.10"}
+  pki_trustpoints:
+    - {name: "TP-SAMPLE", enrollment: "terminal", revocation_check: ["none"]}
+  platform_lines:
+    - {line: "crypto isakmp policy 10", seq: "1", vendor: "cisco_ios"}
+    - {section: "crypto isakmp policy 10", line: "encryption aes 256", seq: "2", vendor: "cisco_ios"}
+    - {section: "crypto isakmp policy 10", line: "hash sha256", seq: "3", vendor: "cisco_ios"}
+    - {section: "crypto isakmp policy 10", line: "authentication pre-share", seq: "4", vendor: "cisco_ios"}
+    - {section: "crypto isakmp policy 10", line: "group 14", seq: "5", vendor: "cisco_ios"}
+    - {line: "crypto isakmp policy 20", seq: "6", vendor: "cisco_ios"}
+    - {section: "crypto isakmp policy 20", line: "encryption aes 256", seq: "7", vendor: "cisco_ios"}
+    - {section: "crypto isakmp policy 20", line: "hash sha256", seq: "8", vendor: "cisco_ios"}
+    - {section: "crypto isakmp policy 20", line: "authentication rsa-sig", seq: "9", vendor: "cisco_ios"}
+    - {section: "crypto isakmp policy 20", line: "group 14", seq: "10", vendor: "cisco_ios"}
+    - {line: "crypto isakmp key <secret-1> address 203.0.113.0 255.255.255.0", secret: "dummy-psk-forms-a", seq: "11", vendor: "cisco_ios"}
+    - {line: "crypto isakmp key 0 <secret-1> address 198.51.100.20", secret: "dummy-psk-forms-b", seq: "12", vendor: "cisco_ios"}
+    - {line: "crypto isakmp identity dn", seq: "13", vendor: "cisco_ios"}
+    - {line: "crypto keyring KR-FORMS", seq: "14", vendor: "cisco_ios"}
+    - {section: "crypto keyring KR-FORMS", line: "local-address GigabitEthernet0/0", seq: "15", vendor: "cisco_ios"}
+    - {section: "crypto keyring KR-FORMS", line: "pre-shared-key address 203.0.113.60 key <secret-1>", secret: "dummy-psk-forms-c", seq: "16", vendor: "cisco_ios"}
+    - {line: "crypto isakmp profile ISA-FORMS", seq: "17", vendor: "cisco_ios"}
+    - {section: "crypto isakmp profile ISA-FORMS", line: "description sample profile of the forms", seq: "18", vendor: "cisco_ios"}
+    - {section: "crypto isakmp profile ISA-FORMS", line: "ca trust-point TP-SAMPLE", seq: "19", vendor: "cisco_ios"}
+    - {section: "crypto isakmp profile ISA-FORMS", line: "keyring KR-FORMS", seq: "20", vendor: "cisco_ios"}
+    - {section: "crypto isakmp profile ISA-FORMS", line: "match identity address 203.0.113.60 255.255.255.255", seq: "21", vendor: "cisco_ios"}
+    - {section: "crypto isakmp profile ISA-FORMS", line: "match identity host rt-x05.example.com", seq: "22", vendor: "cisco_ios"}
+    - {section: "crypto isakmp profile ISA-FORMS", line: "initiate mode aggressive", seq: "23", vendor: "cisco_ios"}
+    - {line: "crypto ikev2 keyring KR2-FORMS", seq: "24", vendor: "cisco_ios"}
+    - {section: "crypto ikev2 keyring KR2-FORMS", line: "peer site-e", seq: "25", vendor: "cisco_ios"}
+    - {section: "crypto ikev2 keyring KR2-FORMS / peer site-e", line: "description sample peer", seq: "26", vendor: "cisco_ios"}
+    - {section: "crypto ikev2 keyring KR2-FORMS / peer site-e", line: "address 203.0.113.70", seq: "27", vendor: "cisco_ios"}
+    - {section: "crypto ikev2 keyring KR2-FORMS / peer site-e", line: "identity fqdn rt-x07.example.com", seq: "28", vendor: "cisco_ios"}
+    - {section: "crypto ikev2 keyring KR2-FORMS / peer site-e", line: "pre-shared-key local <secret-1>", secret: "dummy-psk-forms-d", seq: "29", vendor: "cisco_ios"}
+    - {section: "crypto ikev2 keyring KR2-FORMS / peer site-e", line: "pre-shared-key remote <secret-1>", secret: "dummy-psk-forms-e", seq: "30", vendor: "cisco_ios"}
+    - {line: "crypto ikev2 profile IKEV2-FORMS", seq: "31", vendor: "cisco_ios"}
+    - {section: "crypto ikev2 profile IKEV2-FORMS", line: "description sample profile of version 2", seq: "32", vendor: "cisco_ios"}
+    - {section: "crypto ikev2 profile IKEV2-FORMS", line: "match identity remote address 203.0.113.70 255.255.255.255", seq: "33", vendor: "cisco_ios"}
+    - {section: "crypto ikev2 profile IKEV2-FORMS", line: "match identity remote fqdn rt-x07.example.com", seq: "34", vendor: "cisco_ios"}
+    - {section: "crypto ikev2 profile IKEV2-FORMS", line: "identity local dn", seq: "35", vendor: "cisco_ios"}
+    - {section: "crypto ikev2 profile IKEV2-FORMS", line: "authentication remote pre-share", seq: "36", vendor: "cisco_ios"}
+    - {section: "crypto ikev2 profile IKEV2-FORMS", line: "authentication local rsa-sig", seq: "37", vendor: "cisco_ios"}
+    - {section: "crypto ikev2 profile IKEV2-FORMS", line: "keyring local KR2-FORMS", seq: "38", vendor: "cisco_ios"}
+    - {section: "crypto ikev2 profile IKEV2-FORMS", line: "pki trustpoint TP-SAMPLE sign", seq: "39", vendor: "cisco_ios"}
+    - {line: "crypto ipsec transform-set TS-FORMS esp-aes 256 esp-sha256-hmac", seq: "40", vendor: "cisco_ios"}
+    - {section: "crypto ipsec transform-set TS-FORMS esp-aes 256 esp-sha256-hmac", line: "mode tunnel", seq: "41", vendor: "cisco_ios"}
+    - {line: "crypto ipsec profile PROF-FORMS", seq: "42", vendor: "cisco_ios"}
+    - {section: "crypto ipsec profile PROF-FORMS", line: "set transform-set TS-FORMS", seq: "43", vendor: "cisco_ios"}
+    - {section: "crypto ipsec profile PROF-FORMS", line: "set ikev2-profile IKEV2-FORMS", seq: "44", vendor: "cisco_ios"}
+    - {section: "crypto ipsec profile PROF-FORMS", line: "responder-only", seq: "45", vendor: "cisco_ios"}
+    - {line: "crypto ipsec profile PROF-DMVPN", seq: "46", vendor: "cisco_ios"}
+    - {section: "crypto ipsec profile PROF-DMVPN", line: "set transform-set TS-FORMS", seq: "47", vendor: "cisco_ios"}
+    - {line: "crypto map CMAP-FORMS 10 ipsec-isakmp", seq: "48", vendor: "cisco_ios"}
+    - {section: "crypto map CMAP-FORMS 10 ipsec-isakmp", line: "description sample entry", seq: "49", vendor: "cisco_ios"}
+    - {section: "crypto map CMAP-FORMS 10 ipsec-isakmp", line: "set peer 198.51.100.20 default", seq: "50", vendor: "cisco_ios"}
+    - {section: "crypto map CMAP-FORMS 10 ipsec-isakmp", line: "set peer 198.51.100.21 default", seq: "51", vendor: "cisco_ios"}
+    - {section: "crypto map CMAP-FORMS 10 ipsec-isakmp", line: "set transform-set TS-FORMS", seq: "52", vendor: "cisco_ios"}
+    - {section: "crypto map CMAP-FORMS 10 ipsec-isakmp", line: "match address ACL-FORMS", seq: "53", vendor: "cisco_ios"}
+    - {section: "crypto map CMAP-FORMS 10 ipsec-isakmp", line: "reverse-route static", seq: "54", vendor: "cisco_ios"}
+    - {section: "crypto map CMAP-FORMS 10 ipsec-isakmp", line: "set reverse-route tag 100", seq: "55", vendor: "cisco_ios"}
+    - {line: "crypto map CMAP-FORMS 20 ipsec-manual", seq: "56", vendor: "cisco_ios"}
+    - {section: "crypto map CMAP-FORMS 20 ipsec-manual", line: "set peer 198.51.100.30", seq: "57", vendor: "cisco_ios"}
+    - {section: "crypto map CMAP-FORMS 20 ipsec-manual", line: "set transform-set TS-FORMS", seq: "58", vendor: "cisco_ios"}
+    - {section: "crypto map CMAP-FORMS 20 ipsec-manual", line: "match address ACL-FORMS-M", seq: "59", vendor: "cisco_ios"}
+    - {section: "crypto map CMAP-FORMS 20 ipsec-manual", line: "set session-key inbound esp 300 cipher <secret-1> authenticator <secret-2>", secret: "dummy-session-key-in-a dummy-session-key-in-b", seq: "60", vendor: "cisco_ios"}
+    - {section: "crypto map CMAP-FORMS 20 ipsec-manual", line: "set session-key outbound esp 301 cipher <secret-1> authenticator <secret-2>", secret: "dummy-session-key-out-a dummy-session-key-out-b", seq: "61", vendor: "cisco_ios"}
+    - {line: "crypto map CMAP-FORMS local-address Loopback0", seq: "62", vendor: "cisco_ios"}
+    - {if_name: "Tunnel1", line: "tunnel protection ipsec profile PROF-FORMS", seq: "63", vendor: "cisco_ios"}
+    - {if_name: "Tunnel2", line: "tunnel protection ipsec profile PROF-DMVPN", seq: "64", vendor: "cisco_ios"}
+    - {if_name: "Tunnel3", line: "tunnel protection ipsec profile PROF-DMVPN shared", seq: "65", vendor: "cisco_ios"}
+    - {if_name: "GigabitEthernet0/0", line: "crypto map CMAP-FORMS", seq: "66", vendor: "cisco_ios"}

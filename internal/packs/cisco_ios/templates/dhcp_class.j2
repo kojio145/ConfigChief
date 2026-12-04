@@ -6,7 +6,15 @@
 {{ fail('DHCP のクラス ' ~ c.name ~ ' の名前に空白があります') }}
 {% endif %}
 ip dhcp class {{ c.name }}
-{% if c.relay_info %}
+{% set plt_sec = 'ip dhcp class ' ~ c.name ~ ' / relay agent information' %}
+{% set plt_ind = '  ' %}
+{% set rel = namespace(n=0) %}
+{% for pa in t.platform_lines %}
+{% if pa.vendor == 'cisco_ios' and not pa.if_name and pa.section == plt_sec %}
+{% set rel.n = rel.n + 1 %}
+{% endif %}
+{% endfor %}
+{% if c.relay_info or rel.n > 0 %}
  relay agent information
 {% for h in c.relay_info %}
 {% set body = h[:-1] if h[-1:] == '*' else h %}
@@ -21,6 +29,9 @@ ip dhcp class {{ c.name }}
 {% endif %}
   relay-information hex {{ h | lower }}
 {% endfor %}
+{% if t.platform_lines %}
+{% include 'plt_in.j2' %}
+{% endif %}
 {% endif %}
 {% endfor %}
 {% if t.dhcp_classes %}

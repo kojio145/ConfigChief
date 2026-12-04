@@ -46,11 +46,4 @@ tables:
     - {name: "sample-year", seq: "10", end_date: "2026-12-31", end_time: "24:00", kind: "absolute", start_date: "2026-01-01", start_time: "0:00"}
   users:
     - {name: "admin", privilege: "admin", secret: "$h$6$sampleSampleSampleSampleSampleSampleSample", secret_form: "hashed", services: ["ssh", "terminal"]}
-unknown:
-  - "info-center logbuffer size 1024"
-  - "time-range sample-mixed 08:00 to 18:00 daily from 00:00 1/1/2026"
-  - "rule 20 deny tcp destination-port eq 23 counting"
-  - "packet-filter 2001 inbound"
-  - "snmp-agent group v3 sample-unused authentication"
-  - "snmp-agent target-host trap address udp-domain 192.0.2.31 udp-port 10162 params securityname example-trap v2c"
-  - "ntp-service authentication-keyid 20 authentication-mode md5 simple Example-Ntp-2"
+unknown: []

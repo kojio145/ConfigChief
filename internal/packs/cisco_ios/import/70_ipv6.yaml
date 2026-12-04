@@ -88,6 +88,18 @@ rules:
           dst: "{{ 'any' if dany else ((dhost | ip) if dhost else (dnet | network | replace('/128', ''))) }}"
           dscp: "{{ dscp }}"
         append: {flags: "{{ 'fragments' if frag else '' }} {{ 'log' if log else '' }}"}
+      # An entry with words no column holds, as it is (spec 14.44.2): kept
+      # with its number ("sequence <n>"; an entry without one gets the
+      # number after the entries before it, 11, 12 ... after the tenth, nine
+      # such entries a list at most) and written back in the list
+      # (templates/ipv6.j2).
+      - id: u.acl6.line
+        match: '^(?:sequence (?P<seq>\d+) )?(?P<txt>(?:permit|deny|evaluate) .+?(?P<tail> sequence \d+)?)$'
+        when: "seq or tail or (rows('platform_lines', section='ipv6 access-list ' ~ parent.name) | length < 9 and ((rows('ipv6_acl_entries', acl=parent.name) | map(attribute='seq') | map('int') | list) + (rows('x_acl6_remark', acl=parent.name) | map(attribute='seq') | map('int') | list) + [0]) | max < (rows('ipv6_acl_entries', acl=parent.name) | length + rows('x_acl6_remark', acl=parent.name) | length + 1) * 10)"
+        emit:
+          - table: platform_lines
+            key: {if_name: "", section: "ipv6 access-list {{ parent.name }}", line: "{{ ('sequence ' ~ seq ~ ' ') if seq else ('' if tail else ('sequence ' ~ ((rows('ipv6_acl_entries', acl=parent.name) | length + rows('x_acl6_remark', acl=parent.name) | length) * 10 + 1 + rows('platform_lines', section='ipv6 access-list ' ~ parent.name) | length) ~ ' ')) }}{{ txt }}"}
+            set: {vendor: cisco_ios, seq: "{{ rows('platform_lines') | length + 1 }}"}
 
   # ---- prefix lists ----
   # Without "seq" the device numbers the entries in steps of 5.
@@ -152,6 +164,33 @@ rules:
           - table: ospfv3_redistribute
             key: {process_id: "{{ pid }}", source: "{{ 'bgp' if src is startingwith('bgp') else src }}"}
             set: {metric: "{{ metric }}", metric_type: "{{ mtype }}", tag: "{{ tag }}", filter: "{{ map }}"}
+      # The rest of the lines of the process, as they are (spec 14.44.2):
+      # written back at the end of "ipv6 router ospf" (templates/ipv6.j2).
+      # A line with a key (encryption, authentication) stays unknown.
+      # The keys of an area (IPv6 Command Reference, "area encryption":
+      # "area area-id encryption ipsec spi spi esp {encryption-algorithm
+      # [key-type] key | null} authentication-algorithm [key-type] key";
+      # "area authentication (IPv6)": "area area-id authentication ipsec spi
+      # spi authentication-algorithm [key-type] key"): the keys are kept as
+      # secrets of the line (spec 14.44.2).
+      - id: u.ospf3.area_encryption
+        match: '^(?P<pre>area \S+ encryption ipsec spi \d+ esp) (?:(?P<ea>aes-cbc \d+|aes-cbc|3des|des) (?:(?P<ekt>0|7) )?(?P<ek>[0-9A-Fa-f]+)|(?P<nul>null)) (?P<aa>md5|sha1) (?:(?P<akt>0|7) )?(?P<ak>[0-9A-Fa-f]+)$'
+        emit:
+          - table: platform_lines
+            key: {if_name: "", section: "ipv6 router ospf {{ pid }}", line: "{{ pre }} {{ 'null' if nul else (ea ~ ' ' ~ (ekt ~ ' ' if ekt else '') ~ '<secret-1>') }} {{ aa }} {{ (akt ~ ' ') if akt else '' }}<secret-{{ 1 if nul else 2 }}>"}
+            set: {vendor: cisco_ios, seq: "{{ rows('platform_lines') | length + 1 }}", secret: "{{ (ek ~ ' ') if not nul else '' }}{{ ak }}"}
+      - id: u.ospf3.area_authentication
+        match: '^(?P<pre>area \S+ authentication ipsec spi \d+ (?P<aa>md5|sha1)) (?:(?P<akt>0|7) )?(?P<ak>[0-9A-Fa-f]+)$'
+        emit:
+          - table: platform_lines
+            key: {if_name: "", section: "ipv6 router ospf {{ pid }}", line: "{{ pre }} {{ (akt ~ ' ') if akt else '' }}<secret-1>"}
+            set: {vendor: cisco_ios, seq: "{{ rows('platform_lines') | length + 1 }}", secret: "{{ ak }}"}
+      - id: u.ospf3.line
+        match: '^(?P<txt>area \S+ range [0-9A-Fa-f:]+/\d+(?: advertise| not-advertise)?(?: cost \d+)?|graceful-restart(?: restart-interval \d+)?|graceful-restart helper (?:disable|strict-lsa-checking)|event-log(?: one-shot| pause| size \d+)?|default-information originate(?: always)?(?: metric \d+)?(?: metric-type [12])?(?: route-map \S+)?|default-metric \d+|distance(?: ospf (?:external|inter-area|intra-area))? \d+|summary-prefix [0-9A-Fa-f:]+/\d+(?: not-advertise| tag \d+)?(?: nssa-only)?|timers throttle spf \d+ \d+ \d+|timers throttle lsa \d+ \d+ \d+|timers lsa arrival \d+|auto-cost reference-bandwidth \d+|bfd all-interfaces|log-adjacency-changes(?: detail)?|maximum-paths \d+|queue-depth (?:hello|update) (?:\d+|unlimited)|discard-route(?: external| internal)?|distribute-list prefix-list \S+ (?:in(?: \S+)?|out \S+(?: \d+)?)|compatible rfc1583|shutdown|redistribute \S+(?: \d+)?(?: include-connected(?: (?:level-1|level-1-2|level-2))?)?(?: metric (?:\d+|transparent))?(?: metric-type [12])?(?: match (?:external(?: [12])?|internal|nssa-external(?: [12])?))*(?: tag \d+)?(?: route-map \S+)?)$'
+        emit:
+          - table: platform_lines
+            key: {if_name: "", section: "ipv6 router ospf {{ pid }}", line: "{{ txt }}"}
+            set: {vendor: cisco_ios, seq: "{{ rows('platform_lines') | length + 1 }}"}
 
   # The newer form: read, and written back in the form above (README).
   - id: ospf3.new
@@ -163,6 +202,30 @@ rules:
       - id: ospf3.new.af
         match: '^address-family ipv6(?: unicast)?$'
         children_from: ospf3
+      # OSPFv3 for IPv4 (OSPF Command Reference, "address-family ipv4
+      # (OSPFv3)"): the pack writes OSPFv3 as "ipv6 router ospf", where it
+      # cannot stand. The block is kept whole as platform lines under a
+      # "router ospfv3 <number>" of its own (spec 14.44.2), written after
+      # the process (templates/platform.j2).
+      - id: u.ospf3.af4
+        match: '^(?P<af>address-family ipv4(?: unicast)?(?: vrf \S+)?)$'
+        emit:
+          - table: platform_lines
+            key: {if_name: "", section: "", line: "router ospfv3 {{ pid }}"}
+            set: {vendor: cisco_ios, seq: "1"}
+          - table: platform_lines
+            key: {if_name: "", section: "router ospfv3 {{ pid }}", line: "{{ af }}"}
+            set: {vendor: cisco_ios, seq: "{{ rows('platform_lines') | length + 1 }}"}
+        children:
+          - id: u.ospf3.af4.end
+            match: '^exit-address-family$'
+            ignore: 終わりの印
+          - id: u.ospf3.af4.line
+            match: '^(?P<txt>(?:router-id \d+\.\d+\.\d+\.\d+|area \S+ (?:stub(?: no-summary)?|nssa(?: no-summary)?|range \S+ \S+(?: (?:advertise|not-advertise))?(?: cost \d+)?|default-cost \d+)|redistribute (?:connected|static|bgp \d+|ospf \d+|rip|eigrp \d+)(?: metric \d+)?(?: metric-type [12])?(?: tag \d+)?(?: route-map \S+)?|default-information originate(?: always)?(?: metric \d+)?(?: metric-type [12])?(?: route-map \S+)?|passive-interface (?:default|\S+)|no passive-interface \S+|maximum-paths \d+|distance \d+|default-metric \d+|summary-prefix \S+ \S+(?: not-advertise| tag \d+)?|log-adjacency-changes(?: detail)?|auto-cost reference-bandwidth \d+|timers (?:throttle (?:spf|lsa) \d+ \d+ \d+|lsa arrival \d+|pacing (?:flood|lsa-group|retransmission) \d+)|bfd all-interfaces))$'
+            emit:
+              - table: platform_lines
+                key: {if_name: "", section: "router ospfv3 {{ pid }} / {{ af }}", line: "{{ txt }}"}
+                set: {vendor: cisco_ios, seq: "{{ rows('platform_lines') | length + 1 }}"}
       - id: ospf3.new.af.end
         match: '^exit-address-family$'
         ignore: 終わりの印
@@ -209,6 +272,16 @@ rules:
           - table: x_dhcp6_pd
             key: {pool: "{{ name }}"}
             set: {lpool: "{{ lp }}", valid: "{{ valid }}", pref: "{{ pref }}"}
+      # The rest of the pool (a prefix for one client by its DUID, the
+      # lifetimes of the addresses, the link address ...), as it is (spec
+      # 14.44.2): written back in the pool (templates/ipv6_global.j2) when
+      # an interface names it.
+      - id: u.dhcp6.pool.line
+        match: '^(?P<txt>prefix-delegation [0-9A-Fa-f:]+/\d+ [0-9A-Fa-f]+(?: iaid \S+)?(?: lifetime (?:\d+ \d+|infinite(?: infinite)?))?|address prefix [0-9A-Fa-f:]+/\d+(?: lifetime (?:\d+ \d+|infinite))?|information refresh (?:\d+(?: \d+ \d+)?|infinity)|sntp address [0-9A-Fa-f:]+|import (?:dns-server|domain-name)|vrf \S+)$'
+        emit:
+          - table: platform_lines
+            key: {if_name: "", section: "ipv6 dhcp pool {{ name }}", line: "{{ txt }}"}
+            set: {vendor: cisco_ios, seq: "{{ rows('platform_lines') | length + 1 }}"}
 
   # The pool of prefixes a DHCPv6 pool delegates from. "shared" and
   # "cache-size" have no column.

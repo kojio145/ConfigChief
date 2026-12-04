@@ -1,0 +1,17 @@
+# The rest of the NTP chapter (spec 14.44.1; made-up values): the interval
+# of the client, the lists that limit the NTP packets, and the NTP server
+# over IPv6 are kept as they are; a value of the interval out of the range
+# (16 to 999999 seconds) stays unknown.
+tables:
+  devices:
+    - {hostname: rt-a06, ntp_serve: true}
+  ntp_servers:
+    - {server: 203.0.113.123, version: 4, timeout: 64}
+  platform_lines:
+    - {if_name: "", section: "", line: "ntp ipv6 enable", vendor: nec_ix}
+    - {line: "ntp ip access-list acl-ntp-a", vendor: nec_ix}
+    - {line: "ntp ipv6 access-list acl-ntp6-a", vendor: nec_ix}
+    - {line: "ntp interval 86400", vendor: nec_ix}
+    - {line: "ntp retry 3", vendor: nec_ix}
+unknown:
+  - "ntp interval 15"

@@ -1,0 +1,18 @@
+hostname rt-u24
+!
+interface Dialer1
+ ip address negotiated
+ encapsulation ppp
+ dialer pool 1
+ dialer-group 1
+ ppp chap hostname user-a@example.com
+ ppp chap password sample-pw-a
+ ppp pap sent-username user-a@example.com password sample-pw-a
+ no shutdown
+!
+interface GigabitEthernet0/1
+ pppoe enable group global
+ pppoe-client dial-pool-number 1
+dialer-list 1 protocol ip permit
+!
+end

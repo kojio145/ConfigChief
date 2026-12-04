@@ -35,6 +35,57 @@ rules:
         set:
           schedule: "in {{ ((h | int if h else 0) * 60 + (m | int)) // 60 }}:{{ ('0' if ((h | int if h else 0) * 60 + (m | int)) % 60 < 10 else '') ~ (((h | int if h else 0) * 60 + (m | int)) % 60) }}"
           repeat: "{{ 'recurring' if rep == 'repeating interval' else 'oneshot' }}"
+      # The commands of "Schedule view" in the command manual (5 commands; pages 1-10-53, ..., 1-10-57), kept
+      # as they are in platform_lines, with the lines below them (seven levels) (spec 14.44.3). The pattern is made from their "Syntax" (import/99_platform.yaml).
+      - id: mg3.kron.schedule.plt
+        match: '^(?P<p1>(?:undo )?(?:job \S+|time at \S+(?: \S+)*?|time once at \S+(?: month-date \S+| week-day \S+)?|time once delay \S+|time repeating at \S+(?: month-date(?: \S+| last)?| week-day \S+)?|time repeating(?: at \S+(?: \S+)?)? interval \S+|undo job \S+|undo time|undo user-role \S+|user-role \S+))$'
+        when: "not (rows('devices') and (rows('devices')[0].os_version | string) is startingwith('5.'))"
+        emit:
+          - table: platform_lines
+            key: {if_name: "", section: "scheduler schedule {{ n }}", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in p1 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}
+            set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in p1 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
+        children:
+          - id: mg3.kron.schedule.plt.2
+            match: '^(?P<p2>.+)$'
+            emit:
+              - table: platform_lines
+                key: {if_name: "", section: "scheduler schedule {{ n }} / {{ p1 }}", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in p2 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}
+                set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in p2 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
+            children:
+              - id: mg3.kron.schedule.plt.3
+                match: '^(?P<p3>.+)$'
+                emit:
+                  - table: platform_lines
+                    key: {if_name: "", section: "scheduler schedule {{ n }} / {{ p1 }} / {{ p2 }}", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in p3 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}
+                    set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in p3 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
+                children:
+                  - id: mg3.kron.schedule.plt.4
+                    match: '^(?P<p4>.+)$'
+                    emit:
+                      - table: platform_lines
+                        key: {if_name: "", section: "scheduler schedule {{ n }} / {{ p1 }} / {{ p2 }} / {{ p3 }}", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in p4 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}
+                        set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in p4 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
+                    children:
+                      - id: mg3.kron.schedule.plt.5
+                        match: '^(?P<p5>.+)$'
+                        emit:
+                          - table: platform_lines
+                            key: {if_name: "", section: "scheduler schedule {{ n }} / {{ p1 }} / {{ p2 }} / {{ p3 }} / {{ p4 }}", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in p5 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}
+                            set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in p5 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
+                        children:
+                          - id: mg3.kron.schedule.plt.6
+                            match: '^(?P<p6>.+)$'
+                            emit:
+                              - table: platform_lines
+                                key: {if_name: "", section: "scheduler schedule {{ n }} / {{ p1 }} / {{ p2 }} / {{ p3 }} / {{ p4 }} / {{ p5 }}", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in p6 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}
+                                set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in p6 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
+                            children:
+                              - id: mg3.kron.schedule.plt.7
+                                match: '^(?P<p7>.+)$'
+                                emit:
+                                  - table: platform_lines
+                                    key: {if_name: "", section: "scheduler schedule {{ n }} / {{ p1 }} / {{ p2 }} / {{ p3 }} / {{ p4 }} / {{ p5 }} / {{ p6 }}", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in p7 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}
+                                    set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in p7 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
 
   # A PKI entity is read where a domain names it (the derive below).
   - id: mg3.pki.entity
@@ -85,6 +136,57 @@ rules:
       - id: mg3.pki.domain.crl_on
         match: '^crl check enable$'
         append: {revocation_check: crl}
+      # The commands of "PKI domain view" in the command manual (12 commands; pages 9-8-2, ..., 9-8-9), kept
+      # as they are in platform_lines, with the lines below them (seven levels) (spec 14.44.3). The pattern is made from their "Syntax" (import/99_platform.yaml).
+      - id: mg3.pki.domain.plt
+        match: '^(?P<p1>(?:undo )?(?:ca identifier \S+|certificate request entity \S+|certificate request from(?: ca| ra)|certificate request mode(?: auto(?: password(?: cipher| simple) \S+)?| manual)|certificate request polling(?: count \S+| interval \S+)|certificate request url .+|crl check enable|crl url .+|public-key dsa name \S+(?: length .+)?|public-key ecdsa name \S+(?: secp192r1| secp256r1| secp384r1| secp521r1)?|public-key rsa(?:(?: encryption name \S+(?: length \S+)?| signature name \S+(?: length \S+)?)+| general name \S+(?: length .+)?)|root-certificate fingerprint(?: md5| sha1) .+|undo ca identifier|undo certificate request entity|undo certificate request from|undo certificate request mode|undo certificate request polling(?: count| interval)|undo certificate request url|undo crl check enable|undo crl url|undo public-key|undo root-certificate fingerprint))$'
+        when: "not (rows('devices') and (rows('devices')[0].os_version | string) is startingwith('5.'))"
+        emit:
+          - table: platform_lines
+            key: {if_name: "", section: "pki domain {{ n }}", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in p1 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}
+            set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in p1 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
+        children:
+          - id: mg3.pki.domain.plt.2
+            match: '^(?P<p2>.+)$'
+            emit:
+              - table: platform_lines
+                key: {if_name: "", section: "pki domain {{ n }} / {{ p1 }}", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in p2 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}
+                set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in p2 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
+            children:
+              - id: mg3.pki.domain.plt.3
+                match: '^(?P<p3>.+)$'
+                emit:
+                  - table: platform_lines
+                    key: {if_name: "", section: "pki domain {{ n }} / {{ p1 }} / {{ p2 }}", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in p3 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}
+                    set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in p3 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
+                children:
+                  - id: mg3.pki.domain.plt.4
+                    match: '^(?P<p4>.+)$'
+                    emit:
+                      - table: platform_lines
+                        key: {if_name: "", section: "pki domain {{ n }} / {{ p1 }} / {{ p2 }} / {{ p3 }}", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in p4 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}
+                        set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in p4 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
+                    children:
+                      - id: mg3.pki.domain.plt.5
+                        match: '^(?P<p5>.+)$'
+                        emit:
+                          - table: platform_lines
+                            key: {if_name: "", section: "pki domain {{ n }} / {{ p1 }} / {{ p2 }} / {{ p3 }} / {{ p4 }}", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in p5 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}
+                            set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in p5 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
+                        children:
+                          - id: mg3.pki.domain.plt.6
+                            match: '^(?P<p6>.+)$'
+                            emit:
+                              - table: platform_lines
+                                key: {if_name: "", section: "pki domain {{ n }} / {{ p1 }} / {{ p2 }} / {{ p3 }} / {{ p4 }} / {{ p5 }}", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in p6 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}
+                                set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in p6 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
+                            children:
+                              - id: mg3.pki.domain.plt.7
+                                match: '^(?P<p7>.+)$'
+                                emit:
+                                  - table: platform_lines
+                                    key: {if_name: "", section: "pki domain {{ n }} / {{ p1 }} / {{ p2 }} / {{ p3 }} / {{ p4 }} / {{ p5 }} / {{ p6 }}", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in p7 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}
+                                    set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in p7 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
 
 derive:
   - id: mg3.pki.entity.use
@@ -97,3 +199,19 @@ derive:
     set:
       subject_name: "{{ [('cn=' ~ e.cn) if e.cn else '', ('ou=' ~ e.ou) if e.ou else '', ('o=' ~ e.o) if e.o else '', ('l=' ~ e.l) if e.l else '', ('st=' ~ e.st) if e.st else '', ('c=' ~ e.c) if e.c else ''] | reject('eq', '') | join(',') }}"
       ip_address: "{{ e.ip }}"
+  # A PKI entity that no domain names (spec 14.44.3): kept as it is in
+  # platform_lines, the block "pki entity <name>" with its attributes in
+  # the order the import reads them.
+  - id: mg3.pki.entity.keep
+    for: x_pki_entity
+    as: x
+    when: "not rows('x_pki_use', entity=x.name)"
+    row: {table: platform_lines, key: {if_name: "", section: "", line: "pki entity {{ x.name }}"}}
+    set: {vendor: nec_qx, seq: "{{ rows('platform_lines') | length + 1 }}"}
+  - id: mg3.pki.entity.keep.lines
+    for: x_pki_entity
+    as: x
+    when: "not rows('x_pki_use', entity=x.name)"
+    each: {l: "[('common-name ' ~ x.cn) if x.cn else '', ('organization-unit ' ~ x.ou) if x.ou else '', ('organization ' ~ x.o) if x.o else '', ('locality ' ~ x.l) if x.l else '', ('state ' ~ x.st) if x.st else '', ('country ' ~ x.c) if x.c else '', ('ip ' ~ x.ip) if x.ip else ''] | reject('eq', '') | list"}
+    row: {table: platform_lines, key: {if_name: "", section: "pki entity {{ x.name }}", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in l | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}}
+    set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in l | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}

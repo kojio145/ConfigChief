@@ -1,0 +1,122 @@
+!
+hostname rt-u10
+!
+ip domain name example.com
+!
+crypto pki trustpoint TP-SAMPLE
+ enrollment terminal
+ revocation-check none
+!
+crypto isakmp policy 10
+ encryption aes 256
+ hash sha256
+ authentication pre-share
+ group 14
+crypto isakmp policy 20
+ encryption aes 256
+ hash sha256
+ authentication rsa-sig
+ group 14
+crypto isakmp key dummy-psk-forms-a address 203.0.113.0 255.255.255.0
+crypto isakmp key 0 dummy-psk-forms-b address 198.51.100.20
+crypto isakmp identity dn
+!
+crypto keyring KR-FORMS
+ local-address GigabitEthernet0/0
+ pre-shared-key address 203.0.113.60 key dummy-psk-forms-c
+!
+crypto isakmp profile ISA-FORMS
+ description sample profile of the forms
+ ca trust-point TP-SAMPLE
+ keyring KR-FORMS
+ match identity address 203.0.113.60 255.255.255.255
+ match identity host rt-x05.example.com
+ initiate mode aggressive
+!
+crypto ikev2 keyring KR2-FORMS
+ peer site-e
+  description sample peer
+  address 203.0.113.70
+  identity fqdn rt-x07.example.com
+  pre-shared-key local dummy-psk-forms-d
+  pre-shared-key remote dummy-psk-forms-e
+!
+crypto ikev2 profile IKEV2-FORMS
+ description sample profile of version 2
+ match identity remote address 203.0.113.70 255.255.255.255
+ match identity remote fqdn rt-x07.example.com
+ identity local dn
+ authentication remote pre-share
+ authentication local rsa-sig
+ keyring local KR2-FORMS
+ pki trustpoint TP-SAMPLE sign
+!
+crypto ipsec transform-set TS-FORMS esp-aes 256 esp-sha256-hmac
+ mode tunnel
+!
+crypto ipsec profile PROF-FORMS
+ set transform-set TS-FORMS
+ set ikev2-profile IKEV2-FORMS
+ responder-only
+!
+crypto ipsec profile PROF-DMVPN
+ set transform-set TS-FORMS
+!
+crypto map CMAP-FORMS 10 ipsec-isakmp
+ description sample entry
+ set peer 198.51.100.20 default
+ set peer 198.51.100.21 default
+ set transform-set TS-FORMS
+ match address ACL-FORMS
+ reverse-route static
+ set reverse-route tag 100
+crypto map CMAP-FORMS 20 ipsec-manual
+ set peer 198.51.100.30
+ set transform-set TS-FORMS
+ match address ACL-FORMS-M
+ set session-key inbound esp 300 cipher dummy-session-key-in-a authenticator dummy-session-key-in-b
+ set session-key outbound esp 301 cipher dummy-session-key-out-a authenticator dummy-session-key-out-b
+crypto map CMAP-FORMS local-address Loopback0
+!
+interface Loopback0
+ ip address 192.0.2.250 255.255.255.255
+!
+interface Tunnel1
+ description to-site-e
+ ip address 192.0.2.225 255.255.255.252
+ tunnel source GigabitEthernet0/0
+ tunnel mode ipsec ipv4
+ tunnel destination 203.0.113.70
+ tunnel protection ipsec profile PROF-FORMS
+!
+interface Tunnel2
+ description gre over ipsec
+ ip address 192.0.2.229 255.255.255.252
+ tunnel source GigabitEthernet0/0
+ tunnel destination 203.0.113.80
+ tunnel protection ipsec profile PROF-DMVPN
+!
+interface Tunnel3
+ description dmvpn hub
+ ip address 192.0.2.193 255.255.255.224
+ tunnel source GigabitEthernet0/0
+ tunnel mode gre multipoint
+ tunnel protection ipsec profile PROF-DMVPN shared
+!
+interface GigabitEthernet0/0
+ description wan
+ ip address 203.0.113.9 255.255.255.248
+ crypto map CMAP-FORMS
+!
+interface GigabitEthernet0/1
+ description lan
+ ip address 198.51.100.1 255.255.255.0
+!
+ip access-list extended ACL-FORMS
+ 10 permit ip 198.51.100.0 0.0.0.255 192.0.2.0 0.0.0.127
+ip access-list extended ACL-FORMS-M
+ 10 permit ip 198.51.100.0 0.0.0.255 192.0.2.128 0.0.0.31
+!
+ip route 0.0.0.0 0.0.0.0 203.0.113.10
+!
+end

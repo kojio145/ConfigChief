@@ -1,0 +1,40 @@
+# The tuning lines of IKE version 1 and IPsec (spec 14.44.1; made-up
+# values). The lines that name a map or an IKE policy are kept with the
+# name the generation gives it: "ipsec-0" and "ike-0" for Tunnel0.0, the
+# name of the row and "ike-p1" for the first row of the style "policy".
+# "ike keepalive" without the seconds is 10 seconds. The options of
+# "ipsec policy" keep the whole line; "esp-level" and "ah-level" of a map
+# are kept in the block of the map.
+tables:
+  ipsec_tunnels:
+    - {name: Tunnel0.0, style: tunnel_if, dpd_interval: 10, dpd_retry: ""}
+    - {name: map-b, style: policy, local_if: GigaEthernet0.0}
+  platform_lines:
+    - {if_name: "", section: "", line: "ike rekey remaining-lifetime default second 90", vendor: nec_ix}
+    - {line: "ike retransmit-count 5", vendor: nec_ix}
+    - {line: "ike retransmit-interval 20", vendor: nec_ix}
+    - {line: "no ike send-delete", vendor: nec_ix}
+    - {line: "ike initial-contact always", vendor: nec_ix}
+    - {line: "no ike initial-contact payload", vendor: nec_ix}
+    - {line: "ike commit-bit", vendor: nec_ix}
+    - {line: "ipsec rekey remaining-lifetime default second 120", vendor: nec_ix}
+    - {line: "ipsec rekey unconditional-rekeying", vendor: nec_ix}
+    - {line: "ipsec delete-notify 100 30", vendor: nec_ix}
+    - {line: "ipsec interoperability deny-pfs-missmatch", vendor: nec_ix}
+    - {line: "ipsec poller queue-length 1000 2000", vendor: nec_ix}
+    - {line: "no ipsec sa-autorefresh", vendor: nec_ix}
+    - {if_name: Tunnel0.0, line: "ipsec source-address 203.0.113.1", vendor: nec_ix}
+    - {line: "ike commit-bit ike-0", vendor: nec_ix}
+    - {line: "ike suppress-dangling ike-0", vendor: nec_ix}
+    - {line: "no ipsec anti-replay ipsec-0", vendor: nec_ix}
+    - {line: "ipsec rekey remaining-lifetime policy ipsec-0 second 300", vendor: nec_ix}
+    - {line: "ike interoperability unprotected-aggressive-mode policy ike-p1", vendor: nec_ix}
+    - {line: "ike rekey remaining-lifetime policy ike-p1 second 120", vendor: nec_ix}
+    - {line: "ipsec commit-bit map-b quick-mode", vendor: nec_ix}
+    - {line: "ipsec rekey unconditional-rekeying policy map-b", vendor: nec_ix}
+    - {if_name: GigaEthernet0.0, line: "ipsec source-address map-b GigaEthernet0.0", vendor: nec_ix}
+    - {section: "ipsec autokey-map ipsec-0", line: "esp-level require", vendor: nec_ix}
+    - {section: "ipsec autokey-map map-b", line: "ah-level use", vendor: nec_ix}
+    - {if_name: Tunnel0.0, line: "ipsec policy tunnel ipsec-0 out pre-fragment", vendor: nec_ix}
+    - {if_name: GigaEthernet0.0, line: "ipsec policy tunnel map-b out df-bit off without-id-payload", vendor: nec_ix}
+unknown: []

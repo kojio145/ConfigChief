@@ -57,11 +57,21 @@ ospf {{ p.process_id }}{{ ' router-id ' ~ p.router_id if p.router_id else '' }}{
 {% set areas.ids = areas.ids + [x.area | string] %}
 {% endif %}
 {% endfor %}
+{% for x in t.platform_lines %}
+{% set ps = x.section | split(' / ') %}
+{% if x.vendor == 'nec_qx' and not x.if_name and ps | length > 1 and ps[0] == 'ospf ' ~ p.process_id and ps[1] is startingwith('area ') and (ps[1] | replace('area ', '')) not in areas.ids %}
+{% set areas.ids = areas.ids + [ps[1] | replace('area ', '')] %}
+{% endif %}
+{% endfor %}
 {% for x in t.ospf_ranges %}
 {% if x.process_id == p.process_id and x.area | string not in areas.ids %}
 {% set areas.ids = areas.ids + [x.area | string] %}
 {% endif %}
 {% endfor %}
+{% set blk = 'ospf ' ~ p.process_id %}
+{% set ind = '' %}
+{% set only = '' %}
+{% include 'blk_platform.j2' %}
 {% for a in areas.ids %}
  area {{ a }}
 {% for o in t.ospf_interfaces %}
@@ -93,6 +103,10 @@ ospf {{ p.process_id }}{{ ' router-id ' ~ p.router_id if p.router_id else '' }}{
   abr-summary {{ x.prefix | ip }} {{ x.prefix | prefixlen }}{{ ' not-advertise' if x.advertise == false else '' }}{{ ' cost ' ~ x.cost if x.cost != '' else '' }}
 {% endif %}
 {% endfor %}
+{% set blk = 'ospf ' ~ p.process_id ~ ' / area ' ~ a %}
+{% set ind = ' ' %}
+{% set only = '' %}
+{% include 'blk_platform.j2' %}
 {% endfor %}
 #
 {% endfor %}
@@ -133,8 +147,14 @@ ospfv3 {{ p.process_id }}
 {{ fail('OSPFv3 ' ~ p.process_id ~ ': ' ~ o.if_name ~ ' の「受動」の「無効」は書けません（セルを空にしてください）') }}
 {% endif %}
 {% endfor %}
+{% set blk = 'ospfv3 ' ~ p.process_id %}
+{% set ind = '' %}
+{% set only = '' %}
+{% include 'blk_platform.j2' %}
+{% set areas6 = namespace(ids=[]) %}
 {% for x in t.ospfv3_areas %}
 {% if x.process_id == p.process_id %}
+{% set areas6.ids = areas6.ids + [x.area | string] %}
  area {{ x.area }}
 {% if x.type in ['stub', 'totally_stub'] %}
   stub{{ ' no-summary' if x.type == 'totally_stub' else '' }}
@@ -144,6 +164,21 @@ ospfv3 {{ p.process_id }}
 {% if x.default_cost != '' or x.ranges or x.ranges_hidden %}
 {{ fail('OSPFv3 ' ~ p.process_id ~ ' のエリア ' ~ x.area ~ ': 既定経路のコスト・集約は、このパックでは書けません（追加コンフィグに書いてください）') }}
 {% endif %}
+{% set blk = 'ospfv3 ' ~ p.process_id ~ ' / area ' ~ x.area %}
+{% set ind = ' ' %}
+{% set only = '' %}
+{% include 'blk_platform.j2' %}
+{% endif %}
+{% endfor %}
+{% for x in t.platform_lines %}
+{% set ps = x.section | split(' / ') %}
+{% if x.vendor == 'nec_qx' and not x.if_name and ps | length > 1 and ps[0] == 'ospfv3 ' ~ p.process_id and ps[1] is startingwith('area ') and (ps[1] | replace('area ', '')) not in areas6.ids %}
+{% set areas6.ids = areas6.ids + [ps[1] | replace('area ', '')] %}
+ area {{ ps[1] | replace('area ', '') }}
+{% set blk = 'ospfv3 ' ~ p.process_id ~ ' / ' ~ ps[1] %}
+{% set ind = ' ' %}
+{% set only = '' %}
+{% include 'blk_platform.j2' %}
 {% endif %}
 {% endfor %}
 #
@@ -190,8 +225,20 @@ bgp {{ p.asn | required('BGP の AS 番号') }}
 {% endif %}
 {% endfor %}
 {% endfor %}
+{% set blk = 'bgp ' ~ p.asn %}
+{% set ind = '' %}
+{% set only = 'single' %}
+{% include 'blk_platform.j2' %}
 {% include 'bgp_m32.j2' %}
-{% if t.bgp_neighbors or t.bgp_networks or t.bgp_redistribute or t.bgp_aggregates %}
+{% set paf = namespace(v4=false, v6=false) %}
+{% for x in t.platform_lines %}
+{% if x.vendor == 'nec_qx' and not x.if_name and x.section == 'bgp ' ~ p.asn ~ ' / address-family ipv4 unicast' %}
+{% set paf.v4 = true %}
+{% elif x.vendor == 'nec_qx' and not x.if_name and x.section == 'bgp ' ~ p.asn ~ ' / address-family ipv6 unicast' %}
+{% set paf.v6 = true %}
+{% endif %}
+{% endfor %}
+{% if t.bgp_neighbors or t.bgp_networks or t.bgp_redistribute or t.bgp_aggregates or paf.v4 %}
  #
  address-family ipv4 unicast
 {% for x in t.bgp_networks %}
@@ -240,8 +287,12 @@ bgp {{ p.asn | required('BGP の AS 番号') }}
 {% endif %}
 {% endfor %}
 {% include 'bgp_af_m32.j2' %}
+{% set blk = 'bgp ' ~ p.asn ~ ' / address-family ipv4 unicast' %}
+{% set ind = ' ' %}
+{% set only = '' %}
+{% include 'blk_platform.j2' %}
 {% endif %}
-{% if t.bgp_ipv6_neighbors or p.ipv6_networks or p.ipv6_redistribute %}
+{% if t.bgp_ipv6_neighbors or p.ipv6_networks or p.ipv6_redistribute or paf.v6 %}
  #
  address-family ipv6 unicast
 {% for x in p.ipv6_networks %}
@@ -273,6 +324,14 @@ bgp {{ p.asn | required('BGP の AS 番号') }}
   peer {{ n.neighbor }} route-policy {{ n.filter_out }} export
 {% endif %}
 {% endfor %}
+{% set blk = 'bgp ' ~ p.asn ~ ' / address-family ipv6 unicast' %}
+{% set ind = ' ' %}
+{% set only = '' %}
+{% include 'blk_platform.j2' %}
 {% endif %}
+{% set blk = 'bgp ' ~ p.asn %}
+{% set ind = '' %}
+{% set only = 'blocks' %}
+{% include 'blk_platform.j2' %}
 #
 {% endfor %}

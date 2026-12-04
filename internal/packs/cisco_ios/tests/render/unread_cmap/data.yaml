@@ -1,0 +1,17 @@
+# The lines of an entry of a crypto map kept as the device wrote them
+# (spec 14.44.2; made-up values), written back in the entry.
+tables:
+  devices:
+    - {hostname: "rt-u28", vendor: "cisco_ios"}
+  interfaces:
+    - {name: "GigabitEthernet0/0", enabled: "true", ipv4: "203.0.113.9/29", kind: "physical"}
+    - {name: "GigabitEthernet0/1", enabled: "true", ipv4: "198.51.100.1/24", kind: "physical"}
+  acls:
+  acl_entries:
+  ipsec_tunnels:
+    - {name: "CMAP-SAMPLE/10", esp_encryption: "aes256", esp_hash: "sha256", ike_dh: "dh14", ike_encryption: "aes256", ike_hash: "sha256", ike_lifetime: "86400", ike_version: "1", ipsec_lifetime: "3600", ipsec_mode: "tunnel", local_if: "GigabitEthernet0/0", nat_traversal: "true", peer_address: "203.0.113.40", pfs: "none", psk: "dummy-psk-cmap-a", style: "policy"}
+  ipsec_selectors:
+    - {tunnel: "CMAP-SAMPLE/10", seq: "10", local_net: "198.51.100.0/24", protocol: "ip", remote_net: "192.0.2.0/25"}
+  platform_lines:
+    - {section: "crypto map CMAP-SAMPLE 10 ipsec-isakmp", line: "set security-association idle-time 1200", seq: "1", vendor: "cisco_ios"}
+    - {section: "crypto map CMAP-SAMPLE 10 ipsec-isakmp", line: "set security-association replay window-size 128", seq: "2", vendor: "cisco_ios"}

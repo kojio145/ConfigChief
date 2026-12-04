@@ -836,6 +836,11 @@ crypto map {{ parts[0] }} {{ parts[1] }} ipsec-isakmp
 {% if r.nat_demux == true %}
  set nat demux
 {% endif %}
+{% if r.peer_address != 'any' %}
+{% set plt_sec = 'crypto map ' ~ parts[0] ~ ' ' ~ parts[1] ~ ' ipsec-isakmp' %}
+{% set plt_ind = ' ' %}
+{% include 'plt_in.j2' %}
+{% endif %}
 !
 {% if r.peer_address == 'any' %}
 crypto map {{ parts[0] }} {{ parts[1] }} ipsec-isakmp dynamic DYN-{{ tag }}
@@ -885,5 +890,36 @@ crypto ipsec df-bit {{ g.df_bit }}
 {% endif %}
 {% endfor %}
 {% if gs.any %}
+!
+{% endif %}
+{# ---- The lines of IPsec kept as the device writes them (spec 14.44.2):
+   the rows of platform_lines at the top that begin with "crypto ", with
+   the rows of their blocks, three levels deep, in the order of "seq".
+   platform.j2 leaves them to this template, which stands before the
+   interfaces that name the maps and profiles. ---- #}
+{% set cr = namespace(any=false) %}
+{% set rows_c = t.platform_lines | natural(attribute='seq') %}
+{% for a in rows_c %}
+{% if a.vendor == 'cisco_ios' and not a.if_name and not a.section and a.line is startingwith('crypto ') %}
+{% set cr.any = true %}
+{{ a.line | secrets(a.secret) }}
+{% for b in rows_c %}
+{% if b.vendor == 'cisco_ios' and not b.if_name and b.section == a.line %}
+ {{ b.line | secrets(b.secret) }}
+{% for c in rows_c %}
+{% if c.vendor == 'cisco_ios' and not c.if_name and c.section == a.line ~ ' / ' ~ b.line %}
+  {{ c.line | secrets(c.secret) }}
+{% for d in rows_c %}
+{% if d.vendor == 'cisco_ios' and not d.if_name and d.section == c.section ~ ' / ' ~ c.line %}
+   {{ d.line | secrets(d.secret) }}
+{% endif %}
+{% endfor %}
+{% endif %}
+{% endfor %}
+{% endif %}
+{% endfor %}
+{% endif %}
+{% endfor %}
+{% if cr.any %}
 !
 {% endif %}

@@ -1,0 +1,15 @@
+# A pool or a list kept as the device wrote it with the number a row of
+# PPPoE is written with stops the generation (spec 14.44.2; made-up values).
+tables:
+  devices:
+    - {hostname: rt-u24, vendor: cisco_ios}
+  interfaces:
+    - {name: GigabitEthernet0/1, enabled: true}
+    - {name: GigabitEthernet0/2, enabled: true}
+    - {name: Dialer1, enabled: true, ipv4: negotiated}
+  pppoe:
+    - {name: Dialer1, physical_if: GigabitEthernet0/2, logical_if: Dialer1, username: user-a@example.com, password: sample-pw-a, dial_trigger: ip}
+  platform_lines:
+    - {if_name: GigabitEthernet0/1, line: "pppoe-client dial-pool-number 1", vendor: cisco_ios, seq: 1}
+    - {line: "dialer-list 1 protocol ip permit", vendor: cisco_ios, seq: 2}
+findings: [G-601]

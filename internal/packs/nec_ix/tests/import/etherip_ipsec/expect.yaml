@@ -14,8 +14,11 @@ tables:
     - {name: Tunnel1.0, style: tunnel_if, tunnel_if: Tunnel1.0, peer_address: 203.0.113.69, ike_version: 2, local_id: "keyid:sample-site-a", remote_id: "keyid:sample-site-b", psk: dummy-psk-sample-a, psk_remote: dummy-psk-sample-b, ipsec_mode: transport, always_on: true}
   ipsec_selectors:
     - {tunnel: Tunnel0.0, seq: 10, local_net: 192.0.2.2/32, remote_net: 0.0.0.0/0, protocol: ip}
-unknown:
-  - "ike policy ike-sample-any1 peer any key dummy-psk-sample-any1 mode aggressive ike-prop-sample"
-  - "ike policy ike-sample-any2 peer any key dummy-psk-sample-any2 mode aggressive ike-prop-sample"
-  - "ipsec dynamic-map ipsec-sample-dyn sec-sample-dyn ipsec-prop-sample"
-  - "  ipsec policy tunnel ipsec-sample-dyn out"
+  # Two IKE policies for the peer "any", and the map that names neither:
+  # no row of IPsec; kept as the device wrote them (spec 14.44.1).
+  platform_lines:
+    - {if_name: "", section: "", line: "ike policy ike-sample-any1 peer any key <secret-1> mode aggressive ike-prop-sample", secret: dummy-psk-sample-any1, vendor: nec_ix}
+    - {line: "ike policy ike-sample-any2 peer any key <secret-1> mode aggressive ike-prop-sample", secret: dummy-psk-sample-any2, vendor: nec_ix}
+    - {line: "ipsec dynamic-map ipsec-sample-dyn sec-sample-dyn ipsec-prop-sample", vendor: nec_ix}
+    - {if_name: Tunnel3.0, line: "ipsec policy tunnel ipsec-sample-dyn out", vendor: nec_ix}
+unknown: []

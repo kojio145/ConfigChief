@@ -45,7 +45,13 @@
 {% endif %}
 {% endfor %}
 {% if n.first %}
-{% set cls = x.password or x.local_name or x.hello != '' %}
+{% set kept = namespace(any=false) %}
+{% for a in t.platform_lines %}
+{% if a.vendor == 'cisco_ios' and not a.if_name and a.section == 'l2tp-class ' ~ prof %}
+{% set kept.any = true %}
+{% endif %}
+{% endfor %}
+{% set cls = x.password or x.local_name or x.hello != '' or kept.any %}
 {% if cls %}
 l2tp-class {{ prof }}
 {% if x.password %}
@@ -58,6 +64,9 @@ l2tp-class {{ prof }}
 {% if x.hello != '' %}
  hello {{ x.hello }}
 {% endif %}
+{% set plt_sec = 'l2tp-class ' ~ prof %}
+{% set plt_ind = ' ' %}
+{% include 'plt_in.j2' %}
 !
 {% endif %}
 pseudowire-class {{ prof }}
@@ -76,6 +85,11 @@ pseudowire-class {{ prof }}
 {% endif %}
 {% if x.sequencing %}
  sequencing {{ x.sequencing }}
+{% endif %}
+{% if t.platform_lines %}
+{% set plt_sec = 'pseudowire-class ' ~ prof %}
+{% set plt_ind = ' ' %}
+{% include 'plt_in.j2' %}
 {% endif %}
 !
 {% endif %}
@@ -98,6 +112,9 @@ vpdn enable
 {% endif %}
 bba-group pppoe {{ g.name }}
  virtual-template {{ g.logical_ifs | first | replace('Virtual-Template', '') }}
+{% set plt_sec = 'bba-group pppoe ' ~ g.name %}
+{% set plt_ind = ' ' %}
+{% include 'plt_in.j2' %}
 !
 {% endif %}
 {% endif %}
@@ -164,6 +181,11 @@ vpdn-group {{ g.name }}
  no l2tp tunnel authentication
 {% elif g.password %}
  l2tp tunnel password {{ g.password }}
+{% endif %}
+{% if t.platform_lines %}
+{% set plt_sec = 'vpdn-group ' ~ g.name %}
+{% set plt_ind = ' ' %}
+{% include 'plt_in.j2' %}
 {% endif %}
 !
 {% if g.role == 'lns' and (g.pool_start or g.pool_end) %}

@@ -151,6 +151,7 @@ rules:
           - table: x_eigrp_nbr
             key: {vrf: "{{ row.vrf }}@", if_name: "{{ ifn | ifname }}", addr: "{{ a }}"}
             set: {seen: "true"}
+          - {table: x_raw_eigrp_nbr, key: {ln: "{{ line.number }}"}, set: {sec: "{{ ('router eigrp ' ~ row.name ~ ' / address-family ' ~ row.family ~ (' vrf ' ~ row.vrf if row.vrf else '') ~ ' autonomous-system ' ~ row.as_number ~ (' / topology base' if 'topo' in parent else '')) if row.name else (('ipv6 router eigrp ' ~ row.as_number) if row.family == 'ipv6' else (('router eigrp ' ~ asn ~ ' / address-family ipv4 vrf ' ~ row.vrf ~ ' autonomous-system ' ~ row.as_number) if row.vrf else ('router eigrp ' ~ row.as_number))) }}", text: "{{ line.text | trim }}", vrf: "{{ row.vrf }}@", if_name: "{{ ifn | ifname }}", addr: "{{ a }}"}}
       - id: eigrp.filter.gateway
         match: '^distribute-list gateway (?P<pl>\S+) in$'
         when: "row.family == 'ipv4'"
@@ -181,6 +182,18 @@ rules:
         when: "row.name != '' and row.family == 'ipv4' and (b or dist)"
         row: {table: eigrp_summary_metrics, key: {family: ipv4, vrf: "{{ row.vrf }}", prefix: "{{ net | with_mask(mask) | network }}"}}
         set: {bandwidth: "{{ b }}", delay: "{{ d }}", reliability: "{{ r }}", load: "{{ l }}", mtu: "{{ m }}", distance: "{{ dist }}"}
+      # The rest of the lines of the process, as they are (spec 14.44.2):
+      # kept with the process (in the named mode, with its address family
+      # or its "topology base") and written back there (templates/
+      # eigrp_topo.j2, eigrp_af.j2). The section is the first line the
+      # template writes. This rule is the last of every place that borrows
+      # these rules.
+      - id: u.eigrp.line
+        match: '^(?P<txt>traffic-share min across-interfaces|offset-list \S+ (?:in|out) \d+(?: \S+)?|metric weights 0 \d+ \d+ \d+ \d+ \d+(?: \d+)?|metric maximum-hops \d+|eigrp router-id \d+\.\d+\.\d+\.\d+|eigrp stub(?: (?:receive-only|leak-map \S+|connected|static|summary|redistributed))*|eigrp default-route-tag (?:\d+|\d+\.\d+\.\d+\.\d+)|maximum-prefix \d+(?: \d+)?(?: dampened)?(?: reset-time \d+)?(?: restart \d+)?(?: restart-count \d+)?|maximum-prefix \d+(?: \d+)? warning-only|redistribute maximum-prefix \d+(?: \d+)?(?: dampened)?(?: reset-time \d+)?(?: restart \d+)?(?: restart-count \d+)?(?: warning-only)?|add-paths \d+|bfd|nsf|timers active-time(?: \d+| disabled)?|summary-metric \d+\.\d+\.\d+\.\d+ \d+\.\d+\.\d+\.\d+ (?:\d+ \d+ \d+ \d+ \d+(?: distance \d+)?|distance \d+)|variance \d+|fast-reroute per-prefix (?:all|route-map \S+)|fast-reroute load-sharing disable|fast-reroute tie-break \S+ \d+|default-metric \d+ \d+ \d+ \d+ \d+|default-information (?:allowed (?:in|out)|in|out)(?: \S+)?|distance eigrp \d+ \d+|distance \d+ \d+\.\d+\.\d+\.\d+ \d+\.\d+\.\d+\.\d+(?: \S+)?|maximum-paths \d+|distribute-list \S+ out(?: \S+)?|redistribute \S+(?: \d+)?(?: (?:metric (?:\d+(?: \d+){4}|\d+|transparent)|metric-type [12]|match (?:internal|external(?: [12])?|nssa-external(?: [12])?)|tag \d+|route-map \S+|subnets|nssa-only))*)$'
+        emit:
+          - table: platform_lines
+            key: {if_name: "", section: "{{ ('router eigrp ' ~ row.name ~ ' / address-family ' ~ row.family ~ (' vrf ' ~ row.vrf if row.vrf else '') ~ ' autonomous-system ' ~ row.as_number ~ (' / topology base' if 'topo' in parent else '')) if row.name else (('ipv6 router eigrp ' ~ row.as_number) if row.family == 'ipv6' else (('router eigrp ' ~ asn ~ ' / address-family ipv4 vrf ' ~ row.vrf ~ ' autonomous-system ' ~ row.as_number) if row.vrf else ('router eigrp ' ~ row.as_number))) }}", line: "{{ txt }}"}
+            set: {vendor: cisco_ios, seq: "{{ rows('platform_lines') | length + 1 }}"}
 
   # ---- classic EIGRP for IPv6: the interfaces name the process ----
   - id: eigrp6
@@ -209,51 +222,70 @@ rules:
               - id: eigrp.named.if.default.passive
                 match: '^passive-interface$'
                 set: {passive_default: true}
+              # The rest of what every interface takes, as it is (spec 14.44.2).
+              - id: u.eigrp.named.if.default.line
+                match: '^(?P<txt>hello-interval \d+|hold-time \d+|(?:no )?split-horizon|(?:no )?next-hop-self(?: no-ecmp-mode)?|bandwidth-percent \d+|authentication mode md5|summary-address \d+\.\d+\.\d+\.\d+ \d+\.\d+\.\d+\.\d+(?: \d+(?: leak-map \S+)?)?|bfd|dampening-change(?: \d+)?|dampening-interval(?: \d+)?)$'
+                emit:
+                  - table: platform_lines
+                    key: {if_name: "", section: "router eigrp {{ ename }} / address-family {{ fam }}{{ ' vrf ' ~ vrf if vrf else '' }} autonomous-system {{ asn }} / af-interface default", line: "{{ txt }}"}
+                    set: {vendor: cisco_ios, seq: "{{ rows('platform_lines') | length + 1 }}"}
           - id: eigrp.named.if
             match: '^af-interface (?P<ifn>[A-Za-z]\S*)$'
+            emit:
+              - {table: x_raw_eigrp_af, key: {ln: "{{ line.number }}"}, set: {sec: "router eigrp {{ ename }} / address-family {{ fam }}{{ ' vrf ' ~ vrf if vrf else '' }} autonomous-system {{ asn }}", text: "{{ line.text | trim }}", family: "{{ fam }}", vrf: "{{ vrf }}@", if_name: "{{ ifn | ifname }}"}}
             children:
               - id: eigrp.named.if.passive
                 match: '^(?P<no>no )?passive-interface$'
                 emit:
                   - {table: x_eigrp_af_if, key: {family: "{{ fam }}", vrf: "{{ vrf }}@", if_name: "{{ ifn | ifname }}"}, set: {passive: "{{ 'false' if no else 'true' }}"}}
+                  - {table: x_raw_eigrp_af, key: {ln: "{{ line.number }}"}, set: {sec: "router eigrp {{ ename }} / address-family {{ fam }}{{ ' vrf ' ~ vrf if vrf else '' }} autonomous-system {{ asn }} / af-interface {{ ifn }}", text: "{{ line.text | trim }}", family: "{{ fam }}", vrf: "{{ vrf }}@", if_name: "{{ ifn | ifname }}"}}
               - id: eigrp.named.if.hello
                 match: '^hello-interval (?P<n>\d+)$'
                 emit:
                   - {table: x_eigrp_af_if, key: {family: "{{ fam }}", vrf: "{{ vrf }}@", if_name: "{{ ifn | ifname }}"}, set: {hello: "{{ n }}"}}
+                  - {table: x_raw_eigrp_af, key: {ln: "{{ line.number }}"}, set: {sec: "router eigrp {{ ename }} / address-family {{ fam }}{{ ' vrf ' ~ vrf if vrf else '' }} autonomous-system {{ asn }} / af-interface {{ ifn }}", text: "{{ line.text | trim }}", family: "{{ fam }}", vrf: "{{ vrf }}@", if_name: "{{ ifn | ifname }}"}}
               - id: eigrp.named.if.hold
                 match: '^hold-time (?P<n>\d+)$'
                 emit:
                   - {table: x_eigrp_af_if, key: {family: "{{ fam }}", vrf: "{{ vrf }}@", if_name: "{{ ifn | ifname }}"}, set: {hold: "{{ n }}"}}
+                  - {table: x_raw_eigrp_af, key: {ln: "{{ line.number }}"}, set: {sec: "router eigrp {{ ename }} / address-family {{ fam }}{{ ' vrf ' ~ vrf if vrf else '' }} autonomous-system {{ asn }} / af-interface {{ ifn }}", text: "{{ line.text | trim }}", family: "{{ fam }}", vrf: "{{ vrf }}@", if_name: "{{ ifn | ifname }}"}}
               - id: eigrp.named.if.auth_mode
                 match: '^authentication mode md5$'
                 emit:
                   - {table: x_eigrp_af_if, key: {family: "{{ fam }}", vrf: "{{ vrf }}@", if_name: "{{ ifn | ifname }}"}, set: {auth_mode: md5}}
+                  - {table: x_raw_eigrp_af, key: {ln: "{{ line.number }}"}, set: {sec: "router eigrp {{ ename }} / address-family {{ fam }}{{ ' vrf ' ~ vrf if vrf else '' }} autonomous-system {{ asn }} / af-interface {{ ifn }}", text: "{{ line.text | trim }}", family: "{{ fam }}", vrf: "{{ vrf }}@", if_name: "{{ ifn | ifname }}"}}
               - id: eigrp.named.if.key_chain
                 match: '^authentication key-chain (?P<chain>\S+)$'
                 emit:
                   - {table: x_eigrp_af_if, key: {family: "{{ fam }}", vrf: "{{ vrf }}@", if_name: "{{ ifn | ifname }}"}, set: {key_chain: "{{ chain }}"}}
+                  - {table: x_raw_eigrp_af, key: {ln: "{{ line.number }}"}, set: {sec: "router eigrp {{ ename }} / address-family {{ fam }}{{ ' vrf ' ~ vrf if vrf else '' }} autonomous-system {{ asn }} / af-interface {{ ifn }}", text: "{{ line.text | trim }}", family: "{{ fam }}", vrf: "{{ vrf }}@", if_name: "{{ ifn | ifname }}"}}
               - id: eigrp.named.if.summary
                 match: '^summary-address (?P<a>\d+\.\d+\.\d+\.\d+) (?P<m>\d+\.\d+\.\d+\.\d+)$'
                 when: "fam == 'ipv4'"
                 emit:
                   - {table: x_eigrp_if_summary, key: {family: ipv4, if_name: "{{ ifn | ifname }}", prefix: "{{ a | with_mask(m) | network }}"}}
+                  - {table: x_raw_eigrp_af, key: {ln: "{{ line.number }}"}, set: {sec: "router eigrp {{ ename }} / address-family {{ fam }}{{ ' vrf ' ~ vrf if vrf else '' }} autonomous-system {{ asn }} / af-interface {{ ifn }}", text: "{{ line.text | trim }}", family: "{{ fam }}", vrf: "{{ vrf }}@", if_name: "{{ ifn | ifname }}"}}
               - id: eigrp.named.if.summary6
                 match: '^summary-address (?P<p>[0-9A-Fa-f:]+/\d+)$'
                 when: "fam == 'ipv6'"
                 emit:
                   - {table: x_eigrp_if_summary, key: {family: ipv6, if_name: "{{ ifn | ifname }}", prefix: "{{ p | network }}"}}
+                  - {table: x_raw_eigrp_af, key: {ln: "{{ line.number }}"}, set: {sec: "router eigrp {{ ename }} / address-family {{ fam }}{{ ' vrf ' ~ vrf if vrf else '' }} autonomous-system {{ asn }} / af-interface {{ ifn }}", text: "{{ line.text | trim }}", family: "{{ fam }}", vrf: "{{ vrf }}@", if_name: "{{ ifn | ifname }}"}}
               - id: eigrp.named.if.split
                 match: '^(?P<no>no )?split-horizon$'
                 emit:
                   - {table: x_eigrp_af_if, key: {family: "{{ fam }}", vrf: "{{ vrf }}@", if_name: "{{ ifn | ifname }}"}, set: {split_horizon: "{{ 'false' if no else 'true' }}"}}
+                  - {table: x_raw_eigrp_af, key: {ln: "{{ line.number }}"}, set: {sec: "router eigrp {{ ename }} / address-family {{ fam }}{{ ' vrf ' ~ vrf if vrf else '' }} autonomous-system {{ asn }} / af-interface {{ ifn }}", text: "{{ line.text | trim }}", family: "{{ fam }}", vrf: "{{ vrf }}@", if_name: "{{ ifn | ifname }}"}}
               - id: eigrp.named.if.next_hop_self
                 match: '^(?P<no>no )?next-hop-self$'
                 emit:
                   - {table: x_eigrp_af_if, key: {family: "{{ fam }}", vrf: "{{ vrf }}@", if_name: "{{ ifn | ifname }}"}, set: {next_hop_self: "{{ 'false' if no else 'true' }}"}}
+                  - {table: x_raw_eigrp_af, key: {ln: "{{ line.number }}"}, set: {sec: "router eigrp {{ ename }} / address-family {{ fam }}{{ ' vrf ' ~ vrf if vrf else '' }} autonomous-system {{ asn }} / af-interface {{ ifn }}", text: "{{ line.text | trim }}", family: "{{ fam }}", vrf: "{{ vrf }}@", if_name: "{{ ifn | ifname }}"}}
               - id: eigrp.named.if.bandwidth
                 match: '^bandwidth-percent (?P<n>\d+)$'
                 emit:
                   - {table: x_eigrp_af_if, key: {family: "{{ fam }}", vrf: "{{ vrf }}@", if_name: "{{ ifn | ifname }}"}, set: {bandwidth_percent: "{{ n }}"}}
+                  - {table: x_raw_eigrp_af, key: {ln: "{{ line.number }}"}, set: {sec: "router eigrp {{ ename }} / address-family {{ fam }}{{ ' vrf ' ~ vrf if vrf else '' }} autonomous-system {{ asn }} / af-interface {{ ifn }}", text: "{{ line.text | trim }}", family: "{{ fam }}", vrf: "{{ vrf }}@", if_name: "{{ ifn | ifname }}"}}
               # IPv6 runs on every interface with IPv6 unless it is shut
               # here; for IPv4 the line has no column.
               - id: eigrp.named.if.shutdown
@@ -261,8 +293,9 @@ rules:
                 when: "fam == 'ipv6'"
                 emit:
                   - {table: x_eigrp_af_if, key: {family: "{{ fam }}", vrf: "{{ vrf }}@", if_name: "{{ ifn | ifname }}"}, set: {shutdown: "true"}}
+                  - {table: x_raw_eigrp_af, key: {ln: "{{ line.number }}"}, set: {sec: "router eigrp {{ ename }} / address-family {{ fam }}{{ ' vrf ' ~ vrf if vrf else '' }} autonomous-system {{ asn }} / af-interface {{ ifn }}", text: "{{ line.text | trim }}", family: "{{ fam }}", vrf: "{{ vrf }}@", if_name: "{{ ifn | ifname }}"}}
           - id: eigrp.named.topology
-            match: '^topology base$'
+            match: '^(?P<topo>topology base)$'
             children_from: eigrp
           # The ends stand beside what they end.
           - id: eigrp.named.if.end

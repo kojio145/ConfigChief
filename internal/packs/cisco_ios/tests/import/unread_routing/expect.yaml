@@ -1,0 +1,36 @@
+# The lines of the routing blocks no column holds, kept with the block
+# they stand in (spec 14.44.2; made-up values): a VRF and its address
+# families, EIGRP (classic, and named with af-interface default and
+# topology base), OSPF, OSPFv3, RIP (with the address family of a VRF),
+# RIPng, BGP (the process, address-family ipv4, ipv6 and a VRF) and a
+# route map.
+tables:
+  platform_lines:
+    - {if_name: "", section: "vrf definition BLUE", line: "vpn id 64496:2"}
+    - {if_name: "", section: "vrf definition BLUE / address-family ipv4", line: "maximum routes 200 75 reinstall 60"}
+    - {if_name: "", section: "vrf definition BLUE / address-family ipv6", line: "maximum routes 100 warning-only"}
+    - {if_name: "", section: "router eigrp 64496", line: "traffic-share min across-interfaces"}
+    - {if_name: "", section: "router eigrp 64496", line: "eigrp default-route-tag 100"}
+    - {if_name: "", section: "router eigrp EIGRP-NAMED / address-family ipv4 vrf BLUE autonomous-system 64497 / af-interface default", line: "hello-interval 10"}
+    - {if_name: "", section: "router eigrp EIGRP-NAMED / address-family ipv4 vrf BLUE autonomous-system 64497 / topology base", line: "traffic-share min across-interfaces"}
+    - {if_name: "", section: "router ospf 1", line: "max-metric router-lsa external-lsa include-stub"}
+    - {if_name: "", section: "router ospf 1", line: "distribute-list ACL-OSPF-OUT out static"}
+    - {if_name: "", section: "ipv6 router ospf 10", line: "area 1 range 2001:db8:7::/48 cost 10"}
+    - {if_name: "", section: "router rip", line: "neighbor 192.0.2.7"}
+    - {if_name: "", section: "router rip", line: "offset-list 10 in 2 GigabitEthernet0/0"}
+    - {if_name: "", section: "router rip", line: "maximum-paths 2"}
+    - {if_name: "", section: "router rip", line: "address-family ipv4 vrf BLUE"}
+    - {if_name: "", section: "router rip / address-family ipv4 vrf BLUE", line: "network 198.51.100.0"}
+    - {if_name: "", section: "router rip / address-family ipv4 vrf BLUE", line: "version 2"}
+    - {if_name: "", section: "ipv6 router rip ripng", line: "port 600 multicast-group FF02::9"}
+    - {if_name: "", section: "router bgp 64496 / address-family ipv4", line: "network 192.0.2.0 mask 255.255.255.128 backdoor"}
+    - {if_name: "", section: "router bgp 64496 / address-family ipv4 vrf BLUE", line: "bgp dmzlink-bw"}
+    - {if_name: "", section: "route-map RM-SAMPLE permit 10", line: "match route-type level-1"}
+    - {if_name: "", section: "route-map RM-SAMPLE permit 10", line: "set dampening 15 750 2000 60"}
+    - {if_name: "", section: "route-map RM-SAMPLE permit 10", line: "set level level-1"}
+    - {if_name: "", section: "route-map RM-SAMPLE permit 10", line: "set automatic-tag"}
+    - {if_name: "", section: "route-map RM-SAMPLE permit 10", line: "set metric -10"}
+unknown:
+  # Not in the syntax of the command references (spec 14.44.2, fourth round).
+  - "aggregate-address 2001:db8::/32 summary-only"
+  - "description sample route map"

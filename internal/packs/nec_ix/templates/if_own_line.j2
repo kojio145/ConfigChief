@@ -1,0 +1,17 @@
+{# A line of an interface whose options have no column, included with
+   "base" (what this pack writes, without the options) and "tail" (what it
+   writes after them): "ipsec policy ..." (interfaces.j2) and "ip filter" /
+   "ipv6 filter" (interfaces.j2, ipv6_if.j2). A line of platform_lines under
+   the same interface that starts with "base" carries the options as the
+   device wrote them ("in", "df-bit", "suppress-logging" ...; spec 14.44.1):
+   if_platform.j2 writes that line, and this one is left out. The interface
+   is "own_if" where it is set, else the row "i". #}
+{% set ipl = namespace(own=false, ifn=(own_if if own_if is defined else i.name)) %}
+{% for a in t.platform_lines %}
+{% if a.vendor == 'nec_ix' and a.if_name == ipl.ifn and not a.section and (a.line == base ~ tail or (a.line is startingwith(base ~ ' '))) %}
+{% set ipl.own = true %}
+{% endif %}
+{% endfor %}
+{% if not ipl.own %}
+  {{ base }}{{ tail }}
+{% endif %}

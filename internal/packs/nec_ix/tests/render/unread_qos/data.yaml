@@ -1,0 +1,22 @@
+# QoS kept in blocks (spec 14.44.1; made-up values): a list of MAC
+# addresses of a class-map, "shape ngn" of a class, and a class-map of the
+# user named "default" with its class in the policy.
+tables:
+  devices:
+    - {hostname: rt-a25, vendor: nec_ix}
+  interfaces:
+    - {name: GigaEthernet0.0, enabled: true, ipv4: 203.0.113.1/29}
+  qos_classes:
+    - {name: cm-a, match: any}
+  qos_class_matches:
+    - {class: cm-a, seq: 10, dscp: [46]}
+  qos_policies:
+    - {policy: pm-a, class: cm-a, seq: 10, bandwidth_kbps: 512}
+  platform_lines:
+    - {section: "class-map match-any cm-a", line: "match access-list mac-a", vendor: nec_ix, seq: 1}
+    - {section: "policy-map pm-a", line: "class cm-a", vendor: nec_ix, seq: 2}
+    - {section: "policy-map pm-a / class cm-a", line: "shape ngn Tunnel0.0", vendor: nec_ix, seq: 3}
+    - {line: "class-map match-any default", vendor: nec_ix, seq: 4}
+    - {section: "class-map match-any default", line: "match any", vendor: nec_ix, seq: 5}
+    - {section: "policy-map pm-a", line: "class default", vendor: nec_ix, seq: 6}
+    - {section: "policy-map pm-a / class default", line: "bandwidth 100", vendor: nec_ix, seq: 7}

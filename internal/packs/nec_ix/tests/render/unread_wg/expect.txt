@@ -1,0 +1,13 @@
+hostname rt-a15
+!
+ip route 192.0.2.128/26 203.0.113.6
+!
+watch-group wg-r 10
+  event 10 ip reach-host 198.51.100.7 GigaEthernet0.0
+  action 10 ip shutdown-route 192.0.2.128/26 203.0.113.6
+network-monitor wg-r enable
+!
+interface GigaEthernet0.0
+  ip address 203.0.113.1/29
+  no shutdown
+!

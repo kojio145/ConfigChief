@@ -14,7 +14,16 @@ tables:
   interfaces:
     - {name: Tunnel0.0, kind: tunnel, ipv4: "unnumbered:Loopback0.0", enabled: true}
     - {name: Tunnel2.0, kind: tunnel, enabled: true}
+  # A list of URL with a line the table cannot hold is kept whole (spec
+  # 14.44.1); the LAC still takes its domains.
+  platform_lines:
+    - {if_name: "", section: "", line: "url-list lac-sample permit domain *example.com", vendor: nec_ix}
+    - {line: "url-list lac-sample permit domain *example.net", vendor: nec_ix}
+    - {line: "url-list lac-sample deny any", vendor: nec_ix}
+    # A map that makes no row of IPsec, kept as it is with the lines that
+    # name it.
+    - {line: "ipsec dynamic-map ipsec-sample-ra sec-sample-ra ipsec-prop-sample", vendor: nec_ix}
+    - {if_name: Tunnel0.0, line: "ipsec policy transport ipsec-sample-ra", vendor: nec_ix}
+    - {if_name: Tunnel1.0, line: "ipsec policy transport ipsec-sample-ra", vendor: nec_ix}
 unknown:
-  - "url-list lac-sample deny any"
-  - "ipsec dynamic-map ipsec-sample-ra sec-sample-ra ipsec-prop-sample"
   - "pppoe server"

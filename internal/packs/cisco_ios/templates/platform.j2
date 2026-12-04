@@ -7,36 +7,178 @@
 {% set plt = namespace(paths=[], line=false) %}
 {% set rows_p = t.platform_lines | natural(attribute='seq') %}
 {% for a in rows_p %}
-{% if a.vendor == 'cisco_ios' and not a.if_name and not a.section %}
+{% if a.vendor == 'cisco_ios' and not a.if_name and not a.section and not (a.line is startingwith('card type ') or a.line is startingwith('controller ') or a.line is startingwith('network-clock ') or a.line is startingwith('isdn switch-type ') or a.line is startingwith('crypto ')) %}
 {% set plt.line = true %}
 {% set plt.paths = plt.paths + [a.line] %}
-{{ a.line }}
+{{ a.line | secrets(a.secret) }}
 {% for b in rows_p %}
 {% if b.vendor == 'cisco_ios' and not b.if_name and b.section == a.line %}
 {% set plt.paths = plt.paths + [a.line ~ ' / ' ~ b.line] %}
- {{ b.line }}
+ {{ b.line | secrets(b.secret) }}
 {% for c in rows_p %}
 {% if c.vendor == 'cisco_ios' and not c.if_name and c.section == a.line ~ ' / ' ~ b.line %}
 {% set plt.paths = plt.paths + [c.section ~ ' / ' ~ c.line] %}
-  {{ c.line }}
+  {{ c.line | secrets(c.secret) }}
 {% for d in rows_p %}
 {% if d.vendor == 'cisco_ios' and not d.if_name and d.section == c.section ~ ' / ' ~ c.line %}
-   {{ d.line }}
+   {{ d.line | secrets(d.secret) }}
 {% endif %}
 {% endfor %}
 {% endif %}
 {% endfor %}
 {% endif %}
 {% endfor %}
+{% endif %}
+{% endfor %}
+{# The lines of IPsec at the top ("crypto …") and their blocks are written
+   by ipsec.j2, before the interfaces that name them (spec 14.44.2): their
+   blocks are known here. #}
+{% for a in rows_p %}
+{% if a.vendor == 'cisco_ios' and not a.if_name and not a.section and a.line is startingwith('crypto ') %}
+{% set plt.paths = plt.paths + [a.line] %}
+{% for b in rows_p %}
+{% if b.vendor == 'cisco_ios' and not b.if_name and b.section == a.line %}
+{% set plt.paths = plt.paths + [a.line ~ ' / ' ~ b.line] %}
+{% for c in rows_p %}
+{% if c.vendor == 'cisco_ios' and not c.if_name and c.section == a.line ~ ' / ' ~ b.line %}
+{% set plt.paths = plt.paths + [c.section ~ ' / ' ~ c.line] %}
+{% endif %}
+{% endfor %}
+{% endif %}
+{% endfor %}
+{% endif %}
+{% endfor %}
+{# The first lines of the blocks other templates write, with the rows of
+   platform_lines in them (templates/plt_in.j2; spec 14.44.2). #}
+{% set blk = namespace(heads=[]) %}
+{% if rows_p %}
+{% for p in t.route_policies %}
+{% set blk.heads = blk.heads + ['route-map ' ~ p.name ~ ' ' ~ p.action ~ ' ' ~ p.seq] %}
+{% endfor %}
+{% for p in t.ospf_processes %}
+{% set blk.heads = blk.heads + ['router ospf ' ~ p.process_id ~ (' vrf ' ~ p.vrf if p.vrf else '')] %}
+{% endfor %}
+{% for p in t.ospfv3_processes %}
+{% set blk.heads = blk.heads + ['ipv6 router ospf ' ~ p.process_id] %}
+{% endfor %}
+{% for p in t.rip_processes %}
+{% set blk.heads = blk.heads + (['router rip'] if p.family == 'ipv4' else ['ipv6 router rip ripng']) %}
+{% endfor %}
+{% set eg = t.eigrp_processes | selectattr('family', 'equalto', 'ipv4') | selectattr('vrf', 'equalto', '') | rejectattr('name') | map(attribute='as_number') | list %}
+{% for p in t.eigrp_processes %}
+{% if p.name %}
+{% set eb = 'router eigrp ' ~ p.name ~ ' / address-family ' ~ p.family ~ (' vrf ' ~ p.vrf if p.vrf else '') ~ ' autonomous-system ' ~ p.as_number %}
+{% set blk.heads = blk.heads + [eb, eb ~ ' / topology base', eb ~ ' / af-interface default'] %}
+{% elif p.family == 'ipv6' %}
+{% set blk.heads = blk.heads + ['ipv6 router eigrp ' ~ p.as_number] %}
+{% elif p.vrf %}
+{% if eg %}
+{% set blk.heads = blk.heads + ['router eigrp ' ~ eg[0] ~ ' / address-family ipv4 vrf ' ~ p.vrf ~ ' autonomous-system ' ~ p.as_number] %}
+{% endif %}
+{% else %}
+{% set blk.heads = blk.heads + ['router eigrp ' ~ p.as_number] %}
+{% endif %}
+{% endfor %}
+{% for pa in rows_p %}
+{% if pa.section is startingwith('ipv6 access-list ') and ' / ' not in pa.section %}
+{% set blk.heads = blk.heads + [pa.section] %}
+{% endif %}
+{% endfor %}
+{% for c in t.qos_classes %}
+{% set blk.heads = blk.heads + ['class-map match-' ~ c.match ~ ' ' ~ c.name] %}
+{% endfor %}
+{% for r in t.qos_policies %}
+{% set blk.heads = blk.heads + ['policy-map ' ~ r.policy ~ ' / class ' ~ ('class-default' if r.class == 'default' else r.class)] %}
+{% endfor %}
+{% for p in t.fw_parameters %}
+{% if p.kind == 'map' %}
+{% set blk.heads = blk.heads + ['parameter-map type inspect ' ~ p.name] %}
+{% elif p.kind == 'device' %}
+{% set blk.heads = blk.heads + ['parameter-map type inspect-global'] %}
+{% endif %}
+{% endfor %}
+{% for c in t.fw_classes %}
+{% if not c.app %}
+{% set blk.heads = blk.heads + ['class-map type inspect match-' ~ c.match ~ ' ' ~ c.name] %}
+{% endif %}
+{% endfor %}
+{% for z in t.fw_zone_pairs %}
+{% set blk.heads = blk.heads + ['zone-pair security ' ~ z.name ~ ' source ' ~ z.source ~ ' destination ' ~ z.destination] %}
+{% endfor %}
+{% for v in t.ipv6_interfaces %}
+{% if v.dhcp_server %}
+{% set blk.heads = blk.heads + ['ipv6 dhcp pool ' ~ v.dhcp_server] %}
+{% endif %}
+{% endfor %}
+{% for v in t.vlans %}
+{% set blk.heads = blk.heads + ['vlan ' ~ v.vlan_id] %}
+{% endfor %}
+{% for p in t.dhcp_pools %}
+{% set blk.heads = blk.heads + ['ip dhcp pool ' ~ p.name] %}
+{% endfor %}
+{% for c in t.dhcp_classes %}
+{% set blk.heads = blk.heads + ['ip dhcp class ' ~ c.name ~ ' / relay agent information'] %}
+{% endfor %}
+{% for g in t.l2tp_groups %}
+{% set blk.heads = blk.heads + ['vpdn-group ' ~ g.name] %}
+{% endfor %}
+{% for x in t.l2tpv3 %}
+{% set blk.heads = blk.heads + ['pseudowire-class ' ~ x.profile, 'l2tp-class ' ~ x.profile] %}
+{% endfor %}
+{% for a in t.acls %}
+{% set blk.heads = blk.heads + ['ip access-list ' ~ a.type ~ ' ' ~ a.name] %}
+{% endfor %}
+{% for g in t.l2tp_groups %}
+{% if g.access_ifs %}
+{% set blk.heads = blk.heads + ['bba-group pppoe ' ~ g.name] %}
+{% endif %}
+{% endfor %}
+{% for r in t.ipsec_tunnels %}
+{% if r.style != 'tunnel_if' and r.peer_address != 'any' and (r.name | split('/') | length) == 2 %}
+{% set blk.heads = blk.heads + ['crypto map ' ~ (r.name | split('/'))[0] ~ ' ' ~ (r.name | split('/'))[1] ~ ' ipsec-isakmp'] %}
+{% endif %}
+{% endfor %}
+{% for v in t.vrfs %}
+{% set blk.heads = blk.heads + ['vrf definition ' ~ v.name, 'vrf definition ' ~ v.name ~ ' / address-family ipv4', 'vrf definition ' ~ v.name ~ ' / address-family ipv6'] %}
+{% endfor %}
+{% for b in t.bgp_processes %}
+{% set bh = 'router bgp ' ~ t.bgp_processes[0].asn %}
+{% if b.vrf %}
+{% set blk.heads = blk.heads + [bh ~ ' / address-family ipv4 vrf ' ~ b.vrf] %}
+{% else %}
+{% set blk.heads = blk.heads + [bh, bh ~ ' / address-family ipv4', bh ~ ' / address-family ipv6'] %}
+{% endif %}
+{% endfor %}
+{% endif %}
+{% for a in rows_p %}
+{% if a.vendor == 'cisco_ios' and not a.if_name and a.section in blk.heads %}
+{% set blk.heads = blk.heads + [a.section ~ ' / ' ~ a.line] %}
 {% endif %}
 {% endfor %}
 {% for a in rows_p %}
-{% if a.vendor == 'cisco_ios' and not a.if_name and a.section and a.section not in plt.paths %}
+{% if a.vendor == 'cisco_ios' and not a.if_name and a.section and a.section not in plt.paths and not (a.section is startingwith('controller ')) and a.section not in blk.heads %}
 {{ fail('機種固有の設定の行「' ~ a.line ~ '」: かたまり「' ~ a.section ~ '」の最初の行が表にありません（かたまりの最初の行を足すか、「かたまり」を直してください。かたまりは 3 段までです）') }}
 {% endif %}
 {% if a.vendor == 'cisco_ios' and a.if_name %}
 {% if not (t.interfaces | selectattr('name', 'equalto', a.if_name) | list) %}
 {{ fail('機種固有の設定の行「' ~ a.line ~ '」: インタフェース ' ~ a.if_name ~ ' が「インタフェース」の表にありません') }}
+{% elif a.section %}
+{# A block under the interface that interfaces.j2 writes: a group of VRRP
+   version 3 (templates/plt_in_if.j2). #}
+{% set ok = namespace(v=false) %}
+{% for f in t.fhrp %}
+{% if f.if_name == a.if_name and f.protocol == 'vrrp' and device.vrrp_version == '3' and a.section == 'vrrp ' ~ f.group ~ ' address-family ipv4' %}
+{% set ok.v = true %}
+{% endif %}
+{% endfor %}
+{% for f in t.ipv6_fhrp %}
+{% if f.if_name == a.if_name and a.section == 'vrrp ' ~ f.group ~ ' address-family ipv6' %}
+{% set ok.v = true %}
+{% endif %}
+{% endfor %}
+{% if not ok.v %}
+{{ fail('機種固有の設定の行「' ~ a.line ~ '」: インタフェース ' ~ a.if_name ~ ' の下のかたまり「' ~ a.section ~ '」を書く行が表にありません') }}
+{% endif %}
 {% endif %}
 {% endif %}
 {% endfor %}

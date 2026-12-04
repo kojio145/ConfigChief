@@ -831,13 +831,13 @@ adapt:
   - id: secret.form.pppoe
     for: pppoe
     as: x
-    when: "' ' in x.password"
-    note: "{{ fail('PPPoE ' ~ x.name ~ ' の接続パスワードは、機器が暗号化した形です（NEC IX へは引き継げません。平文を入れ直してください）') }}"
+    when: "' ' in x.password and not x.password is startingwith('secret ')"
+    note: "{{ fail('PPPoE ' ~ x.name ~ ' の接続パスワードは、別メーカーの機器が暗号化した形です（NEC IX へは引き継げません。平文を入れ直してください。NEC IX の「secret <値>」〈authentication secret-password 1〉は、そのまま書きます）') }}"
   - id: secret.form.l2tp_user
     for: l2tp_users
     as: x
-    when: "' ' in x.password"
-    note: "{{ fail('L2TP 接続ユーザ ' ~ x.name ~ ' の接続パスワードは、機器が暗号化した形です（NEC IX へは引き継げません。平文を入れ直してください）') }}"
+    when: "' ' in x.password and not x.password is startingwith('secret ')"
+    note: "{{ fail('L2TP 接続ユーザ ' ~ x.name ~ ' の接続パスワードは、別メーカーの機器が暗号化した形です（NEC IX へは引き継げません。平文を入れ直してください。NEC IX の「secret <値>」〈authentication secret-password 1〉は、そのまま書きます）') }}"
   - id: secret.form.fhrp
     for: fhrp
     as: x

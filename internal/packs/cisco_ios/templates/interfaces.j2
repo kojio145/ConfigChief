@@ -430,7 +430,12 @@ interface {{ i.name }}{{ ' type tunnel' if vt.tunnel else '' }}
 {# A tunnel that runs over IPv6 names an IPv6 address or a host name. #}
 {% if u.type in ['map_e', 'auto_ds_lite', 'auto_ipip'] %}
 {{ fail(what ~ ' の種類 ' ~ u.type ~ ' は、Cisco では書けません（MAP-E は Cisco では規則を手で書く別の設定です。回線の事業者からもらう自動設定も書けません。種類を ipv4_over_ipv6 にして宛先を書くか、追加コンフィグに書いてください）') }}
-{% elif u.type == 'ipv4_over_ipv6' %}
+{% elif u.type in ['ipv6_6to4', 'ipv6_isatap', 'ipv6_6rd', 'ipv6_auto', 'gre_multipoint'] %}
+{# Automatic tunnels and DMVPN: the device finds the peer (spec 14.44.2). #}
+{% if u.destination or u.destination_v6 or u.destination_fqdn %}
+{{ fail(what ~ ': 種類 ' ~ u.type ~ ' は宛先を書きません（相手を機器が決めます。宛先のセルを空にしてください）') }}
+{% endif %}
+{% elif u.type in ['ipv4_over_ipv6', 'gre_ipv6'] %}
 {% if u.destination_v6 %}
  tunnel destination {{ u.destination_v6 }}
 {% else %}
@@ -443,16 +448,25 @@ interface {{ i.name }}{{ ' type tunnel' if vt.tunnel else '' }}
 {% elif u.type == 'ipsec' and u.destination_fqdn and not u.destination and not u.destination_v6 %}
  tunnel destination {{ u.destination_fqdn }}
 {% elif u.destination_v6 or u.destination_fqdn %}
-{{ fail(what ~ ': 「宛先（IPv6）」「宛先（名前）」は、種類が ipv4_over_ipv6 のときと、種類が ipsec で相手を名前で書くときだけ書けます') }}
+{{ fail(what ~ ': 「宛先（IPv6）」「宛先（名前）」は、種類が ipv4_over_ipv6・gre_ipv6 のときと、種類が ipsec で相手を名前で書くときだけ書けます') }}
 {% else %}
  tunnel destination {{ u.destination | required(what ~ ' の宛先') }}
 {% endif %}
 {% if u.type != 'gre' %}
  tunnel mode {{ u.type | lex('tunnel_mode') }}
 {% endif %}
+{# The lines of 6rd stand after the mode that allows them (spec 14.44.2). #}
+{% for a in t.platform_lines | natural(attribute='seq') %}
+{% if a.vendor == 'cisco_ios' and a.if_name == i.name and not a.section and a.line is startingwith('tunnel 6rd ') %}
+{% if u.type != 'ipv6_6rd' %}
+{{ fail(what ~ ': 機種固有の設定の行「' ~ a.line ~ '」は、種類が ipv6_6rd のトンネルにだけ書けます') }}
+{% endif %}
+ {{ a.line | secrets(a.secret) }}
+{% endif %}
+{% endfor %}
 {% if u.key != '' %}
-{% if u.type != 'gre' %}
-{{ fail(what ~ ' の鍵は、種類が gre のときだけ書けます') }}
+{% if u.type not in ['gre', 'gre_ipv6', 'gre_multipoint'] %}
+{{ fail(what ~ ' の鍵は、種類が gre・gre_ipv6・gre_multipoint のときだけ書けます') }}
 {% endif %}
  tunnel key {{ u.key }}
 {% endif %}
@@ -499,10 +513,25 @@ interface {{ i.name }}{{ ' type tunnel' if vt.tunnel else '' }}
  tunnel protection ipsec profile PROF-{{ i.name }}
 {% endif %}
 {% endfor %}
+{# The IPsec of the device kept as it is (spec 14.44.2): the profile is a
+   line of platform_lines under the interface. #}
+{% for a in t.platform_lines %}
+{% if a.if_name == i.name and a.line is startingwith('tunnel protection ') %}
+{% set sec.seen = true %}
+{% endif %}
+{% endfor %}
 {% if not sec.seen %}
 {{ fail(what ~ ' は種類が ipsec ですが、IPsec の表に、このトンネル IF の行がありません') }}
 {% endif %}
 {% endif %}
+{# The lines of IPsec kept as the device writes them, and "tunnel vrf" of a
+   tunnel without IPsec (spec 14.44.2): after the mode of the tunnel
+   (if_platform.j2 leaves them here). #}
+{% for a in t.platform_lines | natural(attribute='seq') %}
+{% if a.vendor == 'cisco_ios' and a.if_name == i.name and not a.section and (a.line is startingwith('tunnel protection ') or a.line is startingwith('tunnel vrf ')) %}
+ {{ a.line | secrets(a.secret) }}
+{% endif %}
+{% endfor %}
 {% endif %}
 {% endfor %}
 {# A crypto map: one for an interface (ipsec.j2). #}
@@ -527,6 +556,11 @@ interface {{ i.name }}{{ ' type tunnel' if vt.tunnel else '' }}
 {% if p.dial_trigger %}
 {% set trig.n = trig.n + 1 %}
 {% endif %}
+{% for a in t.platform_lines %}
+{% if a.vendor == 'cisco_ios' and a.if_name == i.name and not a.section and (a.line == 'dialer pool ' ~ pool or a.line == 'pppoe-client dial-pool-number ' ~ pool or a.line is startingwith('pppoe-client dial-pool-number ' ~ pool ~ ' ')) %}
+{{ fail('PPPoE ' ~ p.name ~ ' のプール番号 ' ~ pool ~ ' が、' ~ i.name ~ ' の機種固有の設定「' ~ a.line ~ '」と重なります') }}
+{% endif %}
+{% endfor %}
 {% if p.physical_if == i.name %}
  pppoe enable group global
  pppoe-client dial-pool-number {{ pool }}{{ ' dial-on-demand' if p.on_demand == true else '' }}{{ ' restart ' ~ p.restart_delay if p.restart_delay != '' else '' }}{{ (' service-name "' ~ p.service_name ~ '"' if ' ' in p.service_name else ' service-name ' ~ p.service_name) if p.service_name else '' }}{{ ' mac-override' if p.mac_override == true else '' }}
@@ -652,7 +686,15 @@ interface {{ i.name }}{{ ' type tunnel' if vt.tunnel else '' }}
 {% elif f.preempt == false %}
   no preempt
 {% endif %}
-{% if f.advert_interval != '' %}
+{# An interval in milliseconds that is not whole seconds is a line of the
+   platform (spec 14.44.2): it is written in its place. #}
+{% set tms = namespace(v=false) %}
+{% for pa in t.platform_lines %}
+{% if pa.vendor == 'cisco_ios' and pa.if_name == i.name and pa.section == 'vrrp ' ~ f.group ~ ' address-family ipv4' and pa.line is startingwith('timers advertise ') %}
+{% set tms.v = true %}
+{% endif %}
+{% endfor %}
+{% if f.advert_interval != '' and not tms.v %}
 {% if f.advert_interval | int > 40 %}
 {{ fail(what ~ ' の広告間隔 ' ~ f.advert_interval ~ ' 秒は書けません（VRRP の版 3 は 0.1〜40 秒です）') }}
 {% else %}
@@ -669,6 +711,12 @@ interface {{ i.name }}{{ ' type tunnel' if vt.tunnel else '' }}
 {% endif %}
 {% if f.auth_type in ['simple', 'md5'] or f.auth_key %}
 {{ fail(what ~ ': VRRP の版 3（機器の「VRRP の版（IPv4）」が 3）に認証はありません。認証を空にするか、版を 2 にしてください（版 2 にすると IPv6 の VRRP は書けません）') }}
+{% endif %}
+{% set plt_if = i.name %}
+{% set plt_sec = 'vrrp ' ~ f.group ~ ' address-family ipv4' %}
+{% set plt_ind = '  ' %}
+{% if t.platform_lines %}
+{% include 'plt_in_if.j2' %}
 {% endif %}
   exit-vrrp
 {% endif %}
@@ -718,6 +766,12 @@ interface {{ i.name }}{{ ' type tunnel' if vt.tunnel else '' }}
   track {{ f.track }}{{ ' decrement ' ~ f.track_decrement if f.track_decrement != '' else '' }}
 {% elif f.track_decrement != '' %}
 {{ fail(what ~ ' の減点は、回線監視を書いたときだけ書けます') }}
+{% endif %}
+{% set plt_if = i.name %}
+{% set plt_sec = 'vrrp ' ~ f.group ~ ' address-family ipv6' %}
+{% set plt_ind = '  ' %}
+{% if t.platform_lines %}
+{% include 'plt_in_if.j2' %}
 {% endif %}
   exit-vrrp
 {% endif %}

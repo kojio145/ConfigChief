@@ -1,0 +1,26 @@
+# Lines no column holds in a VLAN, a DHCPv6 pool, a DHCP pool and class,
+# the parameter maps, a class and the old inspection of the firewall, and
+# a group of VRRP version 3 (spec 14.44.2; made-up values): kept with
+# their block. A parameter map of a kind the pack does not read is kept
+# whole.
+tables:
+  platform_lines:
+    - {if_name: "", section: "vlan 10", line: "media ethernet"}
+    - {if_name: "", section: "vlan 10", line: "said 100010"}
+    - {if_name: "", section: "ipv6 dhcp pool POOL-PD", line: "prefix-delegation 2001:db8:1200::/48 00030001000A0B0C0D0E"}
+    - {if_name: "", section: "parameter-map type inspect-global", line: "max-incomplete tcp 100"}
+    - {if_name: "", section: "parameter-map type inspect PM-INSPECT", line: "udp half-open idle-time 1000"}
+    - {if_name: "", section: "", line: "parameter-map type inspect-zone PM-ZONE"}
+    - {if_name: "", section: "parameter-map type inspect-zone PM-ZONE", line: "tcp syn-flood rate per-destination 400"}
+    - {if_name: "", section: "class-map type inspect match-any CM-INSIDE", line: "match protocol edonkey signature"}
+    - {if_name: "", section: "", line: "ip inspect tcp reassembly queue length 32"}
+    - {if_name: "", section: "ip dhcp class CLS-A / relay agent information", line: "relay-information hex 0104000a0b0c bitmask ffffff000000"}
+    - {if_name: "", section: "ip dhcp pool POOL-A", line: "update arp"}
+    - {if_name: "GigabitEthernet0/0", section: "vrrp 1 address-family ipv4", line: "description sample group"}
+    - {if_name: "GigabitEthernet0/0", section: "vrrp 1 address-family ipv4", line: "timers advertise 1500"}
+    - {if_name: "GigabitEthernet0/1", section: "", line: "ip inspect FW-OLD in redundancy stateful HSRP-SAMPLE"}
+    - {if_name: "GigabitEthernet0/1", section: "", line: "ip dhcp relay information trusted"}
+    - {if_name: "GigabitEthernet0/1", section: "", line: "ip rip triggered"}
+unknown:
+  # Not in the syntax of the command references (spec 14.44.2, fourth round).
+  - "aggressive-aging high 900 low 800"

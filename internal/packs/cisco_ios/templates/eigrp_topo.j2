@@ -154,3 +154,11 @@
 {{ ind }}summary-metric {{ m.prefix | ip }} {{ m.prefix | mask }}{{ ' ' ~ (q | join(' ')) if empty == 0 else '' }}{{ ' distance ' ~ m.distance if m.distance != '' else '' }}
 {% endif %}
 {% endfor %}
+{# The lines of the platform of the process (templates/plt_in.j2; spec
+   14.44.2): in the named mode those of "topology base". #}
+{% set ebase = ('router eigrp ' ~ p.name ~ ' / address-family ' ~ p.family ~ (' vrf ' ~ p.vrf if p.vrf else '') ~ ' autonomous-system ' ~ p.as_number) if named else (('ipv6 router eigrp ' ~ p.as_number) if p.family == 'ipv6' else (('router eigrp ' ~ t.eigrp_processes | selectattr('family', 'equalto', 'ipv4') | selectattr('vrf', 'equalto', '') | rejectattr('name') | map(attribute='as_number') | first ~ ' / address-family ipv4 vrf ' ~ p.vrf ~ ' autonomous-system ' ~ p.as_number) if p.vrf else ('router eigrp ' ~ p.as_number))) %}
+{% set plt_sec = ebase ~ (' / topology base' if named else '') %}
+{% set plt_ind = ind %}
+{% if t.platform_lines %}
+{% include 'plt_in.j2' %}
+{% endif %}

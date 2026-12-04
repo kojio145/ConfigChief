@@ -206,3 +206,29 @@ func TestLookupTakesOneRow(t *testing.T) {
 		t.Errorf("the network of another zone: %s, %q", l.State, l.Reason)
 	}
 }
+
+// A template "each" of the import includes a template of the pack, as a
+// step of the adaptation does (appendix B 3.6).
+func TestEachIncludesTemplate(t *testing.T) {
+	p, err := pack.Load(os.DirFS("testdata/incl"))
+	if err != nil {
+		t.Fatalf("pack: %v", err)
+	}
+	text, err := os.ReadFile("testdata/incl/main.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, err := Import(p, defs(t), "main.txt", string(text))
+	if err != nil {
+		t.Fatalf("import: %v", err)
+	}
+	var got []string
+	if tb := res.Data.Tables["static_routes"]; tb != nil {
+		for _, r := range tb.Rows {
+			got = append(got, r.Get("prefix"))
+		}
+	}
+	if len(got) != 2 || got[0] != "198.51.100.0/24" || got[1] != "203.0.113.0/24" {
+		t.Errorf("routes = %q, warnings = %q", got, res.Warnings)
+	}
+}

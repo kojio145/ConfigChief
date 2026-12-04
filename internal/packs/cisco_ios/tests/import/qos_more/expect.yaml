@@ -21,7 +21,4 @@ tables:
     - {policy: pm-m-out, class: default, police_bps: 2000000, police_bc: 8000, police_pir_bps: 4000000, police_be: 16000, police_exceed: transmit, police_violate: drop, random_detect: "on"}
 # A protocol with more words after its name, and the thresholds of WRED for
 # one value.
-unknown:
-  - "match protocol http url sample"
-  - "random-detect dscp 34 24 40"
 ignored_min: 1

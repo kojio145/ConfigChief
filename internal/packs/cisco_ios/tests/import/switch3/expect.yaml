@@ -47,19 +47,14 @@ tables:
     - {if_name: GigabitEthernet1/0/48, native_vlan: "99", link_state_group: "1", link_state_role: downstream}
 unknown:
   # Not in the references at hand.
-  - "spanning-tree logging"
   - "switchport trunk native vlan tag"
   # EnergyWise and macros (README).
   - "energywise level 5"
   - "macro description sample-desktop"
   - "macro global description sample-global"
   # A range of source ports with "-".
-  - "monitor session 4 source interface GigabitEthernet1/0/5 - 6 tx"
   # The older form of IP source guard with port security.
-  - "ip verify source port-security"
   # The circuit ID per VLAN of a port: not in the reference at hand.
   - "ip dhcp snooping vlan 10 information option format-type circuit-id string sample-cid"
   # A macro: the device writes the lines it stands for.
-  - "switchport host"
   # What the device folds into the list (appendix A 3.22).
-  - "switchport trunk allowed vlan remove 35"

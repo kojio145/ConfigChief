@@ -3,6 +3,7 @@ package tmpl
 import (
 	"errors"
 	"fmt"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -131,6 +132,10 @@ func New(opt Options) *Engine {
 	}
 	str2("lex", swap(opt.Lex))
 	str2("unlex", swap(opt.Unlex))
+	// {{ a.line | secrets(a.secret) }}: the secret values of a line of
+	// platform_lines put back in place of <secret-1>, <secret-2> ...
+	// (appendix A 3.35; spec 14.44.1).
+	str2("secrets", FillSecrets)
 
 	env.AddFilter("prefixlen", func(_ mj.FilterState, v mjv.Value, _ []mjv.Value, _ map[string]mjv.Value) (mjv.Value, error) {
 		n, err := netx.PrefixLen(text(v))
@@ -808,5 +813,39 @@ func Ranges(items []string) ([]int, error) {
 		out = append(out, n)
 	}
 	sort.Ints(out)
+	return out, nil
+}
+
+// reSecret finds the places of the secret values in a line of
+// platform_lines: <secret-1>, <secret-2> ...
+var reSecret = regexp.MustCompile(`<secret-([1-9][0-9]*)>`)
+
+// FillSecrets puts the secret values back into a line of platform_lines
+// (appendix A 3.35; spec 14.44.1): the line holds <secret-n> where the n-th
+// value stood, and the values are kept in their order, separated by a space,
+// in the column "secret" (hidden like every secret). A place without a
+// value, or a value without a place, is an error: the line would be written
+// wrong.
+func FillSecrets(line, values string) (string, error) {
+	vals := strings.Fields(values)
+	used := make([]bool, len(vals))
+	var bad []string
+	out := reSecret.ReplaceAllStringFunc(line, func(m string) string {
+		n, _ := strconv.Atoi(reSecret.FindStringSubmatch(m)[1])
+		if n > len(vals) {
+			bad = append(bad, m)
+			return m
+		}
+		used[n-1] = true
+		return vals[n-1]
+	})
+	if len(bad) > 0 {
+		return "", fmt.Errorf("行の中の %s に当たる秘密の値が、「行の中の秘密」の列にありません（値は空白で区切って順に書きます）", strings.Join(bad, "・"))
+	}
+	for i, u := range used {
+		if !u {
+			return "", fmt.Errorf("「行の中の秘密」の %d つ目の値に当たる <secret-%d> が、行の中にありません", i+1, i+1)
+		}
+	}
 	return out, nil
 }

@@ -1,0 +1,19 @@
+hostname rt-a16
+!
+ip access-list acl-n permit ip src 198.51.100.0/25 dest any
+!
+ip nat pool pool-b 203.0.113.41 203.0.113.42
+ip nat pool pool-b 203.0.113.45 203.0.113.46
+!
+interface GigaEthernet0.0
+  ip address 203.0.113.1/29
+  ip nat enable
+  ip nat dynamic list acl-n pool pool-b
+  no shutdown
+!
+interface GigaEthernet1.0
+  ip address 203.0.113.9/29
+  ip napt enable
+  ip napt service ping 198.51.100.24
+  no shutdown
+!

@@ -1014,7 +1014,7 @@
 <tr><th>見出し</th><th>内部名</th><th>型</th><th>必</th><th>キー</th><th>明示</th><th>説明</th></tr>
 <tr><td>機器</td><td>device</td><td>参照（devices.hostname）</td><td>○</td><td>○</td><td></td><td>ホスト名。* は全機器、@グループ名 はそのグループの機器</td></tr>
 <tr><td>トンネル IF</td><td>if_name</td><td>IF 名</td><td>○</td><td>○</td><td></td><td>アドレスはインタフェースのシートに書く</td></tr>
-<tr><td>種類</td><td>type</td><td>選択（gre、ipip、ipsec、l2tpv3、ipv4_over_ipv6、ipv6_over_ipv4、map_e、auto_ds_lite、auto_ipip、etherip）</td><td>○</td><td></td><td></td><td>ipsec は IPsec のシートのトンネル IF と対になる。ipv4_over_ipv6 = IPv6 の網で IPv4 を運ぶ（DS-Lite・固定 IP の IPIP）、map_e = MAP-E、auto_ds_lite・auto_ipip = 回線の事業者から設定をもらう</td></tr>
+<tr><td>種類</td><td>type</td><td>選択（gre、ipip、ipsec、l2tpv3、ipv4_over_ipv6、ipv6_over_ipv4、map_e、auto_ds_lite、auto_ipip、etherip、ipv6_6to4、ipv6_isatap、ipv6_6rd、ipv6_auto、gre_ipv6、gre_multipoint）</td><td>○</td><td></td><td></td><td>ipsec は IPsec のシートのトンネル IF と対になる。ipv4_over_ipv6 = IPv6 の網で IPv4 を運ぶ（DS-Lite・固定 IP の IPIP）、map_e = MAP-E、auto_ds_lite・auto_ipip = 回線の事業者から設定をもらう、ipv6_6to4・ipv6_isatap・ipv6_6rd・ipv6_auto（IPv4 互換アドレスの自動トンネル） = IPv4 の網で IPv6 を運ぶ自動トンネル（宛先なし）、gre_ipv6 = IPv6 の網を通る GRE、gre_multipoint = 相手を NHRP で決める GRE（DMVPN。宛先なし）</td></tr>
 <tr><td>送信元</td><td>source</td><td>文字</td><td></td><td></td><td></td><td>IF 名かアドレス。種類が ipsec 以外では必須</td></tr>
 <tr><td>宛先</td><td>destination</td><td>IPv4 アドレス</td><td></td><td></td><td></td><td>種類が ipsec 以外では必須</td></tr>
 <tr><td>鍵（GRE）</td><td>key</td><td>数</td><td></td><td></td><td></td><td></td></tr>
@@ -3101,6 +3101,7 @@
 <tr><td>インタフェース</td><td>if_name</td><td>IF 名</td><td></td><td>○</td><td></td><td>IF の下に書く行なら、その IF。空 = 機器全体の行</td></tr>
 <tr><td>かたまり</td><td>section</td><td>文字</td><td></td><td>○</td><td></td><td>この行が入るかたまりの最初の行（例: redundancy）。かたまりの中のかたまりは「 / 」でつなぐ。空 = いちばん上の行</td></tr>
 <tr><td>設定の行</td><td>line</td><td>文字</td><td>○</td><td>○</td><td></td><td>その機種・ソフトウェアだけの設定の行。機器の書き方のまま持ち、同じメーカーへはそのまま書く。別のメーカーへは書かずに知らせる</td></tr>
+<tr><td>行の中の秘密</td><td>secret</td><td>秘密の値</td><td></td><td></td><td></td><td>行の中の秘密の値（鍵・パスワード）。行の中では &lt;secret-1&gt;、&lt;secret-2&gt; … と書き、値はこの列に空白で区切って順に持つ。生成が行に戻して書く 画面とレポートでは伏せます</td></tr>
 <tr><td>書き方のメーカー</td><td>vendor</td><td>文字</td><td>○</td><td></td><td></td><td>この行の書き方のメーカーパックの ID（cisco_ios など）</td></tr>
 <tr><td>順番</td><td>seq</td><td>数（1〜）</td><td></td><td></td><td></td><td>コンフィグに書く順番（小さい順）。空の行は後ろ。コンフィグには出ない コンフィグには書きません</td></tr>
 </table>

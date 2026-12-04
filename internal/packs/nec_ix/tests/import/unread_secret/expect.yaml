@@ -1,0 +1,16 @@
+# The lines with secrets (spec 14.44.1; made-up values): the secret words go
+# to the secrets of the line (hidden), the line holds <secret-n>. A password
+# the device keeps encrypted is "secret <value>" in the column of the
+# password.
+tables:
+  pppoe:
+    - {name: ppp-c, logical_if: GigaEthernet0.1, password: "secret dummy-encrypted-pw"}
+  platform_lines:
+    - {if_name: "", section: "", line: "ipsec manualkey mk-in esp-aes <secret-1> esp-sha <secret-2>", secret: "dummy-esp-key-in dummy-hash-key-in", vendor: nec_ix}
+    - {line: "ipsec manualkey mk-out key-type char esp-aes <secret-1> esp-sha <secret-2>", secret: "dummy-esp-key-out dummy-hash-key-out", vendor: nec_ix}
+    - {line: "ipsec manualkey-map map-mk acl-mk peer 203.0.113.20 mk-in/300/ mk-out/400/", vendor: nec_ix}
+    - {if_name: Tunnel0.0, line: "tunnel mode ipsec", vendor: nec_ix}
+    - {if_name: Tunnel0.0, line: "ipsec policy tunnel map-mk out", vendor: nec_ix}
+    - {if_name: Tunnel1.0, line: "tunnel v6pv user sample-user password <secret-1>", secret: dummy-v6pv-pw, vendor: nec_ix}
+    - {line: "snmpv3 user user-224 grp-a auth sha224 plain <secret-1> priv aes plain <secret-2>", secret: "dummy-auth-pw dummy-priv-pw", vendor: nec_ix}
+unknown: []

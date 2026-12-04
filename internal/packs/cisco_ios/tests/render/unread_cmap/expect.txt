@@ -1,0 +1,34 @@
+hostname rt-u28
+!
+crypto isakmp policy 10
+ encryption aes 256
+ hash sha256
+ authentication pre-share
+ group 14
+ lifetime 86400
+crypto isakmp key dummy-psk-cmap-a address 203.0.113.40
+!
+crypto ipsec transform-set TS-CMAP-SAMPLE-10 esp-aes 256 esp-sha256-hmac
+ mode tunnel
+!
+ip access-list extended ACL-CMAP-SAMPLE-10
+ 10 permit ip 198.51.100.0 0.0.0.255 192.0.2.0 0.0.0.127
+!
+crypto map CMAP-SAMPLE 10 ipsec-isakmp
+ set peer 203.0.113.40
+ set transform-set TS-CMAP-SAMPLE-10
+ set security-association lifetime seconds 3600
+ match address ACL-CMAP-SAMPLE-10
+ set security-association idle-time 1200
+ set security-association replay window-size 128
+!
+interface GigabitEthernet0/0
+ ip address 203.0.113.9 255.255.255.248
+ crypto map CMAP-SAMPLE
+ no shutdown
+!
+interface GigabitEthernet0/1
+ ip address 198.51.100.1 255.255.255.0
+ no shutdown
+!
+end

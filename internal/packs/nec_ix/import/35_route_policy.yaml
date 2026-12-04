@@ -14,6 +14,13 @@ rules:
     row: {table: route_policies, key: {name: "{{ name }}", seq: "{{ seq }}"}}
     set: {action: "{{ action }}"}
     children:
+      # The offload of URLs (CRM p.29-9; spec 14.44.1): kept in the block.
+      - id: plt.route_map
+        match: '^(?P<txt>match ip url-offload \S+(?: app \S+| url-list \S+)?)$'
+        emit:
+          - table: platform_lines
+            key: {if_name: "", section: "route-map {{ name }} {{ action }} {{ seq }}", line: "{{ txt }}"}
+            set: {vendor: nec_ix, seq: "{{ rows('platform_lines') | length + 1 }}"}
       # ---- what the entry applies to ----
       # ---- IPv6 (CRM 23-4, 23-9) ----
       - id: rp.match.ipv6_prefix_list

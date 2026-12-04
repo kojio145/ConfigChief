@@ -17,6 +17,29 @@ rules:
     match: '^(?P<txt>ntp server dhcpv6(?: retry \d+)?(?: version \d+)?(?: timeout \d+)?(?: source \S+)?(?: priority \d+)?|ntp retry \d+)$'
     row: {table: platform_lines, key: {if_name: "", section: "", line: "{{ txt }}"}}
     set: {vendor: nec_ix, seq: "{{ rows('platform_lines') | length + 1 }}"}
+  # The rest of the NTP chapter (CRM p.26-3, 26-4; spec 14.44.1): how often
+  # the client asks ("ntp interval <seconds>", 16 to 999999; without it the
+  # device asks when the "timeout" of "ntp server" runs out), the lists that
+  # limit every NTP packet the device takes in (IPv4 and IPv6), and the NTP
+  # server over IPv6. No column has the same meaning (the ACL columns of
+  # devices are those of the kinds of Cisco: peer, serve and so on; the
+  # interval of Cisco is a "maxpoll" of each server, a power of two): the
+  # lines are kept as they are. A value out of the range stays unknown.
+  - id: plt.ntp.interval
+    match: '^(?P<txt>ntp interval (?P<s>\d+))$'
+    when: "(s | int) >= 16 and (s | int) <= 999999"
+    row: {table: platform_lines, key: {if_name: "", section: "", line: "{{ txt }}"}}
+    set: {vendor: nec_ix, seq: "{{ rows('platform_lines') | length + 1 }}"}
+  - id: plt.ntp.more
+    match: '^(?P<txt>ntp ipv6 enable|ntp ip(?:v6)? access-list [\w-]+)$'
+    row: {table: platform_lines, key: {if_name: "", section: "", line: "{{ txt }}"}}
+    set: {vendor: nec_ix, seq: "{{ rows('platform_lines') | length + 1 }}"}
+  # Whether syslog is sent over IPv4 / IPv6 (CRM p.32-25, 32-27; sent by
+  # default, so "no ..." stops it). No column; kept as it is.
+  - id: plt.syslog.enable
+    match: '^(?P<txt>(?:no )?syslog ip(?:v6)? enable)$'
+    row: {table: platform_lines, key: {if_name: "", section: "", line: "{{ txt }}"}}
+    set: {vendor: nec_ix, seq: "{{ rows('platform_lines') | length + 1 }}"}
   # The cache of the forwarding (CRM p.8-16, 8-17; IPv6 p.9-20): the size of
   # the hash table, the number of entries, and how long an entry of TCP, UDP
   # or the rest is kept. "ip ufs-cache enable" is a column of devices
@@ -36,3 +59,89 @@ rules:
     match: '^(?P<txt>(?:no )?ipsec ike-passthru)$'
     row: {table: platform_lines, key: {if_name: "", section: "", line: "{{ txt }}"}}
     set: {vendor: nec_ix, seq: "{{ rows('platform_lines') | length + 1 }}"}
+
+  # ---- IKE version 1 and IPsec: the tuning of the whole device (spec
+  # 14.44.1; CRM p.13-24 to 13-46). No other vendor has the same lines. The
+  # lines that name no map and no IKE policy are kept as they are. The
+  # commands that are on by default (anti-replay, sa-autorefresh,
+  # send-delete, the payload of initial-contact) show as "no ..." when off.
+  - id: plt.ipsec
+    match: '^(?P<txt>(?:no )?ipsec (?:anti-replay|commit-bit|interoperability deny-pfs-missmatch|rekey unconditional-rekeying|sa-autorefresh|delete-notify)|ipsec delete-notify \d+ \d+|ipsec poller queue-length \d+(?: \d+){0,3}|ipsec rekey remaining-lifetime default second \d+)$'
+    row: {table: platform_lines, key: {if_name: "", section: "", line: "{{ txt }}"}}
+    set: {vendor: nec_ix, seq: "{{ rows('platform_lines') | length + 1 }}"}
+  - id: plt.ike
+    match: '^(?P<txt>(?:no )?ike (?:commit-bit|send-delete|suppress-dangling|initial-contact (?:always|payload))|ike retransmit-(?:count|interval) \d+|ike rekey remaining-lifetime default second \d+)$'
+    row: {table: platform_lines, key: {if_name: "", section: "", line: "{{ txt }}"}}
+    set: {vendor: nec_ix, seq: "{{ rows('platform_lines') | length + 1 }}"}
+  # The lines that name a map or an IKE policy: the generation gives them
+  # names of its own ("ipsec-<n>" and "ike-<n>" for a tunnel interface, the
+  # name of the row for a map of the style "policy", "ike-p<n>" for its IKE
+  # policy). The line is kept with the name the generation writes
+  # ("ipsec.v1.platform", 50_services.yaml), so that it reads the same after
+  # a round trip. A map or a policy that makes no row of ipsec_tunnels
+  # leaves the line unknown.
+  - id: plt.ipsec.map
+    match: '^(?P<pre>(?:no )?ipsec (?:anti-replay|commit-bit|rekey unconditional-rekeying policy) )(?P<name>[\w-]+)(?P<post>(?: quick-mode)?)$'
+    emit:
+      - table: x_sec_raw
+        key: {n: "{{ line.number }}"}
+        set: {obj: "map:{{ name }}", if_name: "", text: "{{ line.text | trim }}", secret: ""}
+      - table: x_plt_ref
+        key: {kind: map, name: "{{ name }}", if_name: "", pre: "{{ pre }}", post: "{{ post }}"}
+  - id: plt.ipsec.map.rekey
+    match: '^(?P<pre>ipsec rekey remaining-lifetime policy )(?P<name>[\w-]+)(?P<post> second \d+)$'
+    emit:
+      - table: x_sec_raw
+        key: {n: "{{ line.number }}"}
+        set: {obj: "map:{{ name }}", if_name: "", text: "{{ line.text | trim }}", secret: ""}
+      - table: x_plt_ref
+        key: {kind: map, name: "{{ name }}", if_name: "", pre: "{{ pre }}", post: "{{ post }}"}
+  - id: plt.ike.policy
+    match: '^(?P<pre>(?:no )?ike (?:commit-bit|suppress-dangling|interoperability unprotected-aggressive-mode policy) )(?P<name>[\w-]+)$'
+    emit:
+      - table: x_sec_raw
+        key: {n: "{{ line.number }}"}
+        set: {obj: "pol:{{ name }}", if_name: "", text: "{{ line.text | trim }}", secret: ""}
+      - table: x_plt_ref
+        key: {kind: ike, name: "{{ name }}", if_name: "", pre: "{{ pre }}", post: ""}
+  - id: plt.ike.policy.rekey
+    match: '^(?P<pre>ike rekey remaining-lifetime policy )(?P<name>[\w-]+)(?P<post> second \d+)$'
+    emit:
+      - table: x_sec_raw
+        key: {n: "{{ line.number }}"}
+        set: {obj: "pol:{{ name }}", if_name: "", text: "{{ line.text | trim }}", secret: ""}
+      - table: x_plt_ref
+        key: {kind: ike, name: "{{ name }}", if_name: "", pre: "{{ pre }}", post: "{{ post }}"}
+
+  # ---- the rest of the lines without a column (spec 14.44.1) ----
+  # Kept as they are. The syntax of each form is that of the CRM: chapter 2
+  # ("system interfaces"), 6 (bridge), 8 (IPv4), 9 (IPv6) and 12 (tunnel).
+  # The same forms are read under an interface ("plt.if.more",
+  # 20_interfaces.yaml): a line is written back where it stood.
+  - id: plt.more
+    match: '^(?P<txt>system interfaces (?:tunnel|loopback|null) \d+|ipv6 access-list dynamic [\w-]+ access [\w-]+(?: in [\w-]+(?: out [\w-]+)?)?|ip access-list dynamic [\w-]+ access [\w-]+ in [\w-]+(?: out [\w-]+)?|ip(?:v6)? access-list dynamic [\w-]+ (?:ftp|tftp|http|dns|telnet|sip)(?: \d+)? src \S+ dest \S+|l2tp hello-interval \d+|l2tp history max-records \d+|l2tp retransmit count \d+(?: min-timeout \d+)?(?: max-timeout \d+)?|snmpv3 engine-id \S+|snmpv3 trap [\w-]+(?: link-status| [\w-]+(?: [\w -]+)?)?|(?:no )?snmpv3 no-password enable|snmpv3 engineboots (?:sync|\d+)|ip pim accept-join-prune [\w-]+|ip pim message-interval \d+|(?:no )?ip pim register-checksum|ip pim register-rate-limit rate \d+ burst \d+|ip mroute \d+\.\d+\.\d+\.\d+ [A-Za-z][\w.:/-]*|ip igmp (?:upstream|downstream)|ip(?:v6)? access-list dynamic cache(?: \d+)?|ip access-list dynamic timer global-timeout \d+|ip access-list dynamic timer (?:tcp-syn-timeout|tcp-fin-timeout|tcp-idle-time|udp-idle-time|dns-timeout|icmp-timeout) 0|ip(?:v6)? access-list cache(?: timeout)? \d+|ip(?:v6)? access-list cache|ip(?:v6)? access-list [\w-]+ option (?:nocache|optimize)|ipv6 dhcp duid-list (?:duid-llt(?: [0-9A-Fa-f:]+)?|[\w-]+ [0-9A-Fa-f:]+)|ipv6 dhcp code (?:ia-pd|iaprefix|dns-servers|domain-search-list|ntp-servers) \d+|sflow agent (?:ip|ipv6) [0-9A-Fa-f.:]+|sflow collector (?:ip|ipv6) [0-9A-Fa-f.:]+(?: \d+)?|sflow max-datagram-size \d+|sflow max-header-size \d+|sflow polling-interval \d+|sflow sampling-rate \d+ (?:in|out)|ip cache-size(?: vrf [\w-]+)? \d+|ip icmp error-interval \d+|(?:no )?ip forced-fragment|ip multipath (?:per-flow|per-flow-fix-interface|per-packet)|ip reassembly buffers \d+ size \d+(?: holdtime \d+)?|(?:no )?ip source-routing|ipv6 hop-limit \d+|(?:no )?ipv6 autoselect enable|ipv6 autoselect ra-delay \d+|ipv6 autoselect ra-refresh \d+|ipv6 cache-size \d+|(?:no )?ipv6 forced-reassembly|ipv6 icmp error-interval \d+|ipv6 multipath (?:per-flow|per-packet)|ipv6 nd garbage-time \d+|ipv6 nd max-neighbors \d+|ipv6 reassembly buffers \d+ size \d+(?: holdtime \d+)?|ipv6 traffic-class [\w-]+ dscp \d+|ipv6 nd ns-interval \d+|ipv6 nd dad-attempts \d+|ipv6 nd static-neighbor [0-9A-Fa-f:]+ [0-9A-Fa-f.:]+|ipv6 interface-identifier [0-9A-Fa-f:]+|ipv6 unnumbered [A-Za-z][\w.:/-]*|ipv6 nd local-proxy(?: [\w-]+)?|ipv6 nd ra linkmtu \d+|ipv6 nd ra cur-hoplimit \d+|ipv6 nd ra reachable-time \d+|ipv6 nd ra retrans-timer \d+|ipv6 nd ra domain-name [\w.-]+(?: \d+)?|(?:no )?ipv6 nd ra import-prefix|ip proxy-arp [\w-]+|ip local-proxy-arp [\w-]+|bridge ip(?:v6)? filter [\w-]+ \d+ (?:in|out)(?: suppress-logging)?|bridge ip(?:v6)? tcp adjust-mss (?:auto|\d+)|tunnel outgoing-interface [A-Za-z][\w.:/-]*(?: (?:auto|[0-9A-Fa-f.:]+))?|tunnel adjust-mtu (?:auto|\d+)|tunnel v6pv url \S+)$'
+    row: {table: platform_lines, key: {if_name: "", section: "", line: "{{ txt }}"}}
+    set: {vendor: nec_ix, seq: "{{ rows('platform_lines') | length + 1 }}"}
+
+  # ---- IPsec with fixed keys (CRM p.13-28, 13-29; spec 14.44.1) ----
+  # No other vendor's table has them. The keys go to the secrets of the
+  # line (hidden); the map is kept as it is, and an "ipsec policy" naming
+  # it is kept under its interface (plt.if.ipsec_manual, 20_interfaces.yaml;
+  # the map stands before the interfaces in the configuration).
+  - id: plt.ipsec.manualkey
+    match: '^ipsec manualkey (?P<n>[\w-]+)(?P<kt> key-type (?:char|hex|secret [01]))?(?: (?P<ea>esp-(?:des|3des|aes|aes-192|aes-256)) (?P<ek>\S+))?(?: (?P<ha>esp-(?:md5|sha|sha2-256|sha2-384|sha2-512)) (?P<hk>\S+))?(?: (?P<aa>ah-(?:md5|sha|sha2-256|sha2-384|sha2-512)) (?P<ak>\S+))?$'
+    when: "ea or ha or aa"
+    row: {table: platform_lines, key: {if_name: "", section: "", line: "ipsec manualkey {{ n }}{{ kt }}{{ (' ' ~ ea ~ ' <secret-1>') if ea else '' }}{{ (' ' ~ ha ~ ' <secret-' ~ (2 if ea else 1) ~ '>') if ha else '' }}{{ (' ' ~ aa ~ ' <secret-' ~ ((1 if ea else 0) + (1 if ha else 0) + 1) ~ '>') if aa else '' }}"}}
+    set: {secret: "{{ ([ek, hk, ak] | select | join(' ')) }}", vendor: nec_ix, seq: "{{ rows('platform_lines') | length + 1 }}"}
+  - id: plt.ipsec.manualkey_map
+    match: '^(?P<txt>ipsec manualkey-map [\w-]+ [\w-]+ peer [0-9A-Fa-f.:]+ (?:none|[\w-]+/\d*/\d*) (?:none|[\w-]+/\d*/\d*)(?: esp-level (?:use|require))?(?: ah-level (?:use|require))?)$'
+    row: {table: platform_lines, key: {if_name: "", section: "", line: "{{ txt }}"}}
+    set: {vendor: nec_ix, seq: "{{ rows('platform_lines') | length + 1 }}"}
+
+  # A user of SNMPv3 the table cannot hold (sha224, and the like; CRM
+  # p.22-30; spec 14.44.1): kept as it is, the keys in the secrets of the
+  # line.
+  - id: plt.snmpv3.user
+    match: '^snmpv3 user (?P<u>\S+) (?P<g>\S+) auth (?P<ap>\S+) (?P<af>plain|secret) (?P<ak>\S+)(?: priv (?P<pp>\S+)(?: (?P<pf>plain|secret))? (?P<pk>\S+))?$'
+    row: {table: platform_lines, key: {if_name: "", section: "", line: "snmpv3 user {{ u }} {{ g }} auth {{ ap }} {{ af }} <secret-1>{{ (' priv ' ~ pp ~ ((' ' ~ pf) if pf else '') ~ ' <secret-2>') if pp else '' }}"}}
+    set: {secret: "{{ ak }}{{ (' ' ~ pk) if pp else '' }}", vendor: nec_ix, seq: "{{ rows('platform_lines') | length + 1 }}"}

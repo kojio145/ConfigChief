@@ -1,0 +1,50 @@
+# The lines of tests/import/unread_more, written back in their block
+# (spec 14.44.2; made-up values). Read back, they give the same rows.
+tables:
+  devices:
+    - {hostname: "rt-u04", ipv6_routing: "true", vendor: "cisco_ios", vrrp_version: "3"}
+  interfaces:
+    - {name: "GigabitEthernet0/0", enabled: "true", ipv4: "192.0.2.2/24", ipv6: ["2001:db8:1::2/64"], kind: "physical"}
+    - {name: "GigabitEthernet0/1", enabled: "true", ipv4: "198.51.100.2/24", kind: "physical"}
+  ipv6_interfaces:
+    - {if_name: "GigabitEthernet0/0", dhcp_dns: ["2001:db8::53"], dhcp_pd_length: "56", dhcp_pd_pool: "2001:db8:2000::/40", dhcp_server: "POOL-PD"}
+  vlans:
+    - {vlan_id: "10", name: "USERS"}
+  fhrp:
+    - {if_name: "GigabitEthernet0/0", group: "1", advert_interval: "1", preempt: "true", priority: "100", protocol: "vrrp", virtual_ip: "192.0.2.1"}
+  fw_parameters:
+    - {kind: "device", log_dropped: "true"}
+    - {kind: "map", name: "PM-INSPECT", tcp_idle: "3600", tcp_idle_ageout: "30"}
+  fw_classes:
+    - {name: "CM-INSIDE", match: "any"}
+  fw_class_matches:
+    - {class: "CM-INSIDE", seq: "10", protocol: "tcp"}
+  fw_policies:
+    - {policy: "PM-IN-OUT", class: "CM-INSIDE", action: "inspect", parameter: "PM-INSPECT", seq: "10"}
+    - {policy: "PM-IN-OUT", class: "default", action: "drop", seq: "20"}
+  fw_zones:
+    - {name: "INSIDE", interfaces: ["GigabitEthernet0/0"]}
+    - {name: "OUTSIDE", interfaces: ["GigabitEthernet0/1"]}
+  fw_zone_pairs:
+    - {name: "ZP-IN-OUT", destination: "OUTSIDE", policy: "PM-IN-OUT", source: "INSIDE"}
+  dhcp_pools:
+    - {name: "POOL-A", lease: "1d", network: "198.51.100.0/24"}
+  dhcp_classes:
+    - {name: "CLS-A"}
+  platform_lines:
+    - {section: "vlan 10", line: "media ethernet", seq: "1", vendor: "cisco_ios"}
+    - {section: "vlan 10", line: "said 100010", seq: "2", vendor: "cisco_ios"}
+    - {section: "ipv6 dhcp pool POOL-PD", line: "prefix-delegation 2001:db8:1200::/48 00030001000A0B0C0D0E", seq: "3", vendor: "cisco_ios"}
+    - {section: "parameter-map type inspect-global", line: "max-incomplete tcp 100", seq: "4", vendor: "cisco_ios"}
+    - {section: "parameter-map type inspect PM-INSPECT", line: "udp half-open idle-time 1000", seq: "6", vendor: "cisco_ios"}
+    - {line: "parameter-map type inspect-zone PM-ZONE", seq: "7", vendor: "cisco_ios"}
+    - {section: "parameter-map type inspect-zone PM-ZONE", line: "tcp syn-flood rate per-destination 400", seq: "8", vendor: "cisco_ios"}
+    - {section: "class-map type inspect match-any CM-INSIDE", line: "match protocol edonkey signature", seq: "9", vendor: "cisco_ios"}
+    - {line: "ip inspect tcp reassembly queue length 32", seq: "10", vendor: "cisco_ios"}
+    - {section: "ip dhcp class CLS-A / relay agent information", line: "relay-information hex 0104000a0b0c bitmask ffffff000000", seq: "11", vendor: "cisco_ios"}
+    - {section: "ip dhcp pool POOL-A", line: "update arp", seq: "12", vendor: "cisco_ios"}
+    - {if_name: "GigabitEthernet0/0", section: "vrrp 1 address-family ipv4", line: "description sample group", seq: "13", vendor: "cisco_ios"}
+    - {if_name: "GigabitEthernet0/0", section: "vrrp 1 address-family ipv4", line: "timers advertise 1500", seq: "14", vendor: "cisco_ios"}
+    - {if_name: "GigabitEthernet0/1", line: "ip inspect FW-OLD in redundancy stateful HSRP-SAMPLE", seq: "15", vendor: "cisco_ios"}
+    - {if_name: "GigabitEthernet0/1", line: "ip dhcp relay information trusted", seq: "16", vendor: "cisco_ios"}
+    - {if_name: "GigabitEthernet0/1", line: "ip rip triggered", seq: "17", vendor: "cisco_ios"}

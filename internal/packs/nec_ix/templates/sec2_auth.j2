@@ -1,0 +1,21 @@
+{# Used by the import (50_services.yaml, "sec2.keep.auth*"; spec 14.44.1),
+   not by the generation, with the row "k" of x_v2_auth_raw (set before the include): "keep" when no
+   row of version 2 uses the key (its identity is not that of a row on
+   either side: written, or the address the tunnel sends from, or the
+   address or the name of the peer, as "ipsec.tunnel_if.v2" finds it),
+   else "read". #}
+{% set u = namespace(ids=[]) %}
+{% for r in rows('ipsec_tunnels') %}
+{% if (r.ike_version | string) == '2' %}
+{% set u.ids = u.ids + [r.local_id, r.remote_id, 'address:' ~ r.peer_address, 'fqdn:' ~ r.peer_address] %}
+{% for t in rows('tunnels', if_name=r.tunnel_if) %}
+{% set u.ids = u.ids + ['address:' ~ t.source] %}
+{% for i in rows('interfaces', name=t.source) %}
+{% if i.ipv4 is cidr %}
+{% set u.ids = u.ids + ['address:' ~ (i.ipv4 | ip)] %}
+{% endif %}
+{% endfor %}
+{% endfor %}
+{% endif %}
+{% endfor %}
+{{ 'keep' if not k.id or k.id not in u.ids else 'read' }}

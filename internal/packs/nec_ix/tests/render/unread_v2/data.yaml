@@ -1,0 +1,23 @@
+# IKEv2 kept as the device wrote it next to a tunnel of the table (spec
+# 14.44.1; made-up values).
+tables:
+  devices:
+    - {hostname: rt-a19, vendor: nec_ix}
+  interfaces:
+    - {name: GigaEthernet0.0, enabled: true, ipv4: 203.0.113.1/29}
+    - {name: Tunnel0.0, enabled: true, ipv4: "unnumbered:GigaEthernet0.0"}
+    - {name: Tunnel1.0, enabled: true, ipv4: "unnumbered:GigaEthernet0.0"}
+    - {name: Tunnel2.0, enabled: true, ipv4: "unnumbered:GigaEthernet0.0"}
+  tunnels:
+    - {if_name: Tunnel0.0, type: ipsec, source: GigaEthernet0.0, destination: 203.0.113.20}
+  ipsec_tunnels:
+    - {name: Tunnel0.0, style: tunnel_if, tunnel_if: Tunnel0.0, peer_address: 203.0.113.20, psk: dummy-psk-a, ike_version: 2, ike_lifetime: 86400, ipsec_lifetime: 28800}
+  platform_lines:
+    - {line: "ikev2 authentication psk id ipv6 2001:db8:80::1 key char <secret-1>", secret: dummy-psk-6, vendor: nec_ix, seq: 1}
+    - {line: "ikev2 authentication psk id ipv6 2001:db8:80::2 key char <secret-1>", secret: dummy-psk-6, vendor: nec_ix, seq: 2}
+    - {if_name: Tunnel0.0, line: "ikev2 local-ts ipv4 address 192.0.2.0 192.0.2.127", vendor: nec_ix, seq: 8}
+    - {if_name: Tunnel1.0, line: "tunnel mode ipsec-ikev2", vendor: nec_ix, seq: 3}
+    - {if_name: Tunnel1.0, line: "ikev2 peer 2001:db8:80::2 authentication psk id ipv6 2001:db8:80::2", vendor: nec_ix, seq: 4}
+    - {if_name: Tunnel1.0, line: "ikev2 local-authentication psk id ipv6 2001:db8:80::1", vendor: nec_ix, seq: 5}
+    - {if_name: Tunnel2.0, line: "tunnel mode mgre ipsec-ikev2", vendor: nec_ix, seq: 6}
+    - {if_name: Tunnel2.0, line: "nhrp nhs 192.0.2.254/24 nbma 198.51.100.99", vendor: nec_ix, seq: 7}

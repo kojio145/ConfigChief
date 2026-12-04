@@ -9,4 +9,3 @@ tables:
     - {pool: SAMPLE-POOL, seq: "20", class: SAMPLE-CLASS-C}
 unknown:
   # A pattern with a bitmask: no column.
-  - "relay-information hex 0104000a0b0c bitmask ffffff000000"

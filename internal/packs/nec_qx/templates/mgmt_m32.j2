@@ -159,13 +159,17 @@ radius scheme {{ g.name }}
 {% elif g.user_name_format == 'without_domain' %}
  user-name-format without-domain
 {% endif %}
+{% set blk = 'radius scheme ' ~ g.name %}
+{% set ind = '' %}
+{% set only = '' %}
+{% include 'blk_platform.j2' %}
 #
 {% endfor %}
 {# The methods: the ISP domain "system" (the default one of the device). #}
 {# AAA is always on here: "AAA を使う" says nothing more (the switch of
    another vendor; adapt.yaml takes the "off" away). #}
 {% set aaa_on = device.aaa %}
-{% if t.aaa_methods %}
+{% if t.aaa_methods or (t.platform_lines | selectattr('vendor', 'equalto', 'nec_qx') | selectattr('section', 'equalto', 'domain system') | list) %}
 domain system
 {% for m in t.aaa_methods %}
 {% set what = 'AAA の方式（' ~ m.kind ~ '・' ~ m.service ~ '・' ~ m.list ~ '）' %}
@@ -209,5 +213,9 @@ domain system
 {% endif %}
 {% endif %}
 {% endfor %}
+{% set blk = 'domain system' %}
+{% set ind = '' %}
+{% set only = '' %}
+{% include 'blk_platform.j2' %}
 #
 {% endif %}

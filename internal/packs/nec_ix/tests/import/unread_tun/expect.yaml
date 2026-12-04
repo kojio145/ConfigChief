@@ -1,0 +1,14 @@
+# A tunnel of a mode the table cannot hold (6-over-6) is kept as the device
+# wrote it under its interface, and leaves the tunnels; "recoveries" of the
+# keepalive keeps the line as well, "tunnel df-bit" is kept as it is (spec
+# 14.44.1; made-up values).
+tables:
+  tunnels:
+    - {if_name: Tunnel1.0, type: gre, source: GigaEthernet0.0, destination: 198.51.100.40, keepalive_interval: 5, keepalive_retry: 4}
+  platform_lines:
+    - {if_name: Tunnel0.0, section: "", line: "tunnel mode 6-over-6", vendor: nec_ix}
+    - {if_name: Tunnel0.0, line: "tunnel source 2001:db8:50::1", vendor: nec_ix}
+    - {if_name: Tunnel0.0, line: "tunnel destination 2001:db8:60::1", vendor: nec_ix}
+    - {if_name: Tunnel1.0, line: "tunnel keepalive period 5 retries 4 recoveries 2", vendor: nec_ix}
+    - {if_name: Tunnel1.0, line: "tunnel df-bit off", vendor: nec_ix}
+unknown: []

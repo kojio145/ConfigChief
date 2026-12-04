@@ -76,6 +76,14 @@ command-action list {{ n }}
 scheduler timetable {{ p }} {{ line.v }}
 {% endfor %}
 {% endfor %}
-{% if t.kron_occurrences %}
+{# The schedules kept as they are (spec 14.44.1): after the lists. #}
+{% set ks = namespace(any=false) %}
+{% for a in t.platform_lines | natural(attribute='seq') %}
+{% if a.vendor == 'nec_ix' and not a.if_name and not a.section and (a.line is startingwith('scheduler timetable ')) %}
+{% set ks.any = true %}
+{{ a.line | secrets(a.secret) }}
+{% endif %}
+{% endfor %}
+{% if t.kron_occurrences or ks.any %}
 !
 {% endif %}

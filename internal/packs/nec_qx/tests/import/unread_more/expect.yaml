@@ -1,0 +1,142 @@
+# The lines the README listed as not read (spec 14.44.3; made-up values),
+# with the lines below them. A command of the view in the command manual
+# that no column takes is kept as it is in platform_lines: at the top, in a
+# block of its own (igmp-snooping, rip, pim, role, a domain other than
+# a list by its number with match-order auto ...), under an interface, or
+# in the block of a table (a VPN instance and its address family, a RADIUS
+# scheme, a user, OSPF and its area, BGP with its address family and its
+# VPN instance, a routing policy, policy routing, a traffic class, the
+# behavior the pack writes for a class of a policy, a DHCP pool, a
+# schedule, a PKI domain). What counts only with other lines (ntp-service
+# enable, snmp-agent, the version of SNMP, MAC authentication of a port
+# while it is off for the device, the LACP priority of a port in no group)
+# is kept as it is, and so are an NQA operation no track entry takes and
+# a PKI entity no domain names.
+#
+# The lines below stay unknown: they are no command of the view they stand
+# in (the command manual has no such command there), or their words do not
+# follow the syntax of the command ("telnet server ipv6 acl" names the list
+# as "ipv6 <number>"; "service-type" has no word "web"), so the pack does
+# not keep them.
+tables:
+  platform_lines:
+    - {line: "clock timezone IST add 05:30:30", seq: "1", vendor: "nec_qx"}
+    - {line: "dns domain example.com vpn-instance vpn-a", seq: "2", vendor: "nec_qx"}
+    - {line: "dns server 192.0.2.54 vpn-instance vpn-a", seq: "3", vendor: "nec_qx"}
+    - {line: "address-family ipv4", section: "ip vpn-instance vpn-a", seq: "4", vendor: "nec_qx"}
+    - {line: "vpn-target 64496:2 import-extcommunity", section: "ip vpn-instance vpn-a / address-family ipv4", seq: "5", vendor: "nec_qx"}
+    - {line: "irf mac-address persistent timer", seq: "6", vendor: "nec_qx"}
+    - {line: "irf auto-update enable", seq: "7", vendor: "nec_qx"}
+    - {line: "vlan all", seq: "8", vendor: "nec_qx"}
+    - {line: "stp timer-factor 5", seq: "9", vendor: "nec_qx"}
+    - {line: "voice-vlan aging 1440", seq: "10", vendor: "nec_qx"}
+    - {line: "voice-vlan mac-address 0000-5e00-0000 mask ffff-ff00-0000 description phone-a", seq: "11", vendor: "nec_qx"}
+    - {line: "voice-vlan security enable", seq: "12", vendor: "nec_qx"}
+    - {line: "port-security timer disableport 30", seq: "13", vendor: "nec_qx"}
+    - {line: "dot1x authentication-method eap", seq: "14", vendor: "nec_qx"}
+    - {line: "mac-authentication domain dom-a", seq: "15", vendor: "nec_qx"}
+    - {line: "igmp-snooping", seq: "16", vendor: "nec_qx"}
+    - {line: "max-response-time 20", section: "igmp-snooping", seq: "17", vendor: "nec_qx"}
+    - {line: "role name role-a", seq: "18", vendor: "nec_qx"}
+    - {line: "rule 1 permit command display *", section: "role name role-a", seq: "19", vendor: "nec_qx"}
+    - {line: "domain dom-a", seq: "20", vendor: "nec_qx"}
+    - {line: "authentication lan-access radius-scheme rs-a", section: "domain dom-a", seq: "21", vendor: "nec_qx"}
+    - {line: "retry 2", section: "radius scheme rs-a", seq: "22", vendor: "nec_qx"}
+    - {line: "local-user guest-a class network", seq: "23", vendor: "nec_qx"}
+    - {line: "password simple \u003csecret-1\u003e", secret: "dummy-sample-guest", section: "local-user guest-a class network", seq: "24", vendor: "nec_qx"}
+    - {line: "service-type lan-access", section: "local-user guest-a class network", seq: "25", vendor: "nec_qx"}
+    - {line: "line class vty", seq: "26", vendor: "nec_qx"}
+    - {line: "user-role network-operator", section: "line class vty", seq: "27", vendor: "nec_qx"}
+    - {line: "ssh user user-a service-type stelnet authentication-type publickey assign publickey pk-sample-a", seq: "28", vendor: "nec_qx"}
+    - {line: "ntp-service unicast-server 192.0.2.123 version 3", seq: "29", vendor: "nec_qx"}
+    - {line: "info-center loghost 192.0.2.20 port 1514", seq: "30", vendor: "nec_qx"}
+    - {line: "info-center loghost ipv6 2001:db8::20", seq: "31", vendor: "nec_qx"}
+    - {line: "info-center source default logfile deny", seq: "32", vendor: "nec_qx"}
+    - {line: "info-center logbuffer size 1024", seq: "33", vendor: "nec_qx"}
+    - {line: "info-center timestamp loghost iso", seq: "34", vendor: "nec_qx"}
+    - {line: "info-center logfile frequency 600", seq: "35", vendor: "nec_qx"}
+    - {line: "snmp-agent local-engineid 800063A2805C5A5B5C5D", seq: "36", vendor: "nec_qx"}
+    - {line: "snmp-agent mib-view included view-a iso", seq: "37", vendor: "nec_qx"}
+    - {line: "snmp-agent community read cipher \u003csecret-1\u003e mib-view view-a", secret: "$c$3$dummySampleDummySample", seq: "38", vendor: "nec_qx"}
+    - {line: "snmp-agent target-host inform address udp-domain 192.0.2.31 params securityname sample-trap v2c", seq: "39", vendor: "nec_qx"}
+    - {line: "snmp-agent trap enable arp", seq: "40", vendor: "nec_qx"}
+    - {line: "ip route-static 198.51.100.0 24 192.0.2.1 bfd control-packet", seq: "41", vendor: "nec_qx"}
+    - {line: "ip route-static default-preference 70", seq: "42", vendor: "nec_qx"}
+    - {line: "acl mac 4000", seq: "43", vendor: "nec_qx"}
+    - {line: "rule 0 permit source-mac 0000-5e00-5340 ffff-ffff-ffff", section: "acl mac 4000", seq: "44", vendor: "nec_qx"}
+    - {line: "acl ipv6 number 3001", seq: "45", vendor: "nec_qx"}
+    - {line: "rule 0 permit ipv6", section: "acl ipv6 number 3001", seq: "46", vendor: "nec_qx"}
+    - {line: "acl number 3002 match-order auto", seq: "47", vendor: "nec_qx"}
+    - {line: "rule 0 permit ip", section: "acl number 3002 match-order auto", seq: "48", vendor: "nec_qx"}
+    - {line: "time-range tr-a 1 to 5 08:00 to 18:00", seq: "49", vendor: "nec_qx"}
+    - {line: "import-route static nssa-only", section: "ospf 1", seq: "50", vendor: "nec_qx"}
+    - {line: "authentication-mode md5 1 plain \u003csecret-1\u003e", secret: "dummy-sample-ospf", section: "ospf 1 / area 0.0.0.1", seq: "51", vendor: "nec_qx"}
+    - {line: "group grp-a internal", section: "bgp 64496", seq: "52", vendor: "nec_qx"}
+    - {line: "network 198.51.100.0", section: "bgp 64496 / address-family ipv4 unicast", seq: "53", vendor: "nec_qx"}
+    - {line: "ip vpn-instance vpn-a", section: "bgp 64496", seq: "54", vendor: "nec_qx"}
+    - {line: "peer 198.51.100.9 as-number 64497", section: "bgp 64496 / ip vpn-instance vpn-a", seq: "55", vendor: "nec_qx"}
+    - {line: "address-family ipv4 unicast", section: "bgp 64496 / ip vpn-instance vpn-a", seq: "56", vendor: "nec_qx"}
+    - {line: "peer 198.51.100.9 enable", section: "bgp 64496 / ip vpn-instance vpn-a / address-family ipv4 unicast", seq: "57", vendor: "nec_qx"}
+    - {line: "if-match route-type internal", section: "route-policy rp-in permit node 10", seq: "58", vendor: "nec_qx"}
+    - {line: "apply origin egp 64496", section: "route-policy rp-in permit node 10", seq: "59", vendor: "nec_qx"}
+    - {line: "apply preference 50", section: "route-policy rp-in permit node 10", seq: "60", vendor: "nec_qx"}
+    - {line: "apply next-hop 192.0.2.9 direct", section: "policy-based-route pbr-a permit node 10", seq: "61", vendor: "nec_qx"}
+    - {if_name: "Vlan-interface10", line: "vrrp ipv6 vrid 2 virtual-ip FE80::1 link-local", seq: "62", vendor: "nec_qx"}
+    - {if_name: "Vlan-interface10", line: "ospf network-type p2mp unicast", seq: "63", vendor: "nec_qx"}
+    - {if_name: "Vlan-interface10", line: "ipv6 address dhcp-alloc", seq: "64", vendor: "nec_qx"}
+    - {if_name: "Vlan-interface10", line: "ipv6 nd ra prefix 2001:db8:1::/64", seq: "65", vendor: "nec_qx"}
+    - {if_name: "Vlan-interface10", line: "pim sm", seq: "66", vendor: "nec_qx"}
+    - {if_name: "Vlan-interface10", line: "igmp enable", seq: "67", vendor: "nec_qx"}
+    - {if_name: "GigabitEthernet1/0/1", line: "jumboframe enable 9216", seq: "68", vendor: "nec_qx"}
+    - {if_name: "GigabitEthernet1/0/1", line: "combo enable fiber", seq: "69", vendor: "nec_qx"}
+    - {if_name: "GigabitEthernet1/0/1", line: "mdix-mode automdix", seq: "70", vendor: "nec_qx"}
+    - {if_name: "GigabitEthernet1/0/1", line: "speed auto 10 100", seq: "71", vendor: "nec_qx"}
+    - {if_name: "GigabitEthernet1/0/1", line: "stp instance 1 cost 200", seq: "72", vendor: "nec_qx"}
+    - {if_name: "GigabitEthernet1/0/1", line: "port-security port-mode mac-authentication", seq: "73", vendor: "nec_qx"}
+    - {if_name: "GigabitEthernet1/0/1", line: "port-security mac-address security 0000-5e00-5341 vlan 10", seq: "74", vendor: "nec_qx"}
+    - {if_name: "GigabitEthernet1/0/1", line: "igmp-snooping fast-leave", seq: "75", vendor: "nec_qx"}
+    - {if_name: "GigabitEthernet1/0/1", line: "packet-filter mac 4000 inbound", seq: "76", vendor: "nec_qx"}
+    - {line: "mirroring-group 2 remote-source", seq: "77", vendor: "nec_qx"}
+    - {line: "mirroring-group 2 remote-probe vlan 20", seq: "78", vendor: "nec_qx"}
+    - {line: "if-match source-mac 0000-5e00-5340 ffff-ffff-ffff", section: "traffic classifier cls-a", seq: "79", vendor: "nec_qx"}
+    - {line: "if-match dscp af11 af12", section: "traffic classifier cls-a", seq: "80", vendor: "nec_qx"}
+    - {line: "network 198.51.100.0 mask 255.255.255.0 secondary", section: "dhcp server ip-pool pool-a", seq: "81", vendor: "nec_qx"}
+    - {line: "forbidden-ip 192.0.2.10", section: "dhcp server ip-pool pool-a", seq: "82", vendor: "nec_qx"}
+    - {line: "static-bind ip-address 192.0.2.20 mask 255.255.255.0 hardware-address 0000-5e00-5342", section: "dhcp server ip-pool pool-a", seq: "83", vendor: "nec_qx"}
+    - {line: "rip 1", seq: "84", vendor: "nec_qx"}
+    - {line: "network 192.0.2.0", section: "rip 1", seq: "85", vendor: "nec_qx"}
+    - {line: "pim", seq: "86", vendor: "nec_qx"}
+    - {line: "static-rp 192.0.2.250", section: "pim", seq: "87", vendor: "nec_qx"}
+    - {line: "user-role network-admin", section: "scheduler schedule sch-a", seq: "88", vendor: "nec_qx"}
+    - {line: "time repeating at 03:00 week-day mon,wed", section: "scheduler schedule sch-a", seq: "89", vendor: "nec_qx"}
+    - {line: "ca identifier ca-a", section: "pki domain dom-pki", seq: "90", vendor: "nec_qx"}
+    - {line: "certificate request from ra", section: "pki domain dom-pki", seq: "91", vendor: "nec_qx"}
+    - {line: "crl url http://192.0.2.80/crl", section: "pki domain dom-pki", seq: "92", vendor: "nec_qx"}
+    - {line: "public-key rsa signature name pk-sample-a length 2048", section: "pki domain dom-pki", seq: "93", vendor: "nec_qx"}
+    - {line: "ntp-service enable", seq: "94", vendor: "nec_qx"}
+    - {line: "snmp-agent", seq: "95", vendor: "nec_qx"}
+    - {line: "snmp-agent sys-info version v2c", seq: "96", vendor: "nec_qx"}
+    - {line: "nqa entry admin probe-a", seq: "97", vendor: "nec_qx"}
+    - {line: "type icmp-echo", section: "nqa entry admin probe-a", seq: "98", vendor: "nec_qx"}
+    - {line: "destination ip 192.0.2.99", section: "nqa entry admin probe-a / type icmp-echo", seq: "99", vendor: "nec_qx"}
+    - {line: "probe count 3", section: "nqa entry admin probe-a / type icmp-echo", seq: "100", vendor: "nec_qx"}
+    - {line: "reaction 1 checked-element probe-fail threshold-type accumulate 3 action-type trap-only", section: "nqa entry admin probe-a / type icmp-echo", seq: "101", vendor: "nec_qx"}
+    - {line: "filter deny", section: "traffic behavior pol-a-cls-a", seq: "102", vendor: "nec_qx"}
+    - {line: "redirect interface GigabitEthernet1/0/2", section: "traffic behavior pol-a-cls-a", seq: "103", vendor: "nec_qx"}
+    - {line: "remark local-precedence 3", section: "traffic behavior pol-a-cls-a", seq: "104", vendor: "nec_qx"}
+    - {line: "car cir 10000 pir 20000", section: "traffic behavior pol-a-cls-a", seq: "105", vendor: "nec_qx"}
+    - {if_name: "GigabitEthernet1/0/1", line: "mac-authentication", seq: "106", vendor: "nec_qx"}
+    - {if_name: "GigabitEthernet1/0/2", line: "link-aggregation port-priority 100", seq: "107", vendor: "nec_qx"}
+    - {line: "pki entity ent-unused", seq: "108", vendor: "nec_qx"}
+    - {line: "common-name sw-u02-b", section: "pki entity ent-unused", seq: "109", vendor: "nec_qx"}
+unknown:
+  - "port-security ntk-mode ntk-withbroadcasts"
+  - "link-aggregation load-sharing mode destination-ip source-ip"
+  - "link-aggregation selected-port maximum 4"
+  - "ssh server port 2222"
+  - "telnet server ipv6 acl 2001"
+  - "service-type ssh terminal web"
+  - "vrrp vrid 1 track 1 priority reduced 10"
+  - "rip 1 enable"
+  - "voice-vlan mode manual"
+  - "mirroring-port inbound GigabitEthernet1/0/3 to GigabitEthernet1/0/5"

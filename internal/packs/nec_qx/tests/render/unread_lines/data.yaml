@@ -1,0 +1,34 @@
+# The lines only this series has, written back to it (spec 14.44.3;
+# made-up values): in each block of VTY lines and in the AUX line (a
+# block "line aux 0" is written for them alone); the lines of the device
+# as a whole, alone with one space or as a block with the lines below it,
+# and the lines under a port.
+tables:
+  devices:
+    - {hostname: sw-u01, vendor: nec_qx}
+  interfaces:
+    - {name: GigabitEthernet1/0/1, enabled: true}
+  switchports:
+    - {if_name: GigabitEthernet1/0/1, mode: access, access_vlan: 10}
+  l2_settings:
+    - {stp_enabled: true}
+  vlans:
+    - {vlan_id: 10}
+  remote_access:
+    - {protocols: [ssh], auth: local, idle_timeout: 10, lines: [0-15, 16-63]}
+  platform_lines:
+    - {section: "line aux", line: "authentication-mode scheme", vendor: nec_qx, seq: 1}
+    - {section: "line aux", line: "set authentication password simple <secret-1>", secret: "dummy-sample-aux", vendor: nec_qx, seq: 2}
+    - {section: "line aux", line: "user-role network-admin", vendor: nec_qx, seq: 3}
+    - {section: "line vty", line: "user-role network-admin", vendor: nec_qx, seq: 4}
+    - {section: "line vty", line: "history-command max-size 50", vendor: nec_qx, seq: 5}
+    - {line: "irf auto-update enable", vendor: nec_qx, seq: 6}
+    - {line: "burst-mode enable", vendor: nec_qx, seq: 7}
+    - {line: "irf-port 1/1", vendor: nec_qx, seq: 8}
+    - {section: "irf-port 1/1", line: "port group interface Ten-GigabitEthernet1/0/49", vendor: nec_qx, seq: 9}
+    - {line: "poe-profile prof-a 1", vendor: nec_qx, seq: 10}
+    - {section: "poe-profile prof-a 1", line: "poe max-power 15400", vendor: nec_qx, seq: 11}
+    - {line: "ip route-static default-preference 70", vendor: nec_qx, seq: 12}
+    - {if_name: GigabitEthernet1/0/1, line: "jumboframe enable 9216", vendor: nec_qx, seq: 13}
+    - {if_name: GigabitEthernet1/0/1, line: "apply poe-profile name prof-a", vendor: nec_qx, seq: 14}
+    - {line: "header legal @\nsample legal 100%\nsample line 2@", vendor: nec_qx, seq: 16}

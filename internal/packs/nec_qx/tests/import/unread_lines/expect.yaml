@@ -1,0 +1,55 @@
+# The lines of the user lines that have no column (spec 14.44.3; made-up
+# values): the roles a user of the line gets, the screen and the history,
+# and the authentication of the AUX line. They are kept as the device
+# writes them, in platform_lines of the block "line vty" or "line aux".
+# The second block of VTY lines is the same setting; the third one and a
+# second AUX line are set in their own way and are kept as they are (the
+# block "line vty 32 63", "line aux 1"). A traffic behavior no policy uses
+# is kept whole. The lines of the
+# device as a whole that are commands of the system view, with the lines
+# of the view they open (the block "irf-port 1/1", a PoE profile), and the
+# commands of an interface view under a port (platform_lines with the
+# name of the port). The banner legal (no column) is kept with its text; a
+# banner typed on the lines after the keyword and ended with "%" is read
+# as the banner it is (motd). Without "poe pd-policy priority" the priority of a
+# port does nothing and is kept as it is.
+tables:
+  devices:
+    - {hostname: sw-u01, console_timeout: 15, banner_motd: "sample motd line 1\nsample motd line 2"}
+  remote_access:
+    - {protocols: [ssh], auth: local, idle_timeout: 10, lines: [0-15, 16-31]}
+  platform_lines:
+    - {if_name: "", section: "", line: "header legal %sample legal notice%", vendor: nec_qx, seq: 1}
+    - {if_name: "", section: "", line: "irf auto-update enable", vendor: nec_qx, seq: 2}
+    - {if_name: "", section: "", line: "voice-vlan aging 1440", vendor: nec_qx, seq: 3}
+    - {if_name: "", section: "", line: "burst-mode enable", vendor: nec_qx, seq: 4}
+    - {if_name: "", section: "", line: "ip route-static default-preference 70", vendor: nec_qx, seq: 5}
+    - {if_name: "", section: "", line: "irf-port 1/1", vendor: nec_qx, seq: 6}
+    - {if_name: "", section: "irf-port 1/1", line: "port group interface Ten-GigabitEthernet1/0/49", vendor: nec_qx, seq: 7}
+    - {if_name: "", section: "", line: "poe-profile prof-a 1", vendor: nec_qx, seq: 8}
+    - {if_name: "", section: "poe-profile prof-a 1", line: "poe max-power 15400", vendor: nec_qx, seq: 9}
+    - {if_name: "", section: "poe-profile prof-a 1", line: "poe priority high", vendor: nec_qx, seq: 10}
+    - {if_name: GigabitEthernet1/0/1, section: "", line: "jumboframe enable 9216", vendor: nec_qx, seq: 11}
+    - {if_name: GigabitEthernet1/0/1, section: "", line: "mdix-mode automdix", vendor: nec_qx, seq: 12}
+    - {if_name: GigabitEthernet1/0/1, section: "", line: "apply poe-profile name prof-a", vendor: nec_qx, seq: 13}
+    - {if_name: GigabitEthernet1/0/1, section: "", line: "poe pd-description sample-phone-a", vendor: nec_qx, seq: 14}
+    - {if_name: GigabitEthernet1/0/1, section: "", line: "poe priority high", vendor: nec_qx}
+    - {if_name: "", section: "line aux", line: "authentication-mode scheme", vendor: nec_qx}
+    - {if_name: "", section: "line aux", line: "set authentication password simple <secret-1>", secret: "dummy-sample-aux", vendor: nec_qx}
+    - {if_name: "", section: "line aux", line: "user-role network-admin", vendor: nec_qx}
+    - {if_name: "", section: "line aux", line: "screen-length 40", vendor: nec_qx}
+    - {if_name: "", section: "line vty", line: "user-role network-admin", vendor: nec_qx}
+    - {if_name: "", section: "line vty", line: "user-role network-operator", vendor: nec_qx}
+    - {if_name: "", section: "line vty", line: "history-command max-size 50", vendor: nec_qx}
+    - {if_name: "", section: "", line: "line vty 32 63", vendor: nec_qx}
+    - {if_name: "", section: "line vty 32 63", line: "authentication-mode scheme", vendor: nec_qx}
+    - {if_name: "", section: "line vty 32 63", line: "user-role network-operator", vendor: nec_qx}
+    - {if_name: "", section: "line vty 32 63", line: "protocol inbound ssh", vendor: nec_qx}
+    - {if_name: "", section: "line vty 32 63", line: "idle-timeout 5 0", vendor: nec_qx}
+    - {if_name: "", section: "", line: "line aux 1", vendor: nec_qx}
+    - {if_name: "", section: "line aux 1", line: "idle-timeout 30 0", vendor: nec_qx}
+    - {if_name: "", section: "", line: "traffic behavior beh-unused", vendor: nec_qx}
+    - {if_name: "", section: "traffic behavior beh-unused", line: "car cir 2000 red discard", vendor: nec_qx}
+    - {if_name: "", section: "traffic behavior beh-unused", line: "remark dscp af11", vendor: nec_qx}
+    - {if_name: "", section: "traffic behavior beh-unused", line: "filter deny", vendor: nec_qx}
+unknown: []

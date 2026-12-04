@@ -5,6 +5,7 @@ sections:
   - {id: vrf,        template: vrf.j2}
   - {id: routing_pre, template: routing_pre.j2}  # key chains and BFD templates, before what names them
   - {id: ipv6_global, template: ipv6_global.j2}  # the switch of IPv6 and the DHCPv6 pools
+  - {id: pki,        template: pki.j2}          # PKI trustpoints, before the IPsec that names them (spec 14.44.2)
   - {id: ipsec,      template: ipsec.j2}        # before the interfaces that name the profiles and maps
   - {id: qos,        template: qos.j2}          # before the interfaces that name the policies
   - {id: l2tp,       template: l2tp.j2}         # before the interfaces that name the pseudowire classes
@@ -15,6 +16,7 @@ sections:
   - {id: flow,       template: flow.j2}         # Flexible NetFlow, before the interfaces that name the monitors
   - {id: dot1x_new,  template: dot1x_new.j2}    # 802.1X policies, device tracking, IPv6 guards, RADIUS (appendix A 3.37), before the ports that name them
   - {id: cellular,   template: cellular.j2}     # cellular modems (LTE; appendix A 3.37), before their interfaces
+  - {id: platform_pre, template: platform_pre.j2}  # the cards and controllers of the lines, before the interfaces they make (spec 14.44.2)
   - {id: zone_fw,    template: zone_fw.j2}      # the zone-based firewall and CBAC, before the interfaces of the zones (appendix A 3.33)
   - {id: interfaces, template: interfaces.j2}   # PPPoE stands under its two interfaces
   - {id: tracking,   template: tracking.j2}
@@ -34,7 +36,7 @@ sections:
   - {id: ip_services, template: ip_services.j2}  # DHCP, NAT timeouts, ACL logging, ICMP, CoPP (appendix A 3.32)
   - {id: netflow_old, template: netflow_old.j2}  # NetFlow, the older form (appendix A 3.37)
   - {id: mgmt,       template: mgmt.j2}         # AAA, DNS, HTTP, the log, NTP, the clock, the archive (appendix A 3.29)
-  - {id: mgmt_rest,  template: mgmt_rest.j2}    # the guards of the login, SSH, SNMP, the lines' rest, kron, EEM, PKI (appendix A 3.34)
+  - {id: mgmt_rest,  template: mgmt_rest.j2}    # the guards of the login, SSH, SNMP, the lines' rest, kron, EEM (appendix A 3.34)
   - {id: platform,   template: platform.j2}     # the lines of the platform, as the device writes them (appendix A 3.35)
   - {id: extra,      slot: extra}
   - {id: lines,      template: lines.j2}

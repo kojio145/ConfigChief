@@ -1,0 +1,24 @@
+hostname rt-a07
+!
+ip access-list acl-snmp-a permit ip src 198.51.100.0/24 dest any
+ipv6 access-list acl-snmp6-a permit ip src 2001:db8:20::/48 dest any
+!
+snmp-agent ip enable
+snmp-agent ip community dummy-comm-a view view-a acl-snmp-a ro
+snmp-agent ip community dummy-comm-b view view-b
+snmp-agent ipv6 enable
+snmp-agent ipv6 community dummy-comm-a view view-a acl-snmp6-a ro
+snmp-agent ipv6 host 2001:db8:20::162 dummy-comm-a version 2
+!
+syslog ip enable
+syslog ip host 198.51.100.50 port 5514
+syslog ip host 198.51.100.51 match nat-access-log
+syslog ip host 198.51.100.52 port 5514 unmatch nat-access-log utm-security-log
+syslog ipv6 enable
+syslog ipv6 host 2001:db8:20::514 port 5514
+syslog ipv6 host fe80::514%GigaEthernet0.0
+!
+interface GigaEthernet0.0
+  ip address 203.0.113.1/29
+  no shutdown
+!

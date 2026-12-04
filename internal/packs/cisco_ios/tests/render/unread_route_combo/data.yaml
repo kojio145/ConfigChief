@@ -1,0 +1,23 @@
+# Lines of routing kept as the device wrote them (spec 14.44.2; made-up
+# values), written back where they stand.
+tables:
+  devices:
+    - {hostname: "rt-u26", vendor: "cisco_ios"}
+  interfaces:
+    - {name: "GigabitEthernet0/0", enabled: "true", ipv4: "192.0.2.1/24", kind: "physical"}
+    - {name: "GigabitEthernet0/1", enabled: "true", ipv4: "198.51.100.1/24", kind: "physical"}
+  eigrp_processes:
+    - {family: "ipv4", as_number: "64509", name: "SAMPLE-NM"}
+  eigrp_interfaces:
+    - {family: "ipv4", if_name: "GigabitEthernet0/0"}
+  community_lists:
+    - {name: "CL-SAMPLE-X", seq: "10", action: "permit", regex: "64496:1.*", type: "expanded"}
+  route_policies:
+    - {name: "RM-SAMPLE-X", seq: "10", action: "permit"}
+  platform_lines:
+    - {if_name: "GigabitEthernet0/1", line: "ip rip send version 2", seq: "1", vendor: "cisco_ios"}
+    - {if_name: "GigabitEthernet0/1", line: "ip hello-interval eigrp 64510 7", seq: "2", vendor: "cisco_ios"}
+    - {section: "router eigrp SAMPLE-NM / address-family ipv4 autonomous-system 64509", line: "af-interface GigabitEthernet0/1", seq: "3", vendor: "cisco_ios"}
+    - {section: "router eigrp SAMPLE-NM / address-family ipv4 autonomous-system 64509 / af-interface GigabitEthernet0/1", line: "hello-interval 4", seq: "4", vendor: "cisco_ios"}
+    - {line: "ip route static bfd GigabitEthernet0/0 192.0.2.9", seq: "5", vendor: "cisco_ios"}
+    - {section: "route-map RM-SAMPLE-X permit 10", line: "set comm-list CL-SAMPLE-X delete", seq: "6", vendor: "cisco_ios"}

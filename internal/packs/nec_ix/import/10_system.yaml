@@ -33,6 +33,14 @@ rules:
     when: "not first('devices').name_servers_vrf"
     row: {table: devices, key: {}}
     append: {name_servers: "{{ addr | lower }}"}
+  # A server that does not agree with the VRF of the servers before it, and
+  # the link-local form with an interface (CRM p.25-13): the dataset keeps
+  # one VRF for the servers of a device and addresses without an
+  # interface, so these lines are kept as they are (spec 14.44.1).
+  - id: plt.name_server
+    match: '^(?P<txt>ip name-server(?: vrf \S+)? \d+\.\d+\.\d+\.\d+|ipv6 name-server [0-9A-Fa-f]*:[0-9A-Fa-f:]+(?:%\S+)?)$'
+    row: {table: platform_lines, key: {if_name: "", section: "", line: "{{ txt }}"}}
+    set: {vendor: nec_ix, seq: "{{ rows('platform_lines') | length + 1 }}"}
 
   # ---- the log the device keeps, and its switches (appendix A 3.26) ----
   # "logging buffered [<bytes>] [cyclic | one-time]" (CRM p.32-17).
@@ -47,6 +55,11 @@ rules:
     match: '^logging subsystem all (?P<lv>debug|info|notice|warn|error)$'
     row: {table: devices, key: {}}
     set: {log_severity: "{{ lv | unlex('log_level') }}"}
+  # Messages chosen by number (CRM p.32-18): no column; kept as it is.
+  - id: plt.log_subsystem
+    match: '^(?P<txt>logging subsystem [a-z0-9]+ (?:include|exclude)(?: \d+)+)$'
+    row: {table: platform_lines, key: {if_name: "", section: "", line: "{{ txt }}"}}
+    set: {vendor: nec_ix, seq: "{{ rows('platform_lines') | length + 1 }}"}
   - id: sys.log_subsystem
     match: '^logging subsystem (?P<sub>[a-z0-9]+) (?P<lv>debug|info|notice|warn|error)$'
     row: {table: log_subsystems, key: {subsystem: "{{ sub }}"}}
@@ -176,11 +189,23 @@ rules:
         set: {source_if: "{{ ifn | ifname }}"}
 
   # ---- syslog ----
-  # "port" and the other options have no column.
+  # "port" is the port of UDP (CRM p.32-25; the device sends syslog over UDP
+  # only). "match" / "unmatch" (which of the logs of NAT and UTM are sent)
+  # have no column: the row is made all the same, and the whole line is
+  # kept in platform_lines as well; services.j2 leaves its own line out for
+  # it (spec 14.44.1).
   - id: syslog.host
-    match: '^syslog(?: vrf (?P<vrf>\S+))? ip host (?P<server>\d+\.\d+\.\d+\.\d+)$'
+    match: '^syslog(?: vrf (?P<vrf>\S+))? ip host (?P<server>\d+\.\d+\.\d+\.\d+)(?: port (?P<port>\d+))?$'
     row: {table: syslog_servers, key: {server: "{{ server }}"}}
-    set: {vrf: "{{ vrf }}"}
+    set: {vrf: "{{ vrf }}", transport: "{{ 'udp' if port else '' }}", port: "{{ port }}"}
+  - id: syslog.host.match
+    match: '^(?P<txt>syslog(?: vrf (?P<vrf>\S+))? ip host (?P<server>\d+\.\d+\.\d+\.\d+)(?: port (?P<port>\d+))? (?:match|unmatch) (?:nat-access-log|utm-security-log)(?: (?:nat-access-log|utm-security-log))?)$'
+    row: {table: syslog_servers, key: {server: "{{ server }}"}}
+    set: {vrf: "{{ vrf }}", transport: "{{ 'udp' if port else '' }}", port: "{{ port }}"}
+    emit:
+      - table: platform_lines
+        key: {if_name: "", section: "", line: "{{ txt }}"}
+        set: {vendor: nec_ix, seq: "{{ rows('platform_lines') | length + 1 }}"}
 
   # The source of syslog is an address on this device (CRM p.32-26): the
   # interface that has the address goes into the rows (derive syslog.source.each).
@@ -195,8 +220,26 @@ rules:
   # source is an IPv6 address of this device. "port", "match" and the
   # link-local form stay unknown.
   - id: syslog.host6
-    match: '^syslog ipv6 host (?P<server>[0-9A-Fa-f]*:[0-9A-Fa-f:]+)$'
+    match: '^syslog ipv6 host (?P<server>[0-9A-Fa-f]*:[0-9A-Fa-f:]+)(?: port (?P<port>\d+))?$'
+    when: "not (server | lower) is startingwith('fe80:')"
     row: {table: syslog_servers, key: {server: "{{ server | lower }}"}}
+    set: {transport: "{{ 'udp' if port else '' }}", port: "{{ port }}"}
+  - id: syslog.host6.match
+    match: '^(?P<txt>syslog ipv6 host (?P<server>[0-9A-Fa-f]*:[0-9A-Fa-f:]+)(?: port (?P<port>\d+))? (?:match|unmatch) (?:nat-access-log|utm-security-log)(?: (?:nat-access-log|utm-security-log))?)$'
+    when: "not (server | lower) is startingwith('fe80:')"
+    row: {table: syslog_servers, key: {server: "{{ server | lower }}"}}
+    set: {transport: "{{ 'udp' if port else '' }}", port: "{{ port }}"}
+    emit:
+      - table: platform_lines
+        key: {if_name: "", section: "", line: "{{ txt }}"}
+        set: {vendor: nec_ix, seq: "{{ rows('platform_lines') | length + 1 }}"}
+  # A link-local destination with its interface ("fe80::1%GigaEthernet0.0"):
+  # the server column holds an address without an interface; the line is
+  # kept as it is.
+  - id: syslog.host6.ll
+    match: '^(?P<txt>syslog ipv6 host [Ff][Ee]80:[0-9A-Fa-f:]*%\S+(?: port \d+)?(?: (?:match|unmatch) (?:nat-access-log|utm-security-log)(?: (?:nat-access-log|utm-security-log))?)?)$'
+    row: {table: platform_lines, key: {if_name: "", section: "", line: "{{ txt }}"}}
+    set: {vendor: nec_ix, seq: "{{ rows('platform_lines') | length + 1 }}"}
   - id: syslog.source6
     match: '^syslog ipv6 source (?P<addr>[0-9A-Fa-f]*:[0-9A-Fa-f:]+)$'
     emit:
@@ -222,20 +265,21 @@ rules:
         set: {snmp: "true"}
 
   - id: snmp.community
-    match: '^snmp-agent ip community (?P<community>\S+)(?: (?P<access>ro|rw))?$'
+    match: '^snmp-agent ip community (?P<community>\S+)(?: view (?P<view>\S+))?(?: (?P<access>ro|rw))?$'
     emit:
       - table: x_snmp_community
         key: {community: "{{ community }}"}
-        set: {access: "{{ access }}"}
+        set: {access: "{{ access }}", view: "{{ view }}"}
 
   # With a list: the name of the list stands before "ro" / "rw". The form with
   # "view" does not match (it has more words).
   - id: snmp.community.acl
-    match: '^snmp-agent ip community (?P<community>\S+) (?P<acl>\S+)(?: (?P<access>ro|rw))?$'
+    match: '^snmp-agent ip community (?P<community>\S+)(?: view (?P<view>\S+))? (?P<acl>\S+)(?: (?P<access>ro|rw))?$'
+    when: "acl != 'view'"
     emit:
       - table: x_snmp_community
         key: {community: "{{ community }}"}
-        set: {acl: "{{ acl }}", access: "{{ access }}"}
+        set: {acl: "{{ acl }}", access: "{{ access }}", view: "{{ view }}"}
 
   - id: snmp.host
     match: '^snmp-agent ip host (?P<host>\d+\.\d+\.\d+\.\d+) (?P<community>\S+)(?: version (?P<ver>1|2))?$'
@@ -265,11 +309,19 @@ rules:
         key: {}
         set: {snmp6: "true"}
   - id: snmp6.community
-    match: '^snmp-agent ipv6 community (?P<community>\S+)(?: (?P<access>ro|rw))?$'
+    match: '^snmp-agent ipv6 community (?P<community>\S+)(?: view (?P<view>\S+))?(?: (?P<access>ro|rw))?$'
     emit:
       - table: x_snmp6_community
         key: {community: "{{ community }}"}
-        set: {access: "{{ access }}"}
+        set: {access: "{{ access }}", view: "{{ view }}"}
+  # With an IPv6 access list (CRM p.22-17): the column "ipv6_acl".
+  - id: snmp6.community.acl
+    match: '^snmp-agent ipv6 community (?P<community>\S+)(?: view (?P<view>\S+))? (?P<acl>[\w-]+)(?: (?P<access>ro|rw))?$'
+    when: "acl not in ['view', 'ro', 'rw']"
+    emit:
+      - table: x_snmp6_community
+        key: {community: "{{ community }}"}
+        set: {access: "{{ access }}", view: "{{ view }}", acl: "{{ acl }}"}
   - id: snmp6.host
     match: '^snmp-agent ipv6 host (?P<host>[0-9A-Fa-f]*:[0-9A-Fa-f:]+) (?P<community>\S+)(?: version (?P<ver>1|2))?$'
     emit:
@@ -321,7 +373,7 @@ derive:
       en: "lookup('x_enable')"
     when: "en.snmp"
     row: {table: snmp_communities, key: {community: "{{ c.community }}"}}
-    set: {access: "{{ c.access }}", acl: "{{ c.acl }}"}
+    set: {access: "{{ c.access }}", acl: "{{ c.acl }}", view: "{{ c.view }}"}
 
   - id: snmp6.community.on
     for: x_snmp6_community
@@ -330,7 +382,7 @@ derive:
       en: "lookup('x_enable')"
     when: "en.snmp6"
     row: {table: snmp_communities, key: {community: "{{ c.community }}"}}
-    set: {access: "{{ c.access }}"}
+    set: {access: "{{ c.access }}", view: "{{ c.view }}", ipv6_acl: "{{ c.acl }}"}
   - id: snmp6.host.on
     for: x_snmp6_host
     as: h

@@ -1,0 +1,35 @@
+# The rest of the lines without a column (spec 14.44.1; made-up values):
+# kept as they are, at the top or under the interface they stood in. A
+# filter with "suppress-logging" is read into the table as well, and its
+# line is kept with the number the generation gives it. "no ip proxy-arp"
+# is the proxy ARP switched off.
+tables:
+  interfaces:
+    - {name: GigaEthernet0.0, acl_in: acl-in-b, acl_in_more: [acl-in-a]}
+    - {name: GigaEthernet2.0, proxy_arp: false}
+  ipv6_interfaces:
+    - {if_name: GigaEthernet0.0, acl_in: acl6-in-a}
+  platform_lines:
+    - {if_name: "", section: "", line: "system interfaces tunnel 64", vendor: nec_ix}
+    - {line: "ip icmp error-interval 200", vendor: nec_ix}
+    - {line: "ip multipath per-flow", vendor: nec_ix}
+    - {line: "ipv6 hop-limit 32", vendor: nec_ix}
+    - {line: "ipv6 autoselect enable", vendor: nec_ix}
+    - {line: "ipv6 nd max-neighbors 2048", vendor: nec_ix}
+    - {line: "l2tp hello-interval 120", vendor: nec_ix}
+    - {line: "l2tp retransmit count 10 min-timeout 2 max-timeout 7", vendor: nec_ix}
+    - {line: "snmpv3 engineboots sync", vendor: nec_ix}
+    - {line: "ip pim register-rate-limit rate 10 burst 20", vendor: nec_ix}
+    - {line: "ip mroute 233.252.0.1 GigaEthernet1.0", vendor: nec_ix}
+    - {line: "ip access-list cache 2048", vendor: nec_ix}
+    - {line: "ip access-list acl-in-a option optimize", vendor: nec_ix}
+    - {line: "ipv6 dhcp duid-list duid-llt", vendor: nec_ix}
+    - {if_name: GigaEthernet1.0, line: "ip igmp downstream", vendor: nec_ix}
+    - {if_name: GigaEthernet0.0, line: "ipv6 nd ns-interval 2000", vendor: nec_ix}
+    - {if_name: GigaEthernet0.0, line: "ipv6 nd ra linkmtu 1454", vendor: nec_ix}
+    - {if_name: GigaEthernet0.0, line: "no ipv6 nd ra import-prefix", vendor: nec_ix}
+    - {if_name: GigaEthernet1.0, line: "ip proxy-arp acl-parp", vendor: nec_ix}
+    - {if_name: GigaEthernet0.0, line: "ip filter acl-in-b 1 in suppress-logging", vendor: nec_ix}
+    - {if_name: GigaEthernet0.0, line: "ipv6 filter acl6-in-a 1 in suppress-logging", vendor: nec_ix}
+    - {if_name: GigaEthernet2.0, line: "vrrp 1 timers delay 30", vendor: nec_ix}
+unknown: []

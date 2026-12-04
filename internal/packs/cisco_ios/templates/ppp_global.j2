@@ -106,6 +106,13 @@ dialer-list {{ dg.n }} protocol ipv6 permit
 {% endif %}
 {% endif %}
 {% endfor %}
+{# A list kept as the device wrote it (platform_lines; spec 14.44.2) takes
+   one of the numbers given here. #}
+{% for a in t.platform_lines %}
+{% if a.vendor == 'cisco_ios' and not a.if_name and not a.section and a.line is startingwith('dialer-list ') and ((a.line | split(' '))[1] is digits) and ((a.line | split(' '))[1] | int) <= dg.n %}
+{{ fail('機種固有の設定の「' ~ a.line ~ '」の番号は、PPPoE と PPP の細かい設定の「つなぐきっかけの通信」が 1〜' ~ dg.n ~ ' に使います（番号を ' ~ (dg.n + 1) ~ ' 以上に変えてください）') }}
+{% endif %}
+{% endfor %}
 {% if dg.any %}
 !
 {% endif %}

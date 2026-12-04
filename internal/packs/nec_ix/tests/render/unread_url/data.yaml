@@ -1,0 +1,16 @@
+# A list of URL of a LAC kept whole: l2tp.j2 writes the kept lines in place
+# of the lines it makes of the domains; a kept list no LAC uses is written
+# at the top (spec 14.44.1; made-up values).
+tables:
+  devices:
+    - {hostname: rt-a14, vendor: nec_ix}
+  interfaces:
+    - {name: GigaEthernet2.0, enabled: true, ipv4: 198.51.100.129/25}
+    - {name: GigaEthernet2.1, enabled: true, ipv4: "unnumbered:GigaEthernet2.0"}
+    - {name: Tunnel1.0, enabled: true}
+  l2tp_groups:
+    - {name: lac-a, role: lac, peer_address: 203.0.113.50, tunnel_auth: false, domains: [example.net], logical_ifs: [Tunnel1.0], access_ifs: [GigaEthernet2.1], auth: chap_pap}
+  platform_lines:
+    - {line: "url-list lac-a permit domain *example.net", vendor: nec_ix, seq: 1}
+    - {line: "url-list lac-a deny any", vendor: nec_ix, seq: 2}
+    - {line: "url-list list-z deny ip 192.0.2.10", vendor: nec_ix, seq: 3}

@@ -1,0 +1,23 @@
+{# The rows of platform_lines that stand in a block another template writes
+   (spec 14.44.2): included at the end of the block with "plt_sec" (the
+   first line of the block, as the section of the rows) and "plt_ind" (the
+   indent of the lines). The rows are written as they are, in the order of
+   "seq", each with the rows of its own block one step further in (an
+   address family is closed with "exit-address-family").
+   platform.j2 checks that the block of every such row is written. #}
+{% set plt_rows = t.platform_lines | natural(attribute='seq') %}
+{% for pa in plt_rows %}
+{% if pa.vendor == 'cisco_ios' and not pa.if_name and pa.section == plt_sec %}
+{{ plt_ind }}{{ pa.line | secrets(pa.secret) }}
+{% for pb in plt_rows %}
+{% if pb.vendor == 'cisco_ios' and not pb.if_name and pb.section == plt_sec ~ ' / ' ~ pa.line %}
+{{ plt_ind }} {{ pb.line | secrets(pb.secret) }}
+{% endif %}
+{% endfor %}
+{% if pa.line is startingwith('address-family ') %}
+{{ plt_ind }}exit-address-family
+{% elif pa.line is startingwith('af-interface ') %}
+{{ plt_ind }}exit-af-interface
+{% endif %}
+{% endif %}
+{% endfor %}

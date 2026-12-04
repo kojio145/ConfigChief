@@ -45,20 +45,20 @@
   ipv6 policy route-map {{ v.policy_route }}
 {% endif %}
 {% if v.acl_in %}
-  ipv6 filter {{ v.acl_in }} 1 in
+{% set own_if = v.if_name %}{% set base = 'ipv6 filter ' ~ v.acl_in ~ ' 1 in' %}{% set tail = '' %}{% include 'if_own_line.j2' %}
 {% elif v.acl_in_more %}
 {{ fail(v.if_name ~ ': 「入力 IPv6 フィルタ（2 つ目以降）」があるのに、「入力 IPv6 フィルタ」が空です') }}
 {% endif %}
 {% for a in v.acl_in_more %}
-  ipv6 filter {{ a }} {{ loop.index + 1 }} in
+{% set own_if = v.if_name %}{% set base = 'ipv6 filter ' ~ a ~ ' ' ~ (loop.index + 1) ~ ' in' %}{% set tail = '' %}{% include 'if_own_line.j2' %}
 {% endfor %}
 {% if v.acl_out %}
-  ipv6 filter {{ v.acl_out }} 1 out
+{% set own_if = v.if_name %}{% set base = 'ipv6 filter ' ~ v.acl_out ~ ' 1 out' %}{% set tail = '' %}{% include 'if_own_line.j2' %}
 {% elif v.acl_out_more %}
 {{ fail(v.if_name ~ ': 「出力 IPv6 フィルタ（2 つ目以降）」があるのに、「出力 IPv6 フィルタ」が空です') }}
 {% endif %}
 {% for a in v.acl_out_more %}
-  ipv6 filter {{ a }} {{ loop.index + 1 }} out
+{% set own_if = v.if_name %}{% set base = 'ipv6 filter ' ~ a ~ ' ' ~ (loop.index + 1) ~ ' out' %}{% set tail = '' %}{% include 'if_own_line.j2' %}
 {% endfor %}
 {# Router advertisements: not sent unless the line switches them on. #}
 {% if v.ra == 'send' %}
@@ -131,7 +131,7 @@
 {# The prefixes of the router advertisements: by the names ipv6.j2 gives. #}
 {% for p in t.ipv6_ra_prefixes %}
 {% if p.if_name == i.name %}
-  ipv6 nd ra prefix-advertisement ra{{ loop.index }}
+{% set own_if = i.name %}{% set base = 'ipv6 nd ra prefix-advertisement ra' ~ loop.index %}{% set tail = '' %}{% include 'if_own_line.j2' %}
 {% endif %}
 {% endfor %}
 {# OSPFv3: the area stands under the process (ipv6.j2). #}

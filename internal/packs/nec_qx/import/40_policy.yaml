@@ -37,6 +37,57 @@ rules:
         match: '^rule (?P<seq>\d+) comment (?P<text>.+)$'
         row: {table: acl_entries, key: {acl: "{{ name }}", seq: "{{ seq }}"}}
         set: {comment: "{{ text }}"}
+      # The commands of "IPv4 basic ACL view|IPv4 basic/advanced ACL view" in the command manual (4 commands; pages 8-1-24, ..., 8-1-35), kept
+      # as they are in platform_lines, with the lines below them (seven levels) (spec 14.44.3). The pattern is made from their "Syntax" (import/99_platform.yaml).
+      - id: acl.basic.plt
+        match: '^(?P<p1>(?:undo )?(?:description .+|rule \S+ comment .+|rule(?: \S+)?(?: deny| permit)(?: counting| fragment| logging| source(?: \S+(?: \S+)*?| any)| time-range \S+(?: \S+)*?)?|step \S+|undo description|undo rule \S+ comment|undo rule \S+(?: counting| fragment| logging| source| time-range)?|undo rule(?: deny| permit)(?: counting| fragment| logging| source(?: \S+(?: \S+)*?| any)| time-range \S+(?: \S+)*?)?|undo step))$'
+        when: "not (rows('devices') and (rows('devices')[0].os_version | string) is startingwith('5.'))"
+        emit:
+          - table: platform_lines
+            key: {if_name: "", section: "acl {{ name }}", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in p1 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}
+            set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in p1 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
+        children:
+          - id: acl.basic.plt.2
+            match: '^(?P<p2>.+)$'
+            emit:
+              - table: platform_lines
+                key: {if_name: "", section: "acl {{ name }} / {{ p1 }}", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in p2 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}
+                set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in p2 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
+            children:
+              - id: acl.basic.plt.3
+                match: '^(?P<p3>.+)$'
+                emit:
+                  - table: platform_lines
+                    key: {if_name: "", section: "acl {{ name }} / {{ p1 }} / {{ p2 }}", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in p3 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}
+                    set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in p3 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
+                children:
+                  - id: acl.basic.plt.4
+                    match: '^(?P<p4>.+)$'
+                    emit:
+                      - table: platform_lines
+                        key: {if_name: "", section: "acl {{ name }} / {{ p1 }} / {{ p2 }} / {{ p3 }}", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in p4 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}
+                        set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in p4 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
+                    children:
+                      - id: acl.basic.plt.5
+                        match: '^(?P<p5>.+)$'
+                        emit:
+                          - table: platform_lines
+                            key: {if_name: "", section: "acl {{ name }} / {{ p1 }} / {{ p2 }} / {{ p3 }} / {{ p4 }}", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in p5 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}
+                            set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in p5 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
+                        children:
+                          - id: acl.basic.plt.6
+                            match: '^(?P<p6>.+)$'
+                            emit:
+                              - table: platform_lines
+                                key: {if_name: "", section: "acl {{ name }} / {{ p1 }} / {{ p2 }} / {{ p3 }} / {{ p4 }} / {{ p5 }}", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in p6 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}
+                                set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in p6 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
+                            children:
+                              - id: acl.basic.plt.7
+                                match: '^(?P<p7>.+)$'
+                                emit:
+                                  - table: platform_lines
+                                    key: {if_name: "", section: "acl {{ name }} / {{ p1 }} / {{ p2 }} / {{ p3 }} / {{ p4 }} / {{ p5 }} / {{ p6 }}", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in p7 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}
+                                    set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in p7 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
 
   - id: acl.advanced
     match: '^acl advanced (?:name )?(?P<name>\S+)$'
@@ -103,6 +154,57 @@ rules:
         match: '^rule (?P<seq>\d+) comment (?P<text>.+)$'
         row: {table: acl_entries, key: {acl: "{{ name }}", seq: "{{ seq }}"}}
         set: {comment: "{{ text }}"}
+      # The commands of "IPv4 advanced ACL view|IPv4 basic/advanced ACL view" in the command manual (4 commands; pages 8-1-19, ..., 8-1-35), kept
+      # as they are in platform_lines, with the lines below them (seven levels) (spec 14.44.3). The pattern is made from their "Syntax" (import/99_platform.yaml).
+      - id: acl.advanced.plt
+        match: '^(?P<p1>(?:undo )?(?:description .+|rule \S+ comment .+|rule(?: \S+)?(?: deny| permit) \S+(?:(?:(?: ack \S+| fin \S+| psh \S+| rst \S+| syn \S+| urg \S+)+| established)| counting| destination(?: \S+(?: \S+)*?| any)| destination-port \S+(?: \S+)*?|(?: dscp \S+|(?: precedence \S+| tos \S+)+)| fragment| icmp-type(?: \S+(?: \S+)?| \S+)| logging| source(?: \S+(?: \S+)*?| any)| source-port \S+(?: \S+)*?| time-range \S+(?: \S+)*?)?|step \S+|undo description|undo rule \S+ comment|undo rule \S+(?:(?:(?: ack| fin| psh| rst| syn| urg)+| established)| counting| destination| destination-port|(?: dscp|(?: precedence| tos)+)| fragment| icmp-type| logging| source| source-port| time-range)?|undo rule(?: deny| permit) \S+(?:(?:(?: ack \S+| fin \S+| psh \S+| rst \S+| syn \S+| urg \S+)+| established)| counting| destination(?: \S+(?: \S+)*?| any)| destination-port \S+(?: \S+)*?|(?: dscp \S+|(?: precedence \S+| tos \S+)+)| fragment| icmp-type(?: \S+(?: \S+)?| \S+)| logging| source(?: \S+(?: \S+)*?| any)| source-port \S+(?: \S+)*?| time-range \S+(?: \S+)*?)?|undo step))$'
+        when: "not (rows('devices') and (rows('devices')[0].os_version | string) is startingwith('5.'))"
+        emit:
+          - table: platform_lines
+            key: {if_name: "", section: "acl {{ name }}", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in p1 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}
+            set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in p1 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
+        children:
+          - id: acl.advanced.plt.2
+            match: '^(?P<p2>.+)$'
+            emit:
+              - table: platform_lines
+                key: {if_name: "", section: "acl {{ name }} / {{ p1 }}", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in p2 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}
+                set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in p2 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
+            children:
+              - id: acl.advanced.plt.3
+                match: '^(?P<p3>.+)$'
+                emit:
+                  - table: platform_lines
+                    key: {if_name: "", section: "acl {{ name }} / {{ p1 }} / {{ p2 }}", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in p3 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}
+                    set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in p3 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
+                children:
+                  - id: acl.advanced.plt.4
+                    match: '^(?P<p4>.+)$'
+                    emit:
+                      - table: platform_lines
+                        key: {if_name: "", section: "acl {{ name }} / {{ p1 }} / {{ p2 }} / {{ p3 }}", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in p4 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}
+                        set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in p4 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
+                    children:
+                      - id: acl.advanced.plt.5
+                        match: '^(?P<p5>.+)$'
+                        emit:
+                          - table: platform_lines
+                            key: {if_name: "", section: "acl {{ name }} / {{ p1 }} / {{ p2 }} / {{ p3 }} / {{ p4 }}", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in p5 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}
+                            set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in p5 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
+                        children:
+                          - id: acl.advanced.plt.6
+                            match: '^(?P<p6>.+)$'
+                            emit:
+                              - table: platform_lines
+                                key: {if_name: "", section: "acl {{ name }} / {{ p1 }} / {{ p2 }} / {{ p3 }} / {{ p4 }} / {{ p5 }}", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in p6 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}
+                                set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in p6 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
+                            children:
+                              - id: acl.advanced.plt.7
+                                match: '^(?P<p7>.+)$'
+                                emit:
+                                  - table: platform_lines
+                                    key: {if_name: "", section: "acl {{ name }} / {{ p1 }} / {{ p2 }} / {{ p3 }} / {{ p4 }} / {{ p5 }} / {{ p6 }}", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in p7 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}
+                                    set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in p7 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
 
   # ---- the other way to open a list: by "number" (2000-2999 basic,
   # 3000-3999 advanced). "match-order config" is what the device does
@@ -118,13 +220,6 @@ rules:
     row: {table: acls, key: {name: "{{ name }}"}}
     set: {type: extended}
     children_from: acl.advanced
-
-  # ---- IPv6 lists ----
-  # The dataset has no row for an IPv6 list itself: the rules carry its
-  # name. The parts of a rule are read as for IPv4; an address is "any", a
-  # host (length 128) or a prefix. An ICMPv6 type is read as two numbers
-  # (type and code). "time-range", "counting", "flow-label", "routing" and
-  # the names of ICMPv6 messages stay unknown, like "acl ipv6 number".
   - id: acl6.basic
     match: '^acl ipv6 basic (?:name )?(?P<name>\S+)$'
     when: "name != 'name'"
@@ -136,6 +231,57 @@ rules:
           action: "{{ action }}"
           src: "{{ 'any' if not sa else ((sa ~ '/128') | ip if sl == '128' else ((sa ~ '/' ~ sl) | network)) }}"
         append: {flags: "{{ 'fragments' if frag else '' }} {{ 'log' if log else '' }}"}
+      # The commands of "IPv6 basic ACL view|IPv6 basic/advanced ACL view" in the command manual (4 commands; pages 8-1-31, ..., 8-1-35), kept
+      # as they are in platform_lines, with the lines below them (seven levels) (spec 14.44.3). The pattern is made from their "Syntax" (import/99_platform.yaml).
+      - id: acl6.basic.plt
+        match: '^(?P<p1>(?:undo )?(?:description .+|rule \S+ comment .+|rule(?: \S+)?(?: deny| permit)(?: counting| fragment| logging| routing(?: type \S+)?| source(?: \S+(?: \S+)*?| \S+(?: \S+)*?| any)| time-range \S+(?: \S+)*?)?|step \S+|undo description|undo rule \S+ comment|undo rule \S+(?: counting| fragment| logging| routing| source| time-range)?|undo rule(?: deny| permit)(?: counting| fragment| logging| routing(?: type \S+)?| source(?: \S+(?: \S+)*?| \S+(?: \S+)*?| any)| time-range \S+(?: \S+)*?)?|undo step))$'
+        when: "not (rows('devices') and (rows('devices')[0].os_version | string) is startingwith('5.'))"
+        emit:
+          - table: platform_lines
+            key: {if_name: "", section: "acl ipv6 {{ name }}", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in p1 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}
+            set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in p1 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
+        children:
+          - id: acl6.basic.plt.2
+            match: '^(?P<p2>.+)$'
+            emit:
+              - table: platform_lines
+                key: {if_name: "", section: "acl ipv6 {{ name }} / {{ p1 }}", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in p2 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}
+                set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in p2 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
+            children:
+              - id: acl6.basic.plt.3
+                match: '^(?P<p3>.+)$'
+                emit:
+                  - table: platform_lines
+                    key: {if_name: "", section: "acl ipv6 {{ name }} / {{ p1 }} / {{ p2 }}", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in p3 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}
+                    set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in p3 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
+                children:
+                  - id: acl6.basic.plt.4
+                    match: '^(?P<p4>.+)$'
+                    emit:
+                      - table: platform_lines
+                        key: {if_name: "", section: "acl ipv6 {{ name }} / {{ p1 }} / {{ p2 }} / {{ p3 }}", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in p4 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}
+                        set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in p4 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
+                    children:
+                      - id: acl6.basic.plt.5
+                        match: '^(?P<p5>.+)$'
+                        emit:
+                          - table: platform_lines
+                            key: {if_name: "", section: "acl ipv6 {{ name }} / {{ p1 }} / {{ p2 }} / {{ p3 }} / {{ p4 }}", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in p5 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}
+                            set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in p5 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
+                        children:
+                          - id: acl6.basic.plt.6
+                            match: '^(?P<p6>.+)$'
+                            emit:
+                              - table: platform_lines
+                                key: {if_name: "", section: "acl ipv6 {{ name }} / {{ p1 }} / {{ p2 }} / {{ p3 }} / {{ p4 }} / {{ p5 }}", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in p6 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}
+                                set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in p6 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
+                            children:
+                              - id: acl6.basic.plt.7
+                                match: '^(?P<p7>.+)$'
+                                emit:
+                                  - table: platform_lines
+                                    key: {if_name: "", section: "acl ipv6 {{ name }} / {{ p1 }} / {{ p2 }} / {{ p3 }} / {{ p4 }} / {{ p5 }} / {{ p6 }}", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in p7 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}
+                                    set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in p7 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
   - id: acl6.advanced
     match: '^acl ipv6 advanced (?:name )?(?P<name>\S+)$'
     when: "name != 'name'"
@@ -176,6 +322,57 @@ rules:
           dst: "{{ 'any' if not da else ((da ~ '/128') | ip if dl == '128' else ((da ~ '/' ~ dl) | network)) }}"
           dscp: "{{ dscp }}"
         append: {flags: "{{ 'fragments' if frag else '' }} {{ 'log' if log else '' }}"}
+      # The commands of "IPv6 advanced ACL view|IPv6 basic/advanced ACL view" in the command manual (4 commands; pages 8-1-26, ..., 8-1-35), kept
+      # as they are in platform_lines, with the lines below them (seven levels) (spec 14.44.3). The pattern is made from their "Syntax" (import/99_platform.yaml).
+      - id: acl6.advanced.plt
+        match: '^(?P<p1>(?:undo )?(?:description .+|rule \S+ comment .+|rule(?: \S+)?(?: deny| permit) \S+(?:(?:(?: ack \S+| fin \S+| psh \S+| rst \S+| syn \S+| urg \S+)+| established)| counting| destination(?: \S+(?: \S+)*?| \S+| any)| destination-port \S+(?: \S+)*?| dscp \S+| flow-label \S+| fragment| icmp6-type(?: \S+(?: \S+)*?| \S+)| logging| routing(?: type \S+)?| source(?: \S+(?: \S+)*?| \S+| any)| source-port \S+(?: \S+)*?| time-range \S+(?: \S+)*?)?|step \S+|undo description|undo rule \S+ comment|undo rule \S+(?:(?:(?: ack| fin| psh| rst| syn| urg)+| established)| counting| destination| destination-port| dscp| flow-label| fragment| icmp6-type| logging| routing| source| source-port| time-range)?|undo rule(?: deny| permit) \S+(?:(?:(?: ack \S+| fin \S+| psh \S+| rst \S+| syn \S+| urg \S+)+| established)| counting| destination(?: \S+(?: \S+)*?| \S+| any)| destination-port \S+(?: \S+)*?| dscp \S+| flow-label \S+| fragment| icmp6-type(?: \S+(?: \S+)*?| \S+)| logging| routing(?: type \S+)?| source(?: \S+(?: \S+)*?| \S+| any)| source-port \S+(?: \S+)*?| time-range \S+(?: \S+)*?)?|undo step))$'
+        when: "not (rows('devices') and (rows('devices')[0].os_version | string) is startingwith('5.'))"
+        emit:
+          - table: platform_lines
+            key: {if_name: "", section: "acl ipv6 {{ name }}", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in p1 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}
+            set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in p1 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
+        children:
+          - id: acl6.advanced.plt.2
+            match: '^(?P<p2>.+)$'
+            emit:
+              - table: platform_lines
+                key: {if_name: "", section: "acl ipv6 {{ name }} / {{ p1 }}", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in p2 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}
+                set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in p2 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
+            children:
+              - id: acl6.advanced.plt.3
+                match: '^(?P<p3>.+)$'
+                emit:
+                  - table: platform_lines
+                    key: {if_name: "", section: "acl ipv6 {{ name }} / {{ p1 }} / {{ p2 }}", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in p3 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}
+                    set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in p3 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
+                children:
+                  - id: acl6.advanced.plt.4
+                    match: '^(?P<p4>.+)$'
+                    emit:
+                      - table: platform_lines
+                        key: {if_name: "", section: "acl ipv6 {{ name }} / {{ p1 }} / {{ p2 }} / {{ p3 }}", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in p4 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}
+                        set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in p4 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
+                    children:
+                      - id: acl6.advanced.plt.5
+                        match: '^(?P<p5>.+)$'
+                        emit:
+                          - table: platform_lines
+                            key: {if_name: "", section: "acl ipv6 {{ name }} / {{ p1 }} / {{ p2 }} / {{ p3 }} / {{ p4 }}", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in p5 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}
+                            set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in p5 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
+                        children:
+                          - id: acl6.advanced.plt.6
+                            match: '^(?P<p6>.+)$'
+                            emit:
+                              - table: platform_lines
+                                key: {if_name: "", section: "acl ipv6 {{ name }} / {{ p1 }} / {{ p2 }} / {{ p3 }} / {{ p4 }} / {{ p5 }}", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in p6 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}
+                                set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in p6 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
+                            children:
+                              - id: acl6.advanced.plt.7
+                                match: '^(?P<p7>.+)$'
+                                emit:
+                                  - table: platform_lines
+                                    key: {if_name: "", section: "acl ipv6 {{ name }} / {{ p1 }} / {{ p2 }} / {{ p3 }} / {{ p4 }} / {{ p5 }} / {{ p6 }}", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in p7 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}
+                                    set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in p7 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
 
   # ---- time ranges (Time range commands) ----
   # One line is one statement: a periodic one ("08:00 to 18:00 working-day")
@@ -216,12 +413,14 @@ derive:
     let:
       used: "rows('x_pf', acl=a.name) | length"
       other: "(rows('x_remote_acl', ssh=a.name) | length) + (rows('x_remote_acl', telnet=a.name) | length) + (rows('snmp_communities', acl=a.name) | length) + (rows('snmp_users', acl=a.name) | length) + (rows('x_snmp_group', acl=a.name) | length) + (rows('qos_class_matches', acl=a.name) | length) + (rows('route_policies', match_acl=a.name) | length)"
-      top: "rows('acl_entries', acl=a.name) | map(attribute='seq') | map('int') | max"
-      last: "lookup('acl_entries', acl=a.name, seq=(rows('acl_entries', acl=a.name) | map(attribute='seq') | map('int') | max))"
-      whole: "last.action in ['permit', 'deny'] and last.protocol in ['', 'ip'] and last.src in ['', 'any'] and last.dst in ['', 'any'] and last.dscp | string == '' and last.precedence | string == '' and last.tos | string == '' and not last.flags and not last.time_range"
       n: "rows('acl_entries', acl=a.name) | length"
-    when: "used > 0 and other == 0 and not (n > 0 and whole) and (n == 0 or top + 5 <= 65534)"
-    row: {table: acl_entries, key: {acl: "{{ a.name }}", seq: "{{ (top + 5) if n > 0 else 0 }}"}}
+      ttop: "(rows('acl_entries', acl=a.name) | map(attribute='seq') | map('int') | max) if n > 0 else 0"
+      prules: "rows('platform_lines', section='acl ' ~ a.name) | map(attribute='line') | select('startingwith', 'rule ') | map('split') | map(attribute=1) | select('digits') | map('int') | list"
+      top: "(([ttop] + prules) | max) if (n > 0 or prules) else 0"
+      last: "lookup('acl_entries', acl=a.name, seq=(rows('acl_entries', acl=a.name) | map(attribute='seq') | map('int') | max))"
+      whole: "last.action in ['permit', 'deny'] and last.protocol in ['', 'ip'] and last.src in ['', 'any'] and last.dst in ['', 'any'] and last.dscp | string == '' and last.precedence | string == '' and last.tos | string == '' and not last.flags and not last.time_range and not (prules and prules | max > ttop)"
+    when: "used > 0 and other == 0 and not (n > 0 and whole) and ((n == 0 and not prules) or top + 5 <= 65534)"
+    row: {table: acl_entries, key: {acl: "{{ a.name }}", seq: "{{ (top + 5) if (n > 0 or prules) else 0 }}"}}
     set: {action: permit, protocol: "{{ 'ip' if a.type == 'extended' else '' }}", src: any, dst: "{{ 'any' if a.type == 'extended' else '' }}"}
   # The filter is put on the interface when the list says what happens to
   # every packet (by itself, or after the step above). A list that is also
@@ -233,8 +432,25 @@ derive:
     let:
       n: "rows('acl_entries', acl=x.acl) | length"
       last: "lookup('acl_entries', acl=x.acl, seq=(rows('acl_entries', acl=x.acl) | map(attribute='seq') | map('int') | max))"
-      whole: "last.action in ['permit', 'deny'] and last.protocol in ['', 'ip'] and last.src in ['', 'any'] and last.dst in ['', 'any'] and last.dscp | string == '' and last.precedence | string == '' and last.tos | string == '' and not last.flags and not last.time_range"
+      prules: "rows('platform_lines', section='acl ' ~ x.acl) | map(attribute='line') | select('startingwith', 'rule ') | map('split') | map(attribute=1) | select('digits') | map('int') | list"
+      whole: "last.action in ['permit', 'deny'] and last.protocol in ['', 'ip'] and last.src in ['', 'any'] and last.dst in ['', 'any'] and last.dscp | string == '' and last.precedence | string == '' and last.tos | string == '' and not last.flags and not last.time_range and not (prules and prules | max > (last.seq | int))"
       known: "lookup('acls', name=x.acl)"
     when: "x.acl and (not known or (n > 0 and whole))"
     row: {table: interfaces, key: {name: "{{ x.if_name }}"}}
     set: {"acl_{{ x.dir }}": "{{ x.acl }}"}
+  # A filter that the interface cannot take as a column (the list is used
+  # for something else too and does not end with a rule for everything) is
+  # kept as it is under the interface (platform_lines; spec 14.44.3): the
+  # list and the line are written back as they were.
+  - id: acl.filter.keep
+    for: x_pf
+    as: x
+    let:
+      n: "rows('acl_entries', acl=x.acl) | length"
+      last: "lookup('acl_entries', acl=x.acl, seq=(rows('acl_entries', acl=x.acl) | map(attribute='seq') | map('int') | max))"
+      prules: "rows('platform_lines', section='acl ' ~ x.acl) | map(attribute='line') | select('startingwith', 'rule ') | map('split') | map(attribute=1) | select('digits') | map('int') | list"
+      whole: "last.action in ['permit', 'deny'] and last.protocol in ['', 'ip'] and last.src in ['', 'any'] and last.dst in ['', 'any'] and last.dscp | string == '' and last.precedence | string == '' and last.tos | string == '' and not last.flags and not last.time_range and not (prules and prules | max > (last.seq | int))"
+      known: "lookup('acls', name=x.acl)"
+    when: "x.acl and not (not known or (n > 0 and whole))"
+    row: {table: platform_lines, key: {if_name: "{{ x.if_name }}", section: "", line: "packet-filter {{ x.acl if x.acl is digits else 'name ' ~ x.acl }} {{ x.dir }}bound"}}
+    set: {vendor: nec_qx, seq: "{{ rows('platform_lines') | length + 1 }}"}

@@ -1,0 +1,62 @@
+hostname rt-u01
+!
+enable password 7 dummySampleEnablePw
+snmp-server user usr-sample GRP-SAMPLE remote 203.0.113.9 v3 auth sha dummySampleAuthPw priv aes 128 dummySamplePrivPw
+card type e1 0 1
+network-clock synchronization automatic
+isdn switch-type primary-ntt
+boot system flash bootflash:sample-universalk9.bin
+logging rate-limit all 200 except warnings
+ip tacacs source-interface GigabitEthernet0/0/0 vrf MGMT
+logging host log-a.example.com
+logging host ipv6 2001:db8:1::99 transport tcp port 1470
+ip host www.example.com 8080 192.0.2.80
+ip icmp rate-limit unreachable log 100 10000
+ip bgp-community new-format
+crypto isakmp fragmentation
+crypto ipsec fragmentation before-encryption
+crypto ipsec nat-transparency spi-matching
+crypto ipsec transform-set TS-GMAC esp-gmac
+ mode tunnel
+ip nat translation max-entries all-host 100
+ip nat inside source static 198.51.100.5 203.0.113.5 no-payload
+ip nat pool PL-OUT 203.0.113.10 203.0.113.20 netmask 255.255.255.0 type match-host
+ip nat outside source list 2 pool PL-OUT
+access-list 2 permit 203.0.113.0 0.0.0.255
+ipv6 route 2001:db8:6::/64 2001:db8:1::2 multicast
+hw-module subslot 0/1 shutdown
+ip pim accept-register route-map RM-REG
+ip pim vrf RED spt-threshold infinity
+ip extcommunity-list standard EX-SAMPLE
+ permit rt 64496:10
+ip extcommunity-list 1 permit soo 64496:20
+transport-map type persistent ssh TM-SAMPLE
+ rsa keypair-name sample-kp
+ transport interface GigabitEthernet0
+controller E1 0/1/0
+ clock source internal
+ channel-group 0 timeslots 1-31
+banner incoming ^C
+Sample incoming banner
+second line
+^C
+!
+interface GigabitEthernet0/0/0
+ ip address 192.0.2.1 255.255.255.0
+ carrier-delay up 2
+ carrier-delay down msec 100
+ ip directed-broadcast 110
+ ip virtual-reassembly max-reassemblies 64
+ snmp trap link-status permit duplicates
+ logging event subif-link-status
+ dampening
+ qos pre-classify
+ crypto ipsec df-bit clear
+ ip pim query-interval 500 msec
+ ipv6 nd router-preference High
+ ipv6 dhcp server automatic
+ ipv6 ospf encryption ipsec spi 300 esp null sha1 0123456789ABCDEF0123456789ABCDEF01234567
+!
+access-list 110 permit ip any host 192.0.2.255
+!
+end

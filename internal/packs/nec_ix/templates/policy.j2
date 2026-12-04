@@ -138,6 +138,11 @@ ip access-list {{ a.name }}{{ ' ' ~ x.seq if a.seq_step != '' else '' }} {{ x.ac
 {% endif %}
 {% endif %}
 {% endfor %}
+{# A list kept whole in platform_lines (spec 14.44.1) has no entry here:
+   its "sequence-mode" line is among the kept lines. #}
+{% if n.i == 0 %}
+{% set n.mode = a.seq_step %}
+{% endif %}
 {% endfor %}
 {# The dynamic lists (the type stateful; CRM 24-6, FD 2.30.2, "access lists"): the
    packets of the list pass, and their replies come back. Written after the
@@ -155,5 +160,18 @@ ip access-list dynamic {{ a.name }} access {{ a.stateful_acl | required('ACL ' ~
 ip prefix-list {{ p.name }} {{ p.seq }} {{ p.action }} {{ p.prefix }}{{ ' min ' ~ p.ge if p.ge != '' else '' }}{{ ' max ' ~ p.le if p.le != '' else '' }}
 {% endfor %}
 {% if wrote.v or t.prefix_lists %}
+!
+{% endif %}
+{# The lists kept as the device wrote them (a line the tables cannot hold;
+   spec 14.44.1), and the other lines of the lists in platform_lines: after
+   the lists of the table, before what names them. #}
+{% set kl = namespace(any=false) %}
+{% for a in t.platform_lines | natural(attribute='seq') %}
+{% if a.vendor == 'nec_ix' and not a.if_name and not a.section and ((a.line is startingwith('ip access-list ')) or (a.line is startingwith('ipv6 access-list '))) %}
+{% set kl.any = true %}
+{{ a.line | secrets(a.secret) }}
+{% endif %}
+{% endfor %}
+{% if kl.any %}
 !
 {% endif %}

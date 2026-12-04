@@ -1,0 +1,29 @@
+# The tunnels of tests/import/unread_tunnel, written back (spec 14.44.2;
+# made-up values). Read back, they give the same rows. The lines of 6rd
+# stand after the mode.
+tables:
+  devices:
+    - {hostname: "rt-u06", ipv6_routing: "true", vendor: "cisco_ios"}
+  interfaces:
+    - {name: "GigabitEthernet0/0", enabled: "true", ipv4: "192.0.2.1/24", ipv6: ["2001:db8:1::1/64"], kind: "physical"}
+    - {name: "Tunnel10", enabled: "true", ipv6: ["2001:db8:10::1/64"], kind: "tunnel"}
+    - {name: "Tunnel11", enabled: "true", kind: "tunnel"}
+    - {name: "Tunnel12", enabled: "true", ipv6: ["2001:db8:12::1/64"], kind: "tunnel"}
+    - {name: "Tunnel13", enabled: "true", ipv4: "198.51.100.13/30", kind: "tunnel"}
+    - {name: "Tunnel14", enabled: "true", ipv4: "198.51.100.65/26", kind: "tunnel"}
+  ipv6_interfaces:
+    - {if_name: "Tunnel11", eui64: ["2001:db8:11::/64"]}
+  tunnels:
+    - {if_name: "Tunnel10", source: "GigabitEthernet0/0", type: "ipv6_6to4"}
+    - {if_name: "Tunnel11", source: "GigabitEthernet0/0", type: "ipv6_isatap"}
+    - {if_name: "Tunnel12", source: "GigabitEthernet0/0", type: "ipv6_6rd"}
+    - {if_name: "Tunnel13", destination_v6: "2001:db8:13::1", source: "GigabitEthernet0/0", type: "gre_ipv6"}
+    - {if_name: "Tunnel14", key: "100", source: "GigabitEthernet0/0", type: "gre_multipoint"}
+  platform_lines:
+    - {if_name: "Tunnel12", line: "tunnel 6rd prefix 2001:db8::/32", seq: "1", vendor: "cisco_ios"}
+    - {if_name: "Tunnel12", line: "tunnel 6rd ipv4 prefix-len 8 suffix-len 0", seq: "2", vendor: "cisco_ios"}
+    - {if_name: "Tunnel14", line: "ip nhrp authentication <secret-1>", secret: "dummyNhrp", seq: "3", vendor: "cisco_ios"}
+    - {if_name: "Tunnel14", line: "ip nhrp map multicast dynamic", seq: "4", vendor: "cisco_ios"}
+    - {if_name: "Tunnel14", line: "ip nhrp network-id 64496", seq: "5", vendor: "cisco_ios"}
+    - {if_name: "Tunnel14", line: "ip nhrp holdtime 300", seq: "6", vendor: "cisco_ios"}
+    - {if_name: "Tunnel14", line: "ip nhrp redirect", seq: "7", vendor: "cisco_ios"}

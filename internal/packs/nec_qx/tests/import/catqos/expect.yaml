@@ -18,6 +18,4 @@ tables:
   switch_qos_ports:
     - {if_name: GigabitEthernet1/0/1, trust: cos, priority_queue: "true", share1: "", share2: "4", share3: "6", share4: "2"}
     - {if_name: GigabitEthernet1/0/2, trust: dscp, default_cos: "3", priority_queue: ""}
-unknown:
-  - "qos wrr 5 group 1 weight 9"
-  - "qos wrr 3 group sp"
+unknown: []

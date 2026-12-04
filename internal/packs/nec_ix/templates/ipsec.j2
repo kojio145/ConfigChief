@@ -375,10 +375,18 @@ ipsec autokey-proposal ipsec-prop-{{ num }}-{{ more.s }}{{ ' ' ~ (x2.encryption 
 {# A map for a peer "any" names its IKE policy on a tunnel interface (the
    device may then start the second phase itself), and where the row says
    that no peer of another policy is let in ("ike-binding"). #}
+{# "esp-level" and "ah-level" (CRM p.13-24, 13-26) are kept in
+   platform_lines in the block of the map (spec 14.44.1). #}
+{% set lv = namespace(w='') %}
+{% for a in t.platform_lines | natural(attribute='seq') %}
+{% if a.vendor == 'nec_ix' and not a.if_name and a.section == ('ipsec dynamic-map ' if isany else 'ipsec autokey-map ') ~ x.map %}
+{% set lv.w = lv.w ~ ' ' ~ (a.line | secrets(a.secret)) %}
+{% endif %}
+{% endfor %}
 {% if isany %}
-ipsec dynamic-map {{ x.map }} sec-{{ num }}{{ pfs }} ipsec-prop-{{ num }}{{ more.sec }}{{ (' ike-binding ike-' ~ num) if r.ike_bind == true else ((' ike ike-' ~ num) if r.style == 'tunnel_if' else '') }}
+ipsec dynamic-map {{ x.map }} sec-{{ num }}{{ pfs }}{{ lv.w }} ipsec-prop-{{ num }}{{ more.sec }}{{ (' ike-binding ike-' ~ num) if r.ike_bind == true else ((' ike ike-' ~ num) if r.style == 'tunnel_if' else '') }}
 {% else %}
-ipsec autokey-map {{ x.map }} sec-{{ num }} {{ peer }} ipsec-prop-{{ num }}{{ more.sec }}{{ pfs }}
+ipsec autokey-map {{ x.map }} sec-{{ num }} {{ peer }} ipsec-prop-{{ num }}{{ more.sec }}{{ pfs }}{{ lv.w }}
 {% endif %}
 {% if sid.l %}
 ipsec local-id {{ x.map }} {{ sid.l }}

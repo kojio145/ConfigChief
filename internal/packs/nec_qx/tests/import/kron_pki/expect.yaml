@@ -18,5 +18,4 @@ tables:
   pki_trustpoints:
     - {name: TP-SAMPLE-CA, enrollment: url, enrollment_url: "http://192.0.2.90/certsrv/mscep/mscep.dll", subject_name: "cn=sw-k03.example.com,ou=Sample-Unit,o=Example,c=JP", ip_address: 192.0.2.3, rsakeypair: KP-SAMPLE, rsakeypair_bits: 2048, revocation_check: [crl]}
     - {name: TP-SAMPLE-PASTE, revocation_check: ["none"]}
-unknown:
-  - "time repeating at 0:00 month-date last"
+unknown: []

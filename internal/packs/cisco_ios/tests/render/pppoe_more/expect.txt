@@ -4,6 +4,7 @@ vpdn enable
 !
 bba-group pppoe lac-sample
  virtual-template 1
+ sessions max limit 100
 !
 vpdn-group lac-sample
  request-dialin

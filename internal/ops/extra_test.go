@@ -31,7 +31,7 @@ func TestDraftExtra(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(d.Text, "ip sla 10\n icmp-echo 192.0.2.254\n frequency 30\n") || strings.Contains(d.Text, "上の行の名前") {
+	if !strings.Contains(d.Text, "ip sla 10\n icmp-jitter 192.0.2.254\n frequency 30\n") || strings.Contains(d.Text, "上の行の名前") {
 		t.Errorf("the block:\n%s", d.Text)
 	}
 	if _, err := os.Stat(e.Proj.Path("extra/rt-a01.j2")); err == nil {

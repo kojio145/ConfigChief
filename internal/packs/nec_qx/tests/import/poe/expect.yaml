@@ -8,5 +8,4 @@ tables:
     - {if_name: GigabitEthernet1/0/2, mode: access, access_vlan: 10, poe: auto, poe_max: 15400, poe_priority: low}
     - {if_name: GigabitEthernet1/0/3, mode: access, access_vlan: 10, poe: static, poe_max: 30000}
     - {if_name: GigabitEthernet1/0/4, mode: access, access_vlan: 10, poe: never}
-unknown:
-  - "poe pd-description sample-phone-a"
+unknown: []

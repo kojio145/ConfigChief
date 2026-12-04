@@ -78,8 +78,7 @@ tables:
     - {acl: "2000", seq: 10, action: deny, src: any}
   stp_instances:
     - {instance: 1, priority: 4096}
-unknown:
-  - "stp vlan 40 timer hello 250"
-  - "info-center loghost 192.0.2.22 port 1514"
-  - "user-role network-operator"
+  platform_lines:
+    - {if_name: "", section: "line vty", line: "user-role network-operator", vendor: nec_qx}
+unknown: []
 ignored_min: 1

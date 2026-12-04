@@ -1,0 +1,89 @@
+{# The lines only this series has (spec 14.44.3; appendix A 3.35): the rows
+   of platform_lines of the device as a whole whose syntax is that of this
+   pack (vendor nec_qx), as they are, in the order of "seq". A line at the
+   top without lines below it is written with one space, as the device
+   saves it; a block is written from the left, the lines below it one space
+   deeper for each level, as deep as they go. Every block ends
+   with "#".
+   The rows of a block that another template writes (its first line is
+   written by that template, from a row of a table) are left to it
+   (blk_platform.j2): "line vty", "line aux", "local-user <name> class
+   manage", "radius scheme <name>", "domain system" ... ("hosts" below:
+   the first words of the block, and whether the table has the row that
+   makes it). The rows under an interface are written by if_platform.j2.
+   A row whose block has no first line, or whose interface is not in the
+   table, cannot be placed: the generation stops there and says which.
+   The rows of another vendor were taken out before (adapt.yaml,
+   plt.adapt.drop). #}
+{% macro hosted(sec) -%}
+{%- set h = (sec | split(' / '))[0] -%}
+{%- set w = h | split(' ') -%}
+{%- if h == 'line vty' -%}{{ 'yes' if t.remote_access else 'no' }}
+{%- elif h == 'line aux' -%}yes
+{%- elif w[0] == 'local-user' and w | length == 4 and w[2:] == ['class', 'manage'] -%}{{ 'yes' if (t.users | selectattr('name', 'equalto', w[1]) | list) else 'no' }}
+{%- elif w[:2] == ['radius', 'scheme'] and w | length == 3 -%}{{ 'yes' if (t.aaa_server_groups | selectattr('name', 'equalto', w[2]) | list) else 'no' }}
+{%- elif h == 'domain system' -%}yes
+{%- elif w[0] == 'vlan' and w | length == 2 -%}{{ 'yes' if (t.vlans | selectattr('vlan_id', 'equalto', w[1] | int) | list) else 'no' }}
+{%- elif h == 'stp region-configuration' -%}{{ 'yes' if (t.stp_instances | selectattr('vlans') | list) else 'no' }}
+{%- elif w[:2] == ['ip', 'vpn-instance'] and w | length == 3 -%}{{ 'yes' if (t.vrfs | selectattr('name', 'equalto', w[2]) | list) else 'no' }}
+{%- elif w[:3] == ['dhcp', 'server', 'ip-pool'] and w | length == 4 -%}{{ 'yes' if (t.dhcp_pools | selectattr('name', 'equalto', w[3]) | list) else 'no' }}
+{%- elif w[:2] == ['scheduler', 'schedule'] and w | length == 3 -%}{{ 'yes' if (t.kron_occurrences | selectattr('name', 'equalto', w[2]) | list) else 'no' }}
+{%- elif w[0] in ['ospf', 'ospfv3'] and w | length == 2 -%}{{ 'yes' if ((t.ospf_processes if w[0] == 'ospf' else t.ospfv3_processes) | selectattr('process_id', 'equalto', w[1] | int) | list) else 'no' }}
+{%- elif w[0] == 'bgp' and w | length == 2 -%}{{ 'yes' if (t.bgp_processes | selectattr('asn', 'equalto', w[1] | int) | list) else 'no' }}
+{%- elif w[0] == 'acl' and w | length == 2 -%}{{ 'yes' if (t.acls | selectattr('name', 'equalto', w[1]) | list) else 'no' }}
+{%- elif w[:2] == ['acl', 'ipv6'] and w | length == 3 -%}{{ 'yes' if (t.ipv6_acl_entries | selectattr('acl', 'equalto', w[2]) | list) else 'no' }}
+{%- elif w[0] in ['route-policy', 'policy-based-route'] and w | length == 5 and w[3] == 'node' -%}{{ 'yes' if (t.route_policies | selectattr('name', 'equalto', w[1]) | selectattr('seq', 'equalto', w[4] | int) | list) else 'no' }}
+{%- elif w[:2] == ['traffic', 'classifier'] and w | length == 3 -%}{{ 'yes' if (t.qos_classes | selectattr('name', 'equalto', w[2]) | list) else 'no' }}
+{%- elif w[:2] == ['traffic', 'behavior'] and w | length == 3 -%}
+{%- set qb = namespace(v='no') -%}
+{%- for q in t.qos_policies -%}{%- if q.policy ~ '-' ~ q.class == w[2] -%}{%- set qb.v = 'yes' -%}{%- endif -%}{%- endfor -%}
+{{ qb.v }}
+{%- elif w[:3] == ['nqa', 'entry', 'track'] and w | length == 4 -%}{{ 'yes' if (t.tracks | selectattr('id', 'equalto', w[3]) | selectattr('type', 'equalto', 'icmp') | list) else 'no' }}
+{%- elif w[:2] == ['pki', 'domain'] and w | length == 3 -%}{{ 'yes' if (t.pki_trustpoints | selectattr('name', 'equalto', w[2]) | list) else 'no' }}
+{%- else -%}
+{%- endif -%}
+{%- endmacro %}
+{% set plt = namespace(paths=[], single=false) %}
+{% set rows_p = t.platform_lines | natural(attribute='seq') %}
+{% set rows_q = rows_p | selectattr('vendor', 'equalto', 'nec_qx') | rejectattr('if_name') | list %}
+{% for a in rows_q %}
+{% set plt.paths = plt.paths + [(a.section ~ ' / ' if a.section else '') ~ (a.line | secrets(a.secret))] %}
+{% endfor %}
+{% for a in rows_q %}
+{% if not a.section %}
+{% set kids = rows_q | selectattr('section', 'equalto', a.line | secrets(a.secret)) | list %}
+{% if not kids %}
+{% set plt.single = true %}
+ {{ a.line | secrets(a.secret) }}
+{% else %}
+{% if plt.single %}
+#
+{% set plt.single = false %}
+{% endif %}
+{{ a.line | secrets(a.secret) }}
+{% for b in kids recursive %}{{ ' ' * (b.section | split(' / ') | length) }}{{ b.line | secrets(b.secret) }}
+{{ loop(rows_q | selectattr('section', 'equalto', b.section ~ ' / ' ~ (b.line | secrets(b.secret))) | list) }}{% endfor %}
+#
+{% endif %}
+{% endif %}
+{% endfor %}
+{% if plt.single %}
+#
+{% endif %}
+{% for a in rows_p %}
+{% if a.vendor == 'nec_qx' and not a.if_name and a.section and a.section not in plt.paths %}
+{% set hs = hosted(a.section) %}
+{% if hs == 'no' %}
+{{ fail('機種固有の設定の行「' ~ a.line ~ '」: かたまり「' ~ (a.section | split(' / '))[0] ~ '」を作る行が、表にありません（その表に行を足すか、機種固有の設定の行を直してください）') }}
+{% elif hs != 'yes' %}
+{{ fail('機種固有の設定の行「' ~ a.line ~ '」: かたまり「' ~ a.section ~ '」の最初の行が表にありません（かたまりの最初の行を足すか、「かたまり」を直してください）') }}
+{% endif %}
+{% endif %}
+{% if a.vendor == 'nec_qx' and a.if_name %}
+{% if a.section %}
+{{ fail('機種固有の設定の行「' ~ a.line ~ '」: インタフェースの下の行に「かたまり」は書けません（NEC QX のパックは、インタフェースのすぐ下の行だけを書きます）') }}
+{% elif not (t.interfaces | selectattr('name', 'equalto', a.if_name) | list) %}
+{{ fail('機種固有の設定の行「' ~ a.line ~ '」: インタフェース ' ~ a.if_name ~ ' が「インタフェース」の表にありません') }}
+{% endif %}
+{% endif %}
+{% endfor %}

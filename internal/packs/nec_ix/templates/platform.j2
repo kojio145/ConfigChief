@@ -7,34 +7,62 @@
    or whose interface is not in the table, cannot be placed: the generation
    stops there and says which. The rows of another vendor were taken out
    before (adapt.yaml, plt.adapt.drop). #}
-{% set plt = namespace(paths=[], line=false) %}
+{% set plt = namespace(paths=[], line=false, lac=[]) %}
 {% set rows_p = t.platform_lines | natural(attribute='seq') %}
+{# The kept lists of URL of a LAC are written by l2tp.j2 (spec 14.44.1). #}
+{% for g in t.l2tp_groups %}
+{% if g.role == 'lac' %}
+{% set plt.lac = plt.lac + ['url-list ' ~ g.name ~ ' '] %}
+{% endif %}
+{% endfor %}
 {% for a in rows_p %}
-{% if a.vendor == 'nec_ix' and not a.if_name and not a.section %}
+{% if a.vendor == 'nec_ix' and not a.if_name and not a.section and not ((a.line is startingwith('ip access-list ')) or (a.line is startingwith('ipv6 access-list ')) or (a.line is startingwith('scheduler timetable '))) and not (((a.line | split(' '))[:2] | join(' ')) ~ ' ') in plt.lac %}
 {% set plt.line = true %}
 {% set plt.paths = plt.paths + [a.line] %}
-{{ a.line }}
+{{ a.line | secrets(a.secret) }}
 {% for b in rows_p %}
 {% if b.vendor == 'nec_ix' and not b.if_name and b.section == a.line %}
 {% set plt.paths = plt.paths + [a.line ~ ' / ' ~ b.line] %}
-  {{ b.line }}
+  {{ b.line | secrets(b.secret) }}
 {% for c in rows_p %}
 {% if c.vendor == 'nec_ix' and not c.if_name and c.section == a.line ~ ' / ' ~ b.line %}
 {% set plt.paths = plt.paths + [c.section ~ ' / ' ~ c.line] %}
-   {{ c.line }}
+   {{ c.line | secrets(c.secret) }}
 {% for d in rows_p %}
 {% if d.vendor == 'nec_ix' and not d.if_name and d.section == c.section ~ ' / ' ~ c.line %}
-    {{ d.line }}
+    {{ d.line | secrets(d.secret) }}
 {% endif %}
 {% endfor %}
 {% endif %}
 {% endfor %}
 {% endif %}
 {% endfor %}
+{% endif %}
+{% endfor %}
+{# The words of a map ("esp-level ...", block "ipsec autokey-map <map>" or
+   "ipsec dynamic-map <map>") are written by ipsec.j2 on the line of the map
+   it writes: the names it gives the maps of version 1. #}
+{% set maps = namespace(n=[], pc=0) %}
+{% for r in t.ipsec_tunnels %}
+{% if (r.ike_version | string) == '1' and r.style == 'policy' %}
+{% set maps.n = maps.n + [('ipsec dynamic-map ' if r.peer_address == 'any' else 'ipsec autokey-map ') ~ (r.name | replace('/', '-'))] %}
+{% elif (r.ike_version | string) == '1' and r.style == 'tunnel_if' %}
+{% set maps.n = maps.n + [('ipsec dynamic-map ' if r.peer_address == 'any' else 'ipsec autokey-map ') ~ 'ipsec-' ~ (r.tunnel_if | replace('Tunnel', '') | replace('.0', ''))] %}
 {% endif %}
 {% endfor %}
 {% for a in rows_p %}
-{% if a.vendor == 'nec_ix' and not a.if_name and a.section and not (a.section is startingwith('watch-group ')) and a.section not in plt.paths %}
+{% if a.vendor == 'nec_ix' and not a.if_name and ((a.section is startingwith('ipsec autokey-map ')) or (a.section is startingwith('ipsec dynamic-map '))) %}
+{% if a.section not in maps.n %}
+{{ fail('機種固有の設定の行「' ~ a.line ~ '」: かたまり「' ~ a.section ~ '」のポリシーマップを、IPsec の表のどの行も作りません（NEC IX のパックがポリシーマップに付けるのは、IKE の版 1 の行の ipsec-<トンネルの番号>、方式 policy の行の名前です）') }}
+{% endif %}
+{% elif a.vendor == 'nec_ix' and not a.if_name and (a.section is startingwith('device ')) %}
+{% if not (t.interfaces | selectattr('name', 'startingwith', (a.section | replace('device ', '')) ~ '.') | list) %}
+{{ fail('機種固有の設定の行「' ~ a.line ~ '」: かたまり「' ~ a.section ~ '」のデバイスの IF（' ~ (a.section | replace('device ', '')) ~ '.0 など）が「インタフェース」の表にありません') }}
+{% endif %}
+{% elif a.vendor == 'nec_ix' and not a.if_name and a.section and (a.section | split(' / ') | length) <= 2 and ((a.section is startingwith('router bgp ')) or (a.section is startingwith('ip router ospf ')) or (a.section is startingwith('ipv6 router ospf ')) or (a.section is startingwith('route-map ')) or (a.section is startingwith('ppp profile ')) or (a.section is startingwith('ipv6 dhcp client-profile ')) or (a.section is startingwith('ipv6 dhcp server-profile ')) or (a.section is startingwith('class-map ')) or (a.section is startingwith('policy-map '))) and a.section not in plt.paths %}
+{# A line of a block the tables write (spec 14.44.1): the block is
+   entered once more here, below. #}
+{% elif a.vendor == 'nec_ix' and not a.if_name and a.section and not (a.section is startingwith('watch-group ')) and a.section not in plt.paths %}
 {{ fail('機種固有の設定の行「' ~ a.line ~ '」: かたまり「' ~ a.section ~ '」の最初の行が表にありません（かたまりの最初の行を足すか、「かたまり」を直してください。かたまりは 3 段までです）') }}
 {% endif %}
 {% if a.vendor == 'nec_ix' and a.if_name %}
@@ -48,3 +76,25 @@
 {% if plt.line %}
 !
 {% endif %}
+{# The lines of a block that the tables write (router bgp, ip router ospf,
+   ipv6 router ospf, route-map, ppp profile, the profiles of DHCPv6; spec 14.44.1): the block is
+   entered once more, with those lines under it (the device takes the block
+   again and adds the lines). #}
+{% set blk = namespace(done=[]) %}
+{% for a in rows_p %}
+{% if a.vendor == 'nec_ix' and not a.if_name and a.section and (a.section | split(' / ') | length) == 1 and ((a.section is startingwith('router bgp ')) or (a.section is startingwith('ip router ospf ')) or (a.section is startingwith('ipv6 router ospf ')) or (a.section is startingwith('route-map ')) or (a.section is startingwith('ppp profile ')) or (a.section is startingwith('ipv6 dhcp client-profile ')) or (a.section is startingwith('ipv6 dhcp server-profile ')) or (a.section is startingwith('class-map ')) or (a.section is startingwith('policy-map '))) and a.section not in plt.paths and a.section not in blk.done %}
+{% set blk.done = blk.done + [a.section] %}
+{{ a.section }}
+{% for b in rows_p %}
+{% if b.vendor == 'nec_ix' and not b.if_name and b.section == a.section %}
+  {{ b.line | secrets(b.secret) }}
+{% for c in rows_p %}
+{% if c.vendor == 'nec_ix' and not c.if_name and c.section == a.section ~ ' / ' ~ b.line %}
+    {{ c.line | secrets(c.secret) }}
+{% endif %}
+{% endfor %}
+{% endif %}
+{% endfor %}
+!
+{% endif %}
+{% endfor %}

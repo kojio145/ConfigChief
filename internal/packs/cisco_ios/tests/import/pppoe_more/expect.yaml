@@ -26,7 +26,9 @@ tables:
       dial_trigger: 10
   l2tp_groups:
     - {name: lac-sample, role: lac, peer_address: 203.0.113.50, domains: [example.net], access_ifs: [GigabitEthernet0/2], logical_ifs: [Virtual-Template1], auth: chap}
-# A limit of the group of PPPoE has no column.
-unknown:
-  - "sessions max limit 100"
+  # A limit of the group under a LAC, kept as the device writes it in the
+  # group the LAC writes (spec 14.44.2).
+  platform_lines:
+    - {if_name: "", section: "bba-group pppoe lac-sample", line: "sessions max limit 100"}
+unknown: []
 ignored_min: 3

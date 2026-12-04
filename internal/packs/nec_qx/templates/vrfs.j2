@@ -17,5 +17,9 @@ ip vpn-instance {{ v.name }}
 {% if v.import_map %}
  import route-policy {{ v.import_map }}
 {% endif %}
+{% set blk = 'ip vpn-instance ' ~ v.name %}
+{% set ind = '' %}
+{% set only = '' %}
+{% include 'blk_platform.j2' %}
 #
 {% endfor %}

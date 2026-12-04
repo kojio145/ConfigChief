@@ -1,0 +1,91 @@
+# Made-up values (spec 14.44.2, the sixth round): the forms of IPsec that
+# have no form in a row, on one device: a policy of IKE version 1 that
+# proves by a certificate (rsa-sig), the key of a range of peers, "crypto
+# isakmp identity dn", a keyring with "local-address", an ISAKMP profile
+# with a description, a trustpoint and a second "match identity", a peer
+# of an IKEv2 keyring with a description and an identity, an IKEv2 profile
+# with "identity local dn", "pki trustpoint" and a second identity, a
+# second peer with "default", "reverse-route", an entry keyed by hand
+# ("ipsec-manual": the session keys are secrets of the line), "crypto map
+# local-address", "responder-only", GRE over IPsec and a multipoint GRE
+# tunnel with "shared". None of it makes a row: every line of the IPsec of
+# the device is kept as the device writes it, in its order, in
+# platform_lines (the keys in the secrets of the line). The access lists
+# and the trustpoint stay in their tables.
+tables:
+  ipsec_tunnels: []
+  ipsec_proposals: []
+  ipsec_selectors: []
+  acls:
+    - {name: ACL-FORMS}
+    - {name: ACL-FORMS-M}
+  pki_trustpoints:
+    - {name: TP-SAMPLE}
+  platform_lines:
+    - {if_name: "", section: "", line: "crypto isakmp policy 10"}
+    - {if_name: "", section: "crypto isakmp policy 10", line: "encryption aes 256"}
+    - {if_name: "", section: "crypto isakmp policy 10", line: "hash sha256"}
+    - {if_name: "", section: "crypto isakmp policy 10", line: "authentication pre-share"}
+    - {if_name: "", section: "crypto isakmp policy 10", line: "group 14"}
+    - {if_name: "", section: "", line: "crypto isakmp policy 20"}
+    - {if_name: "", section: "crypto isakmp policy 20", line: "encryption aes 256"}
+    - {if_name: "", section: "crypto isakmp policy 20", line: "hash sha256"}
+    - {if_name: "", section: "crypto isakmp policy 20", line: "authentication rsa-sig"}
+    - {if_name: "", section: "crypto isakmp policy 20", line: "group 14"}
+    - {if_name: "", section: "", line: "crypto isakmp key <secret-1> address 203.0.113.0 255.255.255.0", secret: "dummy-psk-forms-a"}
+    - {if_name: "", section: "", line: "crypto isakmp key 0 <secret-1> address 198.51.100.20", secret: "dummy-psk-forms-b"}
+    - {if_name: "", section: "", line: "crypto isakmp identity dn"}
+    - {if_name: "", section: "", line: "crypto keyring KR-FORMS"}
+    - {if_name: "", section: "crypto keyring KR-FORMS", line: "local-address GigabitEthernet0/0"}
+    - {if_name: "", section: "crypto keyring KR-FORMS", line: "pre-shared-key address 203.0.113.60 key <secret-1>", secret: "dummy-psk-forms-c"}
+    - {if_name: "", section: "", line: "crypto isakmp profile ISA-FORMS"}
+    - {if_name: "", section: "crypto isakmp profile ISA-FORMS", line: "description sample profile of the forms"}
+    - {if_name: "", section: "crypto isakmp profile ISA-FORMS", line: "ca trust-point TP-SAMPLE"}
+    - {if_name: "", section: "crypto isakmp profile ISA-FORMS", line: "keyring KR-FORMS"}
+    - {if_name: "", section: "crypto isakmp profile ISA-FORMS", line: "match identity address 203.0.113.60 255.255.255.255"}
+    - {if_name: "", section: "crypto isakmp profile ISA-FORMS", line: "match identity host rt-x05.example.com"}
+    - {if_name: "", section: "crypto isakmp profile ISA-FORMS", line: "initiate mode aggressive"}
+    - {if_name: "", section: "", line: "crypto ikev2 keyring KR2-FORMS"}
+    - {if_name: "", section: "crypto ikev2 keyring KR2-FORMS", line: "peer site-e"}
+    - {if_name: "", section: "crypto ikev2 keyring KR2-FORMS / peer site-e", line: "description sample peer"}
+    - {if_name: "", section: "crypto ikev2 keyring KR2-FORMS / peer site-e", line: "address 203.0.113.70"}
+    - {if_name: "", section: "crypto ikev2 keyring KR2-FORMS / peer site-e", line: "identity fqdn rt-x07.example.com"}
+    - {if_name: "", section: "crypto ikev2 keyring KR2-FORMS / peer site-e", line: "pre-shared-key local <secret-1>", secret: "dummy-psk-forms-d"}
+    - {if_name: "", section: "crypto ikev2 keyring KR2-FORMS / peer site-e", line: "pre-shared-key remote <secret-1>", secret: "dummy-psk-forms-e"}
+    - {if_name: "", section: "", line: "crypto ikev2 profile IKEV2-FORMS"}
+    - {if_name: "", section: "crypto ikev2 profile IKEV2-FORMS", line: "description sample profile of version 2"}
+    - {if_name: "", section: "crypto ikev2 profile IKEV2-FORMS", line: "match identity remote address 203.0.113.70 255.255.255.255"}
+    - {if_name: "", section: "crypto ikev2 profile IKEV2-FORMS", line: "match identity remote fqdn rt-x07.example.com"}
+    - {if_name: "", section: "crypto ikev2 profile IKEV2-FORMS", line: "identity local dn"}
+    - {if_name: "", section: "crypto ikev2 profile IKEV2-FORMS", line: "authentication remote pre-share"}
+    - {if_name: "", section: "crypto ikev2 profile IKEV2-FORMS", line: "authentication local rsa-sig"}
+    - {if_name: "", section: "crypto ikev2 profile IKEV2-FORMS", line: "keyring local KR2-FORMS"}
+    - {if_name: "", section: "crypto ikev2 profile IKEV2-FORMS", line: "pki trustpoint TP-SAMPLE sign"}
+    - {if_name: "", section: "", line: "crypto ipsec transform-set TS-FORMS esp-aes 256 esp-sha256-hmac"}
+    - {if_name: "", section: "crypto ipsec transform-set TS-FORMS esp-aes 256 esp-sha256-hmac", line: "mode tunnel"}
+    - {if_name: "", section: "", line: "crypto ipsec profile PROF-FORMS"}
+    - {if_name: "", section: "crypto ipsec profile PROF-FORMS", line: "set transform-set TS-FORMS"}
+    - {if_name: "", section: "crypto ipsec profile PROF-FORMS", line: "set ikev2-profile IKEV2-FORMS"}
+    - {if_name: "", section: "crypto ipsec profile PROF-FORMS", line: "responder-only"}
+    - {if_name: "", section: "", line: "crypto ipsec profile PROF-DMVPN"}
+    - {if_name: "", section: "crypto ipsec profile PROF-DMVPN", line: "set transform-set TS-FORMS"}
+    - {if_name: "", section: "", line: "crypto map CMAP-FORMS 10 ipsec-isakmp"}
+    - {if_name: "", section: "crypto map CMAP-FORMS 10 ipsec-isakmp", line: "description sample entry"}
+    - {if_name: "", section: "crypto map CMAP-FORMS 10 ipsec-isakmp", line: "set peer 198.51.100.20 default"}
+    - {if_name: "", section: "crypto map CMAP-FORMS 10 ipsec-isakmp", line: "set peer 198.51.100.21 default"}
+    - {if_name: "", section: "crypto map CMAP-FORMS 10 ipsec-isakmp", line: "set transform-set TS-FORMS"}
+    - {if_name: "", section: "crypto map CMAP-FORMS 10 ipsec-isakmp", line: "match address ACL-FORMS"}
+    - {if_name: "", section: "crypto map CMAP-FORMS 10 ipsec-isakmp", line: "reverse-route static"}
+    - {if_name: "", section: "crypto map CMAP-FORMS 10 ipsec-isakmp", line: "set reverse-route tag 100"}
+    - {if_name: "", section: "", line: "crypto map CMAP-FORMS 20 ipsec-manual"}
+    - {if_name: "", section: "crypto map CMAP-FORMS 20 ipsec-manual", line: "set peer 198.51.100.30"}
+    - {if_name: "", section: "crypto map CMAP-FORMS 20 ipsec-manual", line: "set transform-set TS-FORMS"}
+    - {if_name: "", section: "crypto map CMAP-FORMS 20 ipsec-manual", line: "match address ACL-FORMS-M"}
+    - {if_name: "", section: "crypto map CMAP-FORMS 20 ipsec-manual", line: "set session-key inbound esp 300 cipher <secret-1> authenticator <secret-2>", secret: "dummy-session-key-in-a dummy-session-key-in-b"}
+    - {if_name: "", section: "crypto map CMAP-FORMS 20 ipsec-manual", line: "set session-key outbound esp 301 cipher <secret-1> authenticator <secret-2>", secret: "dummy-session-key-out-a dummy-session-key-out-b"}
+    - {if_name: "", section: "", line: "crypto map CMAP-FORMS local-address Loopback0"}
+    - {if_name: "Tunnel1", section: "", line: "tunnel protection ipsec profile PROF-FORMS"}
+    - {if_name: "Tunnel2", section: "", line: "tunnel protection ipsec profile PROF-DMVPN"}
+    - {if_name: "Tunnel3", section: "", line: "tunnel protection ipsec profile PROF-DMVPN shared"}
+    - {if_name: "GigabitEthernet0/0", section: "", line: "crypto map CMAP-FORMS"}
+unknown: []

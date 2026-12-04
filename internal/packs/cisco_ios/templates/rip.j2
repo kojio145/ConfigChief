@@ -172,6 +172,11 @@ router rip
 {% elif p.auto_summary == false %}
  no auto-summary
 {% endif %}
+{% set plt_sec = 'router rip' %}
+{% set plt_ind = ' ' %}
+{% if t.platform_lines %}
+{% include 'plt_in.j2' %}
+{% endif %}
 !
 {% else %}
 {# ---- RIPng: the process has the name "ripng" ---- #}
@@ -261,6 +266,11 @@ ipv6 router rip ripng
  no split-horizon
 {% elif sh.v == 'poisoned_reverse' %}
  poison-reverse
+{% endif %}
+{% set plt_sec = 'ipv6 router rip ripng' %}
+{% set plt_ind = ' ' %}
+{% if t.platform_lines %}
+{% include 'plt_in.j2' %}
 {% endif %}
 !
 {% endif %}

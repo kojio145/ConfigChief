@@ -1,0 +1,233 @@
+#
+ version 7.1.070, Release 1201
+#
+ sysname sw-u02
+#
+ clock timezone IST add 05:30:30
+ dns domain example.com vpn-instance vpn-a
+ dns server 192.0.2.53
+ dns server 192.0.2.54 vpn-instance vpn-a
+#
+ip vpn-instance vpn-a
+ route-distinguisher 64496:1
+ vpn-target 64496:1 import-extcommunity
+ vpn-target 64496:1 export-extcommunity
+ import route-policy rp-in
+ address-family ipv4
+  vpn-target 64496:2 import-extcommunity
+#
+ irf mac-address persistent timer
+ irf auto-update enable
+ vlan all
+ stp pathcost-standard dot1t
+ stp timer-factor 5
+ voice-vlan aging 1440
+ voice-vlan mac-address 0000-5e00-0000 mask ffff-ff00-0000 description phone-a
+ voice-vlan security enable
+ port-security ntk-mode ntk-withbroadcasts
+ port-security timer disableport 30
+ link-aggregation load-sharing mode destination-ip source-ip
+ link-aggregation selected-port maximum 4
+ lldp global enable
+ lldp hold-multiplier 5
+ dot1x authentication-method eap
+ mac-authentication domain dom-a
+#
+igmp-snooping
+ max-response-time 20
+#
+role name role-a
+ rule 1 permit command display *
+#
+domain dom-a
+ authentication lan-access radius-scheme rs-a
+#
+radius scheme rs-a
+ primary authentication 192.0.2.10 1812 key simple dummy-sample-key
+ retry 2
+#
+local-user guest-a class network
+ password simple dummy-sample-guest
+ service-type lan-access
+#
+local-user admin class manage
+ password simple dummy-sample-admin
+ service-type ssh terminal web
+ authorization-attribute user-role network-admin
+#
+line class vty
+ user-role network-operator
+#
+ ssh server enable
+ ssh server port 2222
+ ssh server acl 2000
+ telnet server ipv6 acl 2001
+ ssh user user-a service-type stelnet authentication-type publickey assign publickey pk-sample-a
+#
+ ntp-service enable
+ ntp-service unicast-server 192.0.2.123 version 3
+ ntp-service refclock-master 4
+#
+ info-center loghost 192.0.2.20 port 1514
+ info-center loghost ipv6 2001:db8::20
+ info-center source default logfile deny
+ info-center logbuffer size 1024
+ info-center timestamp loghost iso
+ info-center logfile frequency 600
+#
+ snmp-agent
+ snmp-agent local-engineid 800063A2805C5A5B5C5D
+ snmp-agent mib-view included view-a iso
+ snmp-agent community read cipher $c$3$dummySampleDummySample mib-view view-a
+ snmp-agent sys-info version v2c
+ snmp-agent target-host inform address udp-domain 192.0.2.31 params securityname sample-trap v2c
+ snmp-agent trap enable arp
+#
+ ip route-static 198.51.100.0 24 192.0.2.1 bfd control-packet
+ ip route-static default-preference 70
+#
+acl mac 4000
+ rule 0 permit source-mac 0000-5e00-5340 ffff-ffff-ffff
+#
+acl ipv6 number 3001
+ rule 0 permit ipv6
+#
+acl number 3002 match-order auto
+ rule 0 permit ip
+#
+ time-range tr-a 1 to 5 08:00 to 18:00
+#
+ospf 1 router-id 192.0.2.1
+ import-route static nssa-only
+ preference 20
+ area 0.0.0.1
+  nssa default-route-advertise
+  authentication-mode md5 1 plain dummy-sample-ospf
+  abr-summary 198.51.100.0 255.255.255.0 cost 10
+  network 192.0.2.0 0.0.0.255
+#
+bgp 64496
+ router-id 192.0.2.1
+ group grp-a internal
+ peer 192.0.2.2 as-number 64496
+ peer 192.0.2.2 route-update-interval 10
+ #
+ address-family ipv4 unicast
+  network 198.51.100.0
+  peer 192.0.2.2 enable
+ #
+ ip vpn-instance vpn-a
+  peer 198.51.100.9 as-number 64497
+  #
+  address-family ipv4 unicast
+   peer 198.51.100.9 enable
+#
+route-policy rp-in permit node 10
+ if-match route-type internal
+ apply origin egp 64496
+ apply preference 50
+#
+policy-based-route pbr-a permit node 10
+ apply next-hop 192.0.2.9 direct
+#
+vrrp vrid 1 track 1 priority reduced 10
+#
+interface Vlan-interface10
+ ip address 192.0.2.1 255.255.255.0
+ vrrp vrid 1 virtual-ip 192.0.2.254
+ vrrp ipv6 vrid 2 virtual-ip FE80::1 link-local
+ ospf network-type p2mp unicast
+ ipv6 address dhcp-alloc
+ ipv6 nd ra prefix 2001:db8:1::/64
+ ipv6 nd ra interval 600 200
+ rip 1 enable
+ pim sm
+ igmp enable
+#
+interface GigabitEthernet1/0/1
+ port link-mode bridge
+ port access vlan 10
+ jumboframe enable 9216
+ combo enable fiber
+ mdix-mode automdix
+ speed auto 10 100
+ stp instance 1 cost 200
+ stp port priority 64
+ voice-vlan 10 enable
+ voice-vlan mode manual
+ port-security port-mode mac-authentication
+ port-security mac-address security 0000-5e00-5341 vlan 10
+ lldp admin-status tx
+ dot1x
+ mac-authentication
+ igmp-snooping fast-leave
+ packet-filter mac 4000 inbound
+ broadcast-suppression pps 1000
+#
+interface GigabitEthernet1/0/2
+ port link-mode bridge
+ port link-type trunk
+ port trunk permit vlan 10
+ link-aggregation port-priority 100
+ mirroring-port inbound GigabitEthernet1/0/3 to GigabitEthernet1/0/5
+#
+ mirroring-group 1 local
+ mirroring-group 2 remote-source
+ mirroring-group 2 remote-probe vlan 20
+#
+traffic classifier cls-a operator and
+ if-match source-mac 0000-5e00-5340 ffff-ffff-ffff
+ if-match dscp af11 af12
+#
+traffic behavior beh-a
+ filter deny
+ redirect interface GigabitEthernet1/0/2
+ remark local-precedence 3
+ car cir 10000 pir 20000
+#
+qos policy pol-a
+ classifier cls-a behavior beh-a
+#
+dhcp server ip-pool pool-a
+ network 192.0.2.0 mask 255.255.255.0
+ network 198.51.100.0 mask 255.255.255.0 secondary
+ forbidden-ip 192.0.2.10
+ static-bind ip-address 192.0.2.20 mask 255.255.255.0 hardware-address 0000-5e00-5342
+ option 43 hex 0104C0000201
+ gateway-list 192.0.2.1
+#
+nqa entry admin probe-a
+ type icmp-echo
+  destination ip 192.0.2.99
+  probe count 3
+  reaction 1 checked-element probe-fail threshold-type accumulate 3 action-type trap-only
+#
+rip 1
+ network 192.0.2.0
+#
+pim
+ static-rp 192.0.2.250
+#
+scheduler job job-a
+ command 1 display version
+#
+scheduler schedule sch-a
+ job job-a
+ user-role network-admin
+ time repeating at 03:00 week-day mon,wed
+#
+pki domain dom-pki
+ ca identifier ca-a
+ certificate request from ra
+ certificate request url http://192.0.2.80/certsrv/mscep/mscep.dll
+ certificate request entity ent-a
+ crl url http://192.0.2.80/crl
+ public-key rsa signature name pk-sample-a length 2048
+#
+pki entity ent-a
+ common-name sw-u02
+#
+pki entity ent-unused
+ common-name sw-u02-b
+#
+return

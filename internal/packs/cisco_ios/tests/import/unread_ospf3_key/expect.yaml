@@ -1,0 +1,7 @@
+# The keys of an OSPFv3 area (spec 14.44.2; made-up values): the line is
+# kept as the device writes it, the keys in the secrets of the line.
+tables:
+  platform_lines:
+    - {if_name: "", section: "ipv6 router ospf 1", line: "area 0 encryption ipsec spi 700 esp aes-cbc 128 <secret-1> sha1 <secret-2>", secret: "0123456789ABCDEF0123456789ABCDEF 0123456789ABCDEF0123456789ABCDEF01234567"}
+    - {if_name: "", section: "ipv6 router ospf 1", line: "area 1 encryption ipsec spi 701 esp null sha1 <secret-1>", secret: "0123456789ABCDEF0123456789ABCDEF01234567"}
+unknown: []

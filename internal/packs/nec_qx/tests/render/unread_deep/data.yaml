@@ -1,0 +1,16 @@
+# A block kept as it is, five levels deep (spec 14.44.3; made-up values):
+# the lines below the first one are written one space deeper for each
+# level and read back into the same rows. The words below the first line
+# only show the levels (the pack keeps what stands below a command of the
+# system view as it is).
+tables:
+  devices:
+    - {hostname: sw-u04, vendor: nec_qx}
+  platform_lines:
+    - {line: "rip 1", vendor: nec_qx, seq: 1}
+    - {section: "rip 1", line: "level-1 a", vendor: nec_qx, seq: 2}
+    - {section: "rip 1 / level-1 a", line: "level-2 a", vendor: nec_qx, seq: 3}
+    - {section: "rip 1 / level-1 a / level-2 a", line: "level-3 a", vendor: nec_qx, seq: 4}
+    - {section: "rip 1 / level-1 a / level-2 a / level-3 a", line: "level-4 a", vendor: nec_qx, seq: 5}
+    - {section: "rip 1 / level-1 a / level-2 a / level-3 a / level-4 a", line: "level-5 a", vendor: nec_qx, seq: 6}
+    - {section: "rip 1", line: "level-1 b", vendor: nec_qx, seq: 7}

@@ -223,7 +223,7 @@ adapt:
   - id: adapt.user.services
     for: users
     as: u
-    when: "not u.services"
+    when: "not u.services and not (rows('platform_lines', section='local-user ' ~ u.name ~ ' class manage') | selectattr('vendor', 'equalto', 'nec_qx') | map(attribute='line') | select('startingwith', 'service-type ') | list)"
     row: {table: users, key: {name: "{{ u.name }}"}}
     append: {services: "terminal ssh telnet"}
     note: "ユーザ {{ u.name }}: 「使える接続方式」が空なので、terminal・ssh・telnet で書きます（QX のユーザは、service-type の行がないとログインできません）"
@@ -238,11 +238,13 @@ adapt:
   # The lines of this device are 0 to 63, and the setting goes onto all of
   # them in one block, whatever ranges the old device had (one with fewer
   # lines, or the same lines in more than one block): the count of the lines
-  # of another device says nothing here.
+  # of another device says nothing here. When a range of this device set in
+  # its own way is kept as a block of the platform ("line vty <first>
+  # <last>"; spec 14.44.3), the ranges of the table stay as they are.
   - id: adapt.ra.lines
     for: remote_access
     as: r
-    when: "(r.lines | join(',')) != '0-63'"
+    when: "(r.lines | join(',')) != '0-63' and not (rows('platform_lines') | selectattr('vendor', 'equalto', 'nec_qx') | rejectattr('section') | map(attribute='line') | select('startingwith', 'line vty ') | list)"
     row: {table: remote_access, key: {}}
     replace: {lines: "0-63"}
     note: "{{ '' }}"
@@ -1153,19 +1155,21 @@ adapt:
   # ---- the lines of a platform (appendix A 3.35, spec 14.34.3) ----
   # The lines only the old platform has (the license, the redundancy, the
   # built-in policy of the control plane, the stack ...) are in the syntax
-  # of their vendor: they are left out and told, once a device.
+  # of their vendor: they are left out and told, once a device. The lines
+  # in the syntax of this series ("vendor" nec_qx; spec 14.44.3) are
+  # written as they are (templates/platform.j2).
   - id: plt.adapt.tell
     for: devices
     as: d
     let:
-      pls: "rows('platform_lines')"
-      tops: "rows('platform_lines') | natural(attribute='seq') | selectattr('section', 'equalto', '') | map(attribute='line') | unique | list"
+      pls: "rows('platform_lines') | rejectattr('vendor', 'equalto', 'nec_qx') | list"
+      tops: "rows('platform_lines') | natural(attribute='seq') | rejectattr('vendor', 'equalto', 'nec_qx') | selectattr('section', 'equalto', '') | map(attribute='line') | unique | list"
     when: "pls"
     note: "旧機種だけの設定（「機種固有の設定」の {{ pls | length }} 行）は、NEC QX に同じ行がないので書きません: {{ tops[:10] | join('、') }}{{ ' ほか' if tops | length > 10 }}。同じ働きが要るものは、NEC QX の設定を追加コンフィグに書いてください"
   - id: plt.adapt.drop
     for: platform_lines
     as: p
-    when: "p.line"
+    when: "p.vendor != 'nec_qx'"
     remove: true
     note: "{{ '' }}"
   # MOP (the maintenance protocol of DECnet on a Cisco interface): the

@@ -1,0 +1,18 @@
+# A watch group with an event the table of watches cannot hold (reach-host,
+# vr-active ...; CRM chapter 17) is kept whole, as the device wrote it
+# (spec 14.44.1; made-up values). The route it shuts keeps no watch.
+tables:
+  static_routes:
+    - {prefix: 192.0.2.128/26, next_hop: 203.0.113.6, track: ""}
+  platform_lines:
+    - {if_name: "", section: "", line: "watch-group wg-r 10", vendor: nec_ix}
+    - {section: "watch-group wg-r 10", line: "event 10 ip reach-host 198.51.100.7 GigaEthernet0.0", vendor: nec_ix}
+    - {section: "watch-group wg-r 10", line: "probe-timer variance 5", vendor: nec_ix}
+    - {section: "watch-group wg-r 10", line: "action 10 ip shutdown-route 192.0.2.128/26 203.0.113.6", vendor: nec_ix}
+    - {line: "network-monitor wg-r enable", vendor: nec_ix}
+    - {line: "network-monitor wg-r startup-delay 60", vendor: nec_ix}
+    - {line: "watch-group wg-v 10", vendor: nec_ix}
+    - {section: "watch-group wg-v 10", line: "event 10 ip vr-active 1", vendor: nec_ix}
+    - {section: "watch-group wg-v 10", line: "action 10 turn-BAK-LED-on", vendor: nec_ix}
+    - {line: "network-monitor wg-v enable", vendor: nec_ix}
+unknown: []

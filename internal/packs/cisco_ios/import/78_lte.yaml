@@ -127,6 +127,15 @@ rules:
           - id: sw3.dhcpclass.relay.hex
             match: '^relay-information hex (?P<h>[0-9a-fA-F]+)(?P<any> ?\*)?$'
             append: {relay_info: "{{ h | lower }}{{ '*' if any else '' }}"}
+          # A pattern with a bitmask, as it is (spec 14.44.2;
+          # templates/dhcp_class.j2). IP Addressing Services Command
+          # Reference: "relay-information hex pattern [*] [bitmask mask]".
+          - id: u.dhcpclass.relay.line
+            match: '^(?P<txt>relay-information hex [0-9A-Fa-f]+(?: ?\*)?(?: bitmask [0-9A-Fa-f]+)?)$'
+            emit:
+              - table: platform_lines
+                key: {if_name: "", section: "ip dhcp class {{ name }} / relay agent information", line: "{{ txt }}"}
+                set: {vendor: cisco_ios, seq: "{{ rows('platform_lines') | length + 1 }}"}
 
 derive:
   # A line that dials without PPPoE (no "dialer pool": a Cellular

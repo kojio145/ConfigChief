@@ -21,9 +21,16 @@
 #
 {% endif %}
 {% endfor %}
-{% if device.console_timeout != '' or device.console_timeout_sec != '' %}
+{% set aux_plt = t.platform_lines | selectattr('vendor', 'equalto', 'nec_qx') | selectattr('section', 'equalto', 'line aux') | rejectattr('if_name') | list %}
+{% if device.console_timeout != '' or device.console_timeout_sec != '' or aux_plt %}
 line aux 0
+{% if device.console_timeout != '' or device.console_timeout_sec != '' %}
  idle-timeout {{ device.console_timeout if device.console_timeout != '' else 0 }}{{ ' ' ~ device.console_timeout_sec if device.console_timeout_sec != '' else '' }}
+{% endif %}
+{% set blk = 'line aux' %}
+{% set ind = '' %}
+{% set only = '' %}
+{% include 'blk_platform.j2' %}
 #
 {% endif %}
 {% for ra in t.remote_access %}
@@ -83,6 +90,13 @@ line vty {{ ends[0] }}{{ ' ' ~ ends[1] if ends | length == 2 and ends[1] != ends
 {% if ra.idle_timeout != '' or ra.idle_timeout_sec != '' %}
  idle-timeout {{ ra.idle_timeout if ra.idle_timeout != '' else 0 }}{{ ' ' ~ ra.idle_timeout_sec if ra.idle_timeout_sec != '' else '' }}
 {% endif %}
+{% set blk = 'line vty' %}
+{% set ind = '' %}
+{% set only = '' %}
+{% include 'blk_platform.j2' %}
 #
 {% endfor %}
 {% endfor %}
+{% if not t.remote_access and (t.platform_lines | selectattr('vendor', 'equalto', 'nec_qx') | selectattr('section', 'equalto', 'line vty') | rejectattr('if_name') | list) %}
+{{ fail('機種固有の設定の行（かたまり「line vty」）がありますが、「遠隔ログイン」の表に行がありません（line vty のかたまりを書けません）') }}
+{% endif %}

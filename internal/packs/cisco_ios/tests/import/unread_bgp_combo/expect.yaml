@@ -1,0 +1,15 @@
+# A peer group no neighbor is a member of, and an IPv6 neighbor without
+# "activate", make no row (spec 14.44.2; made-up values): their lines are
+# kept as the device writes them in their block, the password in the
+# secrets of the line.
+tables:
+  bgp_neighbors:
+    - {vrf: "", neighbor: 192.0.2.2, remote_as: 64497}
+  platform_lines:
+    - {if_name: "", section: "router bgp 64496", line: "neighbor PG-SPARE peer-group"}
+    - {if_name: "", section: "router bgp 64496", line: "neighbor PG-SPARE remote-as 64500"}
+    - {if_name: "", section: "router bgp 64496", line: "neighbor PG-SPARE password <secret-1>", secret: "sample-pg-pw"}
+    - {if_name: "", section: "router bgp 64496 / address-family ipv4", line: "neighbor PG-SPARE send-community"}
+    - {if_name: "", section: "router bgp 64496", line: "neighbor 2001:db8:5::5 remote-as 64501"}
+    - {if_name: "", section: "router bgp 64496", line: "neighbor 2001:db8:5::5 description spare v6 peer"}
+unknown: []

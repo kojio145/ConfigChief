@@ -67,7 +67,9 @@ tables:
     - {if_name: Tunnel0.0, type: ipv4_over_ipv6, source: GigaEthernet0.0, destination_fqdn: aftr.example.jp}
     - {if_name: Tunnel1.0, type: map_e, provider: ocn}
     - {if_name: Tunnel2.0, type: auto_ipip, lan_if: GigaEthernet1.0}
-unknown:
-  - "ipv6 route 2001:db8:300::/48 2001:db8:0:1::2 metric 2"
-  - "ipv6 access-list dynamic v6-dyn-sample access v6-sample-in"
-  - "tunnel v6pv url https://example.com/"
+  # A line without a column, kept as it is (spec 14.44.1).
+  platform_lines:
+    - {if_name: Tunnel2.0, line: "tunnel v6pv url https://example.com/", vendor: nec_ix}
+    - {line: "ipv6 route 2001:db8:300::/48 2001:db8:0:1::2 metric 2", vendor: nec_ix}
+    - {line: "ipv6 access-list dynamic v6-dyn-sample access v6-sample-in", vendor: nec_ix}
+unknown: []

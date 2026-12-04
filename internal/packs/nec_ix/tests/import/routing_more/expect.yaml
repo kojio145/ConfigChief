@@ -23,8 +23,10 @@ tables:
     - {name: rm-m-more, seq: 20, action: permit, set_community: ["64496:60"], set_community_additive: true, set_community_delete: ["64497:300", no-export]}
     - {name: rm-m-pbr6, seq: 10, action: permit, match_ipv6_acl: [acl6-m-pbr], set_ipv6_next_hop: ["2001:db8:0:1::2"], set_ipv6_default_next_hop: ["2001:db8:0:1::9"]}
     - {name: rm-m-nh6, seq: 10, action: permit, match_ipv6_next_hop_prefix_list: pl6-m}
-unknown:
-  # No column: authentication of a virtual link, the distance of the NSSA
-  # external routes.
-  - "area 3 virtual-link 192.0.2.11 authentication message-digest message-digest-key 1 dummy-sample-key"
-  - "distance external 130 nssa-external 140"
+  # The distance of the NSSA external routes: kept in the block (spec
+  # 14.44.1).
+  platform_lines:
+    - {section: "ip router ospf 2", line: "distance external 130 nssa-external 140", vendor: nec_ix}
+    # The key of a virtual link goes to the secrets of the line.
+    - {section: "ip router ospf 1", line: "area 3 virtual-link 192.0.2.11 authentication message-digest message-digest-key 1 <secret-1>", secret: dummy-sample-key, vendor: nec_ix}
+unknown: []

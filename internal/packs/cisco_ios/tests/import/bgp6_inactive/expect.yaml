@@ -21,8 +21,11 @@ tables:
     - {neighbor: 192.0.2.12, remote_as: 64496, next_hop_self: true, soft_reconfig_in: true}
   bgp_processes:
     - {vrf: "", asn: 64496, ipv6_networks: ["2001:db8::11/128"]}
-unknown:
-  - "neighbor 2001:DB8::13 remote-as 64498"
-  - "neighbor 2001:DB8::13 description sample peer without ipv6 routes"
-  - "neighbor 2001:DB8::14 activate"
+  # A neighbor without "activate", and one without its AS number, are kept
+  # as the device writes them (spec 14.44.2).
+  platform_lines:
+    - {if_name: "", section: "router bgp 64496", line: "neighbor 2001:DB8::13 remote-as 64498"}
+    - {if_name: "", section: "router bgp 64496", line: "neighbor 2001:DB8::13 description sample peer without ipv6 routes"}
+    - {if_name: "", section: "router bgp 64496 / address-family ipv6", line: "neighbor 2001:DB8::14 activate"}
+unknown: []
 ignored_min: 3

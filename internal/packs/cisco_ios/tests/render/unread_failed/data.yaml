@@ -1,0 +1,13 @@
+# A line of the platform in a block no template writes stops the generation
+# (spec 14.44.2; made-up values): the OSPF process, the route map entry and
+# the group of VRRP version 3 it names are not in their tables.
+tables:
+  devices:
+    - {hostname: rt-u05, vendor: cisco_ios}
+  interfaces:
+    - {name: GigabitEthernet0/0, enabled: true, ipv4: 192.0.2.1/24}
+  platform_lines:
+    - {section: "router ospf 9", line: "ispf", vendor: cisco_ios, seq: 1}
+    - {section: "route-map RM-NONE permit 10", line: "set automatic-tag", vendor: cisco_ios, seq: 2}
+    - {if_name: GigabitEthernet0/0, section: "vrrp 5 address-family ipv4", line: "description sample", vendor: cisco_ios, seq: 3}
+findings: [G-601]

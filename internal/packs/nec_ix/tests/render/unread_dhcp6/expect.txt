@@ -1,0 +1,26 @@
+hostname rt-a24
+!
+ipv6 dhcp enable
+!
+ipv6 dhcp client-profile pd-a
+  option-request dns-servers
+!
+ipv6 dhcp server-profile srv-a
+  dns-server 2001:db8::53
+!
+ipv6 dhcp client-profile pd-a
+  ia-option ia-pd 300 600
+!
+ipv6 dhcp server-profile srv-a
+  ia-pd static fe80::2 2001:db8:3000::/48
+!
+interface GigaEthernet0.0
+  ipv6 enable
+  ipv6 dhcp client pd-a
+  no shutdown
+!
+interface GigaEthernet1.0
+  ipv6 enable
+  ipv6 dhcp server srv-a
+  no shutdown
+!

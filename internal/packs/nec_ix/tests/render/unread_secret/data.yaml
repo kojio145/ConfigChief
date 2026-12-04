@@ -1,0 +1,21 @@
+# The lines with secrets written back (spec 14.44.1; made-up values): the
+# secrets of a line go back in place of <secret-n>; a password kept
+# encrypted is written with "secret-password 1".
+tables:
+  devices:
+    - {hostname: rt-a12, vendor: nec_ix}
+  interfaces:
+    - {name: GigaEthernet0.0, enabled: true, ipv4: 203.0.113.1/29}
+    - {name: GigaEthernet0.1, enabled: true, ipv4: negotiated}
+    - {name: Tunnel0.0, enabled: true, ipv4: "unnumbered:GigaEthernet0.0"}
+  acls:
+    - {name: acl-mk, type: extended}
+  acl_entries:
+    - {acl: acl-mk, seq: 10, action: permit, protocol: ip, src: 192.0.2.0/25, dst: 198.51.100.0/24}
+  pppoe:
+    - {name: ppp-c, physical_if: GigaEthernet0.0, logical_if: GigaEthernet0.1, username: sample-user@example.net, password: "secret dummy-encrypted-pw", auth: chap}
+  platform_lines:
+    - {line: "ipsec manualkey mk-in esp-aes <secret-1> esp-sha <secret-2>", secret: "dummy-esp-key-in dummy-hash-key-in", vendor: nec_ix, seq: 1}
+    - {line: "ipsec manualkey-map map-mk acl-mk peer 203.0.113.20 mk-in/300/ none", vendor: nec_ix, seq: 2}
+    - {if_name: Tunnel0.0, line: "tunnel mode ipsec", vendor: nec_ix, seq: 3}
+    - {if_name: Tunnel0.0, line: "ipsec policy tunnel map-mk out", vendor: nec_ix, seq: 4}

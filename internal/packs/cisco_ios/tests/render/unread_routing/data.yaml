@@ -1,0 +1,70 @@
+# The lines of tests/import/unread_routing, written back in the blocks
+# they stand in (spec 14.44.2; made-up values). Read back, they give the
+# same rows.
+tables:
+  devices:
+    - {hostname: "rt-u02", ipv6_routing: "true", vendor: "cisco_ios"}
+  interfaces:
+    - {name: "GigabitEthernet0/0", enabled: "true", ipv4: "192.0.2.1/24", ipv6: ["2001:db8:1::1/64"], kind: "physical"}
+    - {name: "GigabitEthernet0/1", enabled: "true", ipv4: "198.51.100.1/24", kind: "physical", vrf: "BLUE"}
+  vrfs:
+    - {name: "BLUE", ipv6: "true", rd: "64496:2", rt6_export: ["64496:3"], rt_export: ["64496:2"], rt_import: ["64496:2"]}
+  acls:
+    - {name: "ACL-OSPF-OUT", type: "standard"}
+  acl_entries:
+    - {acl: "ACL-OSPF-OUT", seq: "10", action: "permit", src: "192.0.2.0/24"}
+  eigrp_processes:
+    - {family: "ipv4", as_number: "64496"}
+    - {family: "ipv4", vrf: "BLUE", as_number: "64497", name: "EIGRP-NAMED"}
+  eigrp_interfaces:
+    - {family: "ipv4", if_name: "GigabitEthernet0/0"}
+    - {family: "ipv4", if_name: "GigabitEthernet0/1"}
+  ospf_processes:
+    - {process_id: "1", router_id: "192.0.2.1"}
+  ospf_interfaces:
+    - {process_id: "1", if_name: "GigabitEthernet0/0", area: "0"}
+  ospfv3_processes:
+    - {process_id: "10", router_id: "192.0.2.1"}
+  ospfv3_interfaces:
+    - {process_id: "10", if_name: "GigabitEthernet0/0", area: "0"}
+  rip_processes:
+    - {family: "ipv4", auto_summary: "true", version: "2"}
+    - {family: "ipv6"}
+  rip_interfaces:
+    - {family: "ipv6", if_name: "GigabitEthernet0/0"}
+    - {family: "ipv4", if_name: "GigabitEthernet0/0"}
+  bgp_processes:
+    - {asn: "64496", router_id: "192.0.2.1"}
+    - {vrf: "BLUE", asn: "64496"}
+  bgp_neighbors:
+    - {neighbor: "192.0.2.2", remote_as: "64497"}
+    - {vrf: "BLUE", neighbor: "198.51.100.2", remote_as: "64498"}
+  bgp_ipv6_neighbors:
+    - {neighbor: "2001:db8:1::2", remote_as: "64497"}
+  route_policies:
+    - {name: "RM-SAMPLE", seq: "10", action: "permit"}
+  platform_lines:
+    - {section: "vrf definition BLUE", line: "vpn id 64496:2", seq: "1", vendor: "cisco_ios"}
+    - {section: "vrf definition BLUE / address-family ipv4", line: "maximum routes 200 75 reinstall 60", seq: "2", vendor: "cisco_ios"}
+    - {section: "vrf definition BLUE / address-family ipv6", line: "maximum routes 100 warning-only", seq: "3", vendor: "cisco_ios"}
+    - {section: "router eigrp 64496", line: "traffic-share min across-interfaces", seq: "4", vendor: "cisco_ios"}
+    - {section: "router eigrp 64496", line: "eigrp default-route-tag 100", seq: "5", vendor: "cisco_ios"}
+    - {section: "router eigrp EIGRP-NAMED / address-family ipv4 vrf BLUE autonomous-system 64497 / af-interface default", line: "hello-interval 10", seq: "6", vendor: "cisco_ios"}
+    - {section: "router eigrp EIGRP-NAMED / address-family ipv4 vrf BLUE autonomous-system 64497 / topology base", line: "traffic-share min across-interfaces", seq: "7", vendor: "cisco_ios"}
+    - {section: "router ospf 1", line: "max-metric router-lsa external-lsa include-stub", seq: "8", vendor: "cisco_ios"}
+    - {section: "router ospf 1", line: "distribute-list ACL-OSPF-OUT out static", seq: "9", vendor: "cisco_ios"}
+    - {section: "ipv6 router ospf 10", line: "area 1 range 2001:db8:7::/48 cost 10", seq: "10", vendor: "cisco_ios"}
+    - {section: "router rip", line: "neighbor 192.0.2.7", seq: "11", vendor: "cisco_ios"}
+    - {section: "router rip", line: "offset-list 10 in 2 GigabitEthernet0/0", seq: "12", vendor: "cisco_ios"}
+    - {section: "router rip", line: "maximum-paths 2", seq: "13", vendor: "cisco_ios"}
+    - {section: "router rip", line: "address-family ipv4 vrf BLUE", seq: "14", vendor: "cisco_ios"}
+    - {section: "router rip / address-family ipv4 vrf BLUE", line: "network 198.51.100.0", seq: "15", vendor: "cisco_ios"}
+    - {section: "router rip / address-family ipv4 vrf BLUE", line: "version 2", seq: "16", vendor: "cisco_ios"}
+    - {section: "ipv6 router rip ripng", line: "port 600 multicast-group FF02::9", seq: "17", vendor: "cisco_ios"}
+    - {section: "router bgp 64496 / address-family ipv4", line: "network 192.0.2.0 mask 255.255.255.128 backdoor", seq: "18", vendor: "cisco_ios"}
+    - {section: "router bgp 64496 / address-family ipv4 vrf BLUE", line: "bgp dmzlink-bw", seq: "20", vendor: "cisco_ios"}
+    - {section: "route-map RM-SAMPLE permit 10", line: "match route-type level-1", seq: "22", vendor: "cisco_ios"}
+    - {section: "route-map RM-SAMPLE permit 10", line: "set dampening 15 750 2000 60", seq: "23", vendor: "cisco_ios"}
+    - {section: "route-map RM-SAMPLE permit 10", line: "set level level-1", seq: "24", vendor: "cisco_ios"}
+    - {section: "route-map RM-SAMPLE permit 10", line: "set automatic-tag", seq: "25", vendor: "cisco_ios"}
+    - {section: "route-map RM-SAMPLE permit 10", line: "set metric -10", seq: "26", vendor: "cisco_ios"}

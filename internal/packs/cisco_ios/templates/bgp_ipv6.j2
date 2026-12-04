@@ -38,6 +38,13 @@
 {% endif %}
 {% endif %}
 {% endfor %}
+{% set plt_sec = 'router bgp ' ~ procs[0].asn ~ ' / address-family ipv6' %}
+{% set plt_ind = '  ' %}
+{% for pa in t.platform_lines %}
+{% if pa.vendor == 'cisco_ios' and not pa.if_name and pa.section == plt_sec %}
+{% set g6.nets = true %}
+{% endif %}
+{% endfor %}
 {% if g6.row and (t.bgp_ipv6_neighbors or g6.nets) %}
  address-family ipv6
 {% for n in t.bgp_ipv6_neighbors %}
@@ -92,6 +99,9 @@
   redistribute {{ s }}{{ opt.v }}
 {% endif %}
 {% endfor %}
+{% if t.platform_lines %}
+{% include 'plt_in.j2' %}
+{% endif %}
  exit-address-family
 {% endif %}
 {% for o in t.bgp_ipv6_redistribute %}

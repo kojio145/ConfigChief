@@ -248,3 +248,18 @@ func TestCommentClosesIndented(t *testing.T) {
 		t.Errorf("got:\n%s\nwant:\n%s", got, want)
 	}
 }
+
+// A block whose first line has no mark ends at the first line that holds
+// the fixed mark (EndMark; a banner typed after "header login").
+func TestBlockEndMark(t *testing.T) {
+	bare := Block{ID: "bare", Start: regexp.MustCompile(`^header (?P<kind>login)$`), EndMark: "%"}
+	src := strings.Join([]string{"header login", "Sample line 1", "Sample line 2%", "sysname sw-a01"}, "\n")
+	tr, err := Parse("indent", src, Options{Blocks: []Block{bare}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := tr.Root.Children[0]
+	if b.Block != "bare" || b.BodyText != "Sample line 1\nSample line 2" || b.Unclosed || len(tr.Root.Children) != 2 {
+		t.Errorf("block %q body %q unclosed %v, %d lines at the top", b.Block, b.BodyText, b.Unclosed, len(tr.Root.Children))
+	}
+}

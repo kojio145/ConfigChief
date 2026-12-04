@@ -1,0 +1,17 @@
+# The rest of the NTP chapter (spec 14.44.1; made-up values), written back
+# to this series as it is.
+tables:
+  devices:
+    - {hostname: rt-a06, vendor: nec_ix, ntp_serve: true}
+  interfaces:
+    - {name: GigaEthernet0.0, enabled: true, ipv4: 203.0.113.1/29}
+  acls:
+    - {name: acl-ntp-a, type: extended}
+  acl_entries:
+    - {acl: acl-ntp-a, seq: 10, action: permit, protocol: udp, src: 198.51.100.0/24, dst: any, dst_port: "123"}
+  ntp_servers:
+    - {server: 203.0.113.123, version: 4, timeout: 64}
+  platform_lines:
+    - {line: "ntp ipv6 enable", vendor: nec_ix, seq: 1}
+    - {line: "ntp ip access-list acl-ntp-a", vendor: nec_ix, seq: 2}
+    - {line: "ntp interval 86400", vendor: nec_ix, seq: 3}

@@ -103,7 +103,8 @@ func TestCrossVendor(t *testing.T) {
 		"タイムゾーンは「+9」「+5:30」の形で書きます",
 		"ユーザ admin のパスワードは、別メーカーのハッシュです",
 		"ユーザ monitor のパスワードは、別メーカーのハッシュです",
-		"GigaEthernet1.0 の代理 ARP「無効」は書けません",
+		// The proxy ARP switched off is written as "no ip proxy-arp" since
+		// spec 14.44.1: no stop for it any more.
 	} {
 		if !strings.Contains(stops, want) {
 			t.Errorf("G-601 lacks %q:\n%s", want, stops)

@@ -31,13 +31,26 @@
 {% endif %}
 {% set user = p.username | required(what ~ ' の接続 ID') %}
 {% set pw = p.password | required(what ~ ' の接続パスワード') %}
-{% if ' ' in user or ' ' in pw or ' ' in p.service_name %}
+{% set saved = pw is startingwith('secret ') %}
+{% if ' ' in user or (' ' in pw and not saved) or ' ' in p.service_name %}
 {{ fail(what ~ ' の接続 ID・接続パスワード・サービス名のどれかに、空白があります') }}
 {% endif %}
 ppp profile {{ p.name }}
   authentication myname {{ user }}
+{% if saved %}
+  authentication secret-password 1 {{ user }} {{ pw[7:] }}
+{% else %}
   authentication password {{ user }} {{ pw }}
-{% if p.auth_both == true %}
+{% endif %}
+{# A request of another method is kept in the block of the profile
+   (platform_lines; spec 14.44.1): written there, not here. #}
+{% set rq = namespace(kept=false) %}
+{% for a in t.platform_lines %}
+{% if a.vendor == 'nec_ix' and not a.if_name and a.section == 'ppp profile ' ~ p.name and (a.line is startingwith('authentication request ')) and not (a.line is endingwith(' callin')) %}
+{% set rq.kept = true %}
+{% endif %}
+{% endfor %}
+{% if p.auth_both == true and not rq.kept %}
   authentication request {{ p.auth | required(what ~ ' の認証方式（「相手も認証する」は、認証方式を書いたときだけ書けます）') | replace('_', '-') }}
 {% endif %}
 {% if p.auth %}

@@ -1,0 +1,33 @@
+hostname rt-a23
+!
+ppp profile srv-a
+  authentication request chap
+  authentication password caller-a dummy-caller-pw-a
+!
+ppp profile ppp-m
+  authentication request pap
+!
+ppp profile ppp-m
+  authentication myname sample-user@example.net
+  authentication password sample-user@example.net dummy-ppp-password-m
+  authentication accept chap
+!
+interface GigaEthernet0.0
+  no shutdown
+!
+interface GigaEthernet0.1
+  ip address ipcp
+  ppp binding ppp-m
+  no shutdown
+!
+interface GigaEthernet2.0
+  ip address 192.0.2.193/26
+  no shutdown
+!
+interface GigaEthernet2.1
+  ip unnumbered GigaEthernet2.0
+  encapsulation pppoe
+  pppoe server
+  ppp binding srv-a
+  no shutdown
+!

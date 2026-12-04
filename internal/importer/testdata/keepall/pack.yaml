@@ -1,0 +1,16 @@
+# A made-up vendor for the test of a group of lines kept as they are when a
+# part of them makes no row (block, unused, read_all of a list; appendix B
+# 3.4 and 3.6). It describes no real device.
+id: keepall
+title: {ja: "試験用のパック（まとめて残す）", en: "Test pack (keep a group as it is)"}
+version: 0.0.1
+schema: 1
+syntax: indent
+comment_prefixes: ["!"]
+end_marker: '^end$'
+
+hostname: '^hostname (?P<name>\S+)$'
+
+interfaces:
+  types:
+    - {name: GigabitEthernet, short: [Gi], kind: physical}

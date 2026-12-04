@@ -1,0 +1,27 @@
+hostname rt-a11
+!
+ip router ospf 1
+  router-id 192.0.2.1
+  network GigaEthernet0.0 area 0
+!
+router bgp 64496
+  router-id 192.0.2.1
+  neighbor 203.0.113.2 remote-as 64497
+!
+ip router ospf 1
+  area 0 virtual-link 192.0.2.9 authentication retransmit-interval 10
+!
+router bgp 64496
+  neighbor 203.0.113.2 connect-interval 60
+  multipath 2
+  peer-group pg-r remote-as 64499
+    listen range 198.51.100.0/24
+  address-family ipv4 unicast
+    originate-default
+!
+interface GigaEthernet0.0
+  ip address 203.0.113.1/24
+  ip ospf hello-interval 10
+  ip ospf dead-interval 40
+  no shutdown
+!

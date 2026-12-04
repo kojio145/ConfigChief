@@ -1,0 +1,29 @@
+hostname rt-a25
+!
+ip access-list qos-d1 permit ip src any dest any dscp 46
+!
+class-map match-any cm-a
+  match ip access-list qos-d1
+!
+policy-map pm-a
+  class cm-a
+    bandwidth 512
+  class class-local
+  class class-default
+!
+class-map match-any default
+  match any
+!
+class-map match-any cm-a
+  match access-list mac-a
+!
+policy-map pm-a
+  class cm-a
+    shape ngn Tunnel0.0
+  class default
+    bandwidth 100
+!
+interface GigaEthernet0.0
+  ip address 203.0.113.1/29
+  no shutdown
+!

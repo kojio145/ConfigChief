@@ -1,0 +1,18 @@
+# The lines of a block without a column (spec 14.44.1; made-up values):
+# kept in the block "router bgp <AS>", "ip router ospf <n>", "ipv6 router
+# ospf <n>", "route-map <name> <action> <seq>" or "ppp profile <name>".
+tables:
+  bgp_neighbors:
+    - {neighbor: 203.0.113.5, remote_as: 64498, passive: true}
+  platform_lines:
+    - {if_name: "", section: "route-map rm-a permit 10", line: "match ip url-offload prof-a app app-a", vendor: nec_ix}
+    - {section: "ip router ospf 1", line: "area 0 virtual-link 192.0.2.9 authentication retransmit-interval 10", vendor: nec_ix}
+    - {section: "router bgp 64496", line: "neighbor 203.0.113.2 connect-interval 60", vendor: nec_ix}
+    - {section: "router bgp 64496", line: "neighbor 203.0.113.2 send-capability route-refresh", vendor: nec_ix}
+    - {section: "router bgp 64496", line: "multipath 2", vendor: nec_ix}
+    - {section: "router bgp 64496", line: "redistribute-internal", vendor: nec_ix}
+    - {section: "ipv6 router ospf 1", line: "timers delay 3 hold 20", vendor: nec_ix}
+    - {section: "ipv6 router ospf 1", line: "distance external 120", vendor: nec_ix}
+    - {section: "ppp profile ppp-a", line: "authentication list default", vendor: nec_ix}
+    - {section: "router bgp 64496", line: "neighbor 203.0.113.5 connect-interval 30", vendor: nec_ix}
+unknown: []

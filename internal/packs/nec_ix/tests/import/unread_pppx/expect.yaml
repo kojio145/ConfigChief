@@ -1,0 +1,18 @@
+# PPP that the tables cannot hold (spec 14.44.1; made-up values): a client
+# that asks with another method than it accepts (the row takes "accept",
+# the request is kept in the block of the profile), and a PPPoE server of
+# its own (its profile and the lines of its interface kept as they are, the
+# password in the secrets of the line).
+tables:
+  pppoe:
+    - {name: ppp-m, logical_if: GigaEthernet0.1, auth: chap, auth_both: true}
+  platform_lines:
+    - {section: "ppp profile ppp-m", line: "authentication request pap", vendor: nec_ix}
+    - {if_name: "", section: "", line: "ppp profile srv-a", vendor: nec_ix}
+    - {section: "ppp profile srv-a", line: "authentication request chap", vendor: nec_ix}
+    - {section: "ppp profile srv-a", line: "authentication password caller-a <secret-1>", secret: dummy-caller-pw-a, vendor: nec_ix}
+    - {section: "ppp profile srv-a", line: "ipcp provide-ip-address range 192.0.2.200 192.0.2.209", vendor: nec_ix}
+    - {if_name: GigaEthernet2.1, line: "encapsulation pppoe", vendor: nec_ix}
+    - {if_name: GigaEthernet2.1, line: "pppoe server", vendor: nec_ix}
+    - {if_name: GigaEthernet2.1, line: "ppp binding srv-a", vendor: nec_ix}
+unknown: []

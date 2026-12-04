@@ -59,15 +59,12 @@ tables:
     - {name: POOL-SAMPLE-B, network: 192.0.2.128/25, default_router: 192.0.2.129, lease: infinite}
     - {name: POOL-SAMPLE-C, network: 203.0.113.0/25, lease: 36h}
 
-unknown:
-  # A port name without a confirmed number, several ports after "eq", and
-  # the form of the TCP flags with "match-all".
-  - "permit udp any any eq non500-isakmp"
-  - "permit tcp any any eq ftp ftp-data"
-  - "permit tcp any any match-all +ack -syn"
-  # A track without "reachability" or "state".
-  - "ip sla 3"
-  - "icmp-echo 203.0.113.4"
-  - "ip sla schedule 3 life forever start-time now"
-  - "track 3 ip sla 3"
+  # An operation no watch of a line takes, kept as the device writes it
+  # (spec 14.44.2).
+  platform_lines:
+    - {if_name: "", section: "", line: "ip sla 3"}
+    - {if_name: "", section: "ip sla 3", line: "icmp-echo 203.0.113.4"}
+    - {if_name: "", section: "", line: "ip sla schedule 3 life forever start-time now"}
+    - {if_name: "", section: "", line: "track 3 ip sla 3"}
+unknown: []
 ignored_min: 1

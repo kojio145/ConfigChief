@@ -188,6 +188,11 @@ router ospf {{ p.process_id }}{{ ' vrf ' ~ p.vrf if p.vrf else '' }}
 {% endif %}
 {% endif %}
 {% endfor %}
+{% set plt_sec = 'router ospf ' ~ p.process_id ~ (' vrf ' ~ p.vrf if p.vrf else '') %}
+{% set plt_ind = ' ' %}
+{% if t.platform_lines %}
+{% include 'plt_in.j2' %}
+{% endif %}
 !
 {% endfor %}
 {% for m in t.ospf_summaries %}

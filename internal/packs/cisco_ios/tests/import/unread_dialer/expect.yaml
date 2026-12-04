@@ -1,0 +1,23 @@
+# The Dialers that make no row of PPPoE (spec 14.44.2; made-up values): a
+# pool no port names, a port whose pool no Dialer has, and names of CHAP and
+# PAP that differ. Their lines, and the list one names, are kept as the
+# device writes them, the passwords in the secrets of the line. Dialer1 is a
+# row of PPPoE.
+tables:
+  pppoe:
+    - {name: Dialer1, physical_if: GigabitEthernet0/2, logical_if: Dialer1, username: user-a@example.com}
+  platform_lines:
+    - {if_name: "Dialer5", section: "", line: "encapsulation ppp"}
+    - {if_name: "Dialer5", section: "", line: "dialer pool 5"}
+    - {if_name: "Dialer5", section: "", line: "dialer-group 4"}
+    - {if_name: "Dialer5", section: "", line: "ppp authentication chap callin"}
+    - {if_name: "Dialer5", section: "", line: "ppp chap hostname user-b@example.com"}
+    - {if_name: "Dialer5", section: "", line: "ppp chap password <secret-1>", secret: "sample-pw-b"}
+    - {if_name: "Dialer6", section: "", line: "encapsulation ppp"}
+    - {if_name: "Dialer6", section: "", line: "dialer pool 6"}
+    - {if_name: "Dialer6", section: "", line: "ppp chap hostname user-c@example.com"}
+    - {if_name: "Dialer6", section: "", line: "ppp chap password <secret-1>", secret: "sample-pw-c"}
+    - {if_name: "Dialer6", section: "", line: "ppp pap sent-username user-d@example.com password <secret-1>", secret: "sample-pw-d"}
+    - {if_name: "GigabitEthernet0/1", section: "", line: "pppoe-client dial-pool-number 7"}
+    - {if_name: "", section: "", line: "dialer-list 4 protocol ip permit"}
+unknown: []

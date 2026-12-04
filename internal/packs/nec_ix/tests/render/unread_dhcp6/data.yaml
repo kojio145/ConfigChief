@@ -1,0 +1,14 @@
+# The lines of the profiles of DHCPv6 the tables cannot hold, written in a
+# block of the profile (spec 14.44.1; made-up values).
+tables:
+  devices:
+    - {hostname: rt-a24, vendor: nec_ix}
+  interfaces:
+    - {name: GigaEthernet0.0, enabled: true}
+    - {name: GigaEthernet1.0, enabled: true}
+  ipv6_interfaces:
+    - {if_name: GigaEthernet0.0, enabled: true, pd_request: pd-a, dhcp_request: [dns]}
+    - {if_name: GigaEthernet1.0, enabled: true, dhcp_server: srv-a, dhcp_dns: ["2001:db8::53"]}
+  platform_lines:
+    - {section: "ipv6 dhcp client-profile pd-a", line: "ia-option ia-pd 300 600", vendor: nec_ix, seq: 1}
+    - {section: "ipv6 dhcp server-profile srv-a", line: "ia-pd static fe80::2 2001:db8:3000::/48", vendor: nec_ix, seq: 2}

@@ -1,0 +1,14 @@
+# A schedule kept as it is, written where the schedules stand; the lines of
+# LCP of the profile of a PPPoE client, written in the block of the profile
+# (spec 14.44.1; made-up values).
+tables:
+  devices:
+    - {hostname: rt-a20, vendor: nec_ix}
+  interfaces:
+    - {name: GigaEthernet0.0, enabled: true}
+    - {name: GigaEthernet0.1, enabled: true, ipv4: negotiated}
+  pppoe:
+    - {name: ppp-d, physical_if: GigaEthernet0.0, logical_if: GigaEthernet0.1, username: sample-user@example.net, password: dummy-ppp-password-d, auth: chap}
+  platform_lines:
+    - {line: "scheduler timetable cl-a datetime * 30", vendor: nec_ix, seq: 1}
+    - {section: "ppp profile ppp-d", line: "lcp pfc", vendor: nec_ix, seq: 2}

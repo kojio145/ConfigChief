@@ -11,6 +11,13 @@
 {% for k in t.tracks %}
 {% if (k.type == 'list') == (pass == 'lists') %}
 {% set what = '回線監視 ' ~ k.id %}
+{# An operation or a track object kept as the device wrote it (platform_lines;
+   spec 14.44.2) takes the number the row would be written with. #}
+{% for a in t.platform_lines %}
+{% if a.vendor == 'cisco_ios' and not a.if_name and not a.section and (a.line is startingwith('track ' ~ k.id ~ ' ') or (k.type not in ['list', 'interface', 'route'] and (a.line == 'ip sla ' ~ k.id or a.line is startingwith('ip sla schedule ' ~ k.id ~ ' ') or a.line == 'ip sla schedule ' ~ k.id))) %}
+{{ fail(what ~ ': 機種固有の設定の「' ~ a.line ~ '」と番号が重なります（どちらかの番号を変えてください）') }}
+{% endif %}
+{% endfor %}
 {% if not (k.id is digits) or (k.id | int) < 1 or (k.id | int) > 1000 %}
 {{ fail(what ~ ' の番号・名前は、Cisco では 1〜1000 の番号で書きます') }}
 {% elif k.type == 'icmp' %}

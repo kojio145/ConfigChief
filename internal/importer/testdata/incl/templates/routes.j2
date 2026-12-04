@@ -1,0 +1,4 @@
+{# Included by the step "route" of the import: one network on a line. #}
+{% for r in rows('x_net') %}
+{{ r.prefix }}
+{% endfor %}

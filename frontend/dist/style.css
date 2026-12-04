@@ -853,7 +853,31 @@ tr.cc-kdev > td { background: #f6f8fa; }
   .cc-dev-right .cc-text { height: 70vh; flex: none; }
 }
 /* Beside the old configuration of the pair (spec 14.42.4). */
-.cc-ltabs { align-items: center; margin: 0 0 6px; position: sticky; top: 0; background: var(--panel); z-index: 2; padding-bottom: 4px; }
+.cc-ltabs { align-items: center; margin: 0 0 6px; }
+/* The top of the list on the left stays while it moves (spec 14.45). */
+.cc-ltop { position: sticky; top: 0; z-index: 3; background: var(--panel); padding-bottom: 4px; border-bottom: 1px solid var(--line); margin-bottom: 6px; }
+.cc-ltop > h3 { margin: 4px 0; }
+.cc-ltop #cc-many { margin: 0; }
+/* The lines of a configuration a setting came from, as written (spec 14.45). */
+.cc-codes { display: flex; flex-wrap: wrap; gap: 4px 6px; margin-top: 4px; }
+.cc-code { flex: 1 1 200px; min-width: 0; border: 1px solid var(--line); border-radius: 4px; background: #fbfcfe; }
+.cc-code-old { border-left: 3px solid #d9a3a0; }
+.cc-code-new { border-left: 3px solid #93b4e6; }
+.cc-code-same { border-left: 3px solid #9ccc9c; }
+.cc-code-h { font-size: 11px; color: var(--dim); padding: 1px 6px; border-bottom: 1px solid var(--line); }
+.cc-code pre { margin: 0; padding: 3px 6px; font-family: Consolas, "MS Gothic", monospace; font-size: 12px; white-space: pre; overflow-x: auto; user-select: text; cursor: text; }
+.cc-code pre .above { color: var(--dim); }
+.cc-code-none { padding: 3px 6px; }
+.cc-ovals { font-size: 12px; margin-top: 2px; word-break: break-all; }
+/* The search and the copy of the whole text (spec 14.45). */
+.cc-findbar { align-items: center; gap: 4px 6px; margin: 0 0 4px; }
+.cc-findbar input[type="search"] { flex: 1; min-width: 12em; }
+.cc-findbar button { margin: 0; }
+.cc-line .tx { user-select: text; }
+.cc-line .cc-why { user-select: none; }
+.cc-line.hit { background: #fff8d6; }
+.cc-line.hit-now { background: #ffe58a; box-shadow: inset 0 0 0 1px #d4a800; }
+.cc-line mark { background: #ffd24d; color: inherit; padding: 0; }
 .old-same { background: #eef7ee; color: #2e7d32; }
 .old-changed { background: var(--warn-bg); color: #8a5a00; font-weight: bold; }
 .old-missing { background: #ffd7d5; color: #a1271f; font-weight: bold; }

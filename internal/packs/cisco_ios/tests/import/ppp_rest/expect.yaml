@@ -83,24 +83,16 @@ tables:
     - {name: Dialer1, physical_if: GigabitEthernet0/0/0, logical_if: Dialer1, username: example-user-a@example.com, auth: "", dial_trigger: ip}
     - {name: Dialer2, physical_if: GigabitEthernet0/0/1, logical_if: Dialer2, username: example-user-b@example.com, auth: "", on_demand: true, service_name: sample-svc, dial_trigger: 110}
     - {name: Dialer3, physical_if: GigabitEthernet0/0/2, logical_if: Dialer3, username: example-user-c@example.com, auth: pap}
+  # "dialer-list 3 protocol ip deny" makes no row, so the group that names
+  # it is kept as the device writes it (spec 14.44.2).
+  platform_lines:
+    - {if_name: "", section: "", line: "dialer-list 3 protocol ip deny"}
+    - {if_name: Cellular0/2/0, section: "", line: "dialer-group 3"}
 unknown:
-  # The older form of a cellular line (SLIP, a chat script and the line of
-  # the modem) is not read (README); "dialer-list 3 protocol ip deny" is not
-  # read either, so the group that names it stays unknown.
-  - "chat-script lte-sample \"\" \"AT!CALL\" TIMEOUT 20 \"OK\""
-  - "encapsulation slip"
-  - "dialer-group 3"
-  - "line 0/2/0"
-  - "script dialer lte-sample"
   # The profile of every port without one: a client port says "pppoe
   # enable group global" too, and the two cannot be told apart.
-  - "bba-group pppoe global"
-  - "virtual-template 2"
   # No column.
   - "tag ppp-max-payload minimum 1492 maximum 1500"
-  - "dialer idle-timeout 300 either"
-  - "ppp ipcp accept-address"
-  - "dialer-list 3 protocol ip deny"
   # Another VRF than the line before: one VRF for a group.
   - "dialer watch-list 2 ip 198.51.100.192 255.255.255.192"
 ignored_min: 4

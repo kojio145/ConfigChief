@@ -1,0 +1,15 @@
+# The keys of an OSPFv3 area kept as the device wrote them (spec 14.44.2;
+# made-up values), written back with their keys.
+tables:
+  devices:
+    - {hostname: "rt-u27", ipv6_routing: "true", vendor: "cisco_ios"}
+  interfaces:
+    - {name: "GigabitEthernet0/0", enabled: "true", ipv6: ["2001:db8:7::1/64"], kind: "physical"}
+  ipv6_interfaces:
+  ospfv3_processes:
+    - {process_id: "1", router_id: "192.0.2.7"}
+  ospfv3_interfaces:
+    - {process_id: "1", if_name: "GigabitEthernet0/0", area: "0"}
+  platform_lines:
+    - {section: "ipv6 router ospf 1", line: "area 0 encryption ipsec spi 700 esp aes-cbc 128 <secret-1> sha1 <secret-2>", secret: "0123456789ABCDEF0123456789ABCDEF 0123456789ABCDEF0123456789ABCDEF01234567", seq: "1", vendor: "cisco_ios"}
+    - {section: "ipv6 router ospf 1", line: "area 1 encryption ipsec spi 701 esp null sha1 <secret-1>", secret: "0123456789ABCDEF0123456789ABCDEF01234567", seq: "2", vendor: "cisco_ios"}

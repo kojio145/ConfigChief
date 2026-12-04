@@ -10,6 +10,3 @@ tables:
     - {if_name: GigabitEthernet0/2, group: 3, protocol: vrrp, virtual_ip: 198.51.100.1, priority: 100, preempt: false, advert_interval: 1, vrrpv2: ""}
   ipv6_fhrp:
     - {if_name: GigabitEthernet0/1, group: 2, link_local: "fe80::1", addresses: ["2001:db8:0:1::1"], priority: 120, preempt: true, advert_interval: 500, track: ""}
-unknown:
-  - "  timers advertise 1500"
-  - "  description sample-group"

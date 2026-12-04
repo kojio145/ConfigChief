@@ -32,3 +32,10 @@ rules:
       schedule: "in {{ ((h | int if h else 0) * 60 + (m | int if m else 0)) // 60 }}:{{ ('0' if ((h | int if h else 0) * 60 + (m | int if m else 0)) % 60 < 10 else '') ~ (((h | int if h else 0) * 60 + (m | int if m else 0)) % 60) }}"
       repeat: recurring
     append: {policies: "{{ l }}"}
+  # A schedule the table cannot hold (a time of "*", a year, a day of the
+  # week with a month; CRM 18 章; spec 14.44.1): kept as it is. kron.j2
+  # writes it after the command lists.
+  - id: plt.kron.timetable
+    match: '^(?P<txt>scheduler timetable \S+ (?:datetime|interval) .+)$'
+    row: {table: platform_lines, key: {if_name: "", section: "", line: "{{ txt }}"}}
+    set: {vendor: nec_ix, seq: "{{ rows('platform_lines') | length + 1 }}"}

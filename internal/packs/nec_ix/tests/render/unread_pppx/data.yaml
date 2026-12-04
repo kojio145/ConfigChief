@@ -1,0 +1,19 @@
+# PPP kept as it is, written back (spec 14.44.1; made-up values).
+tables:
+  devices:
+    - {hostname: rt-a23, vendor: nec_ix}
+  interfaces:
+    - {name: GigaEthernet0.0, enabled: true}
+    - {name: GigaEthernet0.1, enabled: true, ipv4: negotiated}
+    - {name: GigaEthernet2.0, enabled: true, ipv4: 192.0.2.193/26}
+    - {name: GigaEthernet2.1, enabled: true, ipv4: "unnumbered:GigaEthernet2.0"}
+  pppoe:
+    - {name: ppp-m, physical_if: GigaEthernet0.0, logical_if: GigaEthernet0.1, username: sample-user@example.net, password: dummy-ppp-password-m, auth: chap, auth_both: true}
+  platform_lines:
+    - {section: "ppp profile ppp-m", line: "authentication request pap", vendor: nec_ix, seq: 1}
+    - {line: "ppp profile srv-a", vendor: nec_ix, seq: 2}
+    - {section: "ppp profile srv-a", line: "authentication request chap", vendor: nec_ix, seq: 3}
+    - {section: "ppp profile srv-a", line: "authentication password caller-a <secret-1>", secret: dummy-caller-pw-a, vendor: nec_ix, seq: 4}
+    - {if_name: GigaEthernet2.1, line: "encapsulation pppoe", vendor: nec_ix, seq: 5}
+    - {if_name: GigaEthernet2.1, line: "pppoe server", vendor: nec_ix, seq: 6}
+    - {if_name: GigaEthernet2.1, line: "ppp binding srv-a", vendor: nec_ix, seq: 7}

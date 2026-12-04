@@ -20,10 +20,6 @@ crypto map CMAP-REVIEW 10 ipsec-isakmp
  set peer 203.0.113.30
  set transform-set TS-REVIEW
  match address ACL-REVIEW-A
-crypto map CMAP-REVIEW 20 ipsec-isakmp
- set peer 203.0.113.20
- set transform-set TS-REVIEW
- match address ACL-REVIEW-A
 !
 interface Tunnel1
  description to-site-a
@@ -31,15 +27,6 @@ interface Tunnel1
  tunnel source GigabitEthernet0/0
  tunnel mode ipsec ipv4
  tunnel destination 203.0.113.20
- tunnel protection ipsec policy ipv4 ACL-REVIEW-B
- tunnel protection ipsec profile PROF-REVIEW
-!
-interface Tunnel2
- description to-site-b
- ip address 192.0.2.213 255.255.255.252
- tunnel source GigabitEthernet0/0
- tunnel mode ipsec ipv4
- tunnel destination 203.0.113.30
  tunnel protection ipsec policy ipv4 ACL-REVIEW-B
  tunnel protection ipsec profile PROF-REVIEW
 !
@@ -51,7 +38,6 @@ interface GigabitEthernet0/0
 interface GigabitEthernet0/1
  description wan-b
  ip address 203.0.113.17 255.255.255.248
- crypto map CMAP-REVIEW
 !
 interface GigabitEthernet0/2
  description lan

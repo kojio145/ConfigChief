@@ -60,6 +60,7 @@ rules:
           - table: x_rp_cdel
             key: {name: "{{ name }}", seq: "{{ seq }}"}
             set: {list: "{{ list }}"}
+          - {table: x_raw_rp_cdel, key: {ln: "{{ line.number }}"}, set: {sec: "route-map {{ name }} {{ action }} {{ seq }}", text: "{{ line.text | trim }}", name: "{{ name }}", seq: "{{ seq }}"}}
       - id: rp.set.extcommunity_rt
         match: '^set extcommunity rt (?P<vals>[\w:.]+(?: [\w:.]+)*?)(?P<add> additive)?$'
         when: "vals != 'additive' and not vals is startingwith('range')"
@@ -198,6 +199,24 @@ rules:
       - id: rp.set.ip_tos
         match: '^set ip tos (?P<v>\S+)$'
         set: {set_ip_tos: "{{ v }}"}
+      # The rest of the match and set lines, and the description, as they
+      # are (spec 14.44.2): written back in the same entry
+      # (templates/plt_in.j2). Only the forms of the command references
+      # (BGP: "set dampening half-life reuse suppress max-suppress-time",
+      # "set origin {igp | egp autonomous-system-number | incomplete}", "set
+      # ip next-hop ip-address [...ip-address] [peer-address]", "set as-path
+      # prepend last-as"; Protocol-Independent: "set level", "set
+      # automatic-tag", "set metric metric-value" (an integer from
+      # -294967295 to 294967295; "+" is not in the syntax), "match
+      # route-type", "match ip route-source", "set global", "set ip df",
+      # "set ip next-hop {dynamic dhcp | recursive [global | vrf vrf-name]
+      # ip-address | verify-availability ...}").
+      - id: u.rp.line
+        match: '^(?P<txt>match route-type (?:local|internal|external(?: type-[12])?|level-1|level-2)|match ip route-source (?:prefix-list )?\S+(?: \S+)*|set dampening \d+ \d+ \d+ \d+|set origin (?:igp|egp \d+|incomplete)|set ip next-hop (?:\d+\.\d+\.\d+\.\d+ )*peer-address|set ip next-hop (?:dynamic dhcp|recursive (?:global |vrf \S+ )?\d+\.\d+\.\d+\.\d+|verify-availability(?: \d+\.\d+\.\d+\.\d+ \d+ track \d+)?)|set ip global next-hop \d+\.\d+\.\d+\.\d+(?: \d+\.\d+\.\d+\.\d+)*|set level (?:level-1|level-2|level-1-2|nssa-only|stub-area|backbone)|set automatic-tag|set metric -\d+)$'
+        emit:
+          - table: platform_lines
+            key: {if_name: "", section: "route-map {{ name }} {{ action }} {{ seq }}", line: "{{ txt }}"}
+            set: {vendor: cisco_ios, seq: "{{ rows('platform_lines') | length + 1 }}"}
 
   # The packets the device itself sends.
   - id: rp.self

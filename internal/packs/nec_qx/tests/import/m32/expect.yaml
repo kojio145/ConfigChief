@@ -72,11 +72,4 @@ tables:
     - {kind: authorization, service: exec, list: default, methods: ["group:rs-a", local]}
     - {kind: accounting, service: exec, list: default, methods: ["group:rs-a"], record: start_stop}
     - {kind: authentication, service: dot1x, list: default, methods: ["group:rs-a", none]}
-unknown:
-  - "ip verify source ip-address"
-  - "dot1x port-control unauthorized-force"
-  - "graceful-restart nonstandard"
-  - "peer 192.0.2.2 fake-as 64499"
-  - "secondary accounting 192.0.2.22 1646 key cipher $c$3$sampleSampleSampleSample"
-  - "retry 2"
-  - "authentication default radius-scheme rs-a"
+unknown: []

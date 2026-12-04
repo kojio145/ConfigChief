@@ -1,0 +1,75 @@
+hostname rt-u04
+!
+ipv6 unicast-routing
+!
+ipv6 local pool PD-POOL-PD 2001:db8:2000::/40 56
+!
+ipv6 dhcp pool POOL-PD
+ prefix-delegation pool PD-POOL-PD
+ dns-server 2001:db8::53
+ prefix-delegation 2001:db8:1200::/48 00030001000A0B0C0D0E
+!
+vlan 10
+ name USERS
+ media ethernet
+ said 100010
+!
+parameter-map type inspect-global
+ log dropped-packets
+ max-incomplete tcp 100
+parameter-map type inspect PM-INSPECT
+ tcp idle-time 3600 ageout-time 30
+ udp half-open idle-time 1000
+!
+class-map type inspect match-any CM-INSIDE
+ match protocol tcp
+ match protocol edonkey signature
+!
+policy-map type inspect PM-IN-OUT
+ class type inspect CM-INSIDE
+  inspect PM-INSPECT
+ class class-default
+  drop
+!
+zone security INSIDE
+zone security OUTSIDE
+zone-pair security ZP-IN-OUT source INSIDE destination OUTSIDE
+ service-policy type inspect PM-IN-OUT
+!
+fhrp version vrrp v3
+!
+interface GigabitEthernet0/0
+ ip address 192.0.2.2 255.255.255.0
+ ipv6 address 2001:db8:1::2/64
+ ipv6 dhcp server POOL-PD
+ zone-member security INSIDE
+ vrrp 1 address-family ipv4
+  address 192.0.2.1 primary
+  priority 100
+  description sample group
+  timers advertise 1500
+  exit-vrrp
+ no shutdown
+!
+interface GigabitEthernet0/1
+ ip address 198.51.100.2 255.255.255.0
+ ip inspect FW-OLD in redundancy stateful HSRP-SAMPLE
+ ip dhcp relay information trusted
+ ip rip triggered
+ zone-member security OUTSIDE
+ no shutdown
+!
+ip dhcp class CLS-A
+ relay agent information
+  relay-information hex 0104000a0b0c bitmask ffffff000000
+!
+ip dhcp pool POOL-A
+ network 198.51.100.0 255.255.255.0
+ lease 1
+ update arp
+!
+parameter-map type inspect-zone PM-ZONE
+ tcp syn-flood rate per-destination 400
+ip inspect tcp reassembly queue length 32
+!
+end

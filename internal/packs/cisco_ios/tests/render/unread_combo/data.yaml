@@ -1,0 +1,20 @@
+# The IP SLA operations kept as the device wrote them (spec 14.44.2; made-up
+# values) are written back beside the watch of a line the table makes.
+tables:
+  devices:
+    - {hostname: rt-u21, vendor: cisco_ios}
+  interfaces:
+    - {name: GigabitEthernet0/0, enabled: true, ipv4: 192.0.2.1/24}
+  tracks:
+    - {id: "11", type: icmp, target: 198.51.100.11, source_if: GigabitEthernet0/0, interval: 10, down_delay: 5}
+  platform_lines:
+    - {if_name: "", section: "", line: "ip sla 12", vendor: cisco_ios, seq: 1}
+    - {if_name: "", section: "ip sla 12", line: "icmp-echo 198.51.100.12", vendor: cisco_ios, seq: 2}
+    - {if_name: "", section: "ip sla 12 / icmp-echo 198.51.100.12", line: "frequency 30", vendor: cisco_ios, seq: 3}
+    - {if_name: "", section: "", line: "ip sla schedule 12 life 3600 start-time after 00:05:00", vendor: cisco_ios, seq: 4}
+    - {if_name: "", section: "", line: "ip sla 13", vendor: cisco_ios, seq: 5}
+    - {if_name: "", section: "ip sla 13", line: "tcp-connect 198.51.100.13 443", vendor: cisco_ios, seq: 6}
+    - {if_name: "", section: "", line: "ip sla schedule 13 life forever start-time pending recurring", vendor: cisco_ios, seq: 7}
+    - {if_name: "", section: "", line: "track 12 ip sla 12 state", vendor: cisco_ios, seq: 8}
+    - {if_name: "", section: "track 12 ip sla 12 state", line: "delay up 10", vendor: cisco_ios, seq: 9}
+    - {if_name: "", section: "", line: "track 14 ip sla 15 reachability", vendor: cisco_ios, seq: 10}

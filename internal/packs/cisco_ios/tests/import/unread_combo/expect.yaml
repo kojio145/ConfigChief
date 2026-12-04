@@ -1,0 +1,20 @@
+# The IP SLA operations no watch of a line takes (spec 14.44.2; made-up
+# values): one that runs for a while only, one no track object follows, and
+# a track object whose operation is not in the configuration are kept as the
+# device writes them, with their schedule and their track objects. The
+# operation a track object follows for ever is a row of tracks.
+tables:
+  tracks:
+    - {id: "11", type: icmp, target: 198.51.100.11, source_if: GigabitEthernet0/0, interval: 10, down_delay: 5}
+  platform_lines:
+    - {if_name: "", section: "", line: "ip sla 12"}
+    - {if_name: "", section: "ip sla 12", line: "icmp-echo 198.51.100.12"}
+    - {if_name: "", section: "ip sla 12 / icmp-echo 198.51.100.12", line: "frequency 30"}
+    - {if_name: "", section: "", line: "ip sla schedule 12 life 3600 start-time after 00:05:00"}
+    - {if_name: "", section: "", line: "ip sla 13"}
+    - {if_name: "", section: "ip sla 13", line: "tcp-connect 198.51.100.13 443"}
+    - {if_name: "", section: "", line: "ip sla schedule 13 life forever start-time pending recurring"}
+    - {if_name: "", section: "", line: "track 12 ip sla 12 state"}
+    - {if_name: "", section: "track 12 ip sla 12 state", line: "delay up 10"}
+    - {if_name: "", section: "", line: "track 14 ip sla 15 reachability"}
+unknown: []

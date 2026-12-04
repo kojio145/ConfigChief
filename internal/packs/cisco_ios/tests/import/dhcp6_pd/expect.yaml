@@ -21,5 +21,4 @@ tables:
       dhcp_pd_preferred: infinite
 unknown:
   - "ipv6 local pool pool-sample-shared 2001:DB8:2000::/40 56 shared"
-  - "prefix-delegation 2001:DB8:1200::/48 00030001000A0B0C0D0E"
 ignored_min: 1

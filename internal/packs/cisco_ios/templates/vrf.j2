@@ -15,6 +15,11 @@ vrf definition {{ v.name }}
 {% for x in v.rt_import %}
  route-target import {{ x }}
 {% endfor %}
+{% set plt_sec = 'vrf definition ' ~ v.name %}
+{% set plt_ind = ' ' %}
+{% if t.platform_lines %}
+{% include 'plt_in.j2' %}
+{% endif %}
  address-family ipv4
 {% if v.import_map %}
   import map {{ v.import_map }}
@@ -32,9 +37,22 @@ vrf definition {{ v.name }}
 {% elif v.max_routes_threshold != '' or v.max_routes_warning_only == true %}
 {{ fail('VRF ' ~ v.name ~ ': 「上限の警告を出す割合（%）」「上限は警告だけ」は、「経路数の上限」がある行にだけ書けます') }}
 {% endif %}
+{% set plt_sec = 'vrf definition ' ~ v.name ~ ' / address-family ipv4' %}
+{% set plt_ind = '  ' %}
+{% if t.platform_lines %}
+{% include 'plt_in.j2' %}
+{% endif %}
  exit-address-family
 {# IPv6 in the VRF, with its own route targets (appendix A 3.31). #}
-{% if v.ipv6 == true %}
+{% set plt_sec = 'vrf definition ' ~ v.name ~ ' / address-family ipv6' %}
+{% set plt_ind = '  ' %}
+{% set v6 = namespace(plt=false) %}
+{% for pa in t.platform_lines %}
+{% if pa.vendor == 'cisco_ios' and not pa.if_name and pa.section == plt_sec %}
+{% set v6.plt = true %}
+{% endif %}
+{% endfor %}
+{% if v.ipv6 == true or v6.plt %}
  address-family ipv6
 {% for x in v.rt6_export %}
   route-target export {{ x }}
@@ -42,6 +60,9 @@ vrf definition {{ v.name }}
 {% for x in v.rt6_import %}
   route-target import {{ x }}
 {% endfor %}
+{% if t.platform_lines %}
+{% include 'plt_in.j2' %}
+{% endif %}
  exit-address-family
 {% elif v.rt6_export | length > 0 or v.rt6_import | length > 0 %}
 {{ fail('VRF ' ~ v.name ~ ': IPv6 のルートターゲットは、「IPv6 も使う」が有効の行にだけ書けます') }}

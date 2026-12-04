@@ -37,10 +37,14 @@ ppp profile {{ g.name }}
   authentication request {{ g.auth | required(what ~ ' の利用者の認証') | lex('ppp_auth') }}
 {% for u in t.l2tp_users %}
 {% if u.group == g.name %}
-{% if ' ' in u.name or ' ' in u.password %}
+{% if ' ' in u.name or (' ' in u.password and not (u.password is startingwith('secret '))) %}
 {{ fail('L2TP 接続ユーザ ' ~ u.name ~ ' の接続 ID か接続パスワードに、空白があります') }}
 {% endif %}
+{% if u.password is startingwith('secret ') %}
+  authentication secret-password 1 {{ u.name }} {{ u.password[7:] }}
+{% else %}
   authentication password {{ u.name }} {{ u.password | required('L2TP 接続ユーザ ' ~ u.name ~ ' の接続パスワード') }}
+{% endif %}
 {% endif %}
 {% endfor %}
   lcp pfc
@@ -72,9 +76,22 @@ ppp profile {{ g.name }}
 {% if not g.access_ifs %}
 {{ fail(what ~ ' の PPPoE を受ける IF がありません（NEC IX の LAC は、PPPoE を受ける IF から L2TP のトンネルを指します。配下の PPPoE を受ける IF を書いてください。その IF の PPPoE サーバの設定は追加コンフィグに書きます）') }}
 {% endif %}
+{# A list kept whole in platform_lines (a line the table cannot hold; spec
+   14.44.1) is written as it is, in place of the lines made of the domains. #}
+{% set ul = namespace(kept=false, used='') %}
+{% for a in t.platform_lines | natural(attribute='seq') %}
+{% if a.vendor == 'nec_ix' and not a.if_name and not a.section and (a.line is startingwith('url-list ' ~ g.name ~ ' ')) %}
+{% set ul.kept = true %}
+{{ a.line | secrets(a.secret) }}
+{% endif %}
+{% endfor %}
+{% if ul.kept %}
+{% set ul.used = g.domains | join(' ') %}
+{% else %}
 {% for d in g.domains %}
 url-list {{ g.name }} permit domain *{{ d }}
 {% endfor %}
+{% endif %}
 !
 {# The profile of the PPPoE server on the interfaces under the LAC
    (appendix A 3.26): what the callers are asked for. The LNS knows the

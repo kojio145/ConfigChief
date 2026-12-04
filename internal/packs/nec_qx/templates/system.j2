@@ -94,5 +94,9 @@ local-user {{ u.name }} class manage
 {% endif %}
  authorization-attribute user-role {{ u.privilege }}
 {% endif %}
+{% set blk = 'local-user ' ~ u.name ~ ' class manage' %}
+{% set ind = '' %}
+{% set only = '' %}
+{% include 'blk_platform.j2' %}
 #
 {% endfor %}

@@ -1,0 +1,18 @@
+# Lines of BGP kept as the device wrote them (spec 14.44.2; made-up
+# values), written back in their block.
+tables:
+  devices:
+    - {hostname: "rt-u25", vendor: "cisco_ios"}
+  interfaces:
+    - {name: "GigabitEthernet0/0", enabled: "true", ipv4: "192.0.2.1/24", ipv6: ["2001:db8:5::1/64"], kind: "physical"}
+  bgp_processes:
+    - {asn: "64496", log_neighbor_changes: "true"}
+  bgp_neighbors:
+    - {neighbor: "192.0.2.2", remote_as: "64497"}
+  platform_lines:
+    - {section: "router bgp 64496", line: "neighbor PG-SPARE peer-group", seq: "1", vendor: "cisco_ios"}
+    - {section: "router bgp 64496", line: "neighbor PG-SPARE remote-as 64500", seq: "2", vendor: "cisco_ios"}
+    - {section: "router bgp 64496", line: "neighbor PG-SPARE password <secret-1>", secret: "sample-pg-pw", seq: "3", vendor: "cisco_ios"}
+    - {section: "router bgp 64496 / address-family ipv4", line: "neighbor PG-SPARE send-community", seq: "4", vendor: "cisco_ios"}
+    - {section: "router bgp 64496", line: "neighbor 2001:db8:5::5 remote-as 64501", seq: "5", vendor: "cisco_ios"}
+    - {section: "router bgp 64496", line: "neighbor 2001:db8:5::5 description spare v6 peer", seq: "6", vendor: "cisco_ios"}

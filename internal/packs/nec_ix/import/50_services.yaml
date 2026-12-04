@@ -12,6 +12,10 @@ rules:
   - id: wg
     match: '^watch-group (?P<wg>\S+)(?: (?P<wseq>\d+))?$'
     row: {table: x_wg, key: {name: "{{ wg }}"}}
+    emit:
+      - table: x_wg_raw
+        key: {wg: "{{ wg }}", n: "{{ line.number }}"}
+        set: {text: "{{ line.text | trim }}", head: "true"}
     children:
       # The output interface and the next hop after the address fix where
       # the probe leaves (CRM 17-15); "source" is the interface whose address
@@ -19,6 +23,9 @@ rules:
       - id: wg.event.host
         match: '^event (?P<en>\d+)(?: sub (?P<sub>\d+))?(?: vrf (?P<vrf>\S+))? ip unreach-host (?P<addr>\d+\.\d+\.\d+\.\d+)(?: (?P<vif>[A-Za-z][A-Za-z-]*\d+(?::\d+)?\.\d+|BVI\d+)(?: (?P<vnh>\d+\.\d+\.\d+\.\d+))?)?(?: source (?P<sif>[A-Za-z][A-Za-z-]*\d+(?::\d+)?\.\d+|BVI\d+))?$'
         emit:
+          - table: x_wg_raw
+            key: {wg: "{{ wg }}", n: "{{ line.number }}"}
+            set: {text: "{{ line.text | trim }}"}
           - table: x_wg_event
             key: {wg: "{{ wg }}", ord: "{{ en }}.{{ sub if sub else 0 }}"}
             set: {n: "{{ en }}", sub: "{{ sub }}", type: icmp, target: "{{ addr }}", vrf: "{{ vrf }}", via_if: "{{ vif | ifname }}", via_next_hop: "{{ vnh }}", source_if: "{{ sif | ifname }}"}
@@ -27,6 +34,9 @@ rules:
       - id: wg.event.route
         match: '^event (?P<en>\d+)(?: sub (?P<sub>\d+))?(?: vrf (?P<vrf>\S+))? ip unreach-route (?P<prefix>\d+\.\d+\.\d+\.\d+/\d+)(?: (?P<vnh>\d+\.\d+\.\d+\.\d+)| (?P<vif>[A-Za-z][A-Za-z-]*\d+(?::\d+)?\.\d+|BVI\d+))?$'
         emit:
+          - table: x_wg_raw
+            key: {wg: "{{ wg }}", n: "{{ line.number }}"}
+            set: {text: "{{ line.text | trim }}"}
           - table: x_wg_event
             key: {wg: "{{ wg }}", ord: "{{ en }}.{{ sub if sub else 0 }}"}
             set: {n: "{{ en }}", sub: "{{ sub }}", type: route, target: "{{ prefix | network }}", vrf: "{{ vrf }}", via_if: "{{ vif | ifname }}", via_next_hop: "{{ vnh }}"}
@@ -35,18 +45,27 @@ rules:
       - id: wg.event.host6
         match: '^event (?P<en>\d+)(?: sub (?P<sub>\d+))? ipv6 unreach-host (?P<addr>[0-9A-Fa-f]*:[0-9A-Fa-f:]+) (?P<vif>[A-Za-z][A-Za-z-]*\d+(?::\d+)?\.\d+|BVI\d+)(?: (?P<vnh>[0-9A-Fa-f]*:[0-9A-Fa-f:]+))?(?: source (?P<sip>[0-9A-Fa-f]*:[0-9A-Fa-f:]+))?$'
         emit:
+          - table: x_wg_raw
+            key: {wg: "{{ wg }}", n: "{{ line.number }}"}
+            set: {text: "{{ line.text | trim }}"}
           - table: x_wg_event
             key: {wg: "{{ wg }}", ord: "{{ en }}.{{ sub if sub else 0 }}"}
             set: {n: "{{ en }}", sub: "{{ sub }}", type: icmp, target: "{{ addr | lower }}", via_if: "{{ vif | ifname }}", via_next_hop: "{{ vnh | lower }}", source_ip: "{{ sip | lower }}"}
       - id: wg.event.route6
         match: '^event (?P<en>\d+)(?: sub (?P<sub>\d+))? ipv6 unreach-route (?P<prefix>[0-9A-Fa-f:]+/\d+)(?: (?P<vnh>[0-9A-Fa-f]*:[0-9A-Fa-f:]+)| (?P<vif>[A-Za-z][A-Za-z-]*\d+(?::\d+)?\.\d+|BVI\d+))?$'
         emit:
+          - table: x_wg_raw
+            key: {wg: "{{ wg }}", n: "{{ line.number }}"}
+            set: {text: "{{ line.text | trim }}"}
           - table: x_wg_event
             key: {wg: "{{ wg }}", ord: "{{ en }}.{{ sub if sub else 0 }}"}
             set: {n: "{{ en }}", sub: "{{ sub }}", type: route, target: "{{ prefix | lower | network }}", via_if: "{{ vif | ifname }}", via_next_hop: "{{ vnh | lower }}"}
       - id: wg.event.interface
         match: '^event (?P<en>\d+)(?: sub (?P<sub>\d+))? interface-down (?P<ifn>[A-Za-z]\S*)$'
         emit:
+          - table: x_wg_raw
+            key: {wg: "{{ wg }}", n: "{{ line.number }}"}
+            set: {text: "{{ line.text | trim }}"}
           - table: x_wg_event
             key: {wg: "{{ wg }}", ord: "{{ en }}.{{ sub if sub else 0 }}"}
             set: {n: "{{ en }}", sub: "{{ sub }}", type: interface, target: "{{ ifn | ifname }}"}
@@ -55,34 +74,65 @@ rules:
       - id: wg.counter
         match: '^probe-counter (?P<what>variance|restorer) (?P<n>\d+)$'
         set: {"{{ 'fail_count' if what == 'variance' else 'restore_count' }}": "{{ n }}"}
+        emit:
+          - table: x_wg_raw
+            key: {wg: "{{ wg }}", n: "{{ line.number }}"}
+            set: {text: "{{ line.text | trim }}"}
       # With the share of the probes that must fail (or succeed) among them
       # (CRM p.17-21; spec 14.43).
+
       - id: wg.counter.percent
         match: '^probe-counter (?P<what>variance|restorer) (?P<n>\d+) percent (?P<pc>\d+)$'
         set: {"{{ 'fail_count' if what == 'variance' else 'restore_count' }}": "{{ n }}", "{{ 'fail_percent' if what == 'variance' else 'restore_percent' }}": "{{ pc }}"}
+        emit:
+          - table: x_wg_raw
+            key: {wg: "{{ wg }}", n: "{{ line.number }}"}
+            set: {text: "{{ line.text | trim }}"}
       # Seconds: "variance" while all is well, "restorer" while the event
       # lasts (CRM 17-23). The form in milliseconds stays unknown.
+
       - id: wg.timer
         match: '^probe-timer (?P<what>variance|restorer) (?P<s>\d+)$'
         set: {"{{ 'interval' if what == 'variance' else 'restore_interval' }}": "{{ s }}"}
+        emit:
+          - table: x_wg_raw
+            key: {wg: "{{ wg }}", n: "{{ line.number }}"}
+            set: {text: "{{ line.text | trim }}"}
       # In milliseconds (CRM p.17-23; spec 14.43): columns of their own.
+
       - id: wg.timer.msec
         match: '^probe-timer (?P<what>variance|restorer) msec (?P<ms>\d+)$'
         set: {"{{ 'interval_ms' if what == 'variance' else 'restore_interval_ms' }}": "{{ ms }}"}
+        emit:
+          - table: x_wg_raw
+            key: {wg: "{{ wg }}", n: "{{ line.number }}"}
+            set: {text: "{{ line.text | trim }}"}
       # How long an answer to a probe is waited for: seconds, or milliseconds
       # behind "msec" (CRM 17-23). The dataset has milliseconds.
+
       - id: wg.timer.wait
         match: '^probe-timer wait (?:(?P<s>\d+)|msec (?P<ms>\d+))$'
         set: {timeout: "{{ (s | int * 1000) if s else ms }}"}
+        emit:
+          - table: x_wg_raw
+            key: {wg: "{{ wg }}", n: "{{ line.number }}"}
+            set: {text: "{{ line.text | trim }}"}
+
       - id: wg.action.route
         match: '^action (?P<an>\d+) ip shutdown-route (?P<prefix>\d+\.\d+\.\d+\.\d+/\d+)(?: (?P<nh>\d+\.\d+\.\d+\.\d+))?$'
         emit:
+          - table: x_wg_raw
+            key: {wg: "{{ wg }}", n: "{{ line.number }}"}
+            set: {text: "{{ line.text | trim }}"}
           - table: x_wg_route
             key: {wg: "{{ wg }}", prefix: "{{ prefix | network }}", next_hop: "{{ nh }}", an: "{{ an }}"}
       # The interface is shut while the event lasts (CRM 17-12).
       - id: wg.action.shutdown
         match: '^action (?P<an>\d+) shutdown-interface (?P<ifn>[A-Za-z][A-Za-z-]*\d+(?::\d+)?\.\d+|BVI\d+)$'
         emit:
+          - table: x_wg_raw
+            key: {wg: "{{ wg }}", n: "{{ line.number }}"}
+            set: {text: "{{ line.text | trim }}"}
           - table: x_wg_shut
             key: {wg: "{{ wg }}", if_name: "{{ ifn | ifname }}"}
             set: {"on": "true"}
@@ -91,6 +141,9 @@ rules:
       - id: wg.action.vrrp
         match: '^action (?P<an>\d+) ip decrement-vrrp-priority (?P<vrid>\d+) (?P<dec>\d+)$'
         emit:
+          - table: x_wg_raw
+            key: {wg: "{{ wg }}", n: "{{ line.number }}"}
+            set: {text: "{{ line.text | trim }}"}
           - table: x_wg_vrrp
             key: {wg: "{{ wg }}", vrid: "{{ vrid }}", an: "{{ an }}"}
             set: {dec: "{{ dec }}"}
@@ -104,6 +157,9 @@ rules:
       - id: wg.action.more
         match: '^action (?P<an>\d+) (?P<txt>command-action-list (?:restore \S+|variance \S+(?: interval \d+)?)|(?:invoke|revoke)-watch-group \S+(?: suppress-restoration)?|ip decrement-vrrp-priority \d+ \d+ suppress-restoration|ip(?:v6)? (?:resume|shutdown)-policy \S+(?: route-map-seq \d+)?(?: suppress-restoration)?|(?:vrf \S+ )?ip (?:resume|shutdown)-route \d+\.\d+\.\d+\.\d+/\d+(?: \S+)?(?: suppress-restoration)?|ip (?:resume|shutdown)-vrrp \d+(?: suppress-restoration)?|ipsec clear-sa \S+(?: policy \S+)?(?: mode (?:ipsec-ike|ipsec-only))?(?: interval \d+)?|ipv6 (?:resume|shutdown)-route [0-9A-Fa-f:]+/\d+(?: \S+)?(?: suppress-restoration)?|netmeister-alarm(?: severity (?:error|warn|notice|info))?(?: description \S+)?|netmeister-switch-mode(?: (?:primary|standby))?(?: suppress-resto?ration)?|reset-device \S+(?: interval \d+)?|resume-interface \S+(?: suppress-restoration)?|shutdown-device \S+(?: port \d+)?(?: suppress-restoration)?|shutdown-dot1x \S+|shutdown-interface \S+ suppress-restoration|turn-BAK-LED-on)$'
         emit:
+          - table: x_wg_raw
+            key: {wg: "{{ wg }}", n: "{{ line.number }}"}
+            set: {text: "{{ line.text | trim }}"}
           - table: x_wg_plt
             key: {wg: "{{ wg }}", an: "{{ an }}", line: "action {{ txt }}"}
       # The mode of the probe of an event (CRM p.17-22). The event is named by
@@ -112,6 +168,9 @@ rules:
       - id: wg.probe_mode
         match: '^probe-mode (?P<mode>passive|traffic) event (?P<en>\d+)(?: sub (?P<sub>\d+))?$'
         emit:
+          - table: x_wg_raw
+            key: {wg: "{{ wg }}", n: "{{ line.number }}"}
+            set: {text: "{{ line.text | trim }}"}
           - table: x_wg_pmode
             key: {wg: "{{ wg }}", mode: "{{ mode }}", ord: "{{ en }}.{{ sub if sub else 0 }}"}
       # How many pings a probe sends, their size, and the suppression of
@@ -119,12 +178,30 @@ rules:
       - id: wg.more
         match: '^(?P<txt>probe-counter watch \d+|probe-size \d+|suppress (?:variance|restoration) period \d+ count \d+ suppress-time (?:\d+|infinity))$'
         emit:
+          - table: x_wg_raw
+            key: {wg: "{{ wg }}", n: "{{ line.number }}"}
+            set: {text: "{{ line.text | trim }}"}
           - table: x_wg_plt
             key: {wg: "{{ wg }}", an: "", line: "{{ txt }}"}
+      # A line of a group the tables cannot hold (an event of another kind:
+      # reach-host, vr-active, watch-group-status, always, interface-up,
+      # ngn, nm ...; CRM chapter 17; spec 14.44.1): the whole group is kept
+      # as the device wrote it ("track.keep.*" below).
+      - id: wg.odd
+        match: '^(?:event|action|probe-\S+|suppress) .+$'
+        emit:
+          - table: x_wg_odd
+            key: {wg: "{{ wg }}"}
+          - table: x_wg_raw
+            key: {wg: "{{ wg }}", n: "{{ line.number }}"}
+            set: {text: "{{ line.text | trim }}"}
 
   - id: wg.enable
     match: '^network-monitor (?P<wg>\S+) enable$'
     emit:
+      - table: x_wg_raw
+        key: {wg: "{{ wg }}", n: "{{ line.number }}"}
+        set: {text: "{{ line.text | trim }}", top: "true"}
       - table: x_monitor
         key: {name: "{{ wg }}"}
         set: {enabled: "true"}
@@ -134,6 +211,9 @@ rules:
   - id: wg.nm.more
     match: '^(?P<txt>network-monitor (?P<wg>\S+) (?:directed-response|startup-delay(?: \d+)?))$'
     emit:
+      - table: x_wg_raw
+        key: {wg: "{{ wg }}", n: "{{ line.number }}"}
+        set: {text: "{{ line.text | trim }}", top: "true"}
       - table: x_wg_plt
         key: {wg: "{{ wg }}", an: "", line: "{{ txt }}"}
 
@@ -141,40 +221,93 @@ rules:
   - id: ppp.profile
     match: '^ppp profile (?P<prof>\S+)$'
     row: {table: x_ppp_profile, key: {name: "{{ prof }}"}}
+    emit:
+      - table: x_ppp_raw
+        key: {n: "{{ line.number }}"}
+        set: {prof: "{{ prof }}", text: "{{ line.text | trim }}", head: "true"}
     children:
+      # Lines without a column (CRM p.7-4 to 7-8; spec 14.44.1): kept in the block.
+      - id: plt.ppp
+        match: '^(?P<txt>authentication request (?:chap|pap|chap-pap) callin|authentication list \S+|ipcp provide-ip-address \d+\.\d+\.\d+\.\d+|ipcp provide-remote-dns)$'
+        emit:
+          - table: platform_lines
+            key: {if_name: "", section: "ppp profile {{ prof }}", line: "{{ txt }}"}
+            set: {vendor: nec_ix, seq: "{{ rows('platform_lines') | length + 1 }}"}
       - id: ppp.profile.myname
         match: '^authentication myname (?P<user>\S+)$'
         set: {username: "{{ user }}"}
+        emit:
+          - table: x_ppp_raw
+            key: {n: "{{ line.number }}"}
+            set: {prof: "{{ prof }}", text: "{{ line.text | trim }}", secret: ""}
       # A profile of an LNS has a password for every caller (appendix A
       # 3.21): the passwords are kept by the name, and a PPPoE row finds its
       # own by "myname".
       - id: ppp.profile.password
         match: '^authentication password (?P<user>\S+) (?P<pw>\S+)$'
         emit:
+          - table: x_ppp_raw
+            key: {n: "{{ line.number }}"}
+            set: {prof: "{{ prof }}", text: "authentication password {{ user }} <secret-1>", secret: "{{ pw }}"}
           - table: x_ppp_user
             key: {profile: "{{ prof }}", name: "{{ user }}"}
             set: {password: "{{ pw }}"}
+      # The password the device keeps encrypted ("1"; "0" is a password in
+      # plain text that the device encrypts; CRM p.7-5; spec 14.44.1): kept
+      # as "secret <value>" (appendix A 3.26), and written back the same way.
+      - id: ppp.profile.secret_password
+        match: '^authentication secret-password (?P<enc>[01]) (?P<user>\S+) (?P<pw>\S+)$'
+        emit:
+          - table: x_ppp_raw
+            key: {n: "{{ line.number }}"}
+            set: {prof: "{{ prof }}", text: "authentication secret-password {{ enc }} {{ user }} <secret-1>", secret: "{{ pw }}"}
+          - table: x_ppp_user
+            key: {profile: "{{ prof }}", name: "{{ user }}"}
+            set: {password: "{{ ('secret ' ~ pw) if enc == '1' else pw }}"}
       - id: ppp.profile.accept
         match: '^authentication accept (?P<how>chap|pap|chap-pap)$'
         set: {auth: "{{ how | replace('-', '_') }}"}
+        emit:
+          - table: x_ppp_raw
+            key: {n: "{{ line.number }}"}
+            set: {prof: "{{ prof }}", text: "{{ line.text | trim }}", secret: ""}
       - id: ppp.profile.echo
         match: '^lcp echo-interval (?P<s>\d+)$'
         set: {keepalive: "{{ s }}"}
+        emit:
+          - table: x_ppp_raw
+            key: {n: "{{ line.number }}"}
+            set: {prof: "{{ prof }}", text: "{{ line.text | trim }}", secret: ""}
       # ---- the side that asks: an LNS (joined in import/70_l2tp.yaml) ----
       # With "callin" the line stays unknown.
       - id: ppp.profile.request
         match: '^authentication request (?P<how>chap|pap|chap-pap)$'
         set: {request: "{{ how | unlex('ppp_auth') }}"}
+        emit:
+          - table: x_ppp_raw
+            key: {n: "{{ line.number }}"}
+            set: {prof: "{{ prof }}", text: "{{ line.text | trim }}", secret: ""}
       # A range; the form with one address stays unknown.
       - id: ppp.profile.pool
         match: '^ipcp provide-ip-address range (?P<lo>\d+\.\d+\.\d+\.\d+) (?P<hi>\d+\.\d+\.\d+\.\d+)$'
         set: {pool_start: "{{ lo }}", pool_end: "{{ hi }}"}
+        emit:
+          - table: x_ppp_raw
+            key: {n: "{{ line.number }}"}
+            set: {prof: "{{ prof }}", text: "{{ line.text | trim }}", secret: ""}
       - id: ppp.profile.dns
         match: '^ipcp provide-remote-dns (?P<list>\d+\.\d+\.\d+\.\d+(?: \d+\.\d+\.\d+\.\d+)?)$'
         set: {dns: "{{ list }}"}
+        emit:
+          - table: x_ppp_raw
+            key: {n: "{{ line.number }}"}
+            set: {prof: "{{ prof }}", text: "{{ line.text | trim }}", secret: ""}
       - id: ppp.profile.static
         match: '^ipcp provide-static-ip-address (?P<user>\S+) (?P<addr>\d+\.\d+\.\d+\.\d+)$'
         emit:
+          - table: x_ppp_raw
+            key: {n: "{{ line.number }}"}
+            set: {prof: "{{ prof }}", text: "{{ line.text | trim }}", secret: ""}
           - table: x_ppp_user
             key: {profile: "{{ prof }}", name: "{{ user }}"}
             set: {address: "{{ addr }}"}
@@ -184,6 +317,10 @@ rules:
       - id: ppp.profile.lns
         match: '^(?P<opt>lcp pfc|lcp acfc|ipcp ip-compression)$'
         set: {"{{ opt | replace(' ', '_') | replace('-', '_') }}": "true"}
+        emit:
+          - table: x_ppp_raw
+            key: {n: "{{ line.number }}"}
+            set: {prof: "{{ prof }}", text: "{{ line.text | trim }}", secret: ""}
       # How often and how long PPP tries (M32; appendix A 3.37; CRM 7-10 to
       # 7-12): joined to the row of PPP options of the PPPoE interface in
       # import/79_ppp_rest.yaml. The timer is kept in seconds: a value that
@@ -191,9 +328,17 @@ rules:
       - id: ppp2.profile.retry
         match: '^lcp (?P<what>config|nak|terminate)-retry (?P<n>\d+)$'
         set: {"max_{{ {'config': 'configure', 'nak': 'failure', 'terminate': 'terminate'}[what] }}": "{{ n }}"}
+        emit:
+          - table: x_ppp_raw
+            key: {n: "{{ line.number }}"}
+            set: {prof: "{{ prof }}", text: "{{ line.text | trim }}", secret: ""}
       - id: ppp2.profile.timer
         match: '^lcp retry-timer (?P<ms>\d+)$'
         set: {timeout_retry: "{{ (ms | int) // 1000 if (ms | int) % 1000 == 0 else fail('LCP の送信間隔 ' ~ ms ~ ' ミリ秒は、秒の単位で持てません（表の列は秒です）') }}"}
+        emit:
+          - table: x_ppp_raw
+            key: {n: "{{ line.number }}"}
+            set: {prof: "{{ prof }}", text: "{{ line.text | trim }}", secret: ""}
 
   # ---- IPsec: IKE version 1, on a tunnel interface ----
   # The options stand on one line, in the order of the command reference.
@@ -205,7 +350,10 @@ rules:
       hash: "{{ (hash | unlex('ike_hash')) if hash else '' }}"
       dh: "{{ (g | unlex('dh_group')) if g else '' }}"
       lifetime: "{{ s }}"
-
+    emit:
+      - table: x_sec_raw
+        key: {n: "{{ line.number }}"}
+        set: {obj: "ip:{{ prop }}", if_name: "", text: "{{ line.text | trim }}", secret: ""}
   # The peer: an address, "any" (its address is not known) or a name. The
   # key is written as text or, with "key-type hex", in hexadecimal; the
   # command reference shows "key-type" on both sides of the key. Up to four
@@ -224,30 +372,43 @@ rules:
       mode: "{{ mode }}"
       proposal: "{{ prop }}"
       more: "{{ more }}"
-
+    emit:
+      - table: x_sec_raw
+        key: {n: "{{ line.number }}"}
+        set: {obj: "pol:{{ pol }}", if_name: "", text: "{{ line.text | trim | replace(' key ' ~ psk, ' key <secret-1>') }}", secret: "{{ psk }}"}
   # What the device calls itself, and what it expects of the peer, in the
   # first phase.
   - id: ike.id
     match: '^ike (?P<side>local|remote)-id (?P<pol>\S+) (?P<kind>keyid|address|fqdn|user-fqdn) (?P<v>\S+)$'
     when: "kind != 'address' or (v ~ '/32') is cidr"
     emit:
+      - table: x_sec_raw
+        key: {n: "{{ line.number }}"}
+        set: {obj: "pol:{{ pol }}", if_name: "", text: "{{ line.text | trim }}", secret: ""}
       - table: x_ike_id
         key: {policy: "{{ pol }}"}
         set: {"{{ side }}_id": "{{ 'email' if kind == 'user-fqdn' else kind }}:{{ v }}"}
 
-  # Seconds, then how many times.
+  # Seconds, then how many times. Without the seconds the device asks
+  # every 10 seconds (the default, CRM p.13-41; spec 14.44.1).
   - id: ike.keepalive
-    match: '^ike keepalive (?P<pol>\S+) (?P<s>\d+)(?: (?P<n>\d+))?$'
+    match: '^ike keepalive (?P<pol>\S+)(?: (?P<s>\d+)(?: (?P<n>\d+))?)?$'
     emit:
+      - table: x_sec_raw
+        key: {n: "{{ line.number }}"}
+        set: {obj: "pol:{{ pol }}", if_name: "", text: "{{ line.text | trim }}", secret: ""}
       - table: x_ike_keepalive
         key: {policy: "{{ pol }}"}
-        set: {interval: "{{ s }}", retry: "{{ n }}"}
+        set: {interval: "{{ s or 10 }}", retry: "{{ n }}"}
 
   # For every policy, or for one; with the seconds between the packets that
   # keep the way through NAT open, and with "force".
   - id: ike.nat_traversal
     match: '^ike nat-traversal(?: policy (?P<pol>\S+))?(?: keepalive (?P<s>\d+))?(?: (?P<force>force))?$'
     emit:
+      - table: x_sec_raw
+        key: {n: "{{ line.number }}"}
+        set: {obj: "{{ ('pol:' ~ pol) if pol else 'g:' }}", if_name: "", text: "{{ line.text | trim }}", secret: ""}
       - table: x_ike_nat
         key: {policy: "{{ pol if pol else '*' }}"}
         set: {on: "true", keepalive: "{{ s }}", force: "{{ 'true' if force else '' }}"}
@@ -263,26 +424,34 @@ rules:
       ah: "{{ (ah | unlex('ah_hash')) if ah else '' }}"
       lifetime: "{{ s or s2 }}"
       lifetime_kb: "{{ kb }}"
-
+    emit:
+      - table: x_sec_raw
+        key: {n: "{{ line.number }}"}
+        set: {obj: "sp:{{ prop }}", if_name: "", text: "{{ line.text | trim }}", secret: ""}
   # Up to eight proposals (CRM p.13-24): the second and the later ones
   # become rows of ipsec_proposals.
   - id: ipsec.map
-    match: '^ipsec autokey-map (?P<map>\S+) (?P<acl>\S+) (?:peer (?P<peer>\d+\.\d+\.\d+\.\d+)|peer-fqdn-ipv4 (?P<host>[A-Za-z][\w.\-]*))(?: (?P<prop>[^\s,]+)(?:,(?P<more>[^\s,]+(?:,[^\s,]+){0,6}))?)?(?: pfs (?P<pfs>off|768-bit|1024-bit|1536-bit|2048-bit))?$'
+    match: '^ipsec autokey-map (?P<map>\S+) (?P<acl>\S+) (?:peer (?P<peer>\d+\.\d+\.\d+\.\d+)|peer-fqdn-ipv4 (?P<host>[A-Za-z][\w.\-]*))(?: pfs (?P<pfs0>off|768-bit|1024-bit|1536-bit|2048-bit))?(?P<lv1>(?: esp-level (?:use|require))?(?: ah-level (?:use|require))?)(?: (?P<prop>[^\s,]+)(?:,(?P<more>[^\s,]+(?:,[^\s,]+){0,6}))?)?(?: pfs (?P<pfs>off|768-bit|1024-bit|1536-bit|2048-bit))?(?P<lv2>(?: esp-level (?:use|require))?(?: ah-level (?:use|require))?)$'
+    when: "prop not in ['pfs', 'esp-level', 'ah-level'] and not (pfs0 and pfs) and not (lv1 and lv2)"
     row: {table: x_ipsec_map, key: {name: "{{ map }}"}}
     set:
       acl: "{{ acl }}"
       peer: "{{ peer or host }}"
-      pfs: "{{ 'none' if pfs == 'off' else ((pfs | unlex('dh_group')) if pfs else '') }}"
+      pfs: "{{ 'none' if (pfs or pfs0) == 'off' else (((pfs or pfs0) | unlex('dh_group')) if (pfs or pfs0) else '') }}"
       proposal: "{{ prop }}"
       more: "{{ more }}"
-
+      level: "{{ (lv1 ~ lv2) | trim }}"
+    emit:
+      - table: x_sec_raw
+        key: {n: "{{ line.number }}"}
+        set: {obj: "map:{{ map }}", if_name: "", text: "{{ line.text | trim }}", secret: ""}
   # The map for a peer whose address is not known. "ike <policy>" names the
   # IKE policy, and "ike-binding <policy>" names it and lets no peer of
   # another policy in. The command reference writes the policy before the
   # proposals, the examples of the vendor after them: both are read.
   - id: ipsec.dynamic_map
-    match: '^ipsec dynamic-map (?P<map>\S+) (?P<acl>\S+)(?: pfs (?P<pfs>off|768-bit|1024-bit|1536-bit|2048-bit))?(?: (?P<how1>ike|ike-binding) (?P<ike1>\S+))?(?: (?P<prop>[^\s,]+)(?:,(?P<more>[^\s,]+(?:,[^\s,]+){0,6}))?)?(?: (?P<how2>ike|ike-binding) (?P<ike2>\S+))?$'
-    when: "prop not in ['ike', 'ike-binding', 'pfs', 'esp-level', 'ah-level'] and not (ike1 and ike2)"
+    match: '^ipsec dynamic-map (?P<map>\S+) (?P<acl>\S+)(?: pfs (?P<pfs>off|768-bit|1024-bit|1536-bit|2048-bit))?(?P<lv1>(?: esp-level (?:use|require))?(?: ah-level (?:use|require))?)(?: (?P<how1>ike|ike-binding) (?P<ike1>\S+))?(?: (?P<prop>[^\s,]+)(?:,(?P<more>[^\s,]+(?:,[^\s,]+){0,6}))?)?(?: (?P<how2>ike|ike-binding) (?P<ike2>\S+))?(?P<lv2>(?: esp-level (?:use|require))?(?: ah-level (?:use|require))?)$'
+    when: "prop not in ['ike', 'ike-binding', 'pfs', 'esp-level', 'ah-level'] and not (ike1 and ike2) and not (lv1 and lv2)"
     row: {table: x_ipsec_map, key: {name: "{{ map }}"}}
     set:
       acl: "{{ acl }}"
@@ -292,7 +461,11 @@ rules:
       pfs: "{{ 'none' if pfs == 'off' else ((pfs | unlex('dh_group')) if pfs else '') }}"
       proposal: "{{ prop }}"
       more: "{{ more }}"
-
+      level: "{{ (lv1 ~ lv2) | trim }}"
+    emit:
+      - table: x_sec_raw
+        key: {n: "{{ line.number }}"}
+        set: {obj: "map:{{ map }}", if_name: "", text: "{{ line.text | trim }}", secret: ""}
   # The identities of the second phase: what the map tells the peer that it
   # protects, in place of the source and the destination of its access
   # list (CRM p.13-29, p.13-33). An address (the identity of one host) or a
@@ -303,9 +476,61 @@ rules:
     match: '^ipsec (?P<side>local|remote)-id (?P<map>\S+) (?P<v>\d+\.\d+\.\d+\.\d+(?:/\d+)?)$'
     when: "not v is endingwith('/32')"
     emit:
+      - table: x_sec_raw
+        key: {n: "{{ line.number }}"}
+        set: {obj: "map:{{ map }}", if_name: "", text: "{{ line.text | trim }}", secret: ""}
       - table: x_ipsec_id
         key: {map: "{{ map }}"}
         set: {"{{ 'lid' if side == 'local' else 'rid' }}": "{{ v if '/' in v else v ~ '/32' }}"}
+
+  # ---- IKE version 1 and IPsec: what the table cannot hold (spec 14.44.1) ----
+  # An IKE policy of a peer of IPv6, "ngn-dynamic" or a name of IPv6, an
+  # identity or a line of a map the table cannot hold (IPv6, "/32",
+  # esp-level ...), and the like. The line is kept as the device wrote it
+  # when its map or policy makes no row of ipsec_tunnels ("sec.keep.*"
+  # below; the key goes to the secrets of the line). An identity of a map
+  # or a policy that makes a row is kept with the name the generation gives
+  # it (x_plt_ref, "ipsec.v1.platform").
+  - id: sec.odd.policy
+    match: '^(?P<pre>ike policy (?P<pol>[\w-]+) (?:peer \S+|peer-fqdn-ipv[46] \S+)(?: key-type (?:char|hex|secret [01]))? key )(?P<k>\S+)(?P<post>.*)$'
+    emit:
+      - table: x_sec_raw
+        key: {n: "{{ line.number }}"}
+        set: {obj: "pol:{{ pol }}", if_name: "", text: "{{ pre }}<secret-1>{{ post }}", secret: "{{ k }}", odd: "true"}
+  - id: sec.odd.ike_id
+    match: '^(?P<pre>ike (?:local-id|remote-id) )(?P<name>[\w-]+)(?P<post> .+)$'
+    emit:
+      - table: x_plt_ref
+        key: {kind: ike, name: "{{ name }}", if_name: "", pre: "{{ pre }}", post: "{{ post }}"}
+      - table: x_sec_raw
+        key: {n: "{{ line.number }}"}
+        set: {obj: "pol:{{ name }}", if_name: "", text: "{{ line.text | trim }}", secret: ""}
+  - id: sec.odd.ike
+    match: '^ike (?:keepalive|proposal) (?P<name>[\w-]+)(?: .*)?$'
+    emit:
+      - table: x_sec_raw
+        key: {n: "{{ line.number }}"}
+        set: {obj: "{{ 'ip:' if (line.text | trim) is startingwith('ike proposal') else 'pol:' }}{{ name }}", if_name: "", text: "{{ line.text | trim }}", secret: "", odd: "true"}
+  - id: sec.odd.ipsec_id
+    match: '^(?P<pre>ipsec (?:local-id|remote-id) )(?P<name>[\w-]+)(?P<post> .+)$'
+    emit:
+      - table: x_plt_ref
+        key: {kind: map, name: "{{ name }}", if_name: "", pre: "{{ pre }}", post: "{{ post }}"}
+      - table: x_sec_raw
+        key: {n: "{{ line.number }}"}
+        set: {obj: "map:{{ name }}", if_name: "", text: "{{ line.text | trim }}", secret: ""}
+  - id: sec.odd.map
+    match: '^ipsec (?:autokey-map|dynamic-map) (?P<name>[\w-]+) .+$'
+    emit:
+      - table: x_sec_raw
+        key: {n: "{{ line.number }}"}
+        set: {obj: "map:{{ name }}", if_name: "", text: "{{ line.text | trim }}", secret: "", odd: "true"}
+  - id: sec.odd.proposal
+    match: '^ipsec autokey-proposal (?P<name>[\w-]+)(?: .*)?$'
+    emit:
+      - table: x_sec_raw
+        key: {n: "{{ line.number }}"}
+        set: {obj: "sp:{{ name }}", if_name: "", text: "{{ line.text | trim }}", secret: "", odd: "true"}
 
   # ---- IPsec: IKE version 2 ----
   # The keys, by the identity of who uses them: the device itself and each
@@ -317,6 +542,17 @@ rules:
       - table: x_ikev2_auth
         key: {id: "{{ kind | replace('ipv4', 'address') | replace('rfc822-addr', 'email') }}:{{ v }}"}
         set: {psk: "{{ ('secret ' ~ psk) if form == 'secret' else psk }}", form: "{{ 'hex' if form == 'hex' else 'char' }}"}
+      - table: x_v2_auth_raw
+        key: {n: "{{ line.number }}"}
+        set: {id: "{{ kind | replace('ipv4', 'address') | replace('rfc822-addr', 'email') }}:{{ v }}", text: "ikev2 authentication psk id {{ kind }} {{ v }} key {{ form }} <secret-1>", secret: "{{ psk }}"}
+  # A key of an identity the table cannot hold (IPv6, ...; spec 14.44.1):
+  # kept as it is, the key in the secrets of the line ("sec2.keep.*").
+  - id: ikev2.authentication.odd
+    match: '^(?P<pre>ikev2 authentication psk id \S+ \S+ key \S+ )(?P<k>\S+)$'
+    emit:
+      - table: x_v2_auth_raw
+        key: {n: "{{ line.number }}"}
+        set: {id: "", text: "{{ pre }}<secret-1>", secret: "{{ k }}"}
 
   # A profile holds what a tunnel does not say itself; the default profile
   # holds what neither says. A line of a proposal has one value or several
@@ -517,6 +753,20 @@ rules:
         emit:
           - table: x_ikev2_ptext
             key: {prof: "{{ prof if prof else '(default)' }}", n: "{{ line.number }}", text: "{{ line.text | trim }}"}
+      # A line of a profile the table cannot hold (a range of a traffic
+      # selector, a proposal the words of the table lack ...; CRM p.13-53
+      # to 13-66; spec 14.44.1): kept with an unbound profile as it is, and
+      # under each tunnel the profile stands for, in the form of the
+      # interface ("ikev2 ...", "ipsec.v2.det.odd").
+      - id: ikev2.p.odd
+        match: '^(?P<txt>\S.*)$'
+        emit:
+          - table: x_ikev2_ptext
+            key: {prof: "{{ prof if prof else '(default)' }}", n: "{{ line.number }}", text: "{{ line.text | trim }}"}
+          - table: x_ikev2_podd
+            key: {prof: "{{ prof if prof else '(default)' }}", n: "{{ line.number }}"}
+            set: {text: "{{ line.text | trim }}"}
+
   - id: ikev2.default_profile
     match: '^ikev2 default-profile$'
     row: {table: x_ikev2_profile, key: {name: "(default)"}}
@@ -596,10 +846,11 @@ derive:
     for: x_wg
     as: w
     let:
+      odd: "lookup('x_wg_odd', wg=w.name)"
       m: "lookup('x_monitor', name=w.name)"
       evs: "rows('x_wg_event', wg=w.name)"
       e: "evs | first"
-    when: "m.enabled and evs | length == 1 and e.n and not e.sub"
+    when: "not odd.wg and m.enabled and evs | length == 1 and e.n and not e.sub"
     row: {table: tracks, key: {id: "{{ w.name }}"}}
     set:
       type: "{{ e.type }}"
@@ -629,12 +880,13 @@ derive:
     for: x_wg
     as: w
     let:
+      odd: "lookup('x_wg_odd', wg=w.name)"
       m: "lookup('x_monitor', name=w.name)"
       evs: "rows('x_wg_event', wg=w.name) | natural(attribute='ord')"
       nums: "evs | map(attribute='n') | unique | list | length"
       subs: "evs | selectattr('sub') | list | length"
     each: {e: "evs"}
-    when: "m.enabled and evs | length > 1 and e.n and (e.sub or subs == 0) and ((nums == evs | length and subs == 0) or (nums == 1 and subs == evs | length))"
+    when: "not odd.wg and m.enabled and evs | length > 1 and e.n and (e.sub or subs == 0) and ((nums == evs | length and subs == 0) or (nums == 1 and subs == evs | length))"
     row: {table: tracks, key: {id: "{{ w.name }}-{{ e_n }}"}}
     set:
       type: "{{ e.type }}"
@@ -657,12 +909,13 @@ derive:
     for: x_wg
     as: w
     let:
+      odd: "lookup('x_wg_odd', wg=w.name)"
       m: "lookup('x_monitor', name=w.name)"
       evs: "rows('x_wg_event', wg=w.name) | natural(attribute='ord')"
       nums: "evs | map(attribute='n') | unique | list | length"
       subs: "evs | selectattr('sub') | list | length"
     each: {e: "evs"}
-    when: "m.enabled and evs | length > 1 and e.n and (e.sub or subs == 0) and ((nums == evs | length and subs == 0) or (nums == 1 and subs == evs | length))"
+    when: "not odd.wg and m.enabled and evs | length > 1 and e.n and (e.sub or subs == 0) and ((nums == evs | length and subs == 0) or (nums == 1 and subs == evs | length))"
     row: {table: tracks, key: {id: "{{ w.name }}"}}
     set: {type: list, list_rule: "{{ 'all_up' if subs == 0 else 'any_up' }}"}
     append: {members: "{{ w.name }}-{{ e_n }}"}
@@ -776,7 +1029,7 @@ derive:
       # "auto-connect" and "encapsulation pppoe" say what the interface does
       # anyway; "no auto-connect" is a line on demand.
       known: "b.auto ~ b.encap"
-    when: "p.username and u.password and '.' in b.if_name and not b.if_name is endingwith('.0') and not b.server and (not p.request or not p.auth or p.request == p.auth) and not (b.auto and b.on_demand)"
+    when: "p.username and u.password and '.' in b.if_name and not b.if_name is endingwith('.0') and not b.server and not (b.auto and b.on_demand)"
     row: {table: pppoe, key: {name: "{{ b.profile }}"}}
     set:
       physical_if: "{{ (b.if_name | split('.'))[0] }}.0"
@@ -1036,7 +1289,9 @@ derive:
       v2: "rows('ipsec_tunnels') | selectattr('ike_version', 'equalto', '2') | map(attribute='name') | list"
       bound: "rows('x_ikev2_if', binding=p.name) | map(attribute='if_name') | select('in', v2) | list"
       seen: "read_all(p)"
-    when: "(p.name == '(default)' and not v2) or (p.name != '(default)' and not bound)"
+      kept: "rows('x_ikev2_peer') | map(attribute='if_name') | reject('in', v2) | list"
+      loose: "rows('x_ikev2_if') | selectattr('if_name', 'in', kept) | selectattr('binding') | list | length < kept | length"
+    when: "(p.name == '(default)' and (not v2 or loose)) or (p.name != '(default)' and not bound)"
     row: {table: platform_lines, key: {if_name: "", section: "", line: "{{ 'ikev2 default-profile' if p.name == '(default)' else 'ikev2 profile ' ~ p.name }}"}}
     set: {vendor: nec_ix, seq: "{{ rows('platform_lines') | length + 1 }}"}
   - id: ikev2.profile.keep.lines
@@ -1045,8 +1300,10 @@ derive:
     let:
       v2: "rows('ipsec_tunnels') | selectattr('ike_version', 'equalto', '2') | map(attribute='name') | list"
       bound: "rows('x_ikev2_if', binding=p.name) | map(attribute='if_name') | select('in', v2) | list"
+      kept: "rows('x_ikev2_peer') | map(attribute='if_name') | reject('in', v2) | list"
+      loose: "rows('x_ikev2_if') | selectattr('if_name', 'in', kept) | selectattr('binding') | list | length < kept | length"
     each: {l: "rows('x_ikev2_ptext', prof=p.name) | natural(attribute='n')"}
-    when: "(p.name == '(default)' and not v2) or (p.name != '(default)' and not bound)"
+    when: "(p.name == '(default)' and (not v2 or loose)) or (p.name != '(default)' and not bound)"
     row: {table: platform_lines, key: {if_name: "", section: "{{ 'ikev2 default-profile' if p.name == '(default)' else 'ikev2 profile ' ~ p.name }}", line: "{{ l.text }}"}}
     set: {vendor: nec_ix, seq: "{{ rows('platform_lines') | length + 1 }}"}
 
@@ -1232,6 +1489,47 @@ derive:
       local_port: "{{ l.lts_port }}"
       remote_port: "{{ r.rts_port }}"
 
+  # The lines of IKE version 1 and IPsec that name a map or an IKE policy
+  # (plt.ipsec.map, plt.ike.policy, plt.if.ipsec_source.map; spec 14.44.1):
+  # kept in platform_lines with the name the generation gives the map and
+  # the policy of the row (templates/ipsec.j2): "ipsec-<n>" and "ike-<n>" for
+  # the tunnel interface Tunnel<n>.0, the name of the row and "ike-p<k>" for
+  # the k-th row of the style "policy". An IKE policy that several rows use
+  # gives each row its line.
+  - id: ipsec.v1.platform
+    for: ipsec_tunnels
+    only_if: "rows('x_plt_ref')"
+    as: r
+    let:
+      tp: "first('x_tunnel_policy', if_name=r.tunnel_if) if r.style == 'tunnel_if' else none"
+      mapn: "tp.map if r.style == 'tunnel_if' else r.name"
+      mp: "lookup('x_ipsec_map', name=mapn)"
+      anyn: "rows('x_ike_policy', peer='any') | length"
+      ike: "lookup('x_ike_policy', name=mp.ike) if mp.ike else (lookup('x_ike_policy', peer=mp.peer) if (mp.peer != 'any' or anyn == 1) else none)"
+      pols: "',' ~ (rows('ipsec_tunnels', style='policy') | map(attribute='name') | join(',')) ~ ','"
+      num: "(r.tunnel_if | replace('Tunnel', '') | replace('.0', '')) if r.style == 'tunnel_if' else ('p' ~ ((pols | split(',' ~ r.name ~ ',') | first) | split(',') | length))"
+    each: {ref: "rows('x_plt_ref', kind='map', name=mapn) + rows('x_plt_ref', kind='ike', name=ike.name)"}
+    when: "(r.ike_version | string) == '1' and mp.name"
+    row: {table: platform_lines, key: {if_name: "{{ ref.if_name }}", section: "", line: "{{ ref.pre }}{{ (('ipsec-' ~ num) if r.style == 'tunnel_if' else (mapn | replace('/', '-'))) if ref.kind == 'map' else ('ike-' ~ num) }}{{ ref.post }}"}}
+    set: {vendor: nec_ix, seq: "{{ rows('platform_lines') | length + 1 }}"}
+
+  # "esp-level" and "ah-level" of a map (CRM p.13-24, 13-26: whether a
+  # packet that comes without IPsec is let in). No other vendor has them:
+  # the words are kept in platform_lines, in the block of the map the
+  # generation writes ("ipsec autokey-map <map>" or "ipsec dynamic-map
+  # <map>"), and templates/ipsec.j2 puts them on that line.
+  - id: ipsec.v1.level
+    for: ipsec_tunnels
+    only_if: "rows('x_ipsec_map')"
+    as: r
+    let:
+      tp: "first('x_tunnel_policy', if_name=r.tunnel_if) if r.style == 'tunnel_if' else none"
+      mapn: "tp.map if r.style == 'tunnel_if' else r.name"
+      mp: "lookup('x_ipsec_map', name=mapn)"
+    when: "(r.ike_version | string) == '1' and mp.level"
+    row: {table: platform_lines, key: {if_name: "", section: "ipsec {{ 'dynamic-map' if mp.peer == 'any' else 'autokey-map' }} {{ ('ipsec-' ~ (r.tunnel_if | replace('Tunnel', '') | replace('.0', ''))) if r.style == 'tunnel_if' else (mapn | replace('/', '-')) }}", line: "{{ mp.level }}"}}
+    set: {vendor: nec_ix, seq: "{{ rows('platform_lines') | length + 1 }}"}
+
   # The line that lets everything into the tunnel leaves the access lists,
   # and so does every line of the list of a row of the style "policy" (it
   # became a selector, or is the line that lets everything through), and the
@@ -1319,3 +1617,386 @@ derive:
     when: "pool.name"
     row: {table: dhcp_pools, key: {name: "{{ pool.name }}"}}
     append: {excluded: "{{ e.start }}-{{ e.end }}"}
+
+  # ---- a watch group the tables cannot hold, kept whole (spec 14.44.1) ----
+  # A group that makes no row of tracks (an event of another kind, events
+  # with and without "sub" mixed, no "network-monitor <name> enable" ...) is
+  # kept as the device wrote it: the line "watch-group <name> <n>" at the top,
+  # its lines in its block, and its "network-monitor <name> ..." lines at the
+  # top. The values read from its lines are read here (read_all).
+  - id: track.keep.line
+    for: x_wg_raw
+    as: l
+    let:
+      tr: "lookup('tracks', id=l.wg)"
+      hd: "first('x_wg_raw', wg=l.wg, head='true')"
+    when: "not tr.type and hd.text"
+    row: {table: platform_lines, key: {if_name: "", section: "{{ '' if (l.head or l.top) else hd.text }}", line: "{{ l.text }}"}}
+    set: {vendor: nec_ix, seq: "{{ rows('platform_lines') | length + 1 }}"}
+  - id: track.keep.read.raw
+    for: x_wg_raw
+    as: l
+    let: {tr: "lookup('tracks', id=l.wg)"}
+    when: "tr.type and read_all(l) > 0"
+    row: {table: devices, key: {}}
+  - id: track.keep.read.wg
+    for: x_wg
+    as: r
+    let:
+      tr: "lookup('tracks', id=r.name)"
+      hd: "first('x_wg_raw', wg=r.name, head='true')"
+    when: "not tr.type and hd.text and read_all(r) > 0"
+    row: {table: devices, key: {}}
+  - id: track.keep.read.monitor
+    for: x_monitor
+    as: r
+    let:
+      tr: "lookup('tracks', id=r.name)"
+      hd: "first('x_wg_raw', wg=r.name, head='true')"
+    when: "not tr.type and hd.text and read_all(r) > 0"
+    row: {table: devices, key: {}}
+  - id: track.keep.read.wg_event
+    for: x_wg_event
+    as: r
+    let:
+      tr: "lookup('tracks', id=r.wg)"
+      hd: "first('x_wg_raw', wg=r.wg, head='true')"
+    when: "not tr.type and hd.text and read_all(r) > 0"
+    row: {table: devices, key: {}}
+  - id: track.keep.read.wg_route
+    for: x_wg_route
+    as: r
+    let:
+      tr: "lookup('tracks', id=r.wg)"
+      hd: "first('x_wg_raw', wg=r.wg, head='true')"
+    when: "not tr.type and hd.text and read_all(r) > 0"
+    row: {table: devices, key: {}}
+  - id: track.keep.read.wg_shut
+    for: x_wg_shut
+    as: r
+    let:
+      tr: "lookup('tracks', id=r.wg)"
+      hd: "first('x_wg_raw', wg=r.wg, head='true')"
+    when: "not tr.type and hd.text and read_all(r) > 0"
+    row: {table: devices, key: {}}
+  - id: track.keep.read.wg_vrrp
+    for: x_wg_vrrp
+    as: r
+    let:
+      tr: "lookup('tracks', id=r.wg)"
+      hd: "first('x_wg_raw', wg=r.wg, head='true')"
+    when: "not tr.type and hd.text and read_all(r) > 0"
+    row: {table: devices, key: {}}
+  - id: track.keep.read.wg_plt
+    for: x_wg_plt
+    as: r
+    let:
+      tr: "lookup('tracks', id=r.wg)"
+      hd: "first('x_wg_raw', wg=r.wg, head='true')"
+    when: "not tr.type and hd.text and read_all(r) > 0"
+    row: {table: devices, key: {}}
+  - id: track.keep.read.wg_pmode
+    for: x_wg_pmode
+    as: r
+    let:
+      tr: "lookup('tracks', id=r.wg)"
+      hd: "first('x_wg_raw', wg=r.wg, head='true')"
+    when: "not tr.type and hd.text and read_all(r) > 0"
+    row: {table: devices, key: {}}
+  - id: track.keep.read.wg_odd
+    for: x_wg_odd
+    as: r
+    let:
+      tr: "lookup('tracks', id=r.wg)"
+      hd: "first('x_wg_raw', wg=r.wg, head='true')"
+    when: "not tr.type and hd.text and read_all(r) > 0"
+    row: {table: devices, key: {}}
+
+  # ---- IKE version 1 and IPsec: what makes no row, kept as it is ----
+  # The lines (x_sec_raw) of a map, an IKE policy or a proposal that makes no
+  # row of ipsec_tunnels (a peer of IPv6, "ngn-dynamic", two IKE policies for
+  # the peer "any", a map no interface names ...; templates/sec_keep.j2) are
+  # kept as the device wrote them, in their order, the key of an IKE policy
+  # in the secrets of the line (spec 14.44.1). They keep their own names. The
+  # lines of what makes a row are read (their values went to the rows). A
+  # line of an interface that names a map no line defines is read by what
+  # else it is (the LNS of L2TP).
+  - id: sec.keep.line
+    for: devices
+    only_if: "rows('x_sec_raw')"
+    as: d
+    each: {it: "{% set mode = 'keep' %}{% include 'sec_keep.j2' %}"}
+    when: "it"
+    row: {table: platform_lines, key: {if_name: "{{ lookup('x_sec_raw', n=it).if_name }}", section: "", line: "{{ lookup('x_sec_raw', n=it).text }}"}}
+    set: {secret: "{{ lookup('x_sec_raw', n=it).secret }}", vendor: nec_ix, seq: "{{ rows('platform_lines') | length + 1 }}"}
+  - id: sec.keep.read
+    for: devices
+    only_if: "rows('x_sec_raw')"
+    as: d
+    each: {it: "{% set mode = 'read' %}{% include 'sec_keep.j2' %}"}
+    when: "it and read_all(lookup('x_sec_raw', n=it)) > 0"
+    row: {table: devices, key: {}}
+  # The values the steps above did not take, of what is kept as it is.
+  - id: sec.keep.read.ike_proposal
+    for: x_ike_proposal
+    only_if: "rows('x_sec_raw')"
+    as: r
+    when: "read_all(r) > 0"
+    row: {table: devices, key: {}}
+  - id: sec.keep.read.ike_policy
+    for: x_ike_policy
+    only_if: "rows('x_sec_raw')"
+    as: r
+    when: "read_all(r) > 0"
+    row: {table: devices, key: {}}
+  - id: sec.keep.read.ike_id
+    for: x_ike_id
+    only_if: "rows('x_sec_raw')"
+    as: r
+    when: "read_all(r) > 0"
+    row: {table: devices, key: {}}
+  - id: sec.keep.read.ike_keepalive
+    for: x_ike_keepalive
+    only_if: "rows('x_sec_raw')"
+    as: r
+    when: "read_all(r) > 0"
+    row: {table: devices, key: {}}
+  - id: sec.keep.read.ike_nat
+    for: x_ike_nat
+    only_if: "rows('x_sec_raw')"
+    as: r
+    when: "read_all(r) > 0"
+    row: {table: devices, key: {}}
+  - id: sec.keep.read.ipsec_proposal
+    for: x_ipsec_proposal
+    only_if: "rows('x_sec_raw')"
+    as: r
+    when: "read_all(r) > 0"
+    row: {table: devices, key: {}}
+  - id: sec.keep.read.ipsec_map
+    for: x_ipsec_map
+    only_if: "rows('x_sec_raw')"
+    as: r
+    when: "read_all(r) > 0"
+    row: {table: devices, key: {}}
+  - id: sec.keep.read.ipsec_id
+    for: x_ipsec_id
+    only_if: "rows('x_sec_raw')"
+    as: r
+    when: "read_all(r) > 0"
+    row: {table: devices, key: {}}
+  - id: sec.keep.read.tunnel_policy
+    for: x_tunnel_policy
+    only_if: "rows('x_sec_raw')"
+    as: r
+    when: "read_all(r) > 0"
+    row: {table: devices, key: {}}
+  - id: sec.keep.read.plt_ref
+    for: x_plt_ref
+    only_if: "rows('x_sec_raw')"
+    as: r
+    when: "read_all(r) > 0"
+    row: {table: devices, key: {}}
+  # ---- a tunnel of a mode the table cannot hold, or of IPsec that makes no
+  # row (spec 14.44.1) ----
+  # Its lines are kept under the interface as the device wrote them, in
+  # their order, and its row leaves the tunnels. "tunnel df-bit" and
+  # "tunnel vsid" of any tunnel are kept as they are. (After the rows of
+  # IPsec are made.)
+  - id: tun.keep.line
+    for: x_tun_raw
+    as: l
+    let:
+      odd: "lookup('x_tun_odd', if_name=l.if_name)"
+      tun: "lookup('tunnels', if_name=l.if_name)"
+      em: "lookup('x_etherip_mode', if_name=l.if_name)"
+      sec: "lookup('ipsec_tunnels', name=l.if_name)"
+    when: "odd.if_name or l.extra or ((tun.type == 'ipsec' or em.sec) and not sec.name)"
+    row: {table: platform_lines, key: {if_name: "{{ l.if_name }}", section: "", line: "{{ l.text }}"}}
+    set: {vendor: nec_ix, seq: "{{ rows('platform_lines') | length + 1 }}"}
+  - id: tun.keep.read
+    for: x_tun_raw
+    as: l
+    let:
+      odd: "lookup('x_tun_odd', if_name=l.if_name)"
+      tun: "lookup('tunnels', if_name=l.if_name)"
+      em: "lookup('x_etherip_mode', if_name=l.if_name)"
+      sec: "lookup('ipsec_tunnels', name=l.if_name)"
+    when: "not odd.if_name and not l.extra and not ((tun.type == 'ipsec' or em.sec) and not sec.name) and read_all(l) > 0"
+    row: {table: devices, key: {}}
+  - id: tun.keep.out
+    for: tunnels
+    as: t
+    let:
+      odd: "lookup('x_tun_odd', if_name=t.if_name)"
+      em: "lookup('x_etherip_mode', if_name=t.if_name)"
+      sec: "lookup('ipsec_tunnels', name=t.if_name)"
+    when: "odd.if_name or ((t.type == 'ipsec' or em.sec) and not sec.name)"
+    remove: true
+
+  # ---- IKEv2 and the dynamic VPN: what makes no row (spec 14.44.1) ----
+  # The lines of IKEv2 of an interface whose tunnel makes no row of
+  # ipsec_tunnels are kept as the device wrote them, in their order (a line
+  # the table cannot hold, as a range of a traffic selector, is kept under
+  # its tunnel also where the tunnel makes a row); a key
+  # ("ikev2 authentication psk id ...") that no row of version 2 uses is
+  # kept as well, its key in the secrets of the line. The lines of the rows
+  # are read.
+  - id: sec2.keep.line
+    for: x_v2_raw
+    as: l
+    let: {sec: "lookup('ipsec_tunnels', name=l.if_name)"}
+    when: "l.odd or not sec.name"
+    row: {table: platform_lines, key: {if_name: "{{ l.if_name }}", section: "", line: "{{ l.text }}"}}
+    set: {vendor: nec_ix, seq: "{{ rows('platform_lines') | length + 1 }}"}
+  - id: sec2.keep.read
+    for: x_v2_raw
+    as: l
+    let: {sec: "lookup('ipsec_tunnels', name=l.if_name)"}
+    when: "sec.name and not l.odd and read_all(l) > 0"
+    row: {table: devices, key: {}}
+  - id: sec2.keep.read.if
+    for: x_ikev2_if
+    only_if: "rows('x_v2_raw')"
+    as: r
+    let: {sec: "lookup('ipsec_tunnels', name=r.if_name)"}
+    when: "not sec.name and read_all(r) > 0"
+    row: {table: devices, key: {}}
+  - id: sec2.keep.read.peer
+    for: x_ikev2_peer
+    only_if: "rows('x_v2_raw')"
+    as: r
+    let: {sec: "lookup('ipsec_tunnels', name=r.if_name)"}
+    when: "not sec.name and read_all(r) > 0"
+    row: {table: devices, key: {}}
+  # A key is used when it is the identity of a row of version 2 on either
+  # side: written, or the address the tunnel sends from, or the address or
+  # the name of the peer (as "ipsec.tunnel_if.v2" finds it).
+  - id: sec2.keep.auth
+    for: x_v2_auth_raw
+    as: a
+    each: {it: "{% set k = a %}{% include 'sec2_auth.j2' %}"}
+    when: "it == 'keep'"
+    row: {table: platform_lines, key: {if_name: "", section: "", line: "{{ a.text }}"}}
+    set: {secret: "{{ a.secret }}", vendor: nec_ix, seq: "{{ rows('platform_lines') | length + 1 }}"}
+  - id: sec2.keep.auth.read
+    for: x_v2_auth_raw
+    as: a
+    each: {it: "{% set k = a %}{% include 'sec2_auth.j2' %}"}
+    when: "it == 'read' and read_all(a) > 0"
+    row: {table: devices, key: {}}
+  # A key kept as it is (above): the values of its line are read.
+  - id: sec2.keep.read.auth
+    for: x_ikev2_auth
+    as: r
+    when: "read_all(r) > 0"
+    row: {table: devices, key: {}}
+  # "lcp pfc", "lcp acfc" and "ipcp ip-compression" in the profile of a
+  # PPPoE client (spec 14.44.1; the template of an LNS writes them by
+  # itself): kept in the block of the profile.
+  - id: pppoe.keep.lcp
+    for: pppoe
+    as: p
+    let: {pr: "lookup('x_ppp_profile', name=p.name)"}
+    each: {w: "(['lcp pfc'] if pr.lcp_pfc else []) + (['lcp acfc'] if pr.lcp_acfc else []) + (['ipcp ip-compression'] if pr.ipcp_ip_compression else [])"}
+    row: {table: platform_lines, key: {if_name: "", section: "ppp profile {{ p.name }}", line: "{{ w }}"}}
+    set: {vendor: nec_ix, seq: "{{ rows('platform_lines') | length + 1 }}"}
+  # ---- PPP that makes no row (spec 14.44.1) ----
+  # "authentication request" naming another method than "authentication
+  # accept" (the row has one method: the line is kept in the block of the
+  # profile, and pppoe.j2 leaves its own out).
+  - id: pppoe.keep.request
+    for: pppoe
+    as: p
+    let: {pr: "lookup('x_ppp_profile', name=p.name)"}
+    when: "pr.request and pr.auth and pr.request != (pr.auth | unlex('ppp_auth'))"
+    row: {table: platform_lines, key: {if_name: "", section: "ppp profile {{ p.name }}", line: "authentication request {{ pr.request | lex('ppp_auth') }}"}}
+    set: {vendor: nec_ix, seq: "{{ rows('platform_lines') | length + 1 }}"}
+  # A profile no row uses and no interface of L2TP binds (a PPPoE server of
+  # its own, with its callers and addresses; a profile no interface binds
+  # ...) is kept whole, as the
+  # device wrote it (the passwords in the secrets of the lines); so are the
+  # lines of PPP of an interface that makes no row (PPPoE, the LAC, the LNS).
+  - id: ppp.keep.line
+    for: x_ppp_raw
+    as: l
+    let:
+      lac: "rows('x_l2tp_access') | map(attribute='if_name') | list"
+      srv: "rows('x_ppp_bind', profile=l.prof) | selectattr('server') | map(attribute='if_name') | select('in', lac) | list"
+      l2: "rows('x_ppp_bind', profile=l.prof) | map(attribute='if_name') | select('in', rows('x_l2tp_if') | map(attribute='if_name') | list) | list"
+      po: "lookup('pppoe', name=l.prof)"
+      lg: "lookup('l2tp_groups', name=l.prof)"
+    when: "not po.name and not lg.name and not srv and not l2"
+    row: {table: platform_lines, key: {if_name: "", section: "{{ '' if l.head else 'ppp profile ' ~ l.prof }}", line: "{{ l.text }}"}}
+    set: {secret: "{{ l.secret }}", vendor: nec_ix, seq: "{{ rows('platform_lines') | length + 1 }}"}
+  - id: ppp.keep.read
+    for: x_ppp_raw
+    as: l
+    when: "read_all(l) > 0"
+    row: {table: devices, key: {}}
+  - id: ppp.keep.read.profile
+    for: x_ppp_profile
+    as: r
+    let:
+      lac: "rows('x_l2tp_access') | map(attribute='if_name') | list"
+      srv: "rows('x_ppp_bind', profile=r.name) | selectattr('server') | map(attribute='if_name') | select('in', lac) | list"
+      l2: "rows('x_ppp_bind', profile=r.name) | map(attribute='if_name') | select('in', rows('x_l2tp_if') | map(attribute='if_name') | list) | list"
+      po: "lookup('pppoe', name=r.name)"
+      lg: "lookup('l2tp_groups', name=r.name)"
+    when: "not po.name and not lg.name and not srv and not l2 and read_all(r) > 0"
+    row: {table: devices, key: {}}
+  - id: ppp.keep.read.user
+    for: x_ppp_user
+    as: r
+    let:
+      lac: "rows('x_l2tp_access') | map(attribute='if_name') | list"
+      srv: "rows('x_ppp_bind', profile=r.profile) | selectattr('server') | map(attribute='if_name') | select('in', lac) | list"
+      l2: "rows('x_ppp_bind', profile=r.profile) | map(attribute='if_name') | select('in', rows('x_l2tp_if') | map(attribute='if_name') | list) | list"
+      po: "lookup('pppoe', name=r.profile)"
+      lg: "lookup('l2tp_groups', name=r.profile)"
+    when: "not po.name and not lg.name and not srv and not l2 and read_all(r) > 0"
+    row: {table: devices, key: {}}
+  - id: ppp.keep.bind
+    for: x_pppb_raw
+    as: l
+    let:
+      po: "rows('pppoe', logical_if=l.if_name)"
+      ac: "lookup('x_l2tp_access', if_name=l.if_name)"
+      li: "lookup('x_l2tp_if', if_name=l.if_name)"
+    when: "not po and not ac.if_name and not li.mode"
+    row: {table: platform_lines, key: {if_name: "{{ l.if_name }}", section: "", line: "{{ l.text }}"}}
+    set: {vendor: nec_ix, seq: "{{ rows('platform_lines') | length + 1 }}"}
+  - id: ppp.keep.bind.read
+    for: x_pppb_raw
+    as: l
+    when: "read_all(l) > 0"
+    row: {table: devices, key: {}}
+  - id: ppp.keep.bind.read.x
+    for: x_ppp_bind
+    as: b
+    let:
+      po: "rows('pppoe', logical_if=b.if_name)"
+      ac: "lookup('x_l2tp_access', if_name=b.if_name)"
+      li: "lookup('x_l2tp_if', if_name=b.if_name)"
+    when: "not po and not ac.if_name and not li.mode and read_all(b) > 0"
+    row: {table: devices, key: {}}
+  # The lines of a profile the table cannot hold (ikev2.p.odd), under each
+  # tunnel of version 2 that makes a row: those of the profile it is bound
+  # to, and those of the default profile that the profile does not say.
+  - id: ipsec.v2.det.odd
+    for: x_ikev2_peer
+    as: t
+    let:
+      own: "lookup('ipsec_tunnels', name=t.if_name)"
+      i: "lookup('x_ikev2_if', if_name=t.if_name)"
+    each: {l: "{% set pod = rows('x_ikev2_podd', prof=i.binding) if i.binding else [] %}{% for x in pod %}ikev2 {{ x.text }}
+{% endfor %}{% for x in rows('x_ikev2_podd', prof='(default)') %}{% if not (pod | selectattr('text', 'startingwith', (x.text | split(' '))[:2] | join(' ')) | list) %}ikev2 {{ x.text }}
+{% endif %}{% endfor %}"}
+    when: "own.name and (own.ike_version | string) == '2'"
+    row: {table: platform_lines, key: {if_name: "{{ t.if_name }}", section: "", line: "{{ l }}"}}
+    set: {vendor: nec_ix, seq: "{{ rows('platform_lines') | length + 1 }}"}
+  - id: ipsec.v2.det.odd.read
+    for: x_ikev2_podd
+    as: x
+    when: "read_all(x) > 0"
+    row: {table: devices, key: {}}

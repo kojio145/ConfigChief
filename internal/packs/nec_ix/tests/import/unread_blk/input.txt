@@ -1,0 +1,44 @@
+hostname rt-a11
+!
+ip prefix-list pl-a 5 permit 198.51.100.0/24
+route-map rm-a permit 10
+  match ip address prefix-list pl-a
+  match ip url-offload prof-a app app-a
+!
+ip router ospf 1
+  router-id 192.0.2.1
+  area 0 virtual-link 192.0.2.9 authentication retransmit-interval 10
+  network GigaEthernet0.0 area 0
+!
+router bgp 64496
+  router-id 192.0.2.1
+  neighbor 203.0.113.2 remote-as 64497
+  neighbor 203.0.113.2 connect-interval 60
+  neighbor 203.0.113.2 send-capability route-refresh
+  multipath 2
+  redistribute-internal
+  peer-group pg-m remote-as 64498
+    neighbor 203.0.113.5
+    passive
+    connect-interval 30
+!
+ipv6 router ospf 1
+  router-id 192.0.2.1
+  timers delay 3 hold 20
+  distance external 120
+!
+ppp profile ppp-a
+  authentication myname sample-user@example.net
+  authentication password sample-user@example.net dummy-ppp-password-a
+  authentication accept chap
+  authentication list default
+!
+interface GigaEthernet0.0
+  ip address 203.0.113.1/24
+  no shutdown
+!
+interface GigaEthernet0.1
+  ip address ipcp
+  ppp binding ppp-a
+  no shutdown
+!

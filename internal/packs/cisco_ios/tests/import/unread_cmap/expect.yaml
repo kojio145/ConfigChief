@@ -1,0 +1,10 @@
+# The idle time and the replay window of an entry of a crypto map (spec
+# 14.44.2; made-up values): kept as the device writes them in the entry the
+# table makes.
+tables:
+  ipsec_tunnels:
+    - {name: CMAP-SAMPLE/10, peer_address: 203.0.113.40}
+  platform_lines:
+    - {if_name: "", section: "crypto map CMAP-SAMPLE 10 ipsec-isakmp", line: "set security-association idle-time 1200"}
+    - {if_name: "", section: "crypto map CMAP-SAMPLE 10 ipsec-isakmp", line: "set security-association replay window-size 128"}
+unknown: []

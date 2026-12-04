@@ -44,12 +44,4 @@ tables:
     - {vlan_id: "32"}
     - {vlan_id: "99"}
 unknown:
-  - "irf domain 10"
-  - "stp instance 3 to 4 priority 12288"
-  - "stp instance 1 cost 2000"
-  - "port-security intrusion-mode disableport-temporarily"
-  - "port-security port-mode userlogin-secure"
-  - "irf-port 1/1"
-  - "port group interface Ten-GigabitEthernet1/0/49"
-  - "mirroring-group 3 remote-source"
   - "mirroring-group 3 mirroring-port GigabitEthernet1/0/6 both"

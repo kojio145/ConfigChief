@@ -1,0 +1,231 @@
+#
+ sysname sw-u02
+#
+ dns server 192.0.2.53
+#
+local-user admin class manage
+ password simple dummy-sample-admin
+ service-type terminal ssh telnet
+ authorization-attribute user-role network-admin
+#
+ip vpn-instance vpn-a
+ route-distinguisher 64496:1
+ vpn-target 64496:1 import-extcommunity
+ vpn-target 64496:1 export-extcommunity
+ import route-policy rp-in
+ address-family ipv4
+  vpn-target 64496:2 import-extcommunity
+#
+ undo stp global enable
+#
+policy-based-route pbr-a permit node 10
+ apply next-hop 192.0.2.9 direct
+#
+route-policy rp-in permit node 10
+ if-match route-type internal
+ apply origin egp 64496
+ apply preference 50
+#
+traffic classifier cls-a operator and
+ if-match source-mac 0000-5e00-5340 ffff-ffff-ffff
+ if-match dscp af11 af12
+#
+traffic behavior pol-a-cls-a
+ filter deny
+ redirect interface GigabitEthernet1/0/2
+ remark local-precedence 3
+ car cir 10000 pir 20000
+#
+qos policy pol-a
+ classifier cls-a behavior pol-a-cls-a
+#
+ dhcp enable
+#
+dhcp server ip-pool pool-a
+ network 192.0.2.0 mask 255.255.255.0
+ gateway-list 192.0.2.1
+ expired day 1
+ option 43 hex 0104C0000201
+ network 198.51.100.0 mask 255.255.255.0 secondary
+ forbidden-ip 192.0.2.10
+ static-bind ip-address 192.0.2.20 mask 255.255.255.0 hardware-address 0000-5e00-5342
+#
+ clock timezone IST add 05:30:30
+ dns domain example.com vpn-instance vpn-a
+ dns server 192.0.2.54 vpn-instance vpn-a
+ irf mac-address persistent timer
+ irf auto-update enable
+ vlan all
+ stp timer-factor 5
+ voice-vlan aging 1440
+ voice-vlan mac-address 0000-5e00-0000 mask ffff-ff00-0000 description phone-a
+ voice-vlan security enable
+ port-security timer disableport 30
+ dot1x authentication-method eap
+ mac-authentication domain dom-a
+#
+igmp-snooping
+ max-response-time 20
+#
+role name role-a
+ rule 1 permit command display *
+#
+domain dom-a
+ authentication lan-access radius-scheme rs-a
+#
+local-user guest-a class network
+ password simple dummy-sample-guest
+ service-type lan-access
+#
+line class vty
+ user-role network-operator
+#
+ ssh user user-a service-type stelnet authentication-type publickey assign publickey pk-sample-a
+ ntp-service unicast-server 192.0.2.123 version 3
+ info-center loghost 192.0.2.20 port 1514
+ info-center loghost ipv6 2001:db8::20
+ info-center source default logfile deny
+ info-center logbuffer size 1024
+ info-center timestamp loghost iso
+ info-center logfile frequency 600
+ snmp-agent local-engineid 800063A2805C5A5B5C5D
+ snmp-agent mib-view included view-a iso
+ snmp-agent community read cipher $c$3$dummySampleDummySample mib-view view-a
+ snmp-agent target-host inform address udp-domain 192.0.2.31 params securityname sample-trap v2c
+ snmp-agent trap enable arp
+ ip route-static 198.51.100.0 24 192.0.2.1 bfd control-packet
+ ip route-static default-preference 70
+#
+acl mac 4000
+ rule 0 permit source-mac 0000-5e00-5340 ffff-ffff-ffff
+#
+acl ipv6 number 3001
+ rule 0 permit ipv6
+#
+acl number 3002 match-order auto
+ rule 0 permit ip
+#
+ time-range tr-a 1 to 5 08:00 to 18:00
+ mirroring-group 2 remote-source
+ mirroring-group 2 remote-probe vlan 20
+#
+rip 1
+ network 192.0.2.0
+#
+pim
+ static-rp 192.0.2.250
+#
+ ntp-service enable
+ snmp-agent
+ snmp-agent sys-info version v2c
+#
+nqa entry admin probe-a
+ type icmp-echo
+  destination ip 192.0.2.99
+  probe count 3
+  reaction 1 checked-element probe-fail threshold-type accumulate 3 action-type trap-only
+#
+pki entity ent-unused
+ common-name sw-u02-b
+#
+interface GigabitEthernet1/0/1
+ port link-type access
+ port access vlan 10
+ voice-vlan 10 enable
+ stp port priority 64
+ broadcast-suppression pps 1000
+ dot1x
+ lldp admin-status tx
+ jumboframe enable 9216
+ combo enable fiber
+ mdix-mode automdix
+ speed auto 10 100
+ stp instance 1 cost 200
+ port-security port-mode mac-authentication
+ port-security mac-address security 0000-5e00-5341 vlan 10
+ igmp-snooping fast-leave
+ packet-filter mac 4000 inbound
+ mac-authentication
+#
+interface GigabitEthernet1/0/2
+ port link-type trunk
+ port trunk permit vlan 10 1
+ link-aggregation port-priority 100
+#
+interface Vlan-interface10
+ ip address 192.0.2.1 255.255.255.0
+ ipv6 nd ra interval 600 200
+ vrrp version 3
+ vrrp vrid 1 virtual-ip 192.0.2.254
+ vrrp vrid 1 priority 100
+ vrrp vrid 1 preempt-mode
+ vrrp vrid 1 timer advertise 100
+ vrrp ipv6 vrid 2 virtual-ip FE80::1 link-local
+ ospf network-type p2mp unicast
+ ipv6 address dhcp-alloc
+ ipv6 nd ra prefix 2001:db8:1::/64
+ pim sm
+ igmp enable
+#
+ mirroring-group 1 local
+#
+ stp pathcost-standard dot1t
+ lldp global enable
+ lldp hold-multiplier 5
+#
+ospf 1 router-id 192.0.2.1
+ preference 20
+ import-route static nssa-only
+ area 0.0.0.1
+  network 192.0.2.1 0.0.0.0
+  nssa default-route-advertise
+  abr-summary 198.51.100.0 24 cost 10
+  authentication-mode md5 1 plain dummy-sample-ospf
+#
+bgp 64496
+ router-id 192.0.2.1
+ peer 192.0.2.2 as-number 64496
+ group grp-a internal
+ peer 192.0.2.2 route-update-interval 10
+ #
+ address-family ipv4 unicast
+  peer 192.0.2.2 enable
+  network 198.51.100.0
+ #
+ ip vpn-instance vpn-a
+  peer 198.51.100.9 as-number 64497
+  address-family ipv4 unicast
+   peer 198.51.100.9 enable
+#
+ ntp-service refclock-master 4
+#
+radius scheme rs-a
+ primary authentication 192.0.2.10 1812 key simple dummy-sample-key
+ retry 2
+#
+scheduler job job-a
+ command 1 display version
+#
+scheduler schedule sch-a
+ job job-a
+ user-role network-admin
+ time repeating at 03:00 week-day mon,wed
+#
+pki entity dom-pki
+ common-name sw-u02
+#
+pki domain dom-pki
+ certificate request url http://192.0.2.80/certsrv/mscep/mscep.dll
+ certificate request entity dom-pki
+ ca identifier ca-a
+ certificate request from ra
+ crl url http://192.0.2.80/crl
+ public-key rsa signature name pk-sample-a length 2048
+#
+ ssh server enable
+ ssh server acl 2000
+#
+line vty 0 63
+ protocol inbound ssh
+#
+return

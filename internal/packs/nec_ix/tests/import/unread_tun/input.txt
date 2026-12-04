@@ -1,0 +1,24 @@
+hostname rt-a17
+!
+interface GigaEthernet0.0
+  ip address 203.0.113.1/29
+  ipv6 enable
+  ipv6 address 2001:db8:50::1/64
+  no shutdown
+!
+interface Tunnel0.0
+  tunnel mode 6-over-6
+  tunnel source 2001:db8:50::1
+  tunnel destination 2001:db8:60::1
+  ipv6 enable
+  no shutdown
+!
+interface Tunnel1.0
+  tunnel mode gre
+  tunnel source GigaEthernet0.0
+  tunnel destination 198.51.100.40
+  tunnel keepalive period 5 retries 4 recoveries 2
+  tunnel df-bit off
+  ip address 192.0.2.1/30
+  no shutdown
+!

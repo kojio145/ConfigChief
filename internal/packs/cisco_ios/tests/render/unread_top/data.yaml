@@ -1,0 +1,63 @@
+# The lines of tests/import/unread_top, written back as they are (spec
+# 14.44.2; made-up values). Read back, they give the same rows; a secret
+# goes back into its place.
+tables:
+  devices:
+    - {hostname: "rt-u01", vendor: "cisco_ios"}
+  interfaces:
+    - {name: "GigabitEthernet0/0/0", enabled: "true", ipv4: "192.0.2.1/24", kind: "physical"}
+  acls:
+    - {name: "2", type: "standard"}
+    - {name: "110", type: "extended"}
+  acl_entries:
+    - {acl: "2", seq: "10", action: "permit", src: "203.0.113.0/24"}
+    - {acl: "110", seq: "10", action: "permit", dst: "192.0.2.255", protocol: "ip", src: "any"}
+  platform_lines:
+    - {line: "enable password 7 <secret-1>", secret: "dummySampleEnablePw", seq: "1", vendor: "cisco_ios"}
+    - {line: "snmp-server user usr-sample GRP-SAMPLE remote 203.0.113.9 v3 auth sha <secret-1> priv aes 128 <secret-2>", secret: "dummySampleAuthPw dummySamplePrivPw", seq: "2", vendor: "cisco_ios"}
+    - {line: "card type e1 0 1", seq: "3", vendor: "cisco_ios"}
+    - {line: "network-clock synchronization automatic", seq: "4", vendor: "cisco_ios"}
+    - {line: "isdn switch-type primary-ntt", seq: "5", vendor: "cisco_ios"}
+    - {line: "boot system flash bootflash:sample-universalk9.bin", seq: "6", vendor: "cisco_ios"}
+    - {line: "logging rate-limit all 200 except warnings", seq: "7", vendor: "cisco_ios"}
+    - {line: "ip tacacs source-interface GigabitEthernet0/0/0 vrf MGMT", seq: "8", vendor: "cisco_ios"}
+    - {line: "logging host log-a.example.com", seq: "9", vendor: "cisco_ios"}
+    - {line: "logging host ipv6 2001:db8:1::99 transport tcp port 1470", seq: "10", vendor: "cisco_ios"}
+    - {line: "ip host www.example.com 8080 192.0.2.80", seq: "11", vendor: "cisco_ios"}
+    - {line: "ip icmp rate-limit unreachable log 100 10000", seq: "12", vendor: "cisco_ios"}
+    - {line: "ip bgp-community new-format", seq: "13", vendor: "cisco_ios"}
+    - {line: "crypto isakmp fragmentation", seq: "14", vendor: "cisco_ios"}
+    - {line: "crypto ipsec fragmentation before-encryption", seq: "15", vendor: "cisco_ios"}
+    - {line: "crypto ipsec nat-transparency spi-matching", seq: "16", vendor: "cisco_ios"}
+    - {line: "crypto ipsec transform-set TS-GMAC esp-gmac", seq: "17", vendor: "cisco_ios"}
+    - {section: "crypto ipsec transform-set TS-GMAC esp-gmac", line: "mode tunnel", seq: "18", vendor: "cisco_ios"}
+    - {line: "ip nat translation max-entries all-host 100", seq: "19", vendor: "cisco_ios"}
+    - {line: "ip nat inside source static 198.51.100.5 203.0.113.5 no-payload", seq: "20", vendor: "cisco_ios"}
+    - {line: "ip nat pool PL-OUT 203.0.113.10 203.0.113.20 netmask 255.255.255.0 type match-host", seq: "21", vendor: "cisco_ios"}
+    - {line: "ip nat outside source list 2 pool PL-OUT", seq: "22", vendor: "cisco_ios"}
+    - {line: "ipv6 route 2001:db8:6::/64 2001:db8:1::2 multicast", seq: "23", vendor: "cisco_ios"}
+    - {line: "hw-module subslot 0/1 shutdown", seq: "24", vendor: "cisco_ios"}
+    - {line: "ip pim accept-register route-map RM-REG", seq: "25", vendor: "cisco_ios"}
+    - {line: "ip pim vrf RED spt-threshold infinity", seq: "26", vendor: "cisco_ios"}
+    - {line: "ip extcommunity-list standard EX-SAMPLE", seq: "27", vendor: "cisco_ios"}
+    - {section: "ip extcommunity-list standard EX-SAMPLE", line: "permit rt 64496:10", seq: "28", vendor: "cisco_ios"}
+    - {line: "transport-map type persistent ssh TM-SAMPLE", seq: "29", vendor: "cisco_ios"}
+    - {section: "transport-map type persistent ssh TM-SAMPLE", line: "rsa keypair-name sample-kp", seq: "30", vendor: "cisco_ios"}
+    - {section: "transport-map type persistent ssh TM-SAMPLE", line: "transport interface GigabitEthernet0", seq: "31", vendor: "cisco_ios"}
+    - {line: "controller E1 0/1/0", seq: "32", vendor: "cisco_ios"}
+    - {section: "controller E1 0/1/0", line: "clock source internal", seq: "33", vendor: "cisco_ios"}
+    - {section: "controller E1 0/1/0", line: "channel-group 0 timeslots 1-31", seq: "34", vendor: "cisco_ios"}
+    - {line: "banner incoming ^C\nSample incoming banner\nsecond line\n^C", seq: "35", vendor: "cisco_ios"}
+    - {if_name: "GigabitEthernet0/0/0", line: "carrier-delay up 2", seq: "36", vendor: "cisco_ios"}
+    - {if_name: "GigabitEthernet0/0/0", line: "carrier-delay down msec 100", seq: "37", vendor: "cisco_ios"}
+    - {if_name: "GigabitEthernet0/0/0", line: "ip directed-broadcast 110", seq: "38", vendor: "cisco_ios"}
+    - {if_name: "GigabitEthernet0/0/0", line: "ip virtual-reassembly max-reassemblies 64", seq: "39", vendor: "cisco_ios"}
+    - {if_name: "GigabitEthernet0/0/0", line: "snmp trap link-status permit duplicates", seq: "40", vendor: "cisco_ios"}
+    - {if_name: "GigabitEthernet0/0/0", line: "logging event subif-link-status", seq: "41", vendor: "cisco_ios"}
+    - {if_name: "GigabitEthernet0/0/0", line: "dampening", seq: "42", vendor: "cisco_ios"}
+    - {if_name: "GigabitEthernet0/0/0", line: "qos pre-classify", seq: "43", vendor: "cisco_ios"}
+    - {if_name: "GigabitEthernet0/0/0", line: "crypto ipsec df-bit clear", seq: "44", vendor: "cisco_ios"}
+    - {if_name: "GigabitEthernet0/0/0", line: "ip pim query-interval 500 msec", seq: "45", vendor: "cisco_ios"}
+    - {if_name: "GigabitEthernet0/0/0", line: "ipv6 nd router-preference High", seq: "46", vendor: "cisco_ios"}
+    - {if_name: "GigabitEthernet0/0/0", line: "ipv6 dhcp server automatic", seq: "47", vendor: "cisco_ios"}
+    - {if_name: "GigabitEthernet0/0/0", line: "ipv6 ospf encryption ipsec spi 300 esp null sha1 <secret-1>", secret: "0123456789ABCDEF0123456789ABCDEF01234567", seq: "48", vendor: "cisco_ios"}

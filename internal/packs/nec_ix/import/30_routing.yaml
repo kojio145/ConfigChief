@@ -21,6 +21,24 @@ rules:
     match: '^ip router ospf (?P<pid>\d+)$'
     row: {table: ospf_processes, key: {process_id: "{{ pid }}"}}
     children:
+      # A virtual link with its key (CRM p.10-27): the key goes to the
+      # secrets of the line (hidden), the line holds <secret-1> (spec
+      # 14.44.1).
+      - id: plt.ospf.vlink_key
+        match: '^(?P<pre>area \S+ virtual-link \d+\.\d+\.\d+\.\d+(?: authentication(?: message-digest| null)?)?) (?:authentication-key (?P<k1>\S+)|message-digest-key (?P<kid>\d+) (?P<k2>\S+))(?P<post>(?: dead-interval \d+)?(?: hello-interval \d+)?(?: retransmit-interval \d+)?(?: transmit-delay \d+)?)$'
+        emit:
+          - table: platform_lines
+            key: {if_name: "", section: "ip router ospf {{ pid }}", line: "{{ pre }} {{ ('authentication-key' if k1 else 'message-digest-key ' ~ kid) }} <secret-1>{{ post }}"}
+            set: {secret: "{{ k1 or k2 }}", vendor: nec_ix, seq: "{{ rows('platform_lines') | length + 1 }}"}
+      # Lines without a column (CRM p.10-27 to 10-34; spec 14.44.1): kept in the
+      # block. The keys of a virtual link stay unknown (no secret in a plain column).
+      - id: plt.ospf
+        match: '^(?P<txt>distance(?: external \d+)?(?: inter-area \d+)?(?: intra-area \d+)? nssa-external \d+|area \S+ virtual-link \d+\.\d+\.\d+\.\d+(?: authentication(?: message-digest| null)?)?(?: dead-interval \d+)?(?: hello-interval \d+)?(?: retransmit-interval \d+)?(?: transmit-delay \d+)?)$'
+        when: "' authentication' in txt or 'retransmit-interval' in txt or 'transmit-delay' in txt or 'nssa-external' in txt"
+        emit:
+          - table: platform_lines
+            key: {if_name: "", section: "ip router ospf {{ pid }}", line: "{{ txt }}"}
+            set: {vendor: nec_ix, seq: "{{ rows('platform_lines') | length + 1 }}"}
       - id: ospf.router_id
         match: '^router-id (?P<id>\d+\.\d+\.\d+\.\d+)$'
         set: {router_id: "{{ id }}"}
@@ -110,6 +128,14 @@ rules:
     set: {asn: "{{ asn }}"}
     children_from: bgp.vrf
     children:
+      # Lines without a column (CRM p.10-55 to 10-66; spec 14.44.1): kept in the
+      # block "router bgp <AS>"; platform.j2 writes them in a block of that name.
+      - id: plt.bgp
+        match: '^(?P<txt>originate-default(?: always)?|multipath \d+(?: ignore-igp-cost)?|(?:no )?redistribute-internal|bgp listen limit \d+|neighbor \S+ (?:connect-interval \d+|outgoing-interface [A-Za-z]\S*(?: \S+)?|send-capability(?: route-refresh)?(?: multi-protocol)?))$'
+        emit:
+          - table: platform_lines
+            key: {if_name: "", section: "router bgp {{ asn }}", line: "{{ txt }}"}
+            set: {vendor: nec_ix, seq: "{{ rows('platform_lines') | length + 1 }}"}
       - id: bgp.router_id
         match: '^router-id (?P<id>\d+\.\d+\.\d+\.\d+)$'
         set: {router_id: "{{ id }}"}
@@ -190,90 +216,173 @@ rules:
               - table: x_bgp_pg
                 key: {name: "{{ pg }}"}
                 set: {remote_as: "{{ pgas }}"}
+              - table: x_bgp_pg_raw
+                key: {n: "{{ line.number }}"}
+                set: {pg: "{{ pg }}", vrf: "{{ vrf }}", asn: "{{ asn }}", text: "{{ line.text | trim }}", head: "true"}
             children:
               - id: bgp.pg.member
                 match: '^neighbor (?P<addr>\d+\.\d+\.\d+\.\d+)(?: remote-as (?P<ras>\d+))?$'
                 emit:
+                  - table: x_bgp_pg_raw
+                    key: {n: "{{ line.number }}"}
+                    set: {pg: "{{ pg }}", vrf: "{{ vrf }}", asn: "{{ asn }}", text: "{{ line.text | trim }}"}
                   - table: x_bgp_pg_member
                     key: {vrf: "{{ vrf }}", neighbor: "{{ addr }}"}
                     set: {group: "{{ pg }}", remote_as: "{{ ras }}"}
               - id: bgp.pg.description
                 match: '^description (?P<text>.+)$'
                 emit:
+                  - table: x_bgp_pg_raw
+                    key: {n: "{{ line.number }}"}
+                    set: {pg: "{{ pg }}", vrf: "{{ vrf }}", asn: "{{ asn }}", text: "{{ line.text | trim }}"}
                   - table: x_bgp_pg
                     key: {name: "{{ pg }}"}
                     set: {description: "{{ text }}"}
               - id: bgp.pg.password
                 match: '^password (?P<pw>\S+)$'
                 emit:
+                  - table: x_bgp_pg_raw
+                    key: {n: "{{ line.number }}"}
+                    set: {pg: "{{ pg }}", vrf: "{{ vrf }}", asn: "{{ asn }}", text: "password <secret-1>", secret: "{{ pw }}"}
                   - table: x_bgp_pg
                     key: {name: "{{ pg }}"}
                     set: {password: "{{ pw }}"}
               - id: bgp.pg.ebgp_multihop
                 match: '^ebgp-multihop (?P<ttl>\d+)$'
                 emit:
+                  - table: x_bgp_pg_raw
+                    key: {n: "{{ line.number }}"}
+                    set: {pg: "{{ pg }}", vrf: "{{ vrf }}", asn: "{{ asn }}", text: "{{ line.text | trim }}"}
                   - table: x_bgp_pg
                     key: {name: "{{ pg }}"}
                     set: {ebgp_multihop: "{{ ttl }}"}
               - id: bgp.pg.update_source
                 match: '^update-source (?P<ifn>[A-Za-z]\S*)$'
                 emit:
+                  - table: x_bgp_pg_raw
+                    key: {n: "{{ line.number }}"}
+                    set: {pg: "{{ pg }}", vrf: "{{ vrf }}", asn: "{{ asn }}", text: "{{ line.text | trim }}"}
                   - table: x_bgp_pg
                     key: {name: "{{ pg }}"}
                     set: {update_source: "{{ ifn | ifname }}"}
               - id: bgp.pg.timers
                 match: '^timers (?P<ka>\d+) (?P<hold>\d+)$'
                 emit:
+                  - table: x_bgp_pg_raw
+                    key: {n: "{{ line.number }}"}
+                    set: {pg: "{{ pg }}", vrf: "{{ vrf }}", asn: "{{ asn }}", text: "{{ line.text | trim }}"}
                   - table: x_bgp_pg
                     key: {name: "{{ pg }}"}
                     set: {keepalive: "{{ ka }}", holdtime: "{{ hold }}"}
               - id: bgp.pg.shutdown
                 match: '^shutdown$'
                 emit:
+                  - table: x_bgp_pg_raw
+                    key: {n: "{{ line.number }}"}
+                    set: {pg: "{{ pg }}", vrf: "{{ vrf }}", asn: "{{ asn }}", text: "{{ line.text | trim }}"}
                   - table: x_bgp_pg
                     key: {name: "{{ pg }}"}
                     set: {enabled: "false"}
               - id: bgp.pg.adv_interval
                 match: '^advertisement-interval (?P<n>\d+)$'
                 emit:
+                  - table: x_bgp_pg_raw
+                    key: {n: "{{ line.number }}"}
+                    set: {pg: "{{ pg }}", vrf: "{{ vrf }}", asn: "{{ asn }}", text: "{{ line.text | trim }}"}
                   - table: x_bgp_pg
                     key: {name: "{{ pg }}"}
                     set: {advertisement_interval: "{{ n }}"}
               - id: bgp.pg.rr_client
                 match: '^route-reflector-client$'
                 emit:
+                  - table: x_bgp_pg_raw
+                    key: {n: "{{ line.number }}"}
+                    set: {pg: "{{ pg }}", vrf: "{{ vrf }}", asn: "{{ asn }}", text: "{{ line.text | trim }}"}
                   - table: x_bgp_pg
                     key: {name: "{{ pg }}"}
                     set: {route_reflector_client: "true"}
               - id: bgp.pg.prefix_list
                 match: '^address-family ipv4 distribute-list (?P<list>\S+) (?P<dir>in|out)$'
                 emit:
+                  - table: x_bgp_pg_raw
+                    key: {n: "{{ line.number }}"}
+                    set: {pg: "{{ pg }}", vrf: "{{ vrf }}", asn: "{{ asn }}", text: "{{ line.text | trim }}"}
                   - table: x_bgp_pg
                     key: {name: "{{ pg }}"}
                     set: {"prefix_list_{{ dir }}": "{{ list }}"}
               - id: bgp.pg.route_map
                 match: '^address-family ipv4 route-map (?P<map>\S+) (?P<dir>in|out)$'
                 emit:
+                  - table: x_bgp_pg_raw
+                    key: {n: "{{ line.number }}"}
+                    set: {pg: "{{ pg }}", vrf: "{{ vrf }}", asn: "{{ asn }}", text: "{{ line.text | trim }}"}
                   - table: x_bgp_pg
                     key: {name: "{{ pg }}"}
                     set: {"filter_{{ dir }}": "{{ map }}"}
               - id: bgp.pg.next_hop_self
                 match: '^address-family ipv4 next-hop-self$'
                 emit:
+                  - table: x_bgp_pg_raw
+                    key: {n: "{{ line.number }}"}
+                    set: {pg: "{{ pg }}", vrf: "{{ vrf }}", asn: "{{ asn }}", text: "{{ line.text | trim }}"}
                   - table: x_bgp_pg
                     key: {name: "{{ pg }}"}
                     set: {next_hop_self: "true"}
               - id: bgp.pg.send_default
                 match: '^address-family ipv4 send-default$'
                 emit:
+                  - table: x_bgp_pg_raw
+                    key: {n: "{{ line.number }}"}
+                    set: {pg: "{{ pg }}", vrf: "{{ vrf }}", asn: "{{ asn }}", text: "{{ line.text | trim }}"}
                   - table: x_bgp_pg
                     key: {name: "{{ pg }}"}
                     set: {default_originate: "true"}
+              - id: bgp.pg.passive
+                match: '^passive$'
+                emit:
+                  - table: x_bgp_pg
+                    key: {name: "{{ pg }}"}
+                    set: {passive: "true"}
+                  - table: x_bgp_pg_raw
+                    key: {n: "{{ line.number }}"}
+                    set: {pg: "{{ pg }}", vrf: "{{ vrf }}", asn: "{{ asn }}", text: "{{ line.text | trim }}"}
+              - id: bgp.pg.more
+                match: '^(?P<txt>connect-interval \d+|send-capability(?: route-refresh)?(?: multi-protocol)?)$'
+                emit:
+                  - table: x_bgp_pg_more
+                    key: {pg: "{{ pg }}", text: "{{ txt }}"}
+                    set: {asn: "{{ asn }}", vrf: "{{ vrf }}"}
+                  - table: x_bgp_pg_raw
+                    key: {n: "{{ line.number }}"}
+                    set: {pg: "{{ pg }}", vrf: "{{ vrf }}", asn: "{{ asn }}", text: "{{ line.text | trim }}"}
+              - id: bgp.pg.listen
+                match: '^listen range \S+(?: alternate-as \d+(?: \d+)*)?$'
+                emit:
+                  - table: x_bgp_pg
+                    key: {name: "{{ pg }}"}
+                    set: {listen: "true"}
+                  - table: x_bgp_pg_raw
+                    key: {n: "{{ line.number }}"}
+                    set: {pg: "{{ pg }}", vrf: "{{ vrf }}", asn: "{{ asn }}", text: "{{ line.text | trim }}"}
 
           # A line that only holds the lines under it.
           - id: bgp.af
-            match: '^address-family ipv4(?: unicast)?$'
+            match: '^(?P<af>address-family ipv4(?: unicast)?)$'
             children:
+              # "originate-default [always]" of the address family (CRM
+              # p.10-63): no column (it is not "default-information
+              # originate" of Cisco); kept in the block of the address family
+              # in the block of "router bgp" (spec 14.44.1).
+              - id: plt.bgp.af
+                match: '^(?P<txt>originate-default(?: always)?)$'
+                when: "not vrf"
+                emit:
+                  - table: platform_lines
+                    key: {if_name: "", section: "router bgp {{ asn }}", line: "{{ af }}"}
+                    set: {vendor: nec_ix, seq: "{{ rows('platform_lines') | length + 1 }}"}
+                  - table: platform_lines
+                    key: {if_name: "", section: "router bgp {{ asn }} / {{ af }}", line: "{{ txt }}"}
+                    set: {vendor: nec_ix, seq: "{{ rows('platform_lines') | length + 1 }}"}
               # Address family mode (CRM 10-55, 10-56).
               - id: bgp.af.aggregate
                 match: '^aggregate-address (?P<prefix>\d+\.\d+\.\d+\.\d+/\d+)(?P<only> summary-only)?(?P<as> as-set)?$'
@@ -353,7 +462,7 @@ derive:
     as: m
     let:
       g: "lookup('x_bgp_pg', name=m.group)"
-    when: "m.group and g.remote_as"
+    when: "m.group and g.remote_as and not g.listen"
     row: {table: bgp_neighbors, key: {vrf: "{{ m.vrf }}", neighbor: "{{ m.neighbor }}"}}
     set:
       remote_as: "{{ (m.remote_as if m.remote_as else g.remote_as) if row.remote_as == '' else '' }}"
@@ -372,6 +481,55 @@ derive:
       holdtime: "{{ g.holdtime if row.holdtime == '' else '' }}"
       route_reflector_client: "{{ g.route_reflector_client if row.route_reflector_client == '' else '' }}"
       advertisement_interval: "{{ g.advertisement_interval if row.advertisement_interval == '' else '' }}"
+      passive: "{{ g.passive if row.passive == '' else '' }}"
+  # The lines of a group without a column, as lines of each member in the
+  # block of "router bgp" (spec 14.44.1).
+  - id: bgp.pg.more.member
+    for: x_bgp_pg_more
+    as: x
+    let: {g: "lookup('x_bgp_pg', name=x.pg)"}
+    each: {m: "rows('x_bgp_pg_member', group=x.pg)"}
+    when: "not x.vrf and g.remote_as and not g.listen"
+    row: {table: platform_lines, key: {if_name: "", section: "router bgp {{ x.asn }}", line: "neighbor {{ m.neighbor }} {{ x.text }}"}}
+    set: {vendor: nec_ix, seq: "{{ rows('platform_lines') | length + 1 }}"}
+  # A group with "listen range" or without a member: kept whole, its line in
+  # the block of "router bgp", its lines in the block of the group (the
+  # password in the secrets of the line).
+  - id: bgp.pg.keep.line
+    for: x_bgp_pg_raw
+    as: l
+    let:
+      g: "lookup('x_bgp_pg', name=l.pg)"
+      ms: "rows('x_bgp_pg_member', group=l.pg)"
+      hd: "first('x_bgp_pg_raw', pg=l.pg, head='true')"
+    when: "not l.vrf and (g.listen or not ms)"
+    row: {table: platform_lines, key: {if_name: "", section: "router bgp {{ l.asn }}{{ '' if l.head else ' / ' ~ hd.text }}", line: "{{ l.text }}"}}
+    set: {secret: "{{ l.secret }}", vendor: nec_ix, seq: "{{ rows('platform_lines') | length + 1 }}"}
+  - id: bgp.pg.keep.read
+    for: x_bgp_pg_raw
+    as: l
+    when: "read_all(l) > 0"
+    row: {table: devices, key: {}}
+  - id: bgp.pg.keep.read.x
+    for: x_bgp_pg
+    as: g
+    let: {ms: "rows('x_bgp_pg_member', group=g.name)"}
+    when: "(g.listen or not ms) and read_all(g) > 0"
+    row: {table: devices, key: {}}
+  - id: bgp.pg.keep.read.more
+    for: x_bgp_pg_more
+    as: x
+    let:
+      g: "lookup('x_bgp_pg', name=x.pg)"
+      ms: "rows('x_bgp_pg_member', group=x.pg)"
+    when: "(g.listen or not ms) and read_all(x) > 0"
+    row: {table: devices, key: {}}
+  - id: bgp.pg.keep.read.member
+    for: x_bgp_pg_member
+    as: m
+    let: {g: "lookup('x_bgp_pg', name=m.group)"}
+    when: "g.listen and read_all(m) > 0"
+    row: {table: devices, key: {}}
   # An interface runs OSPF when a "network" line names it, or has its address
   # inside. A process is not tied to a VRF here, so an interface in a VRF is
   # left out.

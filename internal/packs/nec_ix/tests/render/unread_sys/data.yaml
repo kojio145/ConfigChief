@@ -1,0 +1,23 @@
+# The view and the IPv6 list of a community, the port of syslog, and the
+# lines of syslog kept as they are (spec 14.44.1; made-up values).
+tables:
+  devices:
+    - {hostname: rt-a07, vendor: nec_ix}
+  interfaces:
+    - {name: GigaEthernet0.0, enabled: true, ipv4: 203.0.113.1/29}
+  acls:
+    - {name: acl-snmp-a, type: extended}
+  acl_entries:
+    - {acl: acl-snmp-a, seq: 10, action: permit, protocol: ip, src: 198.51.100.0/24, dst: any}
+  snmp_communities:
+    - {community: dummy-comm-a, view: view-a, acl: acl-snmp-a, ipv6_acl: acl-snmp6-a, access: ro}
+    - {community: dummy-comm-b, view: view-b}
+  snmp_hosts:
+    - {host: "2001:db8:20::162", community: dummy-comm-a, version: 2c}
+  syslog_servers:
+    - {server: 198.51.100.50, transport: udp, port: 5514}
+    - {server: 198.51.100.52, transport: udp, port: 5514}
+  platform_lines:
+    - {line: "syslog ip host 198.51.100.52 port 5514 unmatch nat-access-log utm-security-log", vendor: nec_ix, seq: 1}
+    - {line: "syslog ipv6 host fe80::514%GigaEthernet0.0", vendor: nec_ix, seq: 2}
+    - {line: "logging subsystem bgp include 1 2 3", vendor: nec_ix, seq: 3}

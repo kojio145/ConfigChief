@@ -33,6 +33,10 @@ traffic classifier {{ c.name }} operator {{ 'or' if c.match == 'any' else 'and' 
 {% endif %}
 {% endif %}
 {% endfor %}
+{% set blk = 'traffic classifier ' ~ c.name %}
+{% set ind = '' %}
+{% set only = '' %}
+{% include 'blk_platform.j2' %}
 #
 {% endfor %}
 {% for p in t.qos_policies %}
@@ -68,6 +72,10 @@ traffic behavior {{ p.policy }}-{{ p.class }}
 {% if p.set_cos != '' %}
  remark dot1p {{ p.set_cos }}
 {% endif %}
+{% set blk = 'traffic behavior ' ~ p.policy ~ '-' ~ p.class %}
+{% set ind = '' %}
+{% set only = '' %}
+{% include 'blk_platform.j2' %}
 #
 {% endfor %}
 {% set seen = namespace(names=[]) %}

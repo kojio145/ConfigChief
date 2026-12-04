@@ -1,0 +1,14 @@
+# Lines of routing no row takes (spec 14.44.2; made-up values): what an
+# interface says of a RIP or an EIGRP that does not run on it, the settings
+# of a named EIGRP for an interface outside its networks, the BFD of a
+# gateway no static route uses, and "set comm-list ... delete" with an
+# expanded list. They are kept as the device writes them, where they stand.
+tables:
+  platform_lines:
+    - {if_name: "GigabitEthernet0/1", section: "", line: "ip rip send version 2"}
+    - {if_name: "GigabitEthernet0/1", section: "", line: "ip hello-interval eigrp 64510 7"}
+    - {if_name: "", section: "router eigrp SAMPLE-NM / address-family ipv4 autonomous-system 64509", line: "af-interface GigabitEthernet0/1"}
+    - {if_name: "", section: "router eigrp SAMPLE-NM / address-family ipv4 autonomous-system 64509 / af-interface GigabitEthernet0/1", line: "hello-interval 4"}
+    - {if_name: "", section: "", line: "ip route static bfd GigabitEthernet0/0 192.0.2.9"}
+    - {if_name: "", section: "route-map RM-SAMPLE-X permit 10", line: "set comm-list CL-SAMPLE-X delete"}
+unknown: []

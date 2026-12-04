@@ -1,0 +1,21 @@
+hostname rt-u25
+!
+interface GigabitEthernet0/0
+ ip address 192.0.2.1 255.255.255.0
+ ipv6 address 2001:db8:5::1/64
+ no shutdown
+!
+router bgp 64496
+ bgp log-neighbor-changes
+ neighbor 192.0.2.2 remote-as 64497
+ neighbor PG-SPARE peer-group
+ neighbor PG-SPARE remote-as 64500
+ neighbor PG-SPARE password sample-pg-pw
+ neighbor 2001:db8:5::5 remote-as 64501
+ neighbor 2001:db8:5::5 description spare v6 peer
+ !
+ address-family ipv4
+  neighbor PG-SPARE send-community
+ exit-address-family
+!
+end

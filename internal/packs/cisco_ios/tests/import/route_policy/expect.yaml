@@ -54,4 +54,5 @@ tables:
     - {name: RM-SAMPLE-PBR, seq: 20, action: permit, set_interface: [Null0], set_default_interface: [GigabitEthernet0/0]}
     - {name: RM-SAMPLE-LOCAL, seq: 10, action: permit, match_acl: [ACL-SAMPLE-PBR], set_next_hop: [203.0.113.2]}
 unknown:
+  # Not in the syntax of the command references (spec 14.44.2, fourth round).
   - "set metric +10"

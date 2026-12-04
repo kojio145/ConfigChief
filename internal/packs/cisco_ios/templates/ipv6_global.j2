@@ -101,6 +101,11 @@ ipv6 dhcp pool {{ v.dhcp_server }}
  sntp address {{ a }}
 {% endif %}
 {% endfor %}
+{% set plt_sec = 'ipv6 dhcp pool ' ~ v.dhcp_server %}
+{% set plt_ind = ' ' %}
+{% if t.platform_lines %}
+{% include 'plt_in.j2' %}
+{% endif %}
 !
 {% endif %}
 {% endif %}

@@ -1,0 +1,10 @@
+hostname rt-u22
+!
+interface GigabitEthernet0/0
+ ip address 192.0.2.1 255.255.255.0
+ no shutdown
+!
+ip sla 12
+ icmp-echo 198.51.100.12
+!
+end

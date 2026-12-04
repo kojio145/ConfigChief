@@ -100,6 +100,57 @@ rules:
               table: ospf_ranges
               key: {process_id: "{{ pid if pid else '1' }}", area: "{{ area }}", prefix: "{{ ((ip | with_mask(mask)) if mask else (ip ~ '/' ~ len)) | network }}"}
             set: {advertise: "{{ 'true' if adv == 'advertise' else ('false' if adv == 'not-advertise' else '') }}", cost: "{{ cost }}"}
+          # The commands of "OSPF area view" in the command manual (10 commands; pages 5-4-1, ..., 5-4-99), kept
+          # as they are in platform_lines, with the lines below them (seven levels) (spec 14.44.3). The pattern is made from their "Syntax" (import/99_platform.yaml).
+          - id: ospf.area.plt
+            match: '^(?P<p1>(?:undo )?(?:abr-summary \S+(?: \S+| \S+)(?: advertise| not-advertise)?(?: cost \S+)?|authentication-mode simple(?: cipher| plain) .+|authentication-mode(?: hmac-md5| md5) \S+(?: cipher| plain) .+|default-cost \S+|description .+|filter(?: \S+| prefix-list \S+(?: \S+)*?| route-policy \S+)(?: export| import)|host-advertise \S+(?: \S+)*?|network \S+(?: \S+)*?|nssa(?: default-route-advertise| no-import-route| no-summary| translate-always| translator-stability-interval \S+)?|stub(?: default-route-advertise-always| no-summary)?|undo abr-summary \S+(?: \S+| \S+)|undo authentication-mode|undo authentication-mode(?:(?: hmac-md5| md5) .+)?|undo default-cost|undo description|undo filter(?: export| import)|undo host-advertise \S+|undo network \S+(?: \S+)*?|undo nssa(?: default-route-advertise| no-import-route| no-summary| translate-always| translator-stability-interval)?|undo stub|undo vlink-peer \S+(?: dead| hello|(?: hmac-md5| md5) \S+| retransmit| simple| trans-delay)?|vlink-peer \S+(?: dead \S+| hello \S+|(?:(?: hmac-md5| md5) \S+(?: cipher| plain) \S+| simple(?: cipher| plain) \S+)| retransmit \S+| trans-delay \S+)?))$'
+            when: "not (rows('devices') and (rows('devices')[0].os_version | string) is startingwith('5.'))"
+            emit:
+              - table: platform_lines
+                key: {if_name: "", section: "ospf {{ pid if pid else '1' }} / area {{ area }}", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in p1 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}
+                set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in p1 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
+            children:
+              - id: ospf.area.plt.2
+                match: '^(?P<p2>.+)$'
+                emit:
+                  - table: platform_lines
+                    key: {if_name: "", section: "ospf {{ pid if pid else '1' }} / area {{ area }} / {{ p1 }}", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in p2 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}
+                    set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in p2 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
+                children:
+                  - id: ospf.area.plt.3
+                    match: '^(?P<p3>.+)$'
+                    emit:
+                      - table: platform_lines
+                        key: {if_name: "", section: "ospf {{ pid if pid else '1' }} / area {{ area }} / {{ p1 }} / {{ p2 }}", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in p3 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}
+                        set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in p3 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
+                    children:
+                      - id: ospf.area.plt.4
+                        match: '^(?P<p4>.+)$'
+                        emit:
+                          - table: platform_lines
+                            key: {if_name: "", section: "ospf {{ pid if pid else '1' }} / area {{ area }} / {{ p1 }} / {{ p2 }} / {{ p3 }}", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in p4 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}
+                            set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in p4 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
+                        children:
+                          - id: ospf.area.plt.5
+                            match: '^(?P<p5>.+)$'
+                            emit:
+                              - table: platform_lines
+                                key: {if_name: "", section: "ospf {{ pid if pid else '1' }} / area {{ area }} / {{ p1 }} / {{ p2 }} / {{ p3 }} / {{ p4 }}", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in p5 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}
+                                set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in p5 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
+                            children:
+                              - id: ospf.area.plt.6
+                                match: '^(?P<p6>.+)$'
+                                emit:
+                                  - table: platform_lines
+                                    key: {if_name: "", section: "ospf {{ pid if pid else '1' }} / area {{ area }} / {{ p1 }} / {{ p2 }} / {{ p3 }} / {{ p4 }} / {{ p5 }}", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in p6 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}
+                                    set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in p6 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
+                                children:
+                                  - id: ospf.area.plt.7
+                                    match: '^(?P<p7>.+)$'
+                                    emit:
+                                      - table: platform_lines
+                                        key: {if_name: "", section: "ospf {{ pid if pid else '1' }} / area {{ area }} / {{ p1 }} / {{ p2 }} / {{ p3 }} / {{ p4 }} / {{ p5 }} / {{ p6 }}", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in p7 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}
+                                        set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in p7 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
       # ==== M32: the rest of a process (OSPF commands; spec 14.34.6) ====
       - id: ospf.m32.default_cost
         match: '^default cost (?P<n>\d+)$'
@@ -142,6 +193,57 @@ rules:
           table: ospf_summaries
           key: {process_id: "{{ pid if pid else '1' }}", prefix: "{{ ((ip | with_mask(mask)) if mask else (ip ~ '/' ~ len)) | network }}"}
         set: {advertise: "{{ 'false' if hide else '' }}", tag: "{{ tag }}"}
+      # The commands of "OSPF view" in the command manual (34 commands; pages 5-4-2, ..., 5-4-98), kept
+      # as they are in platform_lines, with the lines below them (seven levels) (spec 14.44.3). The pattern is made from their "Syntax" (import/99_platform.yaml).
+      - id: ospf.plt
+        match: '^(?P<p1>(?:undo )?(?:area \S+|asbr-summary \S+(?: \S+| \S+)(?: cost \S+| not-advertise| nssa-only| tag \S+)?|bandwidth-reference \S+|default(?: cost \S+| tag \S+| type \S+)+|default-route-advertise(?: always| permit-calculate-other| cost \S+| route-policy \S+| type \S+)?|default-route-advertise(?: summary cost \S+)?|description .+|dscp \S+|enable link-local-signaling|enable out-of-band-resynchronization|event-log(?: lsa-flush| peer| spf) size \S+|fast-reroute(?: lfa(?: abr-only)?| route-policy \S+)|filter-policy(?: \S+(?: gateway \S+(?: \S+)*?)?| gateway \S+(?: \S+)*?| prefix-list \S+(?: \S+)*?(?: gateway \S+(?: \S+)*?)?| route-policy \S+) import|filter-policy(?: \S+| prefix-list \S+(?: \S+)*?) export(?: \S+(?: \S+)?)?|graceful-restart helper enable(?: planned-only)?|graceful-restart helper strict-lsa-checking|graceful-restart interval \S+|graceful-restart(?: ietf| nonstandard)?(?: global| planned-only)?|import-route bgp(?: allow-ibgp)?(?: cost \S+| nssa-only| route-policy \S+| tag \S+| type \S+)?|import-route(?: direct| static)(?: cost \S+| nssa-only| route-policy \S+| tag \S+| type \S+)?|import-route(?: ospf| rip)(?: \S+| all-processes)?(?: allow-direct| cost \S+| nssa-only| route-policy \S+| tag \S+| type \S+)?|log-peer-change|lsa-arrival-interval \S+|lsa-generation-interval \S+(?: \S+(?: \S+)?)?|lsdb-overflow-interval \S+|lsdb-overflow-limit \S+|maximum load-balancing \S+|non-stop-routing|opaque-capability enable|peer \S+(?: cost \S+| dr-priority \S+)?|preference(?: ase)?(?: \S+| route-policy \S+)+|rfc1583 compatible|silent-interface(?: \S+(?: \S+)*?| all)|spf-schedule-interval \S+(?: \S+(?: \S+)?)?|stub-router|transmit-pacing interval \S+ count \S+|undo area \S+|undo asbr-summary \S+(?: \S+| \S+)|undo bandwidth-reference|undo default(?: cost| tag| type)+|undo default-route-advertise|undo description|undo dscp|undo enable link-local-signaling|undo enable out-of-band-resynchronization|undo event-log(?: lsa-flush| peer| spf) size|undo fast-reroute|undo filter-policy export(?: \S+(?: \S+)?)?|undo filter-policy import|undo graceful-restart|undo graceful-restart helper enable|undo graceful-restart helper strict-lsa-checking|undo graceful-restart interval|undo import-route bgp|undo import-route(?: direct| static)|undo import-route(?: ospf| rip)(?: \S+| all-processes)?|undo log-peer-change|undo lsa-arrival-interval|undo lsa-generation-interval|undo lsdb-overflow-interval|undo lsdb-overflow-limit|undo maximum load-balancing|undo non-stop-routing|undo opaque-capability|undo peer \S+|undo preference(?: ase)?|undo rfc1583 compatible|undo silent-interface(?: \S+(?: \S+)*?| all)|undo spf-schedule-interval|undo stub-router|undo transmit-pacing|undo vpn-instance-capability|vpn-instance-capability simple))$'
+        when: "not (rows('devices') and (rows('devices')[0].os_version | string) is startingwith('5.'))"
+        emit:
+          - table: platform_lines
+            key: {if_name: "", section: "ospf {{ pid if pid else '1' }}", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in p1 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}
+            set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in p1 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
+        children:
+          - id: ospf.plt.2
+            match: '^(?P<p2>.+)$'
+            emit:
+              - table: platform_lines
+                key: {if_name: "", section: "ospf {{ pid if pid else '1' }} / {{ p1 }}", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in p2 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}
+                set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in p2 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
+            children:
+              - id: ospf.plt.3
+                match: '^(?P<p3>.+)$'
+                emit:
+                  - table: platform_lines
+                    key: {if_name: "", section: "ospf {{ pid if pid else '1' }} / {{ p1 }} / {{ p2 }}", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in p3 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}
+                    set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in p3 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
+                children:
+                  - id: ospf.plt.4
+                    match: '^(?P<p4>.+)$'
+                    emit:
+                      - table: platform_lines
+                        key: {if_name: "", section: "ospf {{ pid if pid else '1' }} / {{ p1 }} / {{ p2 }} / {{ p3 }}", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in p4 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}
+                        set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in p4 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
+                    children:
+                      - id: ospf.plt.5
+                        match: '^(?P<p5>.+)$'
+                        emit:
+                          - table: platform_lines
+                            key: {if_name: "", section: "ospf {{ pid if pid else '1' }} / {{ p1 }} / {{ p2 }} / {{ p3 }} / {{ p4 }}", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in p5 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}
+                            set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in p5 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
+                        children:
+                          - id: ospf.plt.6
+                            match: '^(?P<p6>.+)$'
+                            emit:
+                              - table: platform_lines
+                                key: {if_name: "", section: "ospf {{ pid if pid else '1' }} / {{ p1 }} / {{ p2 }} / {{ p3 }} / {{ p4 }} / {{ p5 }}", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in p6 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}
+                                set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in p6 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
+                            children:
+                              - id: ospf.plt.7
+                                match: '^(?P<p7>.+)$'
+                                emit:
+                                  - table: platform_lines
+                                    key: {if_name: "", section: "ospf {{ pid if pid else '1' }} / {{ p1 }} / {{ p2 }} / {{ p3 }} / {{ p4 }} / {{ p5 }} / {{ p6 }}", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in p7 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}
+                                    set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in p7 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
 
 derive:
   # An interface runs OSPF when a "network" line of an area has its address

@@ -27,9 +27,10 @@ tables:
   interfaces:
     - {name: GigaEthernet0.0, tcp_mss: auto, port_description: sample uplink port}
     - {name: GigaEthernet1.0, speed: 1000, port_description: sample lan port}
-# The messages of a subsystem by their numbers, and a server outside the VRF
-# of the others.
-unknown:
-  - "logging subsystem bgp include 1 2 3"
-  - "ip name-server 192.0.2.55"
+  # The messages of a subsystem by their numbers, and a server outside the
+  # VRF of the others: kept as they are (spec 14.44.1).
+  platform_lines:
+    - {line: "logging subsystem bgp include 1 2 3", vendor: nec_ix}
+    - {line: "ip name-server 192.0.2.55", vendor: nec_ix}
+unknown: []
 ignored_min: 0

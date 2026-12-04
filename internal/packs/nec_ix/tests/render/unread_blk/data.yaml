@@ -1,0 +1,23 @@
+# The lines of a block without a column, written back in a block of the same
+# name below the lines of the tables (spec 14.44.1; made-up values).
+tables:
+  devices:
+    - {hostname: rt-a11, vendor: nec_ix}
+  interfaces:
+    - {name: GigaEthernet0.0, enabled: true, ipv4: 203.0.113.1/24}
+  ospf_processes:
+    - {process_id: 1, router_id: 192.0.2.1}
+  ospf_interfaces:
+    - {process_id: 1, if_name: GigaEthernet0.0, area: "0", hello: 10, dead: 40}
+  bgp_processes:
+    - {vrf: "", asn: 64496, router_id: 192.0.2.1}
+  bgp_neighbors:
+    - {neighbor: 203.0.113.2, remote_as: 64497}
+  platform_lines:
+    - {section: "ip router ospf 1", line: "area 0 virtual-link 192.0.2.9 authentication retransmit-interval 10", vendor: nec_ix, seq: 1}
+    - {section: "router bgp 64496", line: "neighbor 203.0.113.2 connect-interval 60", vendor: nec_ix, seq: 2}
+    - {section: "router bgp 64496", line: "multipath 2", vendor: nec_ix, seq: 3}
+    - {section: "router bgp 64496", line: "peer-group pg-r remote-as 64499", vendor: nec_ix, seq: 4}
+    - {section: "router bgp 64496 / peer-group pg-r remote-as 64499", line: "listen range 198.51.100.0/24", vendor: nec_ix, seq: 5}
+    - {section: "router bgp 64496", line: "address-family ipv4 unicast", vendor: nec_ix, seq: 6}
+    - {section: "router bgp 64496 / address-family ipv4 unicast", line: "originate-default", vendor: nec_ix, seq: 7}

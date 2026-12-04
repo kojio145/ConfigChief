@@ -1,0 +1,12 @@
+#
+ sysname sw-u04
+#
+rip 1
+ level-1 a
+  level-2 a
+   level-3 a
+    level-4 a
+     level-5 a
+ level-1 b
+#
+return

@@ -7,5 +7,4 @@ tables:
     - {if_name: GigabitEthernet1/0/1, mode: access, access_vlan: 10, poe: auto, poe_priority: ""}
     - {if_name: GigabitEthernet1/0/2, mode: access, access_vlan: 10, poe: auto, poe_max: 12000}
     - {if_name: GigabitEthernet1/0/3, mode: access, access_vlan: 10, poe: never}
-unknown:
-  - "poe priority high"
+unknown: []

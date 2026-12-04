@@ -67,6 +67,7 @@ rules:
       - table: x_static_bfd
         key: {if_name: "{{ ifn | ifname }}", next_hop: "{{ nh }}"}
         set: {on: "true"}
+      - {table: x_raw_static_bfd, key: {ln: "{{ line.number }}"}, set: {if_name: "{{ ifn | ifname }}", next_hop: "{{ nh }}", text: "{{ line.text | trim }}"}}
 
 derive:
   # The keys kept aside for RIP are read by rip.interface; a key no RIP

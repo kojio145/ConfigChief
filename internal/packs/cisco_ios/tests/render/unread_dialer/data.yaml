@@ -1,0 +1,28 @@
+# The Dialers kept as the device wrote them (spec 14.44.2; made-up values),
+# written back beside a row of PPPoE.
+tables:
+  devices:
+    - {hostname: "rt-u23", vendor: "cisco_ios"}
+  interfaces:
+    - {name: "GigabitEthernet0/0", enabled: "true", ipv4: "192.0.2.1/24", kind: "physical"}
+    - {name: "GigabitEthernet0/1", enabled: "true", kind: "physical"}
+    - {name: "GigabitEthernet0/2", enabled: "true", kind: "physical"}
+    - {name: "Dialer1", enabled: "true", ipv4: "negotiated", kind: "dialer"}
+    - {name: "Dialer5", enabled: "true", ipv4: "negotiated", kind: "dialer"}
+    - {name: "Dialer6", enabled: "true", ipv4: "negotiated", kind: "dialer"}
+  pppoe:
+    - {name: "Dialer1", logical_if: "Dialer1", password: "sample-pw-a", physical_if: "GigabitEthernet0/2", username: "user-a@example.com"}
+  platform_lines:
+    - {if_name: "Dialer5", line: "encapsulation ppp", seq: "1", vendor: "cisco_ios"}
+    - {if_name: "Dialer5", line: "dialer pool 5", seq: "2", vendor: "cisco_ios"}
+    - {if_name: "Dialer5", line: "dialer-group 4", seq: "3", vendor: "cisco_ios"}
+    - {if_name: "Dialer5", line: "ppp authentication chap callin", seq: "4", vendor: "cisco_ios"}
+    - {if_name: "Dialer5", line: "ppp chap hostname user-b@example.com", seq: "5", vendor: "cisco_ios"}
+    - {if_name: "Dialer5", line: "ppp chap password <secret-1>", secret: "sample-pw-b", seq: "6", vendor: "cisco_ios"}
+    - {if_name: "Dialer6", line: "encapsulation ppp", seq: "7", vendor: "cisco_ios"}
+    - {if_name: "Dialer6", line: "dialer pool 6", seq: "8", vendor: "cisco_ios"}
+    - {if_name: "Dialer6", line: "ppp chap hostname user-c@example.com", seq: "9", vendor: "cisco_ios"}
+    - {if_name: "Dialer6", line: "ppp chap password <secret-1>", secret: "sample-pw-c", seq: "10", vendor: "cisco_ios"}
+    - {if_name: "Dialer6", line: "ppp pap sent-username user-d@example.com password <secret-1>", secret: "sample-pw-d", seq: "11", vendor: "cisco_ios"}
+    - {if_name: "GigabitEthernet0/1", line: "pppoe-client dial-pool-number 7", seq: "12", vendor: "cisco_ios"}
+    - {line: "dialer-list 4 protocol ip permit", seq: "13", vendor: "cisco_ios"}

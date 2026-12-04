@@ -1,7 +1,8 @@
 {# The management of the device, what M31 left (appendix A 3.34, spec
    14.34.2): the guards of the login, SSH, the HTTP server, SNMP, the log,
    NTP, the archive, files, TCP and the small services, DNS, memory and CPU,
-   aliases, privilege levels, menus, kron, EEM and PKI trustpoints.
+   aliases, privilege levels, menus, kron and EEM (the PKI trustpoints:
+   pki.j2, before IPsec).
    Syntax: cmdref "管理の残り（M32）". A switch that is "on" or "off" by its
    own line writes both forms. #}
 {% for m in t.mgmt_settings %}
@@ -438,57 +439,12 @@ ip ssh pubkey-chain
 {% endfor %}
 !
 {% endif %}
-{# ---- PKI trustpoints (the certificates are enrolled on the device) ---- #}
+{# The interface a PKI trustpoint sends from, once the interfaces are
+   written (the rest of the trustpoint: pki.j2, before IPsec). #}
 {% for p in t.pki_trustpoints %}
-crypto pki trustpoint {{ p.name }}
-{% if p.enrollment == 'selfsigned' %}
- enrollment selfsigned
-{% elif p.enrollment == 'terminal' %}
- enrollment terminal{{ ' pem' if p.enrollment_pem == true else '' }}
-{% elif p.enrollment == 'url' %}
- enrollment url {{ p.enrollment_url | required('認証局の URL') }}{{ ' pem' if p.enrollment_pem == true else '' }}
-{% endif %}
-{% if p.enrollment != 'url' and p.enrollment_url %}
-{{ fail('証明書の置き場所 ' ~ p.name ~ ': 「認証局の URL」は、「証明書の取り方」が url のときだけ書けます') }}
-{% endif %}
-{% if p.enrollment_pem == true and p.enrollment not in ['url', 'terminal'] %}
-{{ fail('証明書の置き場所 ' ~ p.name ~ ': 「PEM の形でやり取りする」は、「証明書の取り方」が url か terminal のときだけ書けます') }}
-{% endif %}
-{% if p.serial_number == true %}
- serial-number
-{% elif p.serial_number == false %}
- serial-number none
-{% endif %}
-{% if p.ip_address %}
- ip-address {{ p.ip_address }}
-{% endif %}
-{% if p.subject_name %}
- subject-name {{ p.subject_name }}
-{% endif %}
-{% if p.vrf %}
- vrf {{ p.vrf }}
-{% endif %}
 {% if p.source_if %}
+crypto pki trustpoint {{ p.name }}
  source interface {{ p.source_if }}
-{% endif %}
-{% if p.revocation_check %}
- revocation-check {{ p.revocation_check | join(' ') }}
-{% endif %}
-{% if p.rsakeypair %}
- rsakeypair {{ p.rsakeypair }}{{ ' ' ~ p.rsakeypair_bits if p.rsakeypair_bits != '' else '' }}
-{% elif p.rsakeypair_bits != '' %}
-{{ fail('証明書の置き場所 ' ~ p.name ~ ': 「RSA 鍵の長さ」は、「RSA 鍵の名前」と一緒に書きます') }}
-{% endif %}
-{% if p.auto_enroll != '' %}
- auto-enroll {{ p.auto_enroll }}{{ ' regenerate' if p.auto_enroll_regenerate == true else '' }}
-{% elif p.auto_enroll_regenerate == true %}
-{{ fail('証明書の置き場所 ' ~ p.name ~ ': 「取り直すときに鍵も作り直す」は、「自動で取り直す時期」と一緒に書きます') }}
-{% endif %}
-{% if p.hash %}
- hash {{ p.hash }}
-{% endif %}
-{% if p.usage %}
- usage {{ p.usage | join(' ') }}
-{% endif %}
 !
+{% endif %}
 {% endfor %}

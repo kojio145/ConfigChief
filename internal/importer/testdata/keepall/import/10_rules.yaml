@@ -1,0 +1,58 @@
+rules:
+  - id: end
+    match: '^end$'
+    ignore: "終わりの印"
+  - id: host
+    match: '^hostname (?P<name>\S+)$'
+    row: {table: devices, key: {}}
+  # Every line of a group is kept as it is in x_raw too, with the lines
+  # above it ("block").
+  - id: group
+    match: '^group (?P<g>\S+)$'
+    emit:
+      - {table: x_grp, key: {name: "{{ g }}"}}
+      - {table: x_raw, key: {ln: "{{ line.number }}"}, set: {sec: "{{ block }}", text: "{{ line.text | trim }}"}}
+    children:
+      - id: group.member
+        match: '^member (?P<a>\S+)$'
+        emit:
+          - {table: x_member, key: {group: "{{ g }}", address: "{{ a }}"}}
+          - {table: x_raw, key: {ln: "{{ line.number }}"}, set: {sec: "{{ block }}", text: "{{ line.text | trim }}"}}
+        children:
+          - id: group.member.note
+            match: '^note (?P<w>\S+)$'
+            emit:
+              - {table: x_raw, key: {ln: "{{ line.number }}"}, set: {sec: "{{ block }}", text: "{{ line.text | trim }}"}}
+
+derive:
+  # A member of a group other than "blue" is a route.
+  - id: route
+    for: x_member
+    as: m
+    let:
+      g: "lookup('x_grp', name=m.group)"
+    when: "g.name != 'blue'"
+    row: {table: static_routes, key: {prefix: "{{ m.address }}/32", next_hop: 192.0.2.1}}
+  # Something made no row (unused counts it): the whole group is kept as
+  # it is, in its order. A derive makes no row of a work table, so each
+  # step asks unused itself, before the last one reads every row.
+  - id: keep.line
+    for: x_raw
+    as: l
+    when: "unused('x_grp', 'x_member') > 0"
+    row: {table: platform_lines, key: {if_name: "", section: "{{ l.sec }}", line: "{{ l.text }}"}}
+    set: {vendor: keepall, seq: "{{ rows('platform_lines') | length + 1 }}"}
+  - id: keep.read
+    for: x_raw
+    as: l
+    when: "unused('x_grp', 'x_member') == 0 and read_all(l) > 0"
+    row: {table: devices, key: {}}
+  # The rows of the group are read: their lines are kept above. The route
+  # tells the test how many things unused counted.
+  - id: keep.all
+    for: devices
+    as: d
+    let:
+      n: "unused('x_grp', 'x_member')"
+    when: "n > 0 and read_all(rows('x_grp'), rows('x_member')) >= 0"
+    row: {table: static_routes, key: {prefix: "192.0.2.{{ n }}/32", next_hop: 192.0.2.1}}

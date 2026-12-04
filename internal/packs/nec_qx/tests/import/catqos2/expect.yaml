@@ -8,5 +8,4 @@ tables:
     - {if_name: Ten-GigabitEthernet1/0/25, shape_bps3: "2500000000"}
   qos_bindings:
     - {if_name: GigabitEthernet1/0/1, direction: output, shape_bps: "500000000"}
-unknown:
-  - "qos gts queue 0 cir 64000 cbs 51200"
+unknown: []

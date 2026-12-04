@@ -80,8 +80,5 @@ tables:
     - {name: GigabitEthernet0/0, ipv4: 192.0.2.1/30}
 unknown:
   # A parameter map of another type.
-  - "parameter-map type inspect-zone PMAP-ZONE-SAMPLE"
-  - "tcp syn-flood rate per-destination 400"
   # A condition with one more word.
-  - "match protocol edonkey signature"
 ignored_min: 1

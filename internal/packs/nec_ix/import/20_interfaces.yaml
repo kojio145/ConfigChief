@@ -30,6 +30,18 @@ rules:
             key: {name: "{{ dev }}"}
             set: {description: "{{ v }}"}
 
+      # The lines of a device without a column (CRM chapter 3: connector-type,
+      # ifspeed-change, keepalive, shutdown; chapter 11: igmp-snooping;
+      # chapter 14: output-buffer; chapter 22: sflow; spec 14.44.1): kept in
+      # platform_lines in the block "device <name>"; interfaces.j2 writes
+      # them in the block of the device.
+      - id: plt.device
+        match: '^(?P<txt>connector-type (?:rj45|sfp)|(?:no )?ifspeed-change|keepalive \d+ \d+|no keepalive|shutdown|output-buffer \d+|(?:no )?igmp-snooping enable|igmp-snooping group-member-interval \d+|igmp-snooping static [0-9A-Fa-f:]+ port \d+(?: \d+)*|sflow agent (?:ip|ipv6) [0-9A-Fa-f.:]+|sflow collector (?:ip|ipv6) [0-9A-Fa-f.:]+(?: \d+)?|sflow max-datagram-size \d+|sflow max-header-size \d+|sflow polling-interval \d+|sflow sampling-rate \d+ (?:in|out))$'
+        emit:
+          - table: platform_lines
+            key: {if_name: "", section: "device {{ dev }}", line: "{{ txt }}"}
+            set: {vendor: nec_ix, seq: "{{ rows('platform_lines') | length + 1 }}"}
+
       # ---- the ports of the built-in switch (README, "VLAN とスイッチ") ----
       # A port is not an interface of the device. The pack gives it a name,
       # "<device>:port<number>", and a row of its own: "port 1" of
@@ -191,11 +203,11 @@ rules:
         row: {table: ipv6_interfaces, key: {if_name: "{{ parent.name | ifname }}"}}
         set: {policy_route: "{{ map }}"}
       - id: if.ipv6.filter
-        match: '^ipv6 filter (?P<acl>\S+) (?P<n>\d+) (?P<dir>in|out)$'
+        match: '^ipv6 filter (?P<acl>\S+) (?P<n>\d+) (?P<dir>in|out)(?P<sl> suppress-logging)?$'
         emit:
           - table: x_filter6
             key: {if_name: "{{ parent.name | ifname }}", dir: "{{ dir }}", n: "{{ n }}"}
-            set: {acl: "{{ acl }}"}
+            set: {acl: "{{ acl }}", sl: "{{ 'true' if sl else '' }}"}
       # Router advertisements: not sent unless the line switches them on.
       - id: if.ipv6.ra
         match: '^(?P<no>no )?ipv6 nd ra enable$'
@@ -226,13 +238,14 @@ rules:
         row: {table: ipv6_interfaces, key: {if_name: "{{ parent.name | ifname }}"}}
         set: {ra_dns_lifetime: "{{ sec }}"}
         append: {ra_dns: "{{ a }} {{ b }}"}
-      # With "expire" the line stays unknown. The prefix is joined by its
-      # name in 70_ipv6.yaml.
+      # The prefix is joined by its name in 70_ipv6.yaml; "expire" is kept
+      # in platform_lines as well ("ra.keep.expire").
       - id: if.ipv6.ra.prefix
-        match: '^ipv6 nd ra prefix-advertisement (?P<pn>\S+)$'
+        match: '^ipv6 nd ra prefix-advertisement (?P<pn>\S+)(?P<ex> expire)?$'
         emit:
           - table: x_ra_adv
             key: {if_name: "{{ parent.name | ifname }}", name: "{{ pn }}"}
+            set: {expire: "{{ 'true' if ex else '' }}"}
       # The line stands on the WAN interface and names the LAN interface.
       - id: if.ipv6.nd_proxy
         match: '^ipv6 nd proxy (?P<ifn>[A-Za-z][A-Za-z-]*\d+(?::\d+)?\.\d+|BVI\d+)(?: (?P<acl>\S+))?$'
@@ -262,6 +275,9 @@ rules:
       - id: if.rip.send
         match: '^(?P<no>no )?(?P<fam>ip|ipv6) rip (?P<dir>send|receive)$'
         emit:
+          - table: x_rip_raw
+            key: {n: "{{ line.number }}"}
+            set: {family: "{{ 'ipv4' if fam == 'ip' else 'ipv6' }}", if_name: "{{ parent.name | ifname }}", text: "{{ line.text | trim }}", secret: ""}
           - table: x_rip_if
             key: {family: "{{ 'ipv4' if fam == 'ip' else 'ipv6' }}", if_name: "{{ parent.name | ifname }}"}
             set: {"{{ dir }}": "{{ 'false' if no else 'true' }}"}
@@ -269,30 +285,45 @@ rules:
       - id: if.rip.send_version
         match: '^ip rip send version (?P<v>1|2|1 2|compatible)$'
         emit:
+          - table: x_rip_raw
+            key: {n: "{{ line.number }}"}
+            set: {family: "ipv4", if_name: "{{ parent.name | ifname }}", text: "{{ line.text | trim }}", secret: ""}
           - table: x_rip_if
             key: {family: ipv4, if_name: "{{ parent.name | ifname }}"}
             set: {send_version: "{{ '2' if v == 'compatible' else v }}", v2_broadcast: "{{ 'true' if v == 'compatible' else '' }}"}
       - id: if.rip.receive_version
         match: '^ip rip receive version (?P<v>1|2|1 2)$'
         emit:
+          - table: x_rip_raw
+            key: {n: "{{ line.number }}"}
+            set: {family: "ipv4", if_name: "{{ parent.name | ifname }}", text: "{{ line.text | trim }}", secret: ""}
           - table: x_rip_if
             key: {family: ipv4, if_name: "{{ parent.name | ifname }}"}
             set: {receive_version: "{{ v }}"}
       - id: if.rip.auth
         match: '^ip rip authentication text (?P<key>\S+)$'
         emit:
+          - table: x_rip_raw
+            key: {n: "{{ line.number }}"}
+            set: {family: "ipv4", if_name: "{{ parent.name | ifname }}", text: "ip rip authentication text <secret-1>", secret: "{{ key }}"}
           - table: x_rip_if
             key: {family: ipv4, if_name: "{{ parent.name | ifname }}"}
             set: {auth_key: "{{ key }}"}
       - id: if.rip.offset
         match: '^(?P<fam>ip|ipv6) rip metric-offset (?P<n>\d+)$'
         emit:
+          - table: x_rip_raw
+            key: {n: "{{ line.number }}"}
+            set: {family: "{{ 'ipv4' if fam == 'ip' else 'ipv6' }}", if_name: "{{ parent.name | ifname }}", text: "{{ line.text | trim }}", secret: ""}
           - table: x_rip_if
             key: {family: "{{ 'ipv4' if fam == 'ip' else 'ipv6' }}", if_name: "{{ parent.name | ifname }}"}
             set: {metric_offset: "{{ n }}"}
       - id: if.rip.split
         match: '^(?P<fam>ip|ipv6) rip split-type (?P<kind>split-horizon|poisoned-reverse|none)$'
         emit:
+          - table: x_rip_raw
+            key: {n: "{{ line.number }}"}
+            set: {family: "{{ 'ipv4' if fam == 'ip' else 'ipv6' }}", if_name: "{{ parent.name | ifname }}", text: "{{ line.text | trim }}", secret: ""}
           - table: x_rip_if
             key: {family: "{{ 'ipv4' if fam == 'ip' else 'ipv6' }}", if_name: "{{ parent.name | ifname }}"}
             set: {split_horizon: "{{ kind | replace('-', '_') }}"}
@@ -301,12 +332,18 @@ rules:
         match: '^(?P<fam>ip|ipv6) rip summary-address (?P<p>[0-9A-Fa-f:.]+/\d+)$'
         when: "(fam == 'ipv6') == (':' in p)"
         emit:
+          - table: x_rip_raw
+            key: {n: "{{ line.number }}"}
+            set: {family: "{{ 'ipv4' if fam == 'ip' else 'ipv6' }}", if_name: "{{ parent.name | ifname }}", text: "{{ line.text | trim }}", secret: ""}
           - table: x_rip_if_summary
             key: {family: "{{ 'ipv4' if fam == 'ip' else 'ipv6' }}", if_name: "{{ parent.name | ifname }}", prefix: "{{ p | network }}"}
       # A next hop of the advertised default route has no column.
       - id: if.rip.default
         match: '^(?P<fam>ip|ipv6) rip originate-default(?: (?P<metric>\d+))?$'
         emit:
+          - table: x_rip_raw
+            key: {n: "{{ line.number }}"}
+            set: {family: "{{ 'ipv4' if fam == 'ip' else 'ipv6' }}", if_name: "{{ parent.name | ifname }}", text: "{{ line.text | trim }}", secret: ""}
           - table: x_rip_if
             key: {family: "{{ 'ipv4' if fam == 'ip' else 'ipv6' }}", if_name: "{{ parent.name | ifname }}"}
             set: {default_originate: "true", default_originate_metric: "{{ metric }}"}
@@ -314,6 +351,9 @@ rules:
       - id: if.rip.filter
         match: '^(?P<fam>ip|ipv6) rip distribute-list prefix (?P<pl>\S+) (?P<dir>in|out)$'
         emit:
+          - table: x_rip_raw
+            key: {n: "{{ line.number }}"}
+            set: {family: "{{ 'ipv4' if fam == 'ip' else 'ipv6' }}", if_name: "{{ parent.name | ifname }}", text: "{{ line.text | trim }}", secret: ""}
           - table: x_rip_if
             key: {family: "{{ 'ipv4' if fam == 'ip' else 'ipv6' }}", if_name: "{{ parent.name | ifname }}"}
             set: {"prefix_list_{{ dir }}": "{{ pl }}"}
@@ -419,23 +459,33 @@ rules:
         match: '^tunnel checksum$'
         row: {table: tunnels, key: {if_name: "{{ parent.name | ifname }}"}}
         set: {checksum: true}
+        emit:
+          - table: x_tun_raw
+            key: {if_name: "{{ parent.name | ifname }}", n: "{{ line.number }}"}
+            set: {text: "{{ line.text | trim }}"}
       - id: if.tunnel.sequence
         match: '^tunnel sequence-number$'
         row: {table: tunnels, key: {if_name: "{{ parent.name | ifname }}"}}
         set: {sequence: true}
+        emit:
+          - table: x_tun_raw
+            key: {if_name: "{{ parent.name | ifname }}", n: "{{ line.number }}"}
+            set: {text: "{{ line.text | trim }}"}
       # The device takes several lists on an interface, each with a number:
       # they are put in the order of the numbers in 40_policy.yaml.
-      # "suppress-logging" has no column: such a line stays unknown.
+      # "suppress-logging" has no column: the line is kept in platform_lines
+      # as well, with the number the generation gives it (40_policy.yaml).
       - id: if.filter
-        match: '^ip filter (?P<acl>\S+) (?P<n>\d+) (?P<dir>in|out)$'
+        match: '^ip filter (?P<acl>\S+) (?P<n>\d+) (?P<dir>in|out)(?P<sl> suppress-logging)?$'
         emit:
           - table: x_filter
             key: {if_name: "{{ parent.name | ifname }}", dir: "{{ dir }}", n: "{{ n }}"}
-            set: {acl: "{{ acl }}"}
-      # With a list of addresses the line stays unknown.
+            set: {acl: "{{ acl }}", sl: "{{ 'true' if sl else '' }}"}
+      # Off is the default (CRM p.8-13); the device takes "no ip proxy-arp"
+      # (spec 14.44.1). With a list the line is kept as it is ("plt.if.more").
       - id: if.proxy_arp
-        match: '^ip proxy-arp$'
-        set: {proxy_arp: true}
+        match: '^(?P<no>no )?ip proxy-arp$'
+        set: {proxy_arp: "{{ 'false' if no else 'true' }}"}
       # Policy routing: the route policy for what comes in here (CRM 8-12).
       - id: if.policy_route
         match: '^ip policy route-map (?P<map>\S+)$'
@@ -560,6 +610,10 @@ rules:
         match: '^tunnel mode (?P<mode>gre|ipsec|ipsec-ikev2)(?: (?:ip|ipv6))?$'
         row: {table: tunnels, key: {if_name: "{{ parent.name | ifname }}"}}
         set: {type: "{{ mode | unlex('tunnel_mode') }}"}
+        emit:
+          - table: x_tun_raw
+            key: {if_name: "{{ parent.name | ifname }}", n: "{{ line.number }}"}
+            set: {text: "{{ line.text | trim }}"}
       # Tunnels that carry IPv4 over IPv6 and the like (appendix A 3.23; CRM
       # p.12-5). The other words of "tunnel mode" stay unknown.
       # EtherIP (FD 2.10.1; CRM p.12-5): the tunnel carries the frames of its
@@ -568,6 +622,10 @@ rules:
         match: '^tunnel mode ether-ip (?:ip|ipv6)$'
         row: {table: tunnels, key: {if_name: "{{ parent.name | ifname }}"}}
         set: {type: etherip}
+        emit:
+          - table: x_tun_raw
+            key: {if_name: "{{ parent.name | ifname }}", n: "{{ line.number }}"}
+            set: {text: "{{ line.text | trim }}"}
       # EtherIP that IPsec protects, in transport mode (FD 2.10.1, "IPsec"; the
       # examples of the vendor for IKE version 2): the row of the tunnel is
       # made with the row of IPsec (50_services.yaml), so that the line stays
@@ -575,6 +633,9 @@ rules:
       - id: if.tunnel.mode.etherip.sec
         match: '^tunnel mode ether-ip (?P<sec>ipsec|ipsec-ikev2)$'
         emit:
+          - table: x_tun_raw
+            key: {if_name: "{{ parent.name | ifname }}", n: "{{ line.number }}"}
+            set: {text: "{{ line.text | trim }}"}
           - table: x_etherip_mode
             key: {if_name: "{{ parent.name | ifname }}"}
             set: {sec: "{{ 'v2' if sec == 'ipsec-ikev2' else 'v1' }}"}
@@ -582,52 +643,129 @@ rules:
         match: '^tunnel mode (?P<mode>4-over-6|6-over-4)$'
         row: {table: tunnels, key: {if_name: "{{ parent.name | ifname }}"}}
         set: {type: "{{ mode | unlex('tunnel_mode') }}"}
+        emit:
+          - table: x_tun_raw
+            key: {if_name: "{{ parent.name | ifname }}", n: "{{ line.number }}"}
+            set: {text: "{{ line.text | trim }}"}
       - id: if.tunnel.mode.map_e
         match: '^tunnel mode map-e(?: (?P<prov>jpix|ocn|ocn-fixed)(?: hostname (?P<host>\S+))?)?$'
         row: {table: tunnels, key: {if_name: "{{ parent.name | ifname }}"}}
         set: {type: map_e, provider: "{{ prov | replace('-', '_') }}", provider_host: "{{ host }}"}
+        emit:
+          - table: x_tun_raw
+            key: {if_name: "{{ parent.name | ifname }}", n: "{{ line.number }}"}
+            set: {text: "{{ line.text | trim }}"}
       - id: if.tunnel.mode.v6pv
         match: '^tunnel mode v6pv (?P<pv>ds-lite|ipip)$'
         row: {table: tunnels, key: {if_name: "{{ parent.name | ifname }}"}}
         set: {type: "{{ 'auto_ds_lite' if pv == 'ds-lite' else 'auto_ipip' }}"}
+        emit:
+          - table: x_tun_raw
+            key: {if_name: "{{ parent.name | ifname }}", n: "{{ line.number }}"}
+            set: {text: "{{ line.text | trim }}"}
       # The address of such a tunnel comes from the carrier: the line says
       # what the mode says, and the template writes it with the mode.
       - id: if.tunnel.address.map_e
         match: '^ip address map-e$'
         row: {table: tunnels, key: {if_name: "{{ parent.name | ifname }}"}}
         set: {type: map_e}
+        emit:
+          - table: x_tun_raw
+            key: {if_name: "{{ parent.name | ifname }}", n: "{{ line.number }}"}
+            set: {text: "{{ line.text | trim }}"}
       - id: if.tunnel.address.v6pv
         match: '^ip address v6pv lan (?P<ifn>[A-Za-z]\S*)$'
         row: {table: tunnels, key: {if_name: "{{ parent.name | ifname }}"}}
         set: {lan_if: "{{ ifn | ifname }}"}
+        emit:
+          - table: x_tun_raw
+            key: {if_name: "{{ parent.name | ifname }}", n: "{{ line.number }}"}
+            set: {text: "{{ line.text | trim }}"}
       - id: if.tunnel.destination.v6
         match: '^tunnel destination (?P<dst>[0-9A-Fa-f]*:[0-9A-Fa-f:]+)$'
         row: {table: tunnels, key: {if_name: "{{ parent.name | ifname }}"}}
         set: {destination_v6: "{{ dst }}"}
+        emit:
+          - table: x_tun_raw
+            key: {if_name: "{{ parent.name | ifname }}", n: "{{ line.number }}"}
+            set: {text: "{{ line.text | trim }}"}
       - id: if.tunnel.destination.fqdn
         match: '^tunnel destination fqdn (?P<dst>\S+)$'
         row: {table: tunnels, key: {if_name: "{{ parent.name | ifname }}"}}
         set: {destination_fqdn: "{{ dst }}"}
+        emit:
+          - table: x_tun_raw
+            key: {if_name: "{{ parent.name | ifname }}", n: "{{ line.number }}"}
+            set: {text: "{{ line.text | trim }}"}
       - id: if.tunnel.source
         match: '^tunnel source (?P<src>\S+)$'
         row: {table: tunnels, key: {if_name: "{{ parent.name | ifname }}"}}
         set: {source: "{{ src | ifname }}"}
+        emit:
+          - table: x_tun_raw
+            key: {if_name: "{{ parent.name | ifname }}", n: "{{ line.number }}"}
+            set: {text: "{{ line.text | trim }}"}
       - id: if.tunnel.destination
         match: '^tunnel destination (?P<dst>\d+\.\d+\.\d+\.\d+)$'
         row: {table: tunnels, key: {if_name: "{{ parent.name | ifname }}"}}
         set: {destination: "{{ dst }}"}
+        emit:
+          - table: x_tun_raw
+            key: {if_name: "{{ parent.name | ifname }}", n: "{{ line.number }}"}
+            set: {text: "{{ line.text | trim }}"}
       - id: if.tunnel.key
         match: '^tunnel key (?P<key>\d+)$'
         row: {table: tunnels, key: {if_name: "{{ parent.name | ifname }}"}}
         set: {key: "{{ key }}"}
+        emit:
+          - table: x_tun_raw
+            key: {if_name: "{{ parent.name | ifname }}", n: "{{ line.number }}"}
+            set: {text: "{{ line.text | trim }}"}
       # With "recoveries" the line stays unknown. Without the numbers it is the
       # device's own way to write its defaults, 10 seconds and 3 retries (seen
       # on a device, 2026-12-03: "period 10 retries 3" is saved as the bare
       # line).
+      - id: if.tunnel.keepalive.recoveries
+        match: '^(?P<txt>tunnel keepalive(?: period (?P<period>\d+))?(?: retries (?P<retries>\d+))? recoveries \d+)$'
+        row: {table: tunnels, key: {if_name: "{{ parent.name | ifname }}"}}
+        set: {keepalive_interval: "{{ period or 10 }}", keepalive_retry: "{{ retries or 3 }}"}
+        emit:
+          - table: platform_lines
+            key: {if_name: "{{ parent.name | ifname }}", section: "", line: "{{ txt }}"}
+            set: {vendor: nec_ix, seq: "{{ rows('platform_lines') | length + 1 }}"}
+          - table: x_tun_raw
+            key: {if_name: "{{ parent.name | ifname }}", n: "{{ line.number }}"}
+            set: {text: "{{ line.text | trim }}"}
+      # Any other mode (gre ipsec, 6-over-6, 4-over-4, mgre, a "hostname",
+      # ...; CRM p.12-5; spec 14.44.1): the tunnels table has no such type.
+      # The lines of the tunnel are kept as they are, in their order, under
+      # the interface ("tun.keep.*", 40_policy.yaml), and the tunnel leaves
+      # the table.
+      - id: if.tunnel.mode.odd
+        match: '^tunnel mode (?P<rest>\S.*)$'
+        when: "not (rest is startingwith('l2tp'))"
+        emit:
+          - table: x_tun_odd
+            key: {if_name: "{{ parent.name | ifname }}"}
+          - table: x_tun_raw
+            key: {if_name: "{{ parent.name | ifname }}", n: "{{ line.number }}"}
+            set: {text: "{{ line.text | trim }}"}
+      # "tunnel df-bit" and "tunnel vsid" (CRM p.12-3, 12-7): no column; kept
+      # as they are under the interface.
+      - id: if.tunnel.more
+        match: '^tunnel (?:df-bit|vsid) \S+(?: \S+)?$'
+        emit:
+          - table: x_tun_raw
+            key: {if_name: "{{ parent.name | ifname }}", n: "{{ line.number }}"}
+            set: {text: "{{ line.text | trim }}", extra: "true"}
       - id: if.tunnel.keepalive
         match: '^tunnel keepalive(?: period (?P<period>\d+) retries (?P<retries>\d+))?$'
         row: {table: tunnels, key: {if_name: "{{ parent.name | ifname }}"}}
         set: {keepalive_interval: "{{ period or 10 }}", keepalive_retry: "{{ retries or 3 }}"}
+        emit:
+          - table: x_tun_raw
+            key: {if_name: "{{ parent.name | ifname }}", n: "{{ line.number }}"}
+            set: {text: "{{ line.text | trim }}"}
       # ---- IPsec with IKE version 2: the tunnel names its peer ----
       # The peer: an address, "any" or a name; how it proves itself (a
       # pre-shared key only) and what it calls itself. The address of the
@@ -636,6 +774,9 @@ rules:
       - id: if.ikev2.peer
         match: '^ikev2 (?:peer (?P<peer>\d+\.\d+\.\d+\.\d+|any)|peer-fqdn-ipv4 (?P<host>[A-Za-z][\w.\-]*))(?: authentication(?: psk)?(?: id (?P<kind>fqdn|keyid|ipv4|rfc822-addr) (?P<v>\S+))?)?$'
         emit:
+          - table: x_v2_raw
+            key: {n: "{{ line.number }}"}
+            set: {if_name: "{{ parent.name | ifname }}", text: "{{ line.text | trim }}"}
           - table: x_ikev2_peer
             key: {if_name: "{{ parent.name | ifname }}"}
             set: {peer: "{{ peer or host }}", remote_id: "{{ ((kind | replace('ipv4', 'address') | replace('rfc822-addr', 'email')) ~ ':' ~ v) if kind else '' }}"}
@@ -646,9 +787,16 @@ rules:
         match: '^ikev2 source-address (?P<src>\S+)$'
         row: {table: tunnels, key: {if_name: "{{ parent.name | ifname }}"}}
         set: {source: "{{ src | ifname }}"}
+        emit:
+          - table: x_v2_raw
+            key: {n: "{{ line.number }}"}
+            set: {if_name: "{{ parent.name | ifname }}", text: "{{ line.text | trim }}"}
       - id: if.ikev2.binding
         match: '^ikev2 binding (?P<prof>\S+)$'
         emit:
+          - table: x_v2_raw
+            key: {n: "{{ line.number }}"}
+            set: {if_name: "{{ parent.name | ifname }}", text: "{{ line.text | trim }}"}
           - table: x_ikev2_if
             key: {if_name: "{{ parent.name | ifname }}"}
             set: {binding: "{{ prof }}"}
@@ -656,6 +804,9 @@ rules:
       - id: if.ikev2.connect
         match: '^ikev2 connect-type (?P<how>auto|trigger)$'
         emit:
+          - table: x_v2_raw
+            key: {n: "{{ line.number }}"}
+            set: {if_name: "{{ parent.name | ifname }}", text: "{{ line.text | trim }}"}
           - table: x_ikev2_if
             key: {if_name: "{{ parent.name | ifname }}"}
             set: {always_on: "{{ 'true' if how == 'auto' else 'false' }}"}
@@ -664,54 +815,81 @@ rules:
       - id: if.ikev2.self
         match: '^ikev2 local-authentication psk(?: id (?P<kind>fqdn|keyid|ipv4|rfc822-addr) (?P<v>\S+))?$'
         emit:
+          - table: x_v2_raw
+            key: {n: "{{ line.number }}"}
+            set: {if_name: "{{ parent.name | ifname }}", text: "{{ line.text | trim }}"}
           - table: x_ikev2_if
             key: {if_name: "{{ parent.name | ifname }}"}
             set: {local_auth: psk, local_id: "{{ ((kind | replace('ipv4', 'address') | replace('rfc822-addr', 'email')) ~ ':' ~ v) if kind else '' }}"}
       - id: if.ikev2.sa.enc
         match: '^ikev2 sa-proposal enc (?P<enc>3des-cbc|aes-cbc-128|aes-cbc-192|aes-cbc-256|aes-gcm-128-16|aes-gcm-256-16)(?P<more>(?: (?:3des-cbc|aes-cbc-128|aes-cbc-192|aes-cbc-256|aes-gcm-128-16|aes-gcm-256-16))*)$'
         emit:
+          - table: x_v2_raw
+            key: {n: "{{ line.number }}"}
+            set: {if_name: "{{ parent.name | ifname }}", text: "{{ line.text | trim }}"}
           - table: x_ikev2_if
             key: {if_name: "{{ parent.name | ifname }}"}
             set: {ike_enc: "{{ enc | unlex('ikev2_encryption') }}", ike_enc_more: "{{ (more | trim | split(' ') | map('unlex', 'ikev2_encryption') | join(' ')) if (more | trim) else '' }}"}
       - id: if.ikev2.sa.integrity
         match: '^ikev2 sa-proposal integrity (?P<hash>md5|sha1|sha2-256|sha2-384|sha2-512)(?P<more>(?: (?:md5|sha1|sha2-256|sha2-384|sha2-512))*)$'
         emit:
+          - table: x_v2_raw
+            key: {n: "{{ line.number }}"}
+            set: {if_name: "{{ parent.name | ifname }}", text: "{{ line.text | trim }}"}
           - table: x_ikev2_if
             key: {if_name: "{{ parent.name | ifname }}"}
             set: {ike_hash: "{{ hash | unlex('ikev2_hash') }}", ike_hash_more: "{{ (more | trim | split(' ') | map('unlex', 'ikev2_hash') | join(' ')) if (more | trim) else '' }}"}
       - id: if.ikev2.sa.prf
         match: '^ikev2 sa-proposal prf (?P<hash>md5|sha1|sha2-256|sha2-384|sha2-512)(?P<more>(?: (?:md5|sha1|sha2-256|sha2-384|sha2-512))*)$'
         emit:
+          - table: x_v2_raw
+            key: {n: "{{ line.number }}"}
+            set: {if_name: "{{ parent.name | ifname }}", text: "{{ line.text | trim }}"}
           - table: x_ikev2_if
             key: {if_name: "{{ parent.name | ifname }}"}
             set: {ike_prf: "{{ hash | unlex('ikev2_hash') }}", ike_prf_more: "{{ (more | trim | split(' ') | map('unlex', 'ikev2_hash') | join(' ')) if (more | trim) else '' }}"}
       - id: if.ikev2.sa.dh
         match: '^ikev2 sa-proposal dh (?P<g>768-bit|1024-bit|1536-bit|2048-bit|3072-bit)(?P<more>(?: (?:768-bit|1024-bit|1536-bit|2048-bit|3072-bit))*)$'
         emit:
+          - table: x_v2_raw
+            key: {n: "{{ line.number }}"}
+            set: {if_name: "{{ parent.name | ifname }}", text: "{{ line.text | trim }}"}
           - table: x_ikev2_if
             key: {if_name: "{{ parent.name | ifname }}"}
             set: {ike_dh: "{{ g | unlex('ikev2_dh') }}", ike_dh_more: "{{ (more | trim | split(' ') | map('unlex', 'ikev2_dh') | join(' ')) if (more | trim) else '' }}"}
       - id: if.ikev2.sa.lifetime
         match: '^ikev2 sa-lifetime (?P<s>\d+)$'
         emit:
+          - table: x_v2_raw
+            key: {n: "{{ line.number }}"}
+            set: {if_name: "{{ parent.name | ifname }}", text: "{{ line.text | trim }}"}
           - table: x_ikev2_if
             key: {if_name: "{{ parent.name | ifname }}"}
             set: {ike_lifetime: "{{ s }}"}
       - id: if.ikev2.child.enc
         match: '^ikev2 child-proposal enc (?P<enc>3des-cbc|aes-cbc-128|aes-cbc-192|aes-cbc-256|aes-gcm-128-16|aes-gcm-256-16|null)(?P<more>(?: (?:3des-cbc|aes-cbc-128|aes-cbc-192|aes-cbc-256|aes-gcm-128-16|aes-gcm-256-16|null))*)$'
         emit:
+          - table: x_v2_raw
+            key: {n: "{{ line.number }}"}
+            set: {if_name: "{{ parent.name | ifname }}", text: "{{ line.text | trim }}"}
           - table: x_ikev2_if
             key: {if_name: "{{ parent.name | ifname }}"}
             set: {esp_enc: "{{ enc | unlex('ikev2_encryption') }}", esp_enc_more: "{{ (more | trim | split(' ') | map('unlex', 'ikev2_encryption') | join(' ')) if (more | trim) else '' }}"}
       - id: if.ikev2.child.integrity
         match: '^ikev2 child-proposal integrity (?P<hash>md5|sha1|sha2-256|sha2-384|sha2-512)(?P<more>(?: (?:md5|sha1|sha2-256|sha2-384|sha2-512))*)$'
         emit:
+          - table: x_v2_raw
+            key: {n: "{{ line.number }}"}
+            set: {if_name: "{{ parent.name | ifname }}", text: "{{ line.text | trim }}"}
           - table: x_ikev2_if
             key: {if_name: "{{ parent.name | ifname }}"}
             set: {esp_hash: "{{ hash | unlex('ikev2_hash') }}", esp_hash_more: "{{ (more | trim | split(' ') | map('unlex', 'ikev2_hash') | join(' ')) if (more | trim) else '' }}"}
       - id: if.ikev2.child.integrity.off
         match: '^ikev2 child-proposal integrity off$'
         emit:
+          - table: x_v2_raw
+            key: {n: "{{ line.number }}"}
+            set: {if_name: "{{ parent.name | ifname }}", text: "{{ line.text | trim }}"}
           - table: x_ikev2_if
             key: {if_name: "{{ parent.name | ifname }}"}
             set: {esp_hash: none}
@@ -719,12 +897,18 @@ rules:
         match: '^ikev2 child-pfs (?P<g>off|768-bit|1024-bit|1536-bit|2048-bit|3072-bit)(?P<more>(?: (?:768-bit|1024-bit|1536-bit|2048-bit|3072-bit))*)$'
         when: "g != 'off' or not (more | trim)"
         emit:
+          - table: x_v2_raw
+            key: {n: "{{ line.number }}"}
+            set: {if_name: "{{ parent.name | ifname }}", text: "{{ line.text | trim }}"}
           - table: x_ikev2_if
             key: {if_name: "{{ parent.name | ifname }}"}
             set: {pfs: "{{ 'none' if g == 'off' else (g | unlex('ikev2_dh')) }}", pfs_more: "{{ (more | trim | split(' ') | map('unlex', 'ikev2_dh') | join(' ')) if (more | trim) else '' }}"}
       - id: if.ikev2.child.lifetime
         match: '^ikev2 child-lifetime (?P<s>\d+)$'
         emit:
+          - table: x_v2_raw
+            key: {n: "{{ line.number }}"}
+            set: {if_name: "{{ parent.name | ifname }}", text: "{{ line.text | trim }}"}
           - table: x_ikev2_if
             key: {if_name: "{{ parent.name | ifname }}"}
             set: {esp_lifetime: "{{ s }}"}
@@ -732,6 +916,9 @@ rules:
       - id: if.ikev2.dpd
         match: '^ikev2 dpd(?: interval (?P<s>\d+)| (?P<off>off))?$'
         emit:
+          - table: x_v2_raw
+            key: {n: "{{ line.number }}"}
+            set: {if_name: "{{ parent.name | ifname }}", text: "{{ line.text | trim }}"}
           - table: x_ikev2_if
             key: {if_name: "{{ parent.name | ifname }}"}
             set: {dpd: "{{ 'off' if off else (s if s else '10') }}"}
@@ -740,6 +927,9 @@ rules:
       - id: if.ikev2.retransmit
         match: '^ikev2 retransmit count (?P<n>\d+) interval (?:(?P<s>\d+)|backoff)$'
         emit:
+          - table: x_v2_raw
+            key: {n: "{{ line.number }}"}
+            set: {if_name: "{{ parent.name | ifname }}", text: "{{ line.text | trim }}"}
           - table: x_ikev2_if
             key: {if_name: "{{ parent.name | ifname }}"}
             set: {retry: "{{ n }}", retry_interval: "{{ s }}"}
@@ -748,6 +938,9 @@ rules:
       - id: if.ikev2.direction
         match: '^ikev2 negotiation-direction (?P<d>initiator|responder|both)$'
         emit:
+          - table: x_v2_raw
+            key: {n: "{{ line.number }}"}
+            set: {if_name: "{{ parent.name | ifname }}", text: "{{ line.text | trim }}"}
           - table: x_ikev2_if
             key: {if_name: "{{ parent.name | ifname }}"}
             set: {direction: "{{ d }}"}
@@ -765,66 +958,99 @@ rules:
       - id: if.ikev2.det.anti_replay
         match: '^(?P<txt>ikev2 anti-replay(?: off)?)$'
         emit:
+          - table: x_v2_raw
+            key: {n: "{{ line.number }}"}
+            set: {if_name: "{{ parent.name | ifname }}", text: "{{ line.text | trim }}"}
           - table: x_ikev2_if
             key: {if_name: "{{ parent.name | ifname }}"}
             set: {det_anti_replay: "{{ txt }}"}
       - id: if.ikev2.det.cert_cacert
         match: '^(?P<txt>ikev2 cert cacert name \S+)$'
         emit:
+          - table: x_v2_raw
+            key: {n: "{{ line.number }}"}
+            set: {if_name: "{{ parent.name | ifname }}", text: "{{ line.text | trim }}"}
           - table: x_ikev2_if
             key: {if_name: "{{ parent.name | ifname }}"}
             set: {det_cert_cacert: "{{ txt }}"}
       - id: if.ikev2.det.cert_signature
         match: '^(?P<txt>ikev2 cert ignore signature(?: off)?)$'
         emit:
+          - table: x_v2_raw
+            key: {n: "{{ line.number }}"}
+            set: {if_name: "{{ parent.name | ifname }}", text: "{{ line.text | trim }}"}
           - table: x_ikev2_if
             key: {if_name: "{{ parent.name | ifname }}"}
             set: {det_cert_signature: "{{ txt }}"}
       - id: if.ikev2.det.cert_san
         match: '^(?P<txt>ikev2 cert ignore subject-alt-name(?: off)?)$'
         emit:
+          - table: x_v2_raw
+            key: {n: "{{ line.number }}"}
+            set: {if_name: "{{ parent.name | ifname }}", text: "{{ line.text | trim }}"}
           - table: x_ikev2_if
             key: {if_name: "{{ parent.name | ifname }}"}
             set: {det_cert_san: "{{ txt }}"}
       - id: if.ikev2.det.cert_validity
         match: '^(?P<txt>ikev2 cert ignore validity(?: off)?)$'
         emit:
+          - table: x_v2_raw
+            key: {n: "{{ line.number }}"}
+            set: {if_name: "{{ parent.name | ifname }}", text: "{{ line.text | trim }}"}
           - table: x_ikev2_if
             key: {if_name: "{{ parent.name | ifname }}"}
             set: {det_cert_validity: "{{ txt }}"}
       - id: if.ikev2.det.cert_mycert
         match: '^(?P<txt>ikev2 cert mycert name \S+)$'
         emit:
+          - table: x_v2_raw
+            key: {n: "{{ line.number }}"}
+            set: {if_name: "{{ parent.name | ifname }}", text: "{{ line.text | trim }}"}
           - table: x_ikev2_if
             key: {if_name: "{{ parent.name | ifname }}"}
             set: {det_cert_mycert: "{{ txt }}"}
       - id: if.ikev2.det.nonce
         match: '^(?P<txt>ikev2 nonce-size \d+)$'
         emit:
+          - table: x_v2_raw
+            key: {n: "{{ line.number }}"}
+            set: {if_name: "{{ parent.name | ifname }}", text: "{{ line.text | trim }}"}
           - table: x_ikev2_if
             key: {if_name: "{{ parent.name | ifname }}"}
             set: {det_nonce: "{{ txt }}"}
       - id: if.ikev2.det.outgoing
         match: '^(?P<txt>ikev2 outgoing-interface \S+(?: \S+)?)$'
         emit:
+          - table: x_v2_raw
+            key: {n: "{{ line.number }}"}
+            set: {if_name: "{{ parent.name | ifname }}", text: "{{ line.text | trim }}"}
           - table: x_ikev2_if
             key: {if_name: "{{ parent.name | ifname }}"}
             set: {det_outgoing: "{{ txt }}"}
       - id: if.ikev2.det.suppress_delete
         match: '^(?P<txt>ikev2 suppress send-delete)$'
         emit:
+          - table: x_v2_raw
+            key: {n: "{{ line.number }}"}
+            set: {if_name: "{{ parent.name | ifname }}", text: "{{ line.text | trim }}"}
           - table: x_ikev2_if
             key: {if_name: "{{ parent.name | ifname }}"}
             set: {det_suppress_delete: "{{ txt }}"}
       - id: if.ikev2.det.suppress_rekey
         match: '^(?P<txt>ikev2 suppress send-rekey)$'
         emit:
+          - table: x_v2_raw
+            key: {n: "{{ line.number }}"}
+            set: {if_name: "{{ parent.name | ifname }}", text: "{{ line.text | trim }}"}
           - table: x_ikev2_if
             key: {if_name: "{{ parent.name | ifname }}"}
             set: {det_suppress_rekey: "{{ txt }}"}
       - id: if.ikev2.det.initial_contact
         match: '^(?P<txt>ikev2 initial-contact(?: disable)?)$'
         emit:
+          - table: x_v2_raw
+            key: {n: "{{ line.number }}"}
+            set: {if_name: "{{ parent.name | ifname }}", text: "{{ line.text | trim }}"}
           - table: x_ikev2_if
             key: {if_name: "{{ parent.name | ifname }}"}
             set: {det_initial_contact: "{{ txt }}"}
@@ -836,6 +1062,40 @@ rules:
           - table: platform_lines
             key: {if_name: "{{ parent.name | ifname }}", section: "", line: "{{ txt }}"}
             set: {vendor: nec_ix, seq: "{{ rows('platform_lines') | length + 1 }}"}
+      # The user of the IPv6 provisioning (CRM p.12-6): the password goes to
+      # the secrets of the line (spec 14.44.1).
+      - id: plt.if.v6pv_user
+        match: '^tunnel v6pv user (?P<u>\S+) (?P<how>password|secret-password) (?P<pw>\S+)$'
+        emit:
+          - table: platform_lines
+            key: {if_name: "{{ parent.name | ifname }}", section: "", line: "tunnel v6pv user {{ u }} {{ how }} <secret-1>"}
+            set: {secret: "{{ pw }}", vendor: nec_ix, seq: "{{ rows('platform_lines') | length + 1 }}"}
+      # The rest of the lines without a column (spec 14.44.1): the forms of
+      # "plt.more" (16_platform.yaml), kept under the interface.
+      - id: plt.if.more
+        match: '^(?P<txt>bridge-group \d+ permanent-address [0-9A-Fa-f:.]+|ip rip summary-address \d+\.\d+\.\d+\.\d+/\d+ send-all|pppoe access-concentrator \S+|vrrp \d+ timers delay \d+|(?:no )?ip rip neighbor \d+\.\d+\.\d+\.\d+|ip rip send unicast(?: only)?|(?:no )?ip rip send-default(?: only)?|(?:no )?ip rip receive-default|ip rip originate-default \d+\.\d+\.\d+\.\d+(?: \d+)?|ipv6 ospf neighbor \d+ \d+\.\d+\.\d+\.\d+ [0-9A-Fa-f:]+(?: poll-interval \d+)?(?: priority \d+)?|ipv6 ospf (?:retransmit-interval|transmit-delay)(?: \d+)+|l2tp hello-interval \d+|l2tp history max-records \d+|l2tp retransmit count \d+(?: min-timeout \d+)?(?: max-timeout \d+)?|snmpv3 engine-id \S+|snmpv3 trap [\w-]+(?: link-status| [\w-]+(?: [\w -]+)?)?|(?:no )?snmpv3 no-password enable|snmpv3 engineboots (?:sync|\d+)|ip pim accept-join-prune [\w-]+|ip pim message-interval \d+|(?:no )?ip pim register-checksum|ip pim register-rate-limit rate \d+ burst \d+|ip mroute \d+\.\d+\.\d+\.\d+ [A-Za-z][\w.:/-]*|ip igmp (?:upstream|downstream)|ip(?:v6)? access-list dynamic cache(?: \d+)?|ip access-list dynamic timer global-timeout \d+|ip access-list dynamic timer (?:tcp-syn-timeout|tcp-fin-timeout|tcp-idle-time|udp-idle-time|dns-timeout|icmp-timeout) 0|ip(?:v6)? access-list cache(?: timeout)? \d+|ip(?:v6)? access-list cache|ip(?:v6)? access-list [\w-]+ option (?:nocache|optimize)|ipv6 dhcp duid-list (?:duid-llt(?: [0-9A-Fa-f:]+)?|[\w-]+ [0-9A-Fa-f:]+)|ipv6 dhcp code (?:ia-pd|iaprefix|dns-servers|domain-search-list|ntp-servers) \d+|ip cache-size(?: vrf [\w-]+)? \d+|ip icmp error-interval \d+|(?:no )?ip forced-fragment|ip multipath (?:per-flow|per-flow-fix-interface|per-packet)|ip reassembly buffers \d+ size \d+(?: holdtime \d+)?|(?:no )?ip source-routing|ipv6 hop-limit \d+|(?:no )?ipv6 autoselect enable|ipv6 autoselect ra-delay \d+|ipv6 autoselect ra-refresh \d+|ipv6 cache-size \d+|(?:no )?ipv6 forced-reassembly|ipv6 icmp error-interval \d+|ipv6 multipath (?:per-flow|per-packet)|ipv6 nd garbage-time \d+|ipv6 nd max-neighbors \d+|ipv6 reassembly buffers \d+ size \d+(?: holdtime \d+)?|ipv6 traffic-class [\w-]+ dscp \d+|ipv6 nd ns-interval \d+|ipv6 nd dad-attempts \d+|ipv6 nd static-neighbor [0-9A-Fa-f:]+ [0-9A-Fa-f.:]+|ipv6 interface-identifier [0-9A-Fa-f:]+|ipv6 unnumbered [A-Za-z][\w.:/-]*|ipv6 nd local-proxy(?: [\w-]+)?|ipv6 nd ra linkmtu \d+|ipv6 nd ra cur-hoplimit \d+|ipv6 nd ra reachable-time \d+|ipv6 nd ra retrans-timer \d+|ipv6 nd ra domain-name [\w.-]+(?: \d+)?|(?:no )?ipv6 nd ra import-prefix|ip proxy-arp [\w-]+|ip local-proxy-arp [\w-]+|bridge ip(?:v6)? filter [\w-]+ \d+ (?:in|out)(?: suppress-logging)?|bridge ip(?:v6)? tcp adjust-mss (?:auto|\d+)|tunnel outgoing-interface [A-Za-z][\w.:/-]*(?: (?:auto|[0-9A-Fa-f.:]+))?|tunnel adjust-mtu (?:auto|\d+)|tunnel v6pv url \S+)$'
+        emit:
+          - table: platform_lines
+            key: {if_name: "{{ parent.name | ifname }}", section: "", line: "{{ txt }}"}
+            set: {vendor: nec_ix, seq: "{{ rows('platform_lines') | length + 1 }}"}
+      # The address IPsec sends from (CRM p.13-33; the mode of the command is
+      # that of an interface). Without a map it is kept as it is; with one,
+      # under the name the generation gives the map ("ipsec.v1.platform",
+      # 50_services.yaml; spec 14.44.1).
+      - id: plt.if.ipsec_source
+        match: '^(?P<txt>ipsec source-address \S+)$'
+        emit:
+          - table: platform_lines
+            key: {if_name: "{{ parent.name | ifname }}", section: "", line: "{{ txt }}"}
+            set: {vendor: nec_ix, seq: "{{ rows('platform_lines') | length + 1 }}"}
+      - id: plt.if.ipsec_source.map
+        match: '^(?P<pre>ipsec source-address )(?P<name>[\w-]+)(?P<post> \S+)$'
+        emit:
+          - table: x_sec_raw
+            key: {n: "{{ line.number }}"}
+            set: {obj: "map:{{ name }}", if_name: "{{ parent.name | ifname }}", text: "{{ line.text | trim }}", secret: ""}
+          - table: x_plt_ref
+            key: {kind: map, name: "{{ name }}", if_name: "{{ parent.name | ifname }}", pre: "{{ pre }}", post: "{{ post }}"}
       # The cache of the forwarding written under an interface (CRM p.8-16,
       # 8-17, p.9-20 give the interface mode for "hash" and "timeout"; spec
       # 14.43). The form of the whole device is in 16_platform.yaml.
@@ -849,12 +1109,18 @@ rules:
         match: '^ikev2 nat-traversal(?: (?P<f1>force))?(?: keepalive (?P<s>\d+))?(?: (?P<f2>force))?(?: (?P<off>off))?$'
         when: "not (f1 and f2) and not (off and (f1 or f2 or s))"
         emit:
+          - table: x_v2_raw
+            key: {n: "{{ line.number }}"}
+            set: {if_name: "{{ parent.name | ifname }}", text: "{{ line.text | trim }}"}
           - table: x_ikev2_if
             key: {if_name: "{{ parent.name | ifname }}"}
             set: {nat: "{{ 'off' if off else 'on' }}", nat_keepalive: "{{ s }}", nat_force: "{{ 'true' if (f1 or f2) else '' }}"}
       - id: if.ikev2.mode
         match: '^ikev2 ipsec-mode (?P<mode>tunnel|transport)$'
         emit:
+          - table: x_v2_raw
+            key: {n: "{{ line.number }}"}
+            set: {if_name: "{{ parent.name | ifname }}", text: "{{ line.text | trim }}"}
           - table: x_ikev2_if
             key: {if_name: "{{ parent.name | ifname }}"}
             set: {mode: "{{ mode }}"}
@@ -863,6 +1129,9 @@ rules:
         match: '^ikev2 local-ts ipv4(?: protocol (?P<proto>tcp|udp|6|17))?(?: address (?P<net>\d+\.\d+\.\d+\.\d+/\d+))?(?: port (?P<p1>\d+) (?P<p2>\d+))?$'
         when: "(proto or net) and (not p1 or (p1 == p2 and proto))"
         emit:
+          - table: x_v2_raw
+            key: {n: "{{ line.number }}"}
+            set: {if_name: "{{ parent.name | ifname }}", text: "{{ line.text | trim }}"}
           - table: x_ikev2_if
             key: {if_name: "{{ parent.name | ifname }}"}
             set: {lts: "{{ net if net else '0.0.0.0/0' }}", lts_proto: "{{ proto | replace('17', 'udp') | replace('6', 'tcp') }}", lts_port: "{{ p1 }}"}
@@ -870,25 +1139,84 @@ rules:
         match: '^ikev2 remote-ts ipv4(?: protocol (?P<proto>tcp|udp|6|17))?(?: address (?P<net>\d+\.\d+\.\d+\.\d+/\d+))?(?: port (?P<p1>\d+) (?P<p2>\d+))?$'
         when: "(proto or net) and (not p1 or (p1 == p2 and proto))"
         emit:
+          - table: x_v2_raw
+            key: {n: "{{ line.number }}"}
+            set: {if_name: "{{ parent.name | ifname }}", text: "{{ line.text | trim }}"}
           - table: x_ikev2_if
             key: {if_name: "{{ parent.name | ifname }}"}
             set: {rts: "{{ net if net else '0.0.0.0/0' }}", rts_proto: "{{ proto | replace('17', 'udp') | replace('6', 'tcp') }}", rts_port: "{{ p1 }}"}
+      # A line of IKEv2 or of the dynamic VPN the table cannot hold (a peer of
+      # IPv6, "peer-ngn-dynamic", authentication by certificate or EAP, a
+      # range of a traffic selector, "nhrp ..."; CRM chapter 13; spec
+      # 14.44.1): the lines of IKEv2 of the interface are kept as the device
+      # wrote them when the tunnel makes no row of ipsec_tunnels
+      # ("sec2.keep.*", 50_services.yaml).
+      - id: if.ikev2.odd
+        match: '^(?:ikev2|nhrp|ip nhrp|ipv6 nhrp) \S.*$'
+        emit:
+          - table: x_v2_raw
+            key: {n: "{{ line.number }}"}
+            set: {if_name: "{{ parent.name | ifname }}", text: "{{ line.text | trim }}", odd: "true"}
       # The map of an EtherIP tunnel, in transport mode. "with-id-payload"
       # (the identities of the second phase are sent, which transport mode
       # does not do by itself) is what the vendor asks for with EtherIP (FD
       # 2.35.6): it is read here, and written for every such tunnel.
-      - id: if.tunnel.policy.transport
-        match: '^ipsec policy transport (?P<map>\S+) with-id-payload$'
+      # A map of fixed keys (plt.ipsec.manualkey_map, 16_platform.yaml): the
+      # line is kept as it is under the interface (spec 14.44.1).
+      - id: plt.if.ipsec_manual
+        match: '^(?P<txt>ipsec policy (?:tunnel|transport) (?P<map>[\w-]+)(?: (?:in|out))?(?: df-bit (?:auto|on|off|ignore))?(?: with-id-payload)?(?: without-id-payload)?(?: pre-fragment)?)$'
+        when: "rows('platform_lines') | selectattr('line', 'startingwith', 'ipsec manualkey-map ' ~ map ~ ' ') | list"
         emit:
+          - table: platform_lines
+            key: {if_name: "{{ parent.name | ifname }}", section: "", line: "{{ txt }}"}
+            set: {vendor: nec_ix, seq: "{{ rows('platform_lines') | length + 1 }}"}
+      # The options of the line ("in", "df-bit", "pre-fragment" and so on;
+      # CRM p.13-30) have no column: the whole line is kept as well, in
+      # platform_lines under the interface, with the name the generation
+      # gives the map ("ipsec.v1.platform", 50_services.yaml; spec 14.44.1).
+      # The templates write that line in place of their own.
+      - id: if.tunnel.policy.transport.opt
+        match: '^(?P<pre>ipsec policy transport )(?P<map>[\w-]+)(?P<post>(?: (?:in|out))?(?: df-bit (?:auto|on|off|ignore))? with-id-payload(?: pre-fragment)?)$'
+        when: "post != ' with-id-payload' and (parent.name is startingwith('Tunnel')) and not rows('x_l2tp_if', if_name=(parent.name | ifname))"
+        emit:
+          - table: x_sec_raw
+            key: {n: "{{ line.number }}"}
+            set: {obj: "map:{{ map }}", if_name: "{{ parent.name | ifname }}", text: "{{ line.text | trim }}", secret: ""}
           - table: x_tunnel_policy
             key: {if_name: "{{ parent.name | ifname }}", map: "{{ map }}"}
             set: {transport: "true"}
-      # With "in", "out" or another option there is no column. An interface
-      # that is no tunnel may carry several maps (the templates write one
-      # line for every row of the style "policy" on it): a row for each.
+          - table: x_plt_ref
+            key: {kind: map, name: "{{ map }}", if_name: "{{ parent.name | ifname }}", pre: "{{ pre }}", post: "{{ post }}"}
+      - id: if.tunnel.policy.transport
+        match: '^ipsec policy transport (?P<map>\S+) with-id-payload$'
+        when: "(parent.name is startingwith('Tunnel')) and not rows('x_l2tp_if', if_name=(parent.name | ifname))"
+        emit:
+          - table: x_sec_raw
+            key: {n: "{{ line.number }}"}
+            set: {obj: "map:{{ map }}", if_name: "{{ parent.name | ifname }}", text: "{{ line.text | trim }}", secret: ""}
+          - table: x_tunnel_policy
+            key: {if_name: "{{ parent.name | ifname }}", map: "{{ map }}"}
+            set: {transport: "true"}
+      # An interface that is no tunnel may carry several maps (the templates
+      # write one line for every row of the style "policy" on it): a row for
+      # each.
+      - id: if.tunnel.policy.opt
+        match: '^(?P<pre>ipsec policy tunnel )(?P<map>[\w-]+)(?P<post>(?: (?:in|out))?(?: df-bit (?:auto|on|off|ignore))?(?: with-id-payload)?(?: without-id-payload)?(?: pre-fragment)?)$'
+        when: "post not in ['', ' out']"
+        emit:
+          - table: x_sec_raw
+            key: {n: "{{ line.number }}"}
+            set: {obj: "map:{{ map }}", if_name: "{{ parent.name | ifname }}", text: "{{ line.text | trim }}", secret: ""}
+          - table: x_tunnel_policy
+            key: {if_name: "{{ parent.name | ifname }}", map: "{{ map }}"}
+          - table: x_plt_ref
+            key: {kind: map, name: "{{ map }}", if_name: "{{ parent.name | ifname }}", pre: "{{ pre }}", post: "{{ post }}"}
       - id: if.tunnel.policy
         match: '^ipsec policy tunnel (?P<map>\S+)(?: out)?$'
         emit:
+          - table: x_sec_raw
+            key: {n: "{{ line.number }}"}
+            set: {obj: "map:{{ map }}", if_name: "{{ parent.name | ifname }}", text: "{{ line.text | trim }}", secret: ""}
           - table: x_tunnel_policy
             key: {if_name: "{{ parent.name | ifname }}", map: "{{ map }}"}
 
@@ -1018,16 +1346,35 @@ rules:
             key: {name: "nat{{ rows('x_nat') | length + 1 }}"}
             set: {kind: dynamic, if_name: "{{ parent.name | ifname }}", acl: "{{ acl }}", pool: "{{ pool }}"}
 
+      # The other forms of NAT and NAPT (CRM p.8-30 to 8-38; spec 14.44.1):
+      # a service of icmp, any, a range of ports or a reserved name with
+      # more words, a static port of a protocol number, a range or an
+      # interface, the address of an interface for NAPT, a static network
+      # whose two sides differ in length. Each line is a rule of its own:
+      # kept as it is under the interface.
+      - id: plt.if.nat
+        match: '^(?P<txt>ip napt service \S+ \d+\.\d+\.\d+\.\d+(?: \S+){0,3}|ip napt static \S+ \S+ \d+(?:-\d+)?|ip napt address [A-Za-z]\S*|ip nat static network \d+\.\d+\.\d+\.\d+/\d+ \d+\.\d+\.\d+\.\d+/\d+)$'
+        emit:
+          - table: platform_lines
+            key: {if_name: "{{ parent.name | ifname }}", section: "", line: "{{ txt }}"}
+            set: {vendor: nec_ix, seq: "{{ rows('platform_lines') | length + 1 }}"}
+
       # ---- PPPoE and DHCP: the profile is bound by its name ----
       - id: if.ppp.binding
         match: '^ppp binding (?P<profile>\S+)$'
         emit:
+          - table: x_pppb_raw
+            key: {n: "{{ line.number }}"}
+            set: {if_name: "{{ parent.name | ifname }}", text: "{{ line.text | trim }}"}
           - table: x_ppp_bind
             key: {if_name: "{{ parent.name | ifname }}"}
             set: {profile: "{{ profile }}"}
       - id: if.pppoe.service
         match: '^pppoe service-name (?P<svc>\S+)$'
         emit:
+          - table: x_pppb_raw
+            key: {n: "{{ line.number }}"}
+            set: {if_name: "{{ parent.name | ifname }}", text: "{{ line.text | trim }}"}
           - table: x_ppp_bind
             key: {if_name: "{{ parent.name | ifname }}"}
             set: {service_name: "{{ svc }}"}
@@ -1040,31 +1387,56 @@ rules:
       - id: if.pppoe.auto
         match: '^auto-connect$'
         emit:
+          - table: x_pppb_raw
+            key: {n: "{{ line.number }}"}
+            set: {if_name: "{{ parent.name | ifname }}", text: "{{ line.text | trim }}"}
           - table: x_ppp_bind
             key: {if_name: "{{ parent.name | ifname }}"}
             set: {auto: "true"}
       - id: if.pppoe.on_demand
         match: '^no auto-connect$'
         emit:
+          - table: x_pppb_raw
+            key: {n: "{{ line.number }}"}
+            set: {if_name: "{{ parent.name | ifname }}", text: "{{ line.text | trim }}"}
           - table: x_ppp_bind
             key: {if_name: "{{ parent.name | ifname }}"}
             set: {on_demand: "true"}
       - id: if.pppoe.encap
         match: '^encapsulation pppoe$'
         emit:
+          - table: x_pppb_raw
+            key: {n: "{{ line.number }}"}
+            set: {if_name: "{{ parent.name | ifname }}", text: "{{ line.text | trim }}"}
           - table: x_ppp_bind
             key: {if_name: "{{ parent.name | ifname }}"}
             set: {encap: "pppoe"}
-      # Both directions; the forms with "inbound" / "outbound" stay unknown.
+      # Only the packets of one direction keep the line up (CRM p.3-4): no
+      # column has a direction, so the line is kept as it is (spec 14.44.1).
+      # Where a row of PPPoE has its own idle time as well, interfaces.j2
+      # writes this line in place of its own.
+      - id: if.pppoe.idle.dir
+        match: '^(?P<txt>idle-time (?P<s>\d+) (?:inbound|outbound))$'
+        emit:
+          - table: platform_lines
+            key: {if_name: "{{ parent.name | ifname }}", section: "", line: "{{ txt }}"}
+            set: {vendor: nec_ix, seq: "{{ rows('platform_lines') | length + 1 }}"}
+      # Both directions.
       - id: if.pppoe.idle
         match: '^idle-time (?P<s>\d+)$'
         emit:
+          - table: x_pppb_raw
+            key: {n: "{{ line.number }}"}
+            set: {if_name: "{{ parent.name | ifname }}", text: "{{ line.text | trim }}"}
           - table: x_ppp_bind
             key: {if_name: "{{ parent.name | ifname }}"}
             set: {idle: "{{ s }}"}
       - id: if.pppoe.server
         match: '^pppoe server$'
         emit:
+          - table: x_pppb_raw
+            key: {n: "{{ line.number }}"}
+            set: {if_name: "{{ parent.name | ifname }}", text: "{{ line.text | trim }}"}
           - table: x_ppp_bind
             key: {if_name: "{{ parent.name | ifname }}"}
             set: {server: "true"}
@@ -1139,9 +1511,24 @@ rules:
             key: {if_name: "{{ parent.name | ifname }}"}
             set: {idle: "{{ s }}"}
       # IPsec in transport mode under the tunnel of an LNS: the name only.
+      - id: if.l2tp.transport.opt
+        match: '^(?P<pre>ipsec policy transport )(?P<map>[\w-]+)(?P<post>(?: (?:in|out))?(?: df-bit (?:auto|on|off|ignore))?(?: with-id-payload)?(?: without-id-payload)?(?: pre-fragment)?)$'
+        when: "post != ''"
+        emit:
+          - table: x_sec_raw
+            key: {n: "{{ line.number }}"}
+            set: {obj: "map:{{ map }}", if_name: "{{ parent.name | ifname }}", text: "{{ line.text | trim }}", secret: ""}
+          - table: x_l2tp_if
+            key: {if_name: "{{ parent.name | ifname }}"}
+            set: {ipsec: "{{ map }}"}
+          - table: x_plt_ref
+            key: {kind: map, name: "{{ map }}", if_name: "{{ parent.name | ifname }}", pre: "{{ pre }}", post: "{{ post }}"}
       - id: if.l2tp.transport
         match: '^ipsec policy transport (?P<map>\S+)$'
         emit:
+          - table: x_sec_raw
+            key: {n: "{{ line.number }}"}
+            set: {obj: "map:{{ map }}", if_name: "{{ parent.name | ifname }}", text: "{{ line.text | trim }}", secret: ""}
           - table: x_l2tp_if
             key: {if_name: "{{ parent.name | ifname }}"}
             set: {ipsec: "{{ map }}"}
@@ -1289,6 +1676,37 @@ derive:
       priority: "{{ v.priority }}"
       preempt: "{{ v.preempt }}"
       advert_interval: "{{ (v.advert_interval | int) * 1000 if v.advert_interval else ((v.advert_csec | int) * 10 if v.advert_csec else '') }}"
+
+  # What the rows of VRRP cannot hold (spec 14.44.1), kept as it is under
+  # the interface: the centiseconds of a group of IPv4 (version 2 rounds
+  # them up to seconds; CRM p.16-5), the key of a group of IPv6 (version 3
+  # has none, FD 2.27: in the secrets of the line), a second link-local
+  # address of a group of IPv6.
+  - id: vrrp.keep.csec
+    for: x_vrrp
+    as: v
+    let:
+      en: "lookup('x_enable')"
+    when: "en.vrrp and v.ip and v.advert_csec"
+    row: {table: platform_lines, key: {if_name: "{{ v.if_name }}", section: "", line: "vrrp {{ v.group }} timers advertisement csec {{ v.advert_csec }}"}}
+    set: {vendor: nec_ix, seq: "{{ rows('platform_lines') | length + 1 }}"}
+  - id: vrrp6.keep.auth
+    for: x_vrrp
+    as: v
+    let:
+      en: "lookup('x_enable')"
+    when: "en.vrrp and not v.ip and v.auth_key and rows('x_vrrp6', if_name=v.if_name, group=v.group)"
+    row: {table: platform_lines, key: {if_name: "{{ v.if_name }}", section: "", line: "vrrp {{ v.group }} authentication <secret-1>"}}
+    set: {secret: "{{ v.auth_key }}", vendor: nec_ix, seq: "{{ rows('platform_lines') | length + 1 }}"}
+  - id: vrrp6.keep.link_local
+    for: x_vrrp6
+    as: a
+    let:
+      en: "lookup('x_enable')"
+      lls: "rows('x_vrrp6', if_name=a.if_name, group=a.group) | selectattr('addr', 'startingwith', 'fe8') | map(attribute='addr') | list"
+    when: "en.vrrp and a.seen and (a.addr | in_net('fe80::/10')) and lls and lls[0] != a.addr"
+    row: {table: platform_lines, key: {if_name: "{{ a.if_name }}", section: "", line: "vrrp {{ a.group }} ipv6 {{ a.addr }}"}}
+    set: {vendor: nec_ix, seq: "{{ rows('platform_lines') | length + 1 }}"}
 
   # ---- the built-in switch (README, "VLAN とスイッチ") ----
   # A port of a VLAN group is an access port of the group; the number of the

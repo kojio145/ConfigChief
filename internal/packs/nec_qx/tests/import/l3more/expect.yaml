@@ -123,18 +123,4 @@ tables:
   vrfs:
     - {name: "sample-vpn", description: "sample tenant", rd: "64496:10", rt_export: ["64496:10", "64496:11"], rt_import: ["64496:10"]}
     - {name: "sample-both", rd: "64496:20", rt_export: ["64496:20", "64496:21"], rt_import: ["64496:20", "64496:21"]}
-unknown:
-  - "rule 15 permit icmpv6 icmp6-type echo-reply"
-  - "apply extcommunity rt 64496:1"
-  - "if-match ip address prefix-list sample-other"
-  - "nqa entry admin sample-tcp"
-  - "type tcp"
-  - "destination ip 198.51.100.2"
-  - "if-match customer-vlan-id 100"
-  - "accounting packet"
-  - "vrrp vrid 1 track 2 switchover"
-  - "qos lr inbound cir 50000"
-  - "group sample-group internal"
-  - "ip route-static vpn-instance sample-vpn 203.0.113.128 25 vpn-instance sample-both 192.0.2.130"
-  - "track 3 interface Vlan-interface10 protocol ipv4"
-  - "track 4 nqa entry admin sample-tcp reaction 1"
+unknown: []

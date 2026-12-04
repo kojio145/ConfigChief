@@ -58,6 +58,8 @@ func TestRenderForms(t *testing.T) {
 		{"namespace", "{% set ns = namespace(same=true) %}\n{% for q in rows %}\n{% if q.n != rows[0].n %}\n{% set ns.same = false %}\n{% endif %}\n{% endfor %}\n{{ 'same' if ns.same else 'differ' }}\n", "differ\n"},
 		{"join", "{{ r.list | join(' ') }}", "x y"},
 		{"replace", "{{ '+9' | replace('+', '') }}", "9"},
+		{"secrets", "{{ 'ipsec manualkey mk esp-aes <secret-1> esp-sha <secret-2>' | secrets('k-a k-b') }}", "ipsec manualkey mk esp-aes k-a esp-sha k-b"},
+		{"no secrets", "{{ 'ntp interval 64' | secrets('') }}", "ntp interval 64"},
 	}
 	for _, c := range cases {
 		e := loaded(map[string]string{"t.j2": c.src})
@@ -162,5 +164,17 @@ func TestRenderErrors(t *testing.T) {
 	}
 	if _, _, err := loaded(map[string]string{"t.j2": "{{ 'known' | lex('kind') }}"}).Render("t.j2", nil, nil); err != nil {
 		t.Error(err)
+	}
+}
+
+// A place without a value, or a value without a place, stops (spec 14.44.1).
+func TestFillSecretsWrong(t *testing.T) {
+	for _, c := range [][2]string{{"a <secret-2>", "x"}, {"a <secret-1>", "x y"}, {"a <secret-1>", ""}} {
+		if _, err := FillSecrets(c[0], c[1]); err == nil {
+			t.Errorf("FillSecrets(%q, %q): no error", c[0], c[1])
+		}
+	}
+	if got, err := FillSecrets("k <secret-1> <secret-1>", "v"); err != nil || got != "k v v" {
+		t.Errorf("twice: %q %v", got, err)
 	}
 }

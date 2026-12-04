@@ -1,0 +1,42 @@
+{# Used by the import (50_services.yaml, "sec.keep.*"; spec 14.44.1), not
+   by the generation: the lines of IKE version 1 and IPsec (x_sec_raw) whose
+   map, IKE policy or proposal makes no row of ipsec_tunnels. With mode
+   'keep' it gives the numbers of those lines, one on a line; with mode
+   'read' the numbers of the others. A map is used when a row of
+   ipsec_tunnels stands for it (the tunnel interface that names it, or the
+   map itself for the style "policy"); a policy and the proposals when a
+   used map leads to them, as the rows were made ("ipsec.tunnel_if",
+   "ipsec.policy"). A line the table cannot hold (odd) is kept always. #}
+{% set u = namespace(maps=[], pols=[], ips=[], sps=[]) %}
+{% set anyn = rows('x_ike_policy', peer='any') | length %}
+{% for m in rows('x_ipsec_map') %}
+{% set used = namespace(v=false) %}
+{% for tp in rows('x_tunnel_policy', map=m.name) %}
+{% if rows('ipsec_tunnels', name=tp.if_name, style='tunnel_if') %}
+{% set used.v = true %}
+{% endif %}
+{% endfor %}
+{% if rows('ipsec_tunnels', name=m.name, style='policy') %}
+{% set used.v = true %}
+{% endif %}
+{% if used.v %}
+{% set u.maps = u.maps + [m.name] %}
+{% set u.sps = u.sps + [m.proposal] + (m.more | split(',')) %}
+{% for pol in rows('x_ike_policy') %}
+{% if (m.ike and pol.name == m.ike) or (not m.ike and pol.peer == m.peer and (m.peer != 'any' or anyn == 1)) %}
+{% set u.pols = u.pols + [pol.name] %}
+{% set u.ips = u.ips + [pol.proposal] + (pol.more | split(',')) %}
+{% endif %}
+{% endfor %}
+{% endif %}
+{% endfor %}
+{% for x in rows('x_plt_ref') %}
+{% endfor %}
+{% for r in rows('x_sec_raw') %}
+{% set kind = (r.obj | split(':'))[0] %}
+{% set name = (r.obj | split(':'))[1:] | join(':') %}
+{% set keep = r.odd or (kind == 'map' and name not in u.maps and (not r.if_name or (rows('x_sec_raw', obj='map:' ~ name) | rejectattr('if_name') | list))) or (kind == 'pol' and name not in u.pols) or (kind == 'ip' and name not in u.ips) or (kind == 'sp' and name not in u.sps) or (kind == 'g' and not u.maps) %}
+{% if (mode == 'keep' and keep) or (mode == 'read' and not keep) %}
+{{ r.n }}
+{% endif %}
+{% endfor %}

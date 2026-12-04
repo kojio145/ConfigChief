@@ -1,0 +1,42 @@
+# Made-up values: the input of tests/import/ipsec_review_shared before the
+# sixth round (spec 14.44.2). A crypto map on two interfaces, and access
+# lists that two entries and two tunnel interfaces name, have no form in a
+# row: the IPsec of the device is kept as the device writes it, in its
+# order, in platform_lines (the lines under the interfaces under them); the
+# access lists stay whole.
+tables:
+  ipsec_tunnels: []
+  ipsec_proposals: []
+  ipsec_selectors: []
+  acls:
+    - {name: ACL-REVIEW-A}
+    - {name: ACL-REVIEW-B}
+  platform_lines:
+    - {if_name: "", section: "", line: "crypto isakmp policy 10"}
+    - {if_name: "", section: "crypto isakmp policy 10", line: "encryption aes 256"}
+    - {if_name: "", section: "crypto isakmp policy 10", line: "hash sha256"}
+    - {if_name: "", section: "crypto isakmp policy 10", line: "authentication pre-share"}
+    - {if_name: "", section: "crypto isakmp policy 10", line: "group 14"}
+    - {if_name: "", section: "crypto isakmp policy 10", line: "lifetime 28800"}
+    - {if_name: "", section: "", line: "crypto isakmp key <secret-1> address 203.0.113.20", secret: "dummy-psk-review-d"}
+    - {if_name: "", section: "", line: "crypto isakmp key <secret-1> address 203.0.113.30", secret: "dummy-psk-review-e"}
+    - {if_name: "", section: "", line: "crypto ipsec transform-set TS-REVIEW esp-aes 256 esp-sha256-hmac"}
+    - {if_name: "", section: "crypto ipsec transform-set TS-REVIEW esp-aes 256 esp-sha256-hmac", line: "mode tunnel"}
+    - {if_name: "", section: "", line: "crypto ipsec profile PROF-REVIEW"}
+    - {if_name: "", section: "crypto ipsec profile PROF-REVIEW", line: "set transform-set TS-REVIEW"}
+    - {if_name: "", section: "crypto ipsec profile PROF-REVIEW", line: "set pfs group14"}
+    - {if_name: "", section: "", line: "crypto map CMAP-REVIEW 10 ipsec-isakmp"}
+    - {if_name: "", section: "crypto map CMAP-REVIEW 10 ipsec-isakmp", line: "set peer 203.0.113.30"}
+    - {if_name: "", section: "crypto map CMAP-REVIEW 10 ipsec-isakmp", line: "set transform-set TS-REVIEW"}
+    - {if_name: "", section: "crypto map CMAP-REVIEW 10 ipsec-isakmp", line: "match address ACL-REVIEW-A"}
+    - {if_name: "", section: "", line: "crypto map CMAP-REVIEW 20 ipsec-isakmp"}
+    - {if_name: "", section: "crypto map CMAP-REVIEW 20 ipsec-isakmp", line: "set peer 203.0.113.20"}
+    - {if_name: "", section: "crypto map CMAP-REVIEW 20 ipsec-isakmp", line: "set transform-set TS-REVIEW"}
+    - {if_name: "", section: "crypto map CMAP-REVIEW 20 ipsec-isakmp", line: "match address ACL-REVIEW-A"}
+    - {if_name: "Tunnel1", section: "", line: "tunnel protection ipsec policy ipv4 ACL-REVIEW-B"}
+    - {if_name: "Tunnel1", section: "", line: "tunnel protection ipsec profile PROF-REVIEW"}
+    - {if_name: "Tunnel2", section: "", line: "tunnel protection ipsec policy ipv4 ACL-REVIEW-B"}
+    - {if_name: "Tunnel2", section: "", line: "tunnel protection ipsec profile PROF-REVIEW"}
+    - {if_name: "GigabitEthernet0/0", section: "", line: "crypto map CMAP-REVIEW"}
+    - {if_name: "GigabitEthernet0/1", section: "", line: "crypto map CMAP-REVIEW"}
+unknown: []

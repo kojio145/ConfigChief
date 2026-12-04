@@ -1,0 +1,26 @@
+# The entries of access lists, the conditions of QoS classes and what a
+# class of a policy does, with words no column holds (spec 14.44.2;
+# made-up values): kept with their list, class or policy. An entry keeps
+# its number; one the device shows without a number gets the number
+# after the entries before it (11, 12 ...). A track of the metric of a
+# route is kept with its block.
+tables:
+  platform_lines:
+    - {if_name: "", section: "class-map match-any CM-WEB", line: "match protocol http url \"*.example.com*\""}
+    - {if_name: "", section: "class-map match-any CM-WEB", line: "match packet length min 100"}
+    - {if_name: "", section: "class-map match-any CM-WEB", line: "match discard-class 1"}
+    - {if_name: "", section: "class-map match-all CM-VOICE", line: "match ip rtp 16384 1000"}
+    - {if_name: "", section: "policy-map PM-WAN / class CM-WEB", line: "random-detect dscp 10 20 40 10"}
+    - {if_name: "", section: "policy-map PM-WAN / class class-default", line: "police cir percent 10 pir percent 20"}
+    - {if_name: "", section: "ip access-list extended ACL-EXT", line: "10 permit tcp any any eq ftp ftp-data"}
+    - {if_name: "", section: "ip access-list extended ACL-EXT", line: "30 permit tcp any any match-all +ack -syn"}
+    - {if_name: "", section: "ip access-list extended ACL-EXT", line: "40 permit ip any any option record-route"}
+    - {if_name: "", section: "ip access-list extended ACL-EXT", line: "50 permit udp any any eq non500-isakmp"}
+    - {if_name: "", section: "ip access-list standard ACL-STD", line: "11 permit 198.51.100.0 0.0.0.255 log 10"}
+    - {if_name: "", section: "ip access-list extended 110", line: "11 permit ip any any ttl eq 10"}
+    - {if_name: "", section: "ip access-list extended 120", line: "1 permit ip any any option record-route"}
+    - {if_name: "", section: "ipv6 access-list V6-FILTER", line: "sequence 11 permit icmp any any 1 3"}
+    - {if_name: "", section: "ipv6 access-list V6-FILTER", line: "sequence 12 permit ipv6 any any flow-label 100"}
+    - {if_name: "", section: "ipv6 access-list V6-ONLY-ODD", line: "permit ipv6 any any routing sequence 10"}
+    - {if_name: "", section: "", line: "track 6 ip route 203.0.113.0 255.255.255.0 metric threshold"}
+    - {if_name: "", section: "track 6 ip route 203.0.113.0 255.255.255.0 metric threshold", line: "threshold metric up 254 down 255"}

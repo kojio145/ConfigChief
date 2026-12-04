@@ -47,5 +47,4 @@ tables:
     - {name: GigabitEthernet0/0, ipv4: 192.0.2.5/30, acl_in: ACL-WAN-IN-SAMPLE}
 unknown:
   # The redundancy of an interface.
-  - "ip inspect FW-SAMPLE in redundancy stateful HSRP-SAMPLE"
 ignored_min: 1

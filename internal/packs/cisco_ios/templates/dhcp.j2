@@ -119,5 +119,10 @@ ip dhcp pool {{ p.name }}
 {% endif %}
 {% endif %}
 {% include 'dhcp_class_pool.j2' %}
+{% set plt_sec = 'ip dhcp pool ' ~ p.name %}
+{% set plt_ind = ' ' %}
+{% if t.platform_lines %}
+{% include 'plt_in.j2' %}
+{% endif %}
 !
 {% endfor %}

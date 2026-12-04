@@ -77,7 +77,7 @@ func TestReview(t *testing.T) {
 		t.Errorf("group 1 = %+v: %d + %d lines", g.Key, heads, below)
 	}
 	if g.Example.Line != 14 || g.Example.Text != "ip sla 10" || g.Example.Below != 2 ||
-		!reflect.DeepEqual(g.ExampleBelow, []string{" icmp-echo 192.0.2.254", " frequency 30"}) {
+		!reflect.DeepEqual(g.ExampleBelow, []string{" icmp-jitter 192.0.2.254", " frequency 30"}) {
 		t.Errorf("example = %+v, %q", g.Example, g.ExampleBelow)
 	}
 	if d := g.Device("rt-a01"); d == nil || len(d.Heads) != 2 || d.Below != 3 || d.Lines() != 5 || d.Heads[1].Text != "ip sla 20" || d.Heads[1].Below != 1 {

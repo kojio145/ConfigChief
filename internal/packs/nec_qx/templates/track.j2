@@ -30,6 +30,10 @@ nqa entry track {{ k.id }}
 {% if k.vrf %}
   vpn-instance {{ k.vrf }}
 {% endif %}
+{% set blk = 'nqa entry track ' ~ k.id ~ ' / type icmp-echo' %}
+{% set ind = ' ' %}
+{% set only = '' %}
+{% include 'blk_platform.j2' %}
 #
 {% if k.down_delay != '' or k.up_delay != '' %}
 {{ fail(what ~ ': 「断の反映待ち」「復旧の反映待ち」は、QX では監視の方法が interface の行にだけ書けます') }}

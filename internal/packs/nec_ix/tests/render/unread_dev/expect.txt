@@ -1,0 +1,20 @@
+hostname rt-a09
+!
+sflow agent ip 203.0.113.1
+!
+device GigaEthernet0
+  connector-type sfp
+  keepalive 5 4
+!
+device GigaEthernet2
+  speed 1000
+  igmp-snooping enable
+!
+interface GigaEthernet0.0
+  ip address 203.0.113.1/29
+  no shutdown
+!
+interface GigaEthernet2.0
+  ip address 192.0.2.1/25
+  no shutdown
+!

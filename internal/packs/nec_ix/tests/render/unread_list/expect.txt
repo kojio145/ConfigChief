@@ -1,0 +1,18 @@
+hostname rt-a13
+!
+ip access-list acl-n permit ip src 192.0.2.0/25 dest any
+!
+ip access-list acl-k permit tcp src any dest 203.0.113.10/32 dport eq 443
+ip access-list acl-k permit ip src-domain www.example.com dest any
+ip access-list acl-k deny ip src any dest any
+ip access-list acl-s sequence-mode 10
+ip access-list acl-s 10 permit ip src 198.51.100.0 0.0.0.255 dest any
+ip access-list acl-s 20 deny ip src any dest any
+!
+interface GigaEthernet0.0
+  ip address 203.0.113.1/29
+  ip filter acl-k 1 in
+  ip filter acl-s 2 in
+  ip filter acl-n 3 in
+  no shutdown
+!

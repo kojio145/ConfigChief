@@ -76,6 +76,11 @@ class-map match-{{ c.match | required('QoS のクラス ' ~ c.name ~ ' の合わ
 {% endif %}
 {% endif %}
 {% endfor %}
+{% set plt_sec = 'class-map match-' ~ c.match ~ ' ' ~ c.name %}
+{% set plt_ind = ' ' %}
+{% if t.platform_lines %}
+{% include 'plt_in.j2' %}
+{% endif %}
 {% endif %}
 {% endfor %}
 {% endfor %}
@@ -206,6 +211,11 @@ policy-map {{ first.policy }}
 {% endif %}
 {% if r.random_detect %}
   random-detect{{ ' dscp-based' if r.random_detect == 'dscp' else (' prec-based' if r.random_detect == 'precedence' else '') }}
+{% endif %}
+{% set plt_sec = 'policy-map ' ~ r.policy ~ ' / class ' ~ ('class-default' if r.class == 'default' else r.class) %}
+{% set plt_ind = '  ' %}
+{% if t.platform_lines %}
+{% include 'plt_in.j2' %}
 {% endif %}
 {% endif %}
 {% endfor %}

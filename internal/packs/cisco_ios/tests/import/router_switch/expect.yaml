@@ -31,5 +31,3 @@ tables:
     - {bridge_irb: true}
   bridge_groups:
     - {group: 1, protocol: ieee}
-unknown:
-  - "switchport trunk allowed vlan remove 20"

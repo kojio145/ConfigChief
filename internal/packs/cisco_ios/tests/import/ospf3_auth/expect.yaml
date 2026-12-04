@@ -8,5 +8,3 @@ tables:
     - {process_id: 1, if_name: GigabitEthernet0/2, area: "1", auth_hash: ""}
   ospfv3_areas:
     - {process_id: 1, area: "1", auth_hash: md5, auth_spi: 1000, auth_key: "7 dummy7sample0A1B2C3D"}
-unknown:
-  - " ipv6 ospf encryption ipsec spi 600 esp null sha1 0123456789ABCDEF0123456789ABCDEF01234567"

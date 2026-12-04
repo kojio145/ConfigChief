@@ -31,6 +31,57 @@ rules:
           - table: x_arp_vlan
             key: {vlan: "{{ id }}"}
             set: {enabled: "true"}
+      # The commands of "VLAN view" in the command manual (47 commands; pages 3-10-1, ..., 9-13-14), kept
+      # as they are in platform_lines, with the lines below them (seven levels) (spec 14.44.3). The pattern is made from their "Syntax" (import/99_platform.yaml).
+      - id: vlan.plt
+        match: '^(?P<p1>(?:undo )?(?:ac statistics enable|arp detection enable|arp restricted-forwarding enable|arp snooping enable|description .+|dhcp snooping binding record|igmp-snooping dot1p-priority \S+|igmp-snooping drop-unknown|igmp-snooping enable|igmp-snooping general-query source-ip \S+|igmp-snooping host-aging-time \S+|igmp-snooping last-member-query-interval \S+|igmp-snooping leave source-ip \S+|igmp-snooping max-response-time \S+|igmp-snooping proxy enable|igmp-snooping querier|igmp-snooping query-interval \S+|igmp-snooping report source-ip \S+|igmp-snooping router-aging-time \S+|igmp-snooping special-query source-ip \S+|igmp-snooping version \S+|ip verify source(?: ip-address| ip-address mac-address| mac-address)|ip-subnet-vlan(?: \S+)? ip \S+(?: \S+)?|ipv6 verify source(?: ip-address| ip-address mac-address| mac-address)|mac-address mac-learning enable|mld-snooping done source-ip \S+|mld-snooping dot1p-priority \S+|mld-snooping drop-unknown|mld-snooping enable|mld-snooping general-query source-ip \S+|mld-snooping host-aging-time \S+|mld-snooping last-listener-query-interval \S+|mld-snooping max-response-time \S+|mld-snooping querier|mld-snooping query-interval \S+|mld-snooping report source-ip \S+|mld-snooping router-aging-time \S+|mld-snooping special-query source-ip \S+|mld-snooping version \S+|name .+|pim-snooping enable|port \S+(?: \S+)*?|private-vlan isolated|private-vlan primary|private-vlan secondary \S+(?: \S+)*?|protocol-vlan(?: \S+)?(?: at| ipv4| ipv6| ipx(?: ethernetii| llc| raw| snap)| mode(?: ethernetii etype \S+| llc(?: dsap \S+(?: ssap \S+)?| ssap \S+)| snap etype \S+))|undo ac statistics enable|undo arp detection enable|undo arp restricted-forwarding enable|undo arp snooping enable|undo description|undo dhcp snooping binding record|undo igmp-snooping|undo igmp-snooping dot1p-priority|undo igmp-snooping drop-unknown|undo igmp-snooping general-query source-ip|undo igmp-snooping host-aging-time|undo igmp-snooping last-member-query-interval|undo igmp-snooping leave source-ip|undo igmp-snooping max-response-time|undo igmp-snooping proxy enable|undo igmp-snooping querier|undo igmp-snooping query-interval|undo igmp-snooping report source-ip|undo igmp-snooping router-aging-time|undo igmp-snooping special-query source-ip|undo igmp-snooping version|undo ip verify source|undo ip-subnet-vlan(?: \S+(?: to \S+)?| all)|undo ipv6 verify source|undo mac-address mac-learning enable|undo mld-snooping|undo mld-snooping done source-ip|undo mld-snooping dot1p-priority|undo mld-snooping drop-unknown|undo mld-snooping general-query source-ip|undo mld-snooping host-aging-time|undo mld-snooping last-listener-query-interval|undo mld-snooping max-response-time|undo mld-snooping querier|undo mld-snooping query-interval|undo mld-snooping report source-ip|undo mld-snooping router-aging-time|undo mld-snooping special-query source-ip|undo mld-snooping version|undo name|undo pim-snooping enable|undo port \S+(?: \S+)*?|undo private-vlan isolated|undo private-vlan primary|undo private-vlan(?: secondary \S+(?: \S+)*?)?|undo protocol-vlan(?: \S+(?: to \S+)?| all)|undo vxlan vni|vxlan vni \S+))$'
+        when: "not (rows('devices') and (rows('devices')[0].os_version | string) is startingwith('5.'))"
+        emit:
+          - table: platform_lines
+            key: {if_name: "", section: "vlan {{ id }}", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in p1 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}
+            set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in p1 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
+        children:
+          - id: vlan.plt.2
+            match: '^(?P<p2>.+)$'
+            emit:
+              - table: platform_lines
+                key: {if_name: "", section: "vlan {{ id }} / {{ p1 }}", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in p2 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}
+                set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in p2 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
+            children:
+              - id: vlan.plt.3
+                match: '^(?P<p3>.+)$'
+                emit:
+                  - table: platform_lines
+                    key: {if_name: "", section: "vlan {{ id }} / {{ p1 }} / {{ p2 }}", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in p3 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}
+                    set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in p3 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
+                children:
+                  - id: vlan.plt.4
+                    match: '^(?P<p4>.+)$'
+                    emit:
+                      - table: platform_lines
+                        key: {if_name: "", section: "vlan {{ id }} / {{ p1 }} / {{ p2 }} / {{ p3 }}", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in p4 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}
+                        set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in p4 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
+                    children:
+                      - id: vlan.plt.5
+                        match: '^(?P<p5>.+)$'
+                        emit:
+                          - table: platform_lines
+                            key: {if_name: "", section: "vlan {{ id }} / {{ p1 }} / {{ p2 }} / {{ p3 }} / {{ p4 }}", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in p5 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}
+                            set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in p5 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
+                        children:
+                          - id: vlan.plt.6
+                            match: '^(?P<p6>.+)$'
+                            emit:
+                              - table: platform_lines
+                                key: {if_name: "", section: "vlan {{ id }} / {{ p1 }} / {{ p2 }} / {{ p3 }} / {{ p4 }} / {{ p5 }}", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in p6 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}
+                                set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in p6 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
+                            children:
+                              - id: vlan.plt.7
+                                match: '^(?P<p7>.+)$'
+                                emit:
+                                  - table: platform_lines
+                                    key: {if_name: "", section: "vlan {{ id }} / {{ p1 }} / {{ p2 }} / {{ p3 }} / {{ p4 }} / {{ p5 }} / {{ p6 }}", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in p7 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}
+                                    set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in p7 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
 
   # ---- spanning tree ----
   # "stp enable" for the device is the form of the generation before
@@ -84,6 +135,57 @@ rules:
       # The line that puts the region to work: it carries no value.
       - id: stp.region.active
         match: '^active region-configuration$'
+      # The commands of "MST region view" in the command manual (6 commands; pages 3-8-19, ..., 3-8-54), kept
+      # as they are in platform_lines, with the lines below them (seven levels) (spec 14.44.3). The pattern is made from their "Syntax" (import/99_platform.yaml).
+      - id: stp.region.plt
+        match: '^(?P<p1>(?:undo )?(?:active region-configuration|check region-configuration|instance \S+ vlan \S+(?: \S+)*?|region-name \S+|revision-level \S+|undo instance \S+(?: vlan \S+(?: \S+)*?)?|undo region-name|undo revision-level|vlan-mapping modulo \S+))$'
+        when: "not (rows('devices') and (rows('devices')[0].os_version | string) is startingwith('5.'))"
+        emit:
+          - table: platform_lines
+            key: {if_name: "", section: "stp region-configuration", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in p1 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}
+            set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in p1 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
+        children:
+          - id: stp.region.plt.2
+            match: '^(?P<p2>.+)$'
+            emit:
+              - table: platform_lines
+                key: {if_name: "", section: "stp region-configuration / {{ p1 }}", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in p2 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}
+                set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in p2 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
+            children:
+              - id: stp.region.plt.3
+                match: '^(?P<p3>.+)$'
+                emit:
+                  - table: platform_lines
+                    key: {if_name: "", section: "stp region-configuration / {{ p1 }} / {{ p2 }}", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in p3 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}
+                    set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in p3 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
+                children:
+                  - id: stp.region.plt.4
+                    match: '^(?P<p4>.+)$'
+                    emit:
+                      - table: platform_lines
+                        key: {if_name: "", section: "stp region-configuration / {{ p1 }} / {{ p2 }} / {{ p3 }}", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in p4 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}
+                        set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in p4 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
+                    children:
+                      - id: stp.region.plt.5
+                        match: '^(?P<p5>.+)$'
+                        emit:
+                          - table: platform_lines
+                            key: {if_name: "", section: "stp region-configuration / {{ p1 }} / {{ p2 }} / {{ p3 }} / {{ p4 }}", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in p5 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}
+                            set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in p5 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
+                        children:
+                          - id: stp.region.plt.6
+                            match: '^(?P<p6>.+)$'
+                            emit:
+                              - table: platform_lines
+                                key: {if_name: "", section: "stp region-configuration / {{ p1 }} / {{ p2 }} / {{ p3 }} / {{ p4 }} / {{ p5 }}", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in p6 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}
+                                set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in p6 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
+                            children:
+                              - id: stp.region.plt.7
+                                match: '^(?P<p7>.+)$'
+                                emit:
+                                  - table: platform_lines
+                                    key: {if_name: "", section: "stp region-configuration / {{ p1 }} / {{ p2 }} / {{ p3 }} / {{ p4 }} / {{ p5 }} / {{ p6 }}", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in p7 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}
+                                    set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in p7 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
   - id: stp.instance.priority
     match: '^stp instance (?P<i>\d+) priority (?P<n>\d+)$'
     row: {table: stp_instances, key: {instance: "{{ i }}"}}
@@ -462,3 +564,42 @@ derive:
     set:
       poe: "{{ ('never' if pt.state == 'off' else 'static') if x.priority == 'critical' else ('never' if pt.state == 'off' else ('auto' if pt.state == 'on' else '')) }}"
       poe_priority: "{{ '' if x.priority == 'critical' else x.priority }}"
+  # Without "poe pd-policy priority" the priority of a port does nothing:
+  # the line is kept as it is (platform_lines of the port; spec 14.44.3),
+  # so that it is written back to this series and told to another.
+  - id: m32.poe.priority.plt
+    for: x_poe_priority
+    as: x
+    let:
+      g: "lookup('x_poe_policy')"
+    when: "g.enabled != 'true'"
+    row: {table: platform_lines, key: {if_name: "{{ x.if_name }}", section: "", line: "poe priority {{ x.priority }}"}}
+    set: {vendor: nec_qx, seq: "{{ rows('platform_lines') | length + 1 }}"}
+  # The lines of 802.1X, MAC authentication and LACP on a port that do not
+  # count (spec 14.44.3): 802.1X is not on the port ("dot1x"), MAC
+  # authentication is not on for the device, the port is in no group. They
+  # are kept as they are under the port (platform_lines), put together
+  # again from what was kept.
+  - id: plt.dot1x.port
+    for: x_dot1x
+    as: x
+    when: "not x.enabled"
+    each: {l: "[('dot1x port-control ' ~ x.control) if x.control else '', ('dot1x port-method ' ~ x.method) if x.method else '', 'dot1x max-user 1' if x.one else '', 'dot1x re-authenticate' if x.reauth else '', ('dot1x timer reauth-period ' ~ x.period) if x.period else ''] | reject('eq', '') | list"}
+    row: {table: platform_lines, key: {if_name: "{{ x.if_name }}", section: "", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in l | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}}
+    set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in l | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
+  - id: plt.mab.port
+    for: x_mab
+    as: x
+    let:
+      g: "lookup('x_mab_global')"
+    when: "x.enabled and not g.enabled"
+    row: {table: platform_lines, key: {if_name: "{{ x.if_name }}", section: "", line: "mac-authentication"}}
+    set: {vendor: nec_qx, seq: "{{ rows('platform_lines') | length + 1 }}"}
+  - id: plt.lacp.priority
+    for: x_lacp_priority
+    as: x
+    let:
+      l: "lookup('lags', if_name=x.if_name)"
+    when: "l.group | string == ''"
+    row: {table: platform_lines, key: {if_name: "{{ x.if_name }}", section: "", line: "link-aggregation port-priority {{ x.priority }}"}}
+    set: {vendor: nec_qx, seq: "{{ rows('platform_lines') | length + 1 }}"}

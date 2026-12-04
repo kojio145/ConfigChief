@@ -1,0 +1,44 @@
+hostname rt-a04
+!
+ip access-list sec-0 permit ip src any dest any
+ike proposal ike-prop-0 encryption aes-256 hash sha2-256 group 2048-bit lifetime 28800
+ike policy ike-0 peer 203.0.113.20 key dummy-psk-a ike-prop-0
+ike keepalive ike-0 10
+ipsec autokey-proposal ipsec-prop-0 esp-aes-256 esp-sha
+ipsec autokey-map ipsec-0 sec-0 peer 203.0.113.20 ipsec-prop-0 pfs 2048-bit esp-level require
+!
+ip access-list sec-p1 permit ip src 192.0.2.0/25 dest 198.51.100.0/25
+ike proposal ike-prop-p1 encryption aes-256 hash sha2-256 group 2048-bit lifetime 28800
+ike policy ike-p1 peer 203.0.113.30 key dummy-psk-b ike-prop-p1
+ipsec autokey-proposal ipsec-prop-p1 esp-aes-256 esp-sha
+ipsec autokey-map map-b sec-p1 peer 203.0.113.30 ipsec-prop-p1 ah-level use
+!
+ike rekey remaining-lifetime default second 90
+ike retransmit-count 5
+no ike send-delete
+no ike initial-contact payload
+ipsec delete-notify 100 30
+ipsec poller queue-length 1000 2000
+no ipsec sa-autorefresh
+ike commit-bit ike-0
+no ipsec anti-replay ipsec-0
+ike rekey remaining-lifetime policy ike-p1 second 120
+ipsec commit-bit map-b quick-mode
+!
+interface GigaEthernet0.0
+  ip address 203.0.113.1/29
+  ipsec source-address map-b GigaEthernet0.0
+  ipsec policy tunnel map-b out df-bit off without-id-payload
+  no shutdown
+!
+interface GigaEthernet1.0
+  ip address 192.0.2.1/25
+  no shutdown
+!
+interface Tunnel0.0
+  ip unnumbered GigaEthernet1.0
+  tunnel mode ipsec
+  ipsec source-address 203.0.113.1
+  ipsec policy tunnel ipsec-0 out pre-fragment
+  no shutdown
+!

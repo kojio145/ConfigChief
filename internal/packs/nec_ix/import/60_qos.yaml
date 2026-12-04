@@ -5,11 +5,36 @@
 rules:
   # "match-all" is the default of the device (CRM 14-16): an empty cell is
   # filled from defaults.yaml.
+  # A class-map whose name is that of a class of the device ("default",
+  # "local", "dynamic": the tables keep those names for class-default and
+  # the like) is kept whole, as the device wrote it (spec 14.44.1).
+  - id: qos.class.reserved
+    match: '^(?P<head>class-map(?: (?:match-all|match-any))? (?:default|local|dynamic))$'
+    emit:
+      - table: platform_lines
+        key: {if_name: "", section: "", line: "{{ head }}"}
+        set: {vendor: nec_ix, seq: "{{ rows('platform_lines') | length + 1 }}"}
+    children:
+      - id: qos.class.reserved.line
+        match: '^(?P<txt>match .+)$'
+        emit:
+          - table: platform_lines
+            key: {if_name: "", section: "{{ head }}", line: "{{ txt }}"}
+            set: {vendor: nec_ix, seq: "{{ rows('platform_lines') | length + 1 }}"}
   - id: qos.class
     match: '^class-map(?: (?P<m>match-all|match-any))? (?P<name>\S+)$'
     row: {table: qos_classes, key: {name: "{{ name }}"}}
     set: {match: "{{ m | replace('match-', '') }}"}
     children:
+      # A list of MAC addresses (CRM p.14-17; for a bridge): no column; kept
+      # in the block of the class-map as the generation writes its first
+      # line (spec 14.44.1).
+      - id: plt.qos.class.mac
+        match: '^(?P<txt>match access-list \S+(?: (?:high|medium|normal|low|sub-a|sub-b|sub-c|sub-d))?)$'
+        emit:
+          - table: platform_lines
+            key: {if_name: "", section: "class-map match-{{ m | replace('match-', '') if m else 'all' }} {{ name }}", line: "{{ txt }}"}
+            set: {vendor: nec_ix, seq: "{{ rows('platform_lines') | length + 1 }}"}
       # The word at the end is the queue in the class (CRM 14-17). Lists
       # that only pick a DSCP or a precedence are turned into the columns
       # of the condition below (derive qos.match).
@@ -76,6 +101,21 @@ rules:
   - id: qos.policy
     match: '^policy-map (?P<name>\S+)$'
     children:
+      # A class of the user named like a class of the device (spec 14.44.1):
+      # kept whole in the block of the policy.
+      - id: qos.policy.class.reserved
+        match: '^(?P<cl>class (?:default|local|dynamic))$'
+        emit:
+          - table: platform_lines
+            key: {if_name: "", section: "policy-map {{ name }}", line: "{{ cl }}"}
+            set: {vendor: nec_ix, seq: "{{ rows('platform_lines') | length + 1 }}"}
+        children:
+          - id: qos.policy.class.reserved.line
+            match: '^(?P<txt>\S.*)$'
+            emit:
+              - table: platform_lines
+                key: {if_name: "", section: "policy-map {{ name }} / {{ cl }}", line: "{{ txt }}"}
+                set: {vendor: nec_ix, seq: "{{ rows('platform_lines') | length + 1 }}"}
       - id: qos.policy.class
         match: '^class (?P<cls>\S+)$'
         when: "cls not in ['default', 'local', 'dynamic']"
@@ -84,7 +124,9 @@ rules:
           key:
             policy: "{{ parent.name }}"
             class: "{{ 'default' if cls == 'class-default' else ('local' if cls == 'class-local' else ('dynamic' if cls == 'class-dynamic' else cls)) }}"
-        set: {seq: "{{ (rows('qos_policies', policy=parent.name) | length + 1) * 10 }}"}
+        # A class entered again (a block of platform_lines; spec 14.44.1)
+        # keeps its place.
+        set: {seq: "{{ row.seq if row.seq != '' else (rows('qos_policies', policy=parent.name) | length + 1) * 10 }}"}
         children:
           # Without a word the value is in kbps (CRM 14-10). The burst is in
           # bytes.
@@ -104,6 +146,17 @@ rules:
             match: '^bandwidth percent (?P<p>\d+)$'
             set: {bandwidth_percent: "{{ p }}"}
           # Without a word the rate is in bps (CRM 14-11). Bc and Be are bits.
+          # "shape ngn <IF> [<class of NGN>]" (CRM p.14-11): no column; kept in
+          # the block of the class in the block of the policy (spec 14.44.1).
+          - id: plt.qos.shape_ngn
+            match: '^(?P<txt>shape ngn \S+(?: \S+)?)$'
+            emit:
+              - table: platform_lines
+                key: {if_name: "", section: "policy-map {{ name }}", line: "class {{ cls }}"}
+                set: {vendor: nec_ix, seq: "{{ rows('platform_lines') | length + 1 }}"}
+              - table: platform_lines
+                key: {if_name: "", section: "policy-map {{ name }} / class {{ cls }}", line: "{{ txt }}"}
+                set: {vendor: nec_ix, seq: "{{ rows('platform_lines') | length + 1 }}"}
           - id: qos.policy.shape
             match: '^shape (?:(?P<u>kbps|mbps) )?(?P<cir>\d+)(?: (?P<bc>\d+)(?: (?P<be>\d+))?)?$'
             set:

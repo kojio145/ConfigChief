@@ -15,7 +15,7 @@ crypto ipsec transform-set TS-REVIEW-A esp-aes 256 esp-sha256-hmac
 crypto ipsec transform-set TS-REVIEW-B esp-aes esp-sha-hmac
  mode transport
 crypto ipsec transform-set TS-REVIEW-C esp-3des esp-sha-hmac
- mode tunnel
+ mode transport
 crypto ipsec transform-set TS-REVIEW-D esp-aes 256 esp-sha-hmac
 crypto ipsec transform-set TS-REVIEW-E esp-aes esp-sha-hmac
  mode tunnel

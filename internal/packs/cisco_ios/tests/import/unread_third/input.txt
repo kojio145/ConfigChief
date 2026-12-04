@@ -1,0 +1,35 @@
+hostname rt-u07
+!
+ipv6 unicast-routing
+chat-script chat-sample "" "AT!CALL" TIMEOUT 20 "OK"
+!
+interface GigabitEthernet0/0
+ ip address 192.0.2.1 255.255.255.0
+ ipv6 address 2001:db8:1::1/64
+!
+interface Tunnel20
+ ipv6 address 2001:db8:20::1/64
+ tunnel source GigabitEthernet0/0
+ tunnel mode ipv6ip auto-tunnel
+!
+interface Cellular0/2/0
+ ip address negotiated
+ encapsulation slip
+ async mode interactive
+!
+router ospfv3 7
+ router-id 192.0.2.1
+ address-family ipv6 unicast
+ exit-address-family
+ address-family ipv4 unicast
+  area 1 stub
+  redistribute connected
+ exit-address-family
+!
+line 0/2/0
+ script dialer chat-sample
+ modem InOut
+ no exec
+ transport input all
+!
+end

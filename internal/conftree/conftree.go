@@ -41,6 +41,10 @@ type Block struct {
 	ID    string
 	Start *regexp.Regexp
 	EndBy string // "delim": up to the next line that holds the delimiter
+	// EndMark, in place of EndBy: the first line has no mark, and the
+	// block goes up to the next line that holds this mark (a banner typed
+	// on the lines after "header login", ending with "%").
+	EndMark string
 }
 
 // Options are the pack's settings for reading a text.
@@ -126,12 +130,17 @@ func Parse(kind, text string, opt Options) (*Tree, error) {
 				continue
 			}
 			n.Block = b.ID
-			di := b.Start.SubexpIndex("delim")
-			if b.EndBy != "delim" || di < 0 || m[2*di] < 0 {
-				return nil, fmt.Errorf("まとまり「%s」の終わり方（end_by）が読めません", b.ID)
+			var delim, rest string
+			if b.EndMark != "" {
+				delim, rest = b.EndMark, body[m[1]:]
+			} else {
+				di := b.Start.SubexpIndex("delim")
+				if b.EndBy != "delim" || di < 0 || m[2*di] < 0 {
+					return nil, fmt.Errorf("まとまり「%s」の終わり方（end_by）が読めません", b.ID)
+				}
+				delim = body[m[2*di]:m[2*di+1]]
+				rest = body[m[2*di+1]:]
 			}
-			delim := body[m[2*di]:m[2*di+1]]
-			rest := body[m[2*di+1]:]
 			if j := strings.Index(rest, delim); j >= 0 {
 				n.BodyText = rest[:j]
 				break // opened and closed on the same line

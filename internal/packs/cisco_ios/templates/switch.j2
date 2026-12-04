@@ -88,6 +88,11 @@ vlan {{ v.vlan_id }}
 {% if v.private_vlan_secondaries %}
  private-vlan association {{ v.private_vlan_secondaries | join(',') }}
 {% endif %}
+{% set plt_sec = 'vlan ' ~ v.vlan_id %}
+{% set plt_ind = ' ' %}
+{% if t.platform_lines %}
+{% include 'plt_in.j2' %}
+{% endif %}
 !
 {% endfor %}
 {# Bridging: the BVI of a group routes IP ("bridge <n> route ip"). The

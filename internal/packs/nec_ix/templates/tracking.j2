@@ -175,7 +175,7 @@ watch-group {{ k.id }} 10
 {% endif %}
 {% for p in t.platform_lines | natural(attribute='seq') %}
 {% if p.vendor == 'nec_ix' and not p.if_name and p.section == 'watch-group ' ~ k.id and not (p.line is startingwith('action ')) and not (p.line is startingwith('network-monitor ')) %}
-  {{ p.line }}
+  {{ p.line | secrets(p.secret) }}
 {% endif %}
 {% endfor %}
 {% set n = namespace(a=0, vr=[]) %}
@@ -211,21 +211,21 @@ watch-group {{ k.id }} 10
 {% for p in pg %}
 {% if p.vendor == 'nec_ix' and not p.if_name and p.section == 'watch-group ' ~ k.id and p.line is startingwith('action ') %}
 {% set n.a = n.a + 10 %}
-  action {{ n.a }} {{ p.line[7:] }}
+  action {{ n.a }} {{ (p.line | secrets(p.secret))[7:] }}
 {% endif %}
 {% endfor %}
 !
 network-monitor {{ k.id }} enable
 {% for p in pg %}
 {% if p.vendor == 'nec_ix' and not p.if_name and p.section == 'watch-group ' ~ k.id and p.line is startingwith('network-monitor ') %}
-{{ p.line }}
+{{ p.line | secrets(p.secret) }}
 {% endif %}
 {% endfor %}
 !
 {% endif %}
 {% endfor %}
 {% for p in t.platform_lines %}
-{% if p.vendor == 'nec_ix' and not p.if_name and p.section is startingwith('watch-group ') and p.section[12:] not in named.groups %}
+{% if p.vendor == 'nec_ix' and not p.if_name and p.section is startingwith('watch-group ') and p.section[12:] not in named.groups and not (t.platform_lines | selectattr('line', 'equalto', p.section) | list) %}
 {{ fail('機種固有の設定の行「' ~ p.line ~ '」: かたまり「' ~ p.section ~ '」の監視グループを書きません（回線監視の表に、番号・名前が「' ~ p.section[12:] ~ '」の行が要ります。list の中の 1 つだけの行は、自分の監視グループを持ちません）') }}
 {% endif %}
 {% endfor %}

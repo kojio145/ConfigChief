@@ -78,11 +78,12 @@ tables:
     - {name: RM-SAMPLE-PBR, seq: 10, action: permit, match_acl: [ACL-SAMPLE-PBR], match_length_min: 64, match_length_max: 1500, set_next_hop_tracked: ["203.0.113.9:1", "203.0.113.8:3"]}
     - {name: RM-SAMPLE-PBR, seq: 20, action: permit, set_next_hop_recursive: 198.18.0.1}
     - {name: RM-SAMPLE-RD, seq: 10, action: permit, match_source_protocol: ["bgp:64496", connected]}
-unknown:
-  # A UDP jitter operation no track follows is no watch of a line.
-  - "ip sla 2"
-  - "udp-jitter 203.0.113.10 16384 source-ip 198.51.100.1 num-packets 20 interval 20"
-  - "ip sla schedule 2 life forever start-time now"
-  # The BFD of a gateway no static route uses.
-  - "ip route static bfd GigabitEthernet0/0 203.0.113.7"
+  # An operation no watch of a line takes, kept as the device writes it
+  # (spec 14.44.2).
+  platform_lines:
+    - {if_name: "", section: "", line: "ip sla 2"}
+    - {if_name: "", section: "ip sla 2", line: "udp-jitter 203.0.113.10 16384 source-ip 198.51.100.1 num-packets 20 interval 20"}
+    - {if_name: "", section: "", line: "ip sla schedule 2 life forever start-time now"}
+    - {if_name: "", section: "", line: "ip route static bfd GigabitEthernet0/0 203.0.113.7"}
+unknown: []
 ignored_min: 2

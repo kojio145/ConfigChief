@@ -135,10 +135,12 @@ encrypted のユーザ・特権パスワード、`cipher` の回線パスワー�
 | 経路制御の方針 | 1 つの項目の `if-match` は「すべてに合う」の意味です（コマンドマニュアル）。表の 1 つのセルに並べた名前は「どれかに合う」なので、同じ種類の `if-match` は 1 つ目だけを読み、2 つ目は「読めなかった」です。`apply preferred-value` は「付ける値: weight」に入れます |
 | ポリシールーティング | `policy-based-route` の項目は、経路制御の方針と同じ表に入ります（IF の「ポリシールーティング」・機器の「機器自身の通信のポリシールーティング」が名前で指します）。機器では `route-policy` と `policy-based-route` は別の名前の世界ですが、表では 1 つなので、**同じ名前の 2 つ目（後ろに出てくるほう）は、下の行ごと「読めなかった」にします**（2 つを 1 行に混ぜません。理由に相手の名前が出ます）。どの IF からも機器からも指されていない `policy-based-route` は、生成では `route-policy` として書かれます（表に「どちらの種類か」の列がありません。下の「確かめていないこと」） |
 | BGP のネイバー | アドレスファミリの下の `peer <アドレス> enable` がないネイバーと、`peer <アドレス> ignore` のあるネイバーは、「有効」を無効として読みます（Version 7 は、`enable` がないと経路を交換しません。コマンドマニュアルの `peer enable` の既定）。Version 7 より前の世代（`version 5.…`）の IPv4 のネイバーは、`enable` がなくても有効として読みます（その世代は `peer … as-number` だけで IPv4 の経路を交換します） |
-| DNS サーバの VPN インスタンス | 表の「DNS サーバの VRF」は機器に 1 つです。前のサーバと違う VPN インスタンスのサーバ（VPN インスタンスの外と中が混ざる場合も）は、「読めなかった」にします（前のサーバの VPN インスタンスに入れて書き戻さないため） |
+| DNS サーバの VPN インスタンス | 表の「DNS サーバの VRF」は機器に 1 つです。前のサーバと違う VPN インスタンスのサーバ（VPN インスタンスの外と中が混ざる場合も）は、前のサーバの VPN インスタンスに入れて書き戻さないため、表には入れず、機種固有の設定にそのまま入れます（2026-12-04 から。前は「読めなかった」） |
 | QoS | クラスに何をするか（`traffic behavior`）は、ポリシーの行に入れます（動作の名前は持ちません）。`car cir` は kbps を bps に直して「上限・捨てる」、`red …` は「超えたとき」。`service-dot1p` は CoS。`qos lr outbound cir` は「IF 全体を絞る速さ」に入れます |
 | ポートセキュリティ | `port-security port-mode autolearn` を「ポートセキュリティ」の有効として読み、「覚えた MAC を設定に残す」も有効にします（このモードが覚えたアドレスは、設定に残る secure MAC になります）。`intrusion-mode blockmac` は protect、`disableport` は shutdown |
 | DHCP のリース | いちばん大きい単位で持ちます（`expired day 0 hour 1 minute 30` は `90m`、`expired unlimited` は `infinite`） |
+
+この表で「読めなかった」と書いた行のうち、Version 7 の機器の行で、コマンドマニュアルのその場所（ビュー）のコマンドのものは、2026-12-04 から表「機種固有の設定」にそのまま入ります（下の「機種固有の行として読む行」。仕様書 14.44.3）。
 
 ## 変更の投入の書き方（`change`。「ひな形から作る」の今との差）
 
@@ -174,7 +176,7 @@ encrypted のユーザ・特権パスワード、`cipher` の回線パスワー�
 |---|---|---|
 | `port link-aggregation group <番号> force` | `force`（入るときに LAG の IF の設定を写す指定） | 付けません |
 | `line vty 0 <終わり>`、`line aux <番号>` | 行の番号（`line vty` の範囲は「線の範囲」に入ります） | `line vty 0 63`・`line aux 0` と書きます |
-| 0 番から始まらない `line vty <始め> <終わり>`（線が 2 つ以上の範囲に分かれて出るとき） | 範囲そのもの（同じ設定と読めたときは「線の範囲」に入ります） | 下の行が 0 番からの範囲と同じなら、同じ設定として読みます（規則 `vty.more`）。1 行でも違えば、その範囲は「読めなかった」に残ります（表は機器に 1 行なので、2 つの範囲の値を混ぜません）。生成するのは `line vty 0 63` の 1 つです |
+| 0 番から始まらない `line vty <始め> <終わり>`（線が 2 つ以上の範囲に分かれて出るとき） | 範囲そのもの（同じ設定と読めたときは「線の範囲」に入ります） | 下の行が 0 番からの範囲と同じなら、同じ設定として読みます（規則 `vty.more`）。1 行でも違えば、その範囲は、かたまりごと機種固有の設定（`line vty <始め> <終わり>`）にそのまま入れます（2026-12-04。規則 `vty.more` の `if_different: next`。表は機器に 1 行なので、2 つの範囲の値を混ぜません）。`line aux` も同じです。生成するのは、そういう範囲が無ければ `line vty 0 63` の 1 つ、あれば表の「線の範囲」のとおりの範囲と、機種固有の設定のかたまりです |
 | `version <版>, Release <番号>` | Release の番号 | 書きません（「OS 版」は生成に使わない列です） |
 | `nqa entry <名前> <タグ>`、`traffic behavior <名前>` | NQA の名前とタグ、動作の名前 | `nqa entry track <番号>`、`traffic behavior <ポリシー名>-<クラス名>` と書きます |
 | `acl number <番号> match-order config` | `match-order config`（機器の既定と同じ） | 書きません |
@@ -191,43 +193,83 @@ encrypted のユーザ・特権パスワード、`cipher` の回線パスワー�
 |---|---|
 | `return` | 終わりの印 |
 
-## 読まない行（「読めなかった」として画面に出ます）
+## 機種固有の行として読む行（仕様書 14.44.3。2026-12-04）
 
-上の「対応一覧」にない行は、「読めなかった」として画面に出ます。資料で見て、読まないと決めた主な行は次のとおりです。
+前は「読まない行」にしていた行（入れる列がない行）を、表「機種固有の設定」（platform_lines。別紙 A 3.35）に**機器の書き方のまま**入れます（「書き方のメーカー」は nec_qx）。NEC QX へ生成するときは、そのまま書き戻します。別メーカーへ書き換えるときは、今までどおり外して、機器ごとに 1 件知らせます（G-614。`adapt.yaml` の `plt.adapt.tell`・`plt.adapt.drop`。Cisco・NEC IX のパックも、自分のメーカーでない行を外して知らせます）。
+
+**行を確かめる決まり**: 入れるのは、**コマンドマニュアルで、その場所（ビュー）のコマンドと確かめられた行**だけです。資料は QX-S5600G Series Ethernet Switches Command References 1.27（上の「参照した資料」）で、各コマンドの項の「Views」の欄でビューごとのコマンドを集め、その「Syntax」の欄から規則の式を作りました（2026-12-04）。PDF の字体で、太字の語はキーワード（その語のまま）、斜体の語は引数（何かの 1 語。一覧・範囲や、IF の種類と番号のように引数が並ぶところは 1 語以上、行の終わりの文・説明は行の残り）として読み、`[ ]` は省いてよい、`{ a | b }` はどれか 1 つ、`{ … } *` は 1 つ以上としました。`undo` の形の Syntax も入れます。Syntax をこの形で読めなかったコマンド（使う 1157 のうち 15。`parity-error monitor …`・`lldp admin-status`・`igmp static-group`・`if-match ipv6`（経路制御の方針）など。字体の区切りが資料の中で崩れているもの）だけは、名前の語が順に並ぶ行として受けます。引数の値（数の範囲・アドレスの形）までは確かめません（機器が保存した行を、そのまま書き戻すためのものです）。キーワードが Syntax に合わない行（打ち間違い、ほかの機種だけのコマンド・語）は、今までどおり「読めなかった」に出ます。**Version 7 の機器だけ**です（`version 5.…` の機器の行は、古い世代の書き方のまま Version 7 へ書き戻さないため、読みません）。
+
+| 場所 | 入れ方（規則） | 確かめた資料（QX-S5600G Command References 1.27。頁は「巻-章-頁」） | 生成（テンプレート） |
+|---|---|---|---|
+| 機器全体の行 | 前の規則が読まない行で、「Views」に System view とあるコマンド（519。`interface` は除く: IF はいつも「インタフェース」の表の行です。`header` も除く: 下のバナー）。その行の下の行（そのコマンドが開くビュー: `irf-port`・`rip`・`pim`・`igmp-snooping`・`role`・`domain <system のほか>`・`local-user … class network`・`line class`・`acl mac`・`acl ipv6 number`・`acl number … match-order auto`・`public-key peer` など）は、8 段までそのまま「かたまり」に入れます（`import/99_platform.yaml` の `plt.top`） | 全巻の System view のコマンド | `templates/platform.j2`（下の行の無い行は 1 字下げ、かたまりは左から書いて下の行を 1 字ずつ下げ、最後に `#`。節 `platform` は DHCP の後ろ、IF の前） |
+| IF の下 | 前の規則が読まない行で、IF のビュー（Interface view、Layer 2／Layer 3 Ethernet interface view、Layer 2 aggregate interface view、VLAN interface view ほか）のコマンド（387）。「インタフェース」に IF 名（`import/20_interfaces.yaml` の `plt.if`）。例: `jumboframe enable`、`combo enable`、`mdix-mode`、`speed auto 10 100`、`stp instance … cost`、`voice-vlan mode …`、`port-security port-mode …`、`igmp-snooping …`、`pim sm`、`igmp enable`、`ospf network-type p2mp unicast`、`ipv6 address dhcp-alloc`、`ipv6 nd ra prefix …`、`vrrp ipv6 …`、`vrrp vrid … track … switchover`、`packet-filter mac …`、`qos lr inbound …`、`qos wrr <4〜7> …` | 3 巻・4 巻・5 巻・6 巻・8 巻・9 巻・10 巻の IF のビューのコマンド | `templates/if_platform.j2`（IF の最後） |
+| PoE | ポートの `apply poe-profile index\|name …`・`poe high-inrush enable`・`poe pd-description <説明>`・`poe standard at\|bt`・`poe track <番号> action alarm\|alarm-reboot-pd`（`plt.if.poe`）、機器の `poe-profile <名前> [<番号>]`（下の `poe …` の行と一緒に）・`apply poe-profile … interface …`・`poe utilization-threshold <値> pse <番号>`・`poe high-inrush enable pse <番号>`（`plt.poe`）。`poe pd-policy priority` の無い機器のポートの `poe priority …` も、そのまま入れます（`m32.poe.priority.plt`） | QX-S5600G に PoE はありません。QX-S5100G シリーズ コマンドマニュアル 1.8 の「4 章 PoE」（11-4-1〜11-4-29）、QX-S4200G シリーズ コマンドマニュアル 1.0 の 11 章 | 上の 2 つ |
+| 表のかたまりの中 | 表の行を作るかたまりの下で、規則が読まない行（そのビューのコマンド。その下の行も 7 段まで）を、「かたまり」の名前を付けて入れます。かたまりの名前は次のとおり（生成が書く最初の行と同じ形） | 下の表 | そのかたまりを書くテンプレートが、かたまりの最後に書きます（`templates/blk_platform.j2` を読む） |
+| バナー | `header legal <区切り><文><区切り>`（複数行も）と、区切りを最初の行に書かず、次の行から文を書いて `%` で終える形（`header legal` だけの行。`login`・`motd`・`shell` も、この形を表の列に読みます。`pack.yaml` の `blocks` の `header_bare`）。`incoming` は Version 7 の Syntax に無いので読みません。文に無い区切りの文字（`%`・`@`・`~`・`\|`・`^` の順）で囲み直して 1 行に入れます（`plt.header`） | Fundamentals 10 章 `header` | `platform.j2` |
+
+かたまりの名前（「かたまり」の列の値）:
+
+| かたまり | 「かたまり」の値 | ビュー（コマンドの数） | 書くテンプレート |
+|---|---|---|---|
+| VTY の線 | `line vty`（どの範囲の線にも同じに書きます） | User line view・VTY line view（15。`user-role network-admin`・`authentication-mode none`・`screen-length`・`history-command max-size`・`shell` など） | `lines.j2` |
+| AUX の線 | `line aux` | 同じ（`authentication-mode`・`set authentication password` も。AUX の線の認証には列がありません） | `lines.j2`（行があれば `line aux 0` を書きます） |
+| 管理のユーザ | `local-user <名前> class manage` | Local user view・Device management user view（12。`service-type web` などを含む `service-type`、`password-control …` など） | `system.j2` |
+| RADIUS のスキーム | `radius scheme <名前>` | RADIUS scheme view（19。`retry`、`timer quiet` など）。鍵を比べられない記録のサーバの行（`m32.radius.accounting.keep`）も | `mgmt_m32.j2` |
+| ISP ドメイン system | `domain system` | ISP domain view（13。`authentication default …` など） | `mgmt_m32.j2`（行があれば `domain system` を書きます） |
+| VLAN | `vlan <番号>` | VLAN view（47） | `switch.j2` |
+| MST のリージョン | `stp region-configuration` | MST region view（6） | `switch.j2`（`active region-configuration` の前） |
+| VPN インスタンス | `ip vpn-instance <名前>`（その下の `address-family ipv4` などは 2 段目） | VPN instance view（9） | `vrfs.j2` |
+| DHCP のプール | `dhcp server ip-pool <名前>` | DHCP address pool view（17。`network … secondary`・`forbidden-ip`・2 つ目の `static-bind` など） | `dhcp.j2` |
+| スケジュール | `scheduler schedule <名前>` | Schedule view（5。`user-role`、表に形の無い `time …`） | `kron.j2`（`time` の行があれば、「時刻の決まり」が空でも書きます） |
+| PKI ドメイン | `pki domain <名前>` | PKI domain view（12。`ca identifier`・`certificate request from\|mode\|polling`・`crl url`・`public-key rsa signature\|encryption …` など） | `pki.j2` |
+| OSPF | `ospf <番号>`、エリアは `ospf <番号> / area <エリア>` | OSPF view（34）、OSPF area view（10）。行だけのエリアも書きます | `routing.j2` |
+| OSPFv3 | `ospfv3 <番号>`、`ospfv3 <番号> / area <エリア>` | OSPFv3 view（19）、OSPFv3 area view（5） | `routing.j2` |
+| BGP | `bgp <AS 番号>`、`bgp <AS 番号> / address-family ipv4 unicast`（ipv6 も） | BGP instance view（37。`group`・`peer … fake-as` など。`ip vpn-instance <名前>` のかたまりは、その下の `address-family` とネイバーごと）、BGP IPv4／IPv6 unicast address family view（36・35） | `routing.j2`（下の行の無い行は `peer` の後ろ、かたまりはアドレスファミリの後ろに ` #` を置いて） |
+| 経路制御の方針 | `route-policy <名前> <動作> node <番号>` | Routing policy node view（22） | `policy.j2` |
+| ポリシールーティング | `policy-based-route <名前> <動作> node <番号>` | Policy node view（2） | `policy.j2`（この形の行がある名前は、ポリシールーティングとして書きます） |
+| ACL | `acl <名前>`（IPv4）、`acl ipv6 <名前>` | IPv4／IPv6 basic・advanced ACL view（4。`rule … counting`、IPv6 の ICMPv6 の名前の行、`step` など） | `policy.j2` |
+| QoS の見分け方 | `traffic classifier <名前>` | Traffic class view（1。`if-match` のほかの形） | `qos.j2` |
+| QoS の動作 | `traffic behavior <ポリシー>-<クラス>`（パックが書く名前。動作を使うクラスごと） | Traffic behavior view（11。`filter`・`accounting`・`redirect`・`mirror-to`・`nest`・`remark local-precedence` など・`car … pir …`） | `qos.j2` |
+| NQA（回線監視の ping） | `nqa entry track <番号> / type icmp-echo`（回線監視の行になる操作） | ICMP echo operation view（21。`probe count`・`ttl`・`history-record …` など） | `track.j2` |
+
+**ほかの行と組で効く行**: 組の相手が表に無く、今まで「読めなかった」に戻っていた行も、機器の書き方に組み立て直して入れます（`import/10_system.yaml`・`70_switch.yaml`・`40_policy.yaml`・`60_l3more.yaml` の derive）。
+
+| 行 | 入れるとき |
+|---|---|
+| `ntp-service enable`・`ntp-service source <IF>` | NTP サーバが表に無いとき |
+| `ntp-service authentication enable`・`ntp-service authentication-keyid …`・`ntp-service reliable authentication-keyid …` | その鍵をサーバが使っていないとき |
+| `info-center loghost source <IF>`・`info-center source default loghost level <重要度>` | ログの転送先が表に無いとき |
+| `snmp-agent`・`snmp-agent sys-info version …`・`snmp-agent trap source <IF>` | コミュニティ・通知先・ユーザ（`snmp-agent` は場所・連絡先も）が無いとき |
+| `snmp-agent group v3 …` | そのグループのユーザがいないとき |
+| ポートの `dot1x port-control\|port-method\|max-user 1\|re-authenticate\|timer reauth-period …` | そのポートに `dot1x` が無いとき |
+| ポートの `mac-authentication` | 機器で MAC 認証が有効でないとき |
+| ポートの `link-aggregation port-priority <数>` | そのポートが LAG のメンバーでないとき |
+| IF の `packet-filter <ACL> inbound\|outbound` | その ACL がほかにも使われていて、最後が「すべて」の行でないとき（上の「IF に当てた ACL」） |
+| `nqa entry <名前> <タグ>` のかたまり（下の行ごと）・その `nqa schedule …`・`track … nqa entry …` | 回線監視の行にならない操作（ping のほかの種類、表に列の無い行がある、予定が無い など）。そのまま書き戻します |
+| ドメインが指さない `pki entity <名前>` | いつも（属性の行と一緒に） |
+| どのポリシーも使わない `traffic behavior <名前>` | いつも（下の行と一緒に。読んだ順に） |
+| 前のサーバと VPN インスタンスが違う `dns server …` | いつも（前は「読めなかった」） |
+
+- **行の中の秘密**（2026-12-04。別紙 A 3.35 の列「行の中の秘密」）: 機種固有の設定に入れる行の中で、`cipher`・`simple`・`plain`・`hash` の後ろの語（鍵・パスワード）は `<secret-1>`、`<secret-2>` … に置き換え、値は「行の中の秘密」の列に空白で区切って持ちます（`password simple <secret-1>`、`authentication-mode md5 1 plain <secret-1>`、`snmp-agent community read cipher <secret-1> mib-view …` など）。生成は値を行に戻して書きます（テンプレートの `secrets`）。下の行の「かたまり」の値は、上の行を秘密を戻した元の文字のまま持ちます（かたまりを開く行に秘密がある例は、読んだ資料に見当たりません）
+- ACL の行を機種固有の設定に入れたとき、IF に当てた ACL の最後に足す「残りをすべて通す」行（上の「IF に当てた ACL」）は、その行の番号より後ろに足します（`acl.filter.default`）
+- 生成で、かたまりを作る表の行が無いと書けないときは、理由を付けて止まります（G-601。`platform.j2`）
+
+## 読まない行（「読めなかった」として画面に出ます）
 
 | 行 | 理由 |
 |---|---|
-| `vlan all` | 4094 個の行になるので、読みません |
-| L3 の LAG（`interface Route-Aggregation<番号>`）の下の `link-aggregation mode dynamic` | 読んだコマンドマニュアル（L3 の機種）に、この IF を作る行がありません。書き方を確かめられないので、LAG としては読みません。`interface Route-Aggregation<番号>` の行そのものと、下のアドレスなどの行は、種別のない IF として読みます。メンバーのポートの `port link-aggregation group <番号>` は、L2 の LAG（`Bridge-Aggregation<番号>`）のメンバーと同じ行になるので、取り込んだ後に LAG の表を見直してください。生成では、この名前の IF は止まります |
-| `irf domain`・`irf-port <番号>` と、その下の `port group interface …`・`irf mac-address …`・`irf auto-update …`（スタックの口のつなぎ方） | 入れる列がありません（スタックの口は、機種と配線で決まります。メンバーの優先度と説明だけを読みます） |
-| `stp instance <並び> …`（番号を並べた行）、`stp [instance\|vlan …] cost`・`… port priority`（インスタンス・VLAN ごとのポートの値）、`stp pathcost-standard`、`stp timer-factor` ほか | 入れる列がありません |
-| `voice-vlan mac-address …`・`voice-vlan mode …`・`voice-vlan security …`・`voice-vlan qos …`・`voice-vlan aging` | 入れる列がありません（音声 VLAN の番号だけを読みます） |
-| `port-security port-mode <autolearn のほか>`（802.1X・MAC 認証と組のモード）、`port-security intrusion-mode disableport-temporarily`、`port-security mac-address security …`（覚えた・手で書いたアドレス）、`port-security ntk-mode`、`port-security timer …` | 入れる列がありません（覚えたアドレスそのものは、表に持たない決まりです。別紙 A 3.22） |
-| `mirroring-group <番号> remote-source\|remote-destination`・`… remote-probe vlan`・`… monitor-egress`・`… reflector-port`、ポートを並べた `mirroring-port`（`… to …`） | リモートのミラーは、入れる列がありません |
-| `link-aggregation load-sharing …`・`link-aggregation selected-port …` | 入れる列がありません |
-| `speed 40000`、`speed auto 10 100 …`、`jumboframe enable`、`combo enable`、`flow-control`、`mdix-mode` | 「速度」の選択肢にない値と、入れる列がない行 |
-| `header legal\|incoming …`、区切りの文字を最初の行に書かないバナー（`header login` だけの行で始まり `%` で終わる形） | 入れる列がありません。区切りを書かない形は、今の書式（`blocks`）で読めません |
-| `clock timezone …` の、秒のある時差（`add 05:30:30`）、`dns domain <名前> vpn-instance …`、前のサーバと VPN インスタンスが違う `dns server …` | 表に、その形がありません |
-| `local-user … class network`、ユーザの `service-type lan-access\|web\|portal`、`password-control …`、`role …`、`domain …`、`radius scheme …`、`super password role <network-admin のほかのロール> …`、`super password level 1\|2 …`（古い世代） | 入れる列がありません |
-| `line vty`・`line aux` の下の `user-role …`・`authentication-mode none`、`user privilege level`（古い世代）、`line class …` | 入れる列がありません |
-| `ssh server …`（`enable`・`acl <番号>` のほか）、`telnet server acl mac …`、`telnet server ipv6 acl …`、`ssh user …`、`public-key …` | 入れる列がありません |
-| `ntp-service unicast-server … version\|maxpoll\|minpoll …`、`ntp-service refclock-master`、古い世代の `ntp-service unicast-server vpn-instance <名前> <サーバ>`（VPN インスタンスを先に書く形） | 入れる列がありません |
-| `info-center loghost … port <番号>`・`… ipv6 …`・`… channel …`（古い世代）、`info-center source … console\|monitor\|logfile …`・`… deny`、`info-center logbuffer size <件数>`（表の大きさはバイト）、`info-center timestamp none`・`info-center timestamp loghost …`、`undo info-center enable`、`info-center logfile …`・`info-center synchronous` | 入れる列がありません |
-| `snmp-agent community … mib-view …`、`snmp-agent mib-view …`、`snmp-agent local-engineid`、`snmp-agent group v1\|v2c …`・`snmp-agent usm-user v1\|v2c …`、`snmp-agent target-host inform …`・`… udp-port …`・`… dscp …`・`… vpn-instance …`・`… ipv6 …`、`snmp-agent trap enable …`、IPv6 のリストを指す `acl ipv6 …` | 入れる列がありません |
-| `ip route-static … bfd …`、ネクストホップが別の VPN インスタンスにある経路（`… vpn-instance <名前> <ネクストホップ>`）、`ip route-static default-preference` | 入れる列がありません |
-| `acl number <番号> name <名前>`（番号と名前の両方を持つリスト。古い世代）、`acl … match-order auto`、`acl mac …`、`acl ipv6 number …`、`step`（番号の刻みを変えると、機器が rule の番号を振り直します。生成で書く位置と結果を確かめていません）、`rule … counting`・`vpn-instance …`・`tos <名前>`・TCP のフラグの `ack 0` など、IPv6 の rule の `time-range`・`flow-label`・`routing`・ICMPv6 の名前（`icmp6-type echo-reply` など）・`ipv6-esp`・`ipv6-ah` | 入れる列がありません（IPv6 の行は、番号の種類とコードの組だけを読みます） |
-| `packet-filter mac …`、`packet-filter … hardware-count`、`packet-filter filter …`、IF のほかにも使っているリストの `packet-filter`（上の「IF に当てた ACL」） | 入れる列がありません |
-| `time-range` の、数字の曜日・くり返しと日時の両方を持つ行 | 表の 1 行は、くり返しか日時のどちらかです |
-| `ospf` の `import-route … nssa-only\|allow-ibgp`、`abr-summary … cost …`、`stub\|nssa default-route-advertise…`、`authentication-mode …`（エリア）、`ospf network-type p2mp unicast`、`filter …`、`preference …`、`router id` | 入れる列がありません |
-| `bgp` の `group …`（ピアグループ）、`ip vpn-instance …`（VPN インスタンスの中の BGP）、`network <アドレス>`（マスクなし。省いたときの長さを確かめていません）、`network … route-policy`、`import-route … allow-direct` ほか、`peer … route-update-interval\|fake-as\|substitute-as\|capability-advertise …`、IPv6 のネイバーの `peer … timer`、`ebgp-max-hop`（数なし）、ほかのアドレスファミリ | 入れる列がありません |
-| `route-policy` の `if-match route-type\|extcommunity\|ipv6 …\|ip route-source`、`apply extcommunity\|comm-list … delete\|origin egp\|preference\|ipv6 next-hop`、`apply as-path … replace`、同じ種類の 2 つ目の `if-match`、`if-match ip address acl` に番号（2000〜3999）でないものを書いた行、`policy-based-route` と同じ名前の `route-policy`（とその逆。後ろに出てくるほう）。`policy-based-route` の `apply next-hop … direct\|track …\|vpn-instance …`、IPv6 のポリシールーティング | 入れる列がありません |
-| `nqa entry` の `type icmp-echo` のほか（`tcp`・`udp-echo`・`http` など）、`probe count`、`reaction … threshold-type accumulate`・`action-type none\|trap-only`、`nqa schedule` のほかの形、`track … bfd …`・`track … interface … protocol ipv4\|ipv6` | 入れる列がありません |
-| `vrrp vrid … track … switchover`、`vrrp ipv6 …` | 入れる列がありません |
-| `ip vpn-instance` の下の `import route-policy` ほか、`vpn-instance` の下の `address-family`、`vpn-target` の `<番号>:<番号>`・`<アドレス>:<番号>` でない値 | 入れる列がありません |
-| `ipv6 address dhcp-alloc`・`ipv6 dhcp …`（DHCPv6）、`ipv6 nd ra prefix`（時間を省いた形）、`ipv6 nd …` のほかの行、`ospfv3` の `default-route-advertise`・`abr-summary`・`import-route … cost\|route-policy`、`ospfv3 … instance <番号>` | 入れる列がありません（DHCPv6 は、書き方を確かめていません） |
-| `traffic classifier` の `if-match customer-dot1p\|customer-vlan-id\|service-vlan-id\|source-mac\|destination-mac\|acl mac …`、名前を並べた `if-match dscp`、`traffic behavior` の `filter deny\|permit`・`accounting`・`redirect`・`mirror-to`・`remark local-precedence` ほか・`car … pir …`・`yellow …`、`classifier … insert-before`、`qos apply policy … global`、`qos lr inbound`、`cbs` の付いた `qos gts`・待ち行列 4〜7 の `qos gts` | 入れる列がありません（`qos gts queue 0〜3 cir`・`qos wrr`・`qos map-table`・`qos trust`・`qos priority` は M32 から読みます。下の「古い Catalyst の QoS」） |
-| DHCP の残り: `network … secondary`、プールの中の `forbidden-ip`、`static-bind …`、`option …`、`dhcp server apply ip-pool`、`dhcp relay … class\|vpn-instance`、古い世代の `dhcp relay server-group`・`dhcp relay server-select`、`dhcp snooping` のほかの行 | 入れる列がありません |
-| `lldp …`、`rip …`・`ripng …`、`pim …`、`igmp-snooping …`、`dot1x …`・`mac-authentication …`、`interface Tunnel<番号>` の下のトンネルの行（`source`・`destination` など。IF の行とアドレスは読みます。`interface Tunnel<番号> mode …` と書いた行は、IF の行も作りません）、`vxlan`・`evpn`・`mpls` ほか | このパックでは読みません（表がないか、QX の書き方を確かめていません） |
+| コマンドマニュアルで、その場所（ビュー）のコマンドでない行 | 公開資料で確かめられないため（下の「公開資料で確かめられず、読まないもの」） |
+| `version 5.…` の機器の、上の「対応一覧」と「Version 7 より前の世代」にない行 | 生成は Version 7 の形だけで、古い世代の書き方のまま書き戻すと、機器が受け付けないことがあるため |
+| 機種固有の行として読んだ行の、9 段目より下の行 | 規則の段の数の上限（読んだマニュアルの例に、そこまで深いかたまりはありません） |
+
+## 公開資料で確かめられず、読まないもの
+
+| 行 | 理由 |
+|---|---|
+| キーワードが Syntax に合わない行（例: `telnet server ipv6 acl 2001`〈Syntax は `ipv6 <番号>`〉、`service-type … web`〈`web` の語が無い〉） | その場所のコマンドとして確かめられません |
+| `mpls …` | 読んだコマンドマニュアル（QX-S5600G・QX-S5300G）に MPLS の章がありません（機器に機能がないものと見ます） |
+| 読んだコマンドマニュアルに無いコマンド（例: `ssh server port …`、IF の `rip <番号> enable`、`voice-vlan mode manual`〈機器は `undo voice-vlan mode auto` と書きます〉） | その場所のコマンドとして確かめられません |
+| PoE の `poe update …` | 設定ではなく、その時に打つ操作です（設定ファイルに残りません） |
 
 ## コンフィグの生成
 
@@ -435,12 +477,12 @@ Cisco の読める行を増やしたときに足した列（OSPF・BGP の残り
 
 ## 機種固有の設定（M32。別紙 A 3.35。仕様書 14.34.3）
 
-表「機種固有の設定」（platform_lines）は、旧機種の書き方のままの行（Cisco のライセンス・冗長・Call Home・スタック・機器あての通信の既定のポリシーなど）です。NEC QX に同じ行は無いので、書きません。
+表「機種固有の設定」（platform_lines）は、旧機種の書き方のままの行（Cisco のライセンス・冗長・Call Home・スタック・機器あての通信の既定のポリシーなど）です。別メーカーの行は、NEC QX に同じ行が無いので書きません。「書き方のメーカー」が nec_qx の行は、そのまま書きます（2026-12-04。上の「機種固有の行として読む行」）。
 
-- 行はすべて外し、機器ごとに 1 件、行の数と、いちばん上の行のはじめの 10 個を知らせます（G-614。`adapt.yaml` の `plt.adapt.tell`・`plt.adapt.drop`）。同じ働きが要るものは、NEC QX の設定を追加コンフィグに書いてください
+- 別メーカーの行はすべて外し、機器ごとに 1 件、行の数と、いちばん上の行のはじめの 10 個を知らせます（G-614。`adapt.yaml` の `plt.adapt.tell`・`plt.adapt.drop`）。同じ働きが要るものは、NEC QX の設定を追加コンフィグに書いてください
 - 「機器あての通信の QoS ポリシー（受信）」が `system-cpp-policy`（Catalyst が初めから持つポリシー）のときは、外して知らせます（`plt.adapt.copp`。前は「使われなかった値」（G-602）でした）
 - インタフェースの「MOP を使う」「MOP の識別の通知を送る」: NEC QX に MOP はありません。無効は黙って外し、有効は外して知らせます（`plt.adapt.mop`・`plt.adapt.mop.off`）
-- 取り込みは、この表に行を入れません（NEC QX の機種固有の行は、今までどおりの表と列に入ります）
+- 取り込みは、入れる列の無い行を、この表に入れます（上の「機種固有の行として読む行」。前は「読めなかった」でした）
 
 ## 経路の残り（2 回目。別紙 A 3.36。仕様書 14.34.4。2026-12-02）
 
@@ -523,9 +565,9 @@ PoE の機種へ書き換える場合と、RADIUS サーバが「名前@system�
 | PoE の優先度 high・low | `poe priority high\|low` | 機器に `poe pd-policy priority` があるときだけ読みます |
 | （機器） | 優先度か static のポートがあれば `poe pd-policy priority`（QX の優先度は、この行があるときだけ働きます。既定は無効） | 上の 2 つの読み方に使います |
 
-- **機器に `poe pd-policy priority` が無いとき**、ポートの `poe priority` は働かないので、表に入れず「読めなかった」に残します（見て決めてもらうため）。給電しないポート（`undo poe enable`）の critical は、表に入りません
+- **機器に `poe pd-policy priority` が無いとき**、ポートの `poe priority` は働かないので、表の列には入れず、機種固有の設定にそのまま入れます（2026-12-04 から。前は「読めなかった」）。給電しないポート（`undo poe enable`）の critical は、表に入りません
 - **外して知らせるもの（G-614）**: 「PoE の使いすぎを止める」「使いすぎを記録だけする」（QX は、上限より多くの電力を求める機器に給電しません。使っている間の超過を見て止める・記録する行は、資料にありません）、「電源が戻ったらすぐ給電する（Fast PoE）」「4 対で給電する」「PoE の見込みの電力」（ポート・機器全体。PoE の章に当たる行がありません。30000 mW を超える給電も資料にありません）。「再起動の間も給電を続ける（Perpetual PoE）」は、QX-S5100G のオペレーションマニュアル 1.7「4.10 無停止給電」のとおり行が無くても `reboot` の間は給電を続けるので、書かずに機器ごとに 1 件知らせます（電源の抜き差し・瞬断、BootMenu でのソフトウェアの更新、PoE のファームウェアの更新のときは止まります。QX-S4200G のオペレーションマニュアル 1.2 の 11.9 にも同じ形の節がありますが、日本語をテキストにできず英字の語だけで確かめました）。static のポートの「PoE の優先度」は critical に含まれるので外して知らせます。無効（false）は黙って外します
-- **読まない行**: `poe pd-description`（受電機器の説明。列がありません）、`poe-profile`・`apply poe-profile`（プロファイル。列がありません）、`poe high-inrush enable`・`poe standard`・`poe track`・`poe utilization-threshold`・`poe update`
+- **機種固有の設定に入れる行**（2026-12-04 から。前は「読まない行」）: `poe pd-description`、`poe-profile`・`apply poe-profile`、`poe high-inrush enable`・`poe standard`・`poe track`・`poe utilization-threshold`（上の「機種固有の行として読む行」の PoE）。`poe update` は設定ではないので読みません
 - **PoE の無い機種**: `models.yaml` の機種は、ポートの数の形（GE×24・GE×48 など）で分けていて、同じ形に PoE のある機種と無い機種があるため、PoE を `unsupported`（G-607）にしていません。PoE の無い機種や、PoE の無いポート（資料では 10/100/1000BASE-T のポートだけ）に PoE の行を書くと、機器が受け付けません。PoE の列は、PoE のポートにだけ入れてください。PoE の章の無いシリーズ（QX-S5600G・QX-S5300G）は、機器の表の「生成先のシリーズ」に書けば止まります（2026-12-03。「シリーズ」の節）
 - 実機では確かめていません。`display current-configuration` に、既定の `poe enable` が出るかどうかも確かめていません（出なければ、そのポートは空として読みます）
 
@@ -567,9 +609,9 @@ PoE の機種へ書き換える場合と、RADIUS サーバが「名前@system�
 
 - 帯域の比が 16 以上のまま（置き換えの後）、CoS の待ち行列の範囲の外（CoS 0〜7・待ち行列 1〜8）、DSCP → CoS の CoS が 8 以上
 
-### 読まない行
+### 機種固有の設定に入れる行（2026-12-04 から。前は「読まない行」）
 
-- `qos map-table dscp-dscp`（Cisco の付け替えの表と違い機器に 1 つで、使われ方を確かめていない）、`qos sp`、待ち行列 4〜7 の `qos wrr`、0 以外の待ち行列の `group sp`、`cbs` の付いた `qos gts`、待ち行列 4〜7 の `qos gts`、`qos lr inbound`
+- `qos map-table dscp-dscp`（Cisco の付け替えの表と違い機器に 1 つで、使われ方を確かめていない。下の行ごと）、`qos sp`、待ち行列 4〜7 の `qos wrr`、0 以外の待ち行列の `group sp`、`cbs` の付いた `qos gts`、待ち行列 4〜7 の `qos gts`、`qos lr inbound`。列には入れず、機器の書き方のまま入れて書き戻します（上の「機種固有の行として読む行」）
 
 
 ## kron・EEM・証明書の置き場所（別紙 B 12.4.2。2026-12-03）
@@ -589,7 +631,7 @@ QX-S5600G のコマンドマニュアル（1.27）の Fundamentals 10 章（`sch
 - **予定**: 毎日・毎月の日・曜日・間隔・1 回だけ（`time once`）を書きます。年に 1 回（月と日）・起動のとき・日と曜日の両方は止めます。間隔の予定は、NEC QX では書いた時に 1 回目を動かすので知らせます（Cisco は間隔だけ待ってから）。動かすユーザは、スケジュールが持つのが役割（`user-role`）なので外して知らせます。「誤りが出たら止める」も外して知らせます
 - **EEM**: NEC IX と同じに、時刻で動く手順と手で動かす手順（`event none`。予定の無いジョブにし、すぐに動かすコマンドが見当たらないので、動かすときはスケジュールを作るよう知らせる）だけを置き換え、ほかの出来事は止めます。`reload` の動作は、上のとおり止まります
 - **証明書の置き場所**: 取り方 url は `certificate request url` で書き、認証局の名前（`ca identifier`）を足して取り直すよう知らせます。terminal（貼り付け）は書く行が無いので外して知らせ（`pki import domain <名前> pem ca`）、自分で署名する置き場所は行を外して知らせます。持ち主の名前は cn・ou・o・l・st・c の順にそろえ、並びが変わるときは知らせます（ほかの属性は止めます）。失効の確かめ方: 空・crl は書かず（既定で確かめる）、none は `undo crl check enable`、crl none は crl にして知らせ、ocsp は止めます。シリアル番号を入れる・自動の取り直しは外して知らせ、送信元 IF・VRF・ハッシュ・使い道は G-602 です。鍵の名前は英数字と「-」、長さは 512〜2048 です
-- **読まない行**: 曜日を 2 つ以上並べた `week-day`、`month-date last`、`time at <時刻> <日付>`、`time repeating at … interval …`、スケジュールの `user-role`、PKI ドメインの `ca identifier`・`certificate request from`・`certificate request mode`・`certificate request polling`・`crl url`・`public-key rsa` の signature・encryption の形、ドメインが指さないエンティティ
+- **機種固有の設定に入れる行**（2026-12-04 から。前は「読まない行」）: 曜日を 2 つ以上並べた `week-day`、`month-date last`、`time at <時刻> <日付>`、`time repeating at … interval …`、スケジュールの `user-role`（かたまり `scheduler schedule <名前>`。`time` の行があれば「時刻の決まり」は空のまま）、PKI ドメインの `ca identifier`・`certificate request from`・`certificate request mode`・`certificate request polling`・`crl url`・`public-key rsa` の signature・encryption の形（かたまり `pki domain <名前>`）、ドメインが指さないエンティティ（`pki entity <名前>` のかたまり）
 - **確かめていないこと**: `display current-configuration` に出る行の形（時刻の 0 の付け方、`week-day` の大文字小文字、`user-role` が自動で出るか）。実機の出力では確かめていません
 
 ## ポートの上限（古い Catalyst の QoS の 2 回目。仕様書 14.34.5。別紙 B 12.4.5。2026-12-03）

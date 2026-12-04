@@ -1,0 +1,52 @@
+hostname rt-a04
+!
+ip access-list acl-vpn-a permit ip src any dest any
+ip access-list acl-pol-b permit ip src 192.0.2.0/25 dest 198.51.100.0/25
+!
+ike proposal prop-ike-a encryption aes-256 hash sha2-256 group 2048-bit
+ike policy pol-a peer 203.0.113.20 key dummy-psk-a prop-ike-a
+ike policy pol-b peer 203.0.113.30 key dummy-psk-b prop-ike-a
+ike keepalive pol-a
+ike commit-bit pol-a
+ike suppress-dangling pol-a
+ike interoperability unprotected-aggressive-mode policy pol-b
+ike rekey remaining-lifetime policy pol-b second 120
+ike rekey remaining-lifetime default second 90
+ike retransmit-count 5
+ike retransmit-interval 20
+no ike send-delete
+ike initial-contact always
+no ike initial-contact payload
+ike commit-bit
+!
+ipsec autokey-proposal prop-sec-a esp-aes-256 esp-sha
+ipsec autokey-map map-a acl-vpn-a peer 203.0.113.20 pfs 2048-bit esp-level require prop-sec-a
+ipsec autokey-map map-b acl-pol-b peer 203.0.113.30 prop-sec-a ah-level use
+no ipsec anti-replay map-a
+ipsec commit-bit map-b quick-mode
+ipsec rekey remaining-lifetime policy map-a second 300
+ipsec rekey unconditional-rekeying policy map-b
+ipsec rekey remaining-lifetime default second 120
+ipsec rekey unconditional-rekeying
+ipsec delete-notify 100 30
+ipsec interoperability deny-pfs-missmatch
+ipsec poller queue-length 1000 2000
+no ipsec sa-autorefresh
+!
+interface GigaEthernet0.0
+  ip address 203.0.113.1/29
+  ipsec policy tunnel map-b out df-bit off without-id-payload
+  ipsec source-address map-b GigaEthernet0.0
+  no shutdown
+!
+interface GigaEthernet1.0
+  ip address 192.0.2.1/25
+  no shutdown
+!
+interface Tunnel0.0
+  tunnel mode ipsec
+  ip unnumbered GigaEthernet1.0
+  ipsec policy tunnel map-a out pre-fragment
+  ipsec source-address 203.0.113.1
+  no shutdown
+!

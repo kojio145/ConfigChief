@@ -1,0 +1,17 @@
+{# A static route of IPv6, included from ipv6.j2 with "rb" (the destination
+   and the next hop or the interface) and the row "r": the tag and the
+   distance follow (CRM p.9-16). A line of platform_lines that starts with
+   "rb" and has "metric" is the line of this route with a metric (no column
+   of IPv6; spec 14.44.1): platform.j2 writes it, and this one is left
+   out. #}
+{% set r6 = namespace(own=false, used='') %}
+{% for a in t.platform_lines %}
+{% if a.vendor == 'nec_ix' and not a.if_name and not a.section and (a.line is startingwith(rb ~ ' metric ')) %}
+{% set r6.own = true %}
+{% endif %}
+{% endfor %}
+{# The line of platform_lines carries the tag and the distance as well. #}
+{% set r6.used = r.tag ~ r.distance %}
+{% if not r6.own %}
+{{ rb }}{{ ' tag ' ~ r.tag if r.tag != '' else '' }}{{ ' distance ' ~ r.distance if r.distance != '' else '' }}
+{% endif %}

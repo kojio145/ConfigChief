@@ -1,0 +1,12 @@
+# "idle-time" with a direction, written as it is (spec 14.44.1; made-up
+# values).
+tables:
+  devices:
+    - {hostname: rt-a10, vendor: nec_ix}
+  interfaces:
+    - {name: GigaEthernet0.0, enabled: true}
+    - {name: GigaEthernet0.2, enabled: true, ipv4: negotiated}
+  pppoe:
+    - {name: ppp-b, physical_if: GigaEthernet0.0, logical_if: GigaEthernet0.2, username: sample-user@example.net, password: dummy-ppp-password-b, auth: chap_pap, on_demand: true}
+  platform_lines:
+    - {if_name: GigaEthernet0.2, line: "idle-time 300 outbound", vendor: nec_ix, seq: 1}

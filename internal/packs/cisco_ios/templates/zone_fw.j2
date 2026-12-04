@@ -92,6 +92,11 @@ parameter-map type inspect {{ p.name | required('ファイアウォールの検�
 {% elif p.zone_mismatch_drop == false %}
 {{ fail(what ~ ': 「ゾーンの組が合わない通信を捨てる」は、有効か空で書きます（無効は機器の既定なので、行を書きません）') }}
 {% endif %}
+{% set plt_sec = 'parameter-map type inspect ' ~ p.name %}
+{% set plt_ind = ' ' %}
+{% if t.platform_lines %}
+{% include 'plt_in.j2' %}
+{% endif %}
 {% elif p.kind == 'device' %}
 {# The global parameter map of IOS XE: only what the pack reads of it. #}
 {% set what = 'ファイアウォールの検査の設定（種類 device）' %}
@@ -111,6 +116,11 @@ parameter-map type inspect-global
  zone-mismatch drop
 {% elif p.zone_mismatch_drop == false %}
 {{ fail(what ~ ': 「ゾーンの組が合わない通信を捨てる」は、有効か空で書きます') }}
+{% endif %}
+{% set plt_sec = 'parameter-map type inspect-global' %}
+{% set plt_ind = ' ' %}
+{% if t.platform_lines %}
+{% include 'plt_in.j2' %}
 {% endif %}
 {% endif %}
 {% endfor %}
@@ -166,6 +176,13 @@ class-map type inspect {{ c.app ~ ' ' if c.app else '' }}match-{{ c.match | requ
 {% endif %}
 {% endif %}
 {% endfor %}
+{% if not c.app %}
+{% set plt_sec = 'class-map type inspect match-' ~ c.match ~ ' ' ~ c.name %}
+{% set plt_ind = ' ' %}
+{% if t.platform_lines %}
+{% include 'plt_in.j2' %}
+{% endif %}
+{% endif %}
 {% endif %}
 {% endif %}
 {% endfor %}
@@ -264,6 +281,11 @@ zone-pair security {{ z.name }} source {{ z.source | required('ゾーンの組 '
 {% endif %}
 {% if z.policy %}
  service-policy type inspect {{ z.policy }}
+{% endif %}
+{% set plt_sec = 'zone-pair security ' ~ z.name ~ ' source ' ~ z.source ~ ' destination ' ~ z.destination %}
+{% set plt_ind = ' ' %}
+{% if t.platform_lines %}
+{% include 'plt_in.j2' %}
 {% endif %}
 {% endfor %}
 {% if t.fw_zones or t.fw_zone_pairs %}

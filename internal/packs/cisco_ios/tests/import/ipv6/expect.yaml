@@ -70,6 +70,3 @@ tables:
     - {neighbor: "2001:db8:0:1::1", remote_as: 64497, description: sample upstream, update_source: Loopback0, prefix_list_in: PL6-SAMPLE, filter_out: RM-SAMPLE-OUT}
   tunnels:
     - {if_name: Tunnel1, type: ipv4_over_ipv6, source: GigabitEthernet0/0, destination_fqdn: aftr.example.jp}
-unknown:
-  - "ipv6 nd router-preference High"
-  - "ipv6 dhcp client pd hint 2001:DB8:1000::/48"

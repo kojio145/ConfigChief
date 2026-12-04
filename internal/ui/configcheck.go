@@ -218,6 +218,27 @@ type OldSettingView struct {
 	State string         `json:"state"` // same, changed, missing, added
 	Cells []OldValueView `json:"cells"`
 	Line  int            `json:"line"`
+	// OldLines and NewLines are the lines of the old configuration and of
+	// the new one that gave it, as written (spec 14.45).
+	OldLines []ConfLineView `json:"oldLines"`
+	NewLines []ConfLineView `json:"newLines"`
+}
+
+// ConfLineView is a line of a configuration shown for a setting (spec
+// 14.45): its number (0 for "…"), its text as written, and whether it is
+// shown only for the lines below it.
+type ConfLineView struct {
+	No    int    `json:"no"`
+	Text  string `json:"text"`
+	Above bool   `json:"above"`
+}
+
+func confLines(ls []ops.ConfLine) []ConfLineView {
+	out := []ConfLineView{}
+	for _, l := range ls {
+		out = append(out, ConfLineView{No: l.No, Text: l.Text, Above: l.Above})
+	}
+	return out
 }
 
 // OldValueView is the old value and the new one of a column.
@@ -248,10 +269,16 @@ type CheckFindingView struct {
 	What string `json:"what"`
 	// Short is What without the table and the row, for the right of a line.
 	Short string `json:"short"`
+	// OldLines and NewLines are the lines of the old configuration and of
+	// the new one the finding is about, as written (M-403 to M-405; spec
+	// 14.45). Both empty: none known.
+	OldLines []ConfLineView `json:"oldLines"`
+	NewLines []ConfLineView `json:"newLines"`
 }
 
 func checkFinding(e *ops.Env, o *ops.GenerateOutcome, f ops.Judged) CheckFindingView {
-	v := CheckFindingView{FindingView: findingView(e, o, f), Tone: ops.FindingTone(f), Sign: ops.FindingMark(f), What: e.FindingWhat(f.Finding), Short: e.FindingShort(f.Finding)}
+	v := CheckFindingView{FindingView: findingView(e, o, f), Tone: ops.FindingTone(f), Sign: ops.FindingMark(f), What: e.FindingWhat(f.Finding), Short: e.FindingShort(f.Finding),
+		OldLines: []ConfLineView{}, NewLines: []ConfLineView{}}
 	// How it is put right in this check, which writes no book.
 	v.Fix = ops.ConfigFix(f.RuleID)
 	return v
@@ -475,6 +502,9 @@ func (s *Session) ConfigCheckDevice(host string) (*ConfigDeviceView, error) {
 		if f.Line > 0 && f.Line <= len(lines) {
 			fv.Text = lines[f.Line-1].Text
 		}
+		if fl, ok := o.LinesOf(f.Key); ok {
+			fv.OldLines, fv.NewLines = confLines(fl.Old), confLines(fl.New)
+		}
 		v.Findings = append(v.Findings, fv)
 		switch {
 		case fv.State == "info":
@@ -501,7 +531,8 @@ func (s *Session) ConfigCheckDevice(host string) (*ConfigDeviceView, error) {
 	if d.Old != nil {
 		v.Old = []OldSettingView{}
 		for _, s := range d.Old {
-			sv := OldSettingView{Table: s.Table, Where: s.Where, State: s.State, Line: s.Line, Cells: []OldValueView{}}
+			sv := OldSettingView{Table: s.Table, Where: s.Where, State: s.State, Line: s.Line, Cells: []OldValueView{},
+				OldLines: confLines(s.OldLines), NewLines: confLines(s.NewLines)}
 			for _, c := range s.Cells {
 				sv.Cells = append(sv.Cells, OldValueView{Column: c.Column, Old: c.Old, New: c.New, Same: c.Same})
 			}

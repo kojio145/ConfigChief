@@ -345,3 +345,77 @@ func TestConfigCheckOldSettings(t *testing.T) {
 		t.Errorf("rt-a02 = %+v", d2.Old)
 	}
 }
+
+// The lines of the configurations a setting and a finding beside the old
+// side came from, as written (spec 14.45).
+func TestConfigCheckOldLines(t *testing.T) {
+	files := map[string]string{}
+	for k, v := range ccFiles(t, nil) {
+		if strings.Contains(k, "/rt-") {
+			files[k] = v
+		}
+	}
+	nw := files["input/new/rt-a01.txt"]
+	old := strings.Replace(nw, " description to rt-a02", " description to rt-a02 before", 1)
+	old = strings.Replace(old, "interface Loopback0\n ip address 198.51.100.1 255.255.255.255\n!\n", "", 1)
+	old = strings.Replace(old, "ntp server 203.0.113.123\n", "ntp server 203.0.113.123\nntp server 203.0.113.124\n", 1)
+	files["input/old/rt-a01.txt"] = old
+	e := newCase(t, files)
+	e.Proj.Config.Checks.Disable = []string{"B-*"}
+	o, err := e.RecheckConfigs(ConfigCheckOptions{Bases: []string{"old"}, BasesGiven: true}, at)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := checked(t, o, "rt-a01")
+	text := func(ls []ConfLine) string {
+		var out []string
+		for _, l := range ls {
+			out = append(out, l.Text)
+		}
+		return strings.Join(out, "\n")
+	}
+	got := map[string]bool{}
+	for _, f := range d.Findings {
+		fl, ok := o.LinesOf(f.Key)
+		switch f.RuleID {
+		case "M-403":
+			// The old line alone: the new side has none.
+			if !ok || text(fl.Old) != "ntp server 203.0.113.124" || len(fl.New) != 0 {
+				t.Errorf("M-403 %s = %+v", f.Ref.Key, fl)
+			}
+			got[f.RuleID] = true
+		case "M-404":
+			// The interface and the lines below it, as written.
+			if !ok || !strings.HasPrefix(text(fl.New), "interface Loopback0\n ip address 198.51.100.1 255.255.255.255") || len(fl.Old) != 0 {
+				t.Errorf("M-404 %s = %+v", f.Ref.Key, fl)
+			}
+			got[f.RuleID] = true
+		case "M-405":
+			// The line of the value on each side, below the interface.
+			if !ok || len(fl.Old) != 2 || !fl.Old[0].Above || fl.Old[1].Text != " description to rt-a02 before" ||
+				len(fl.New) != 2 || fl.New[1].Text != " description to rt-a02" || fl.New[1].Above {
+				t.Errorf("M-405 = %+v", fl)
+			}
+			got[f.RuleID] = true
+		}
+	}
+	if !got["M-403"] || !got["M-404"] || !got["M-405"] {
+		t.Fatalf("findings = %v (%+v)", got, d.Findings)
+	}
+	for _, s := range d.Old {
+		switch s.State {
+		case OldSame, OldChanged:
+			if len(s.OldLines) == 0 || len(s.NewLines) == 0 {
+				t.Errorf("%s %s: old %v new %v", s.State, s.Where, s.OldLines, s.NewLines)
+			}
+		case OldMissing:
+			if len(s.OldLines) == 0 || len(s.NewLines) != 0 {
+				t.Errorf("missing %s: %+v", s.Where, s)
+			}
+		case OldAdded:
+			if len(s.NewLines) == 0 || len(s.OldLines) != 0 {
+				t.Errorf("added %s: %+v", s.Where, s)
+			}
+		}
+	}
+}

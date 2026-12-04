@@ -36,11 +36,8 @@ tables:
     - {name: RM-SAMPLE-MORE, seq: 20, action: permit, match_ipv6_prefix_list: [PL6-SAMPLE], set_community_delete: [], continue_to: next}
     - {name: RM-SAMPLE-MORE, seq: 30, action: permit, match_route_type: []}
     - {name: RM-SAMPLE-PBR6, seq: 10, action: permit, match_ipv6_acl: [ACL6-SAMPLE-PBR], set_ipv6_next_hop: ["2001:db8:0:1::2", "2001:db8:0:1::3"], set_ipv6_default_next_hop: ["2001:db8:0:1::9"]}
-unknown:
-  # No column: authentication of a virtual link, the routes that are sent.
-  - "area 3 virtual-link 192.0.2.11 authentication key-chain sample-chain"
-  - "distribute-list ACL-SAMPLE-STD out static"
-  # A list that is not "one community on every line" is not taken apart.
-  - "set comm-list CL-SAMPLE-DELRE delete"
-  # A kind of IS-IS.
-  - "match route-type level-1"
+  # A list that is not one community on every line: the line is kept as
+  # the device writes it (spec 14.44.2).
+  platform_lines:
+    - {if_name: "", section: "route-map RM-SAMPLE-MORE permit 20", line: "set comm-list CL-SAMPLE-DELRE delete"}
+unknown: []

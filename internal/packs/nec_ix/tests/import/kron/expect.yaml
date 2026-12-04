@@ -21,6 +21,8 @@ tables:
     - {name: cl-sample-show-2, schedule: "in 0:10", repeat: recurring, policies: [cl-sample-show]}
     - {name: cl-sample-show-3, schedule: "at 8:00 jan 1", repeat: recurring, policies: [cl-sample-show]}
     - {name: cl-sample-show-4, schedule: "at 9:00 15", repeat: recurring, policies: [cl-sample-show]}
-unknown:
-  - "scheduler timetable cl-sample-show datetime * 30"
-  - "scheduler timetable cl-sample-show datetime 0 0 1 1 2027"
+  # Schedules the table cannot hold, kept as they are (spec 14.44.1).
+  platform_lines:
+    - {if_name: "", section: "", line: "scheduler timetable cl-sample-show datetime * 30", vendor: nec_ix}
+    - {line: "scheduler timetable cl-sample-show datetime 0 0 1 1 2027", vendor: nec_ix}
+unknown: []

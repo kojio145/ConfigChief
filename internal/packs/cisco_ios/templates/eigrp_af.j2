@@ -111,3 +111,13 @@
 {% if p.nsf == true %}
 {{ ind }}nsf
 {% endif %}
+{# The lines of the platform of a named address family (templates/
+   plt_in.j2; spec 14.44.2); in the classic mode eigrp_topo.j2 writes them. #}
+{% if named %}
+{% set ebase = ('router eigrp ' ~ p.name ~ ' / address-family ' ~ p.family ~ (' vrf ' ~ p.vrf if p.vrf else '') ~ ' autonomous-system ' ~ p.as_number) if named else (('ipv6 router eigrp ' ~ p.as_number) if p.family == 'ipv6' else (('router eigrp ' ~ t.eigrp_processes | selectattr('family', 'equalto', 'ipv4') | selectattr('vrf', 'equalto', '') | rejectattr('name') | map(attribute='as_number') | first ~ ' / address-family ipv4 vrf ' ~ p.vrf ~ ' autonomous-system ' ~ p.as_number) if p.vrf else ('router eigrp ' ~ p.as_number))) %}
+{% set plt_sec = ebase %}
+{% set plt_ind = ind %}
+{% if t.platform_lines %}
+{% include 'plt_in.j2' %}
+{% endif %}
+{% endif %}

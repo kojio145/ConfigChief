@@ -6,6 +6,4 @@
 tables:
   devices:
     - {hostname: sw-q23, console_timeout: 5, console_timeout_sec: 30}
-unknown:
-  - line aux 2
-  - idle-timeout 9 0
+unknown: []

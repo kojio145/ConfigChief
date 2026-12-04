@@ -10,6 +10,12 @@ l2tp-class L2-CLASS-A
  hostname rt-c02
  hello 30
  digest secret dummy-digest-secret-1 hash sha
+ no digest check
+ hidden
+ retransmit retries 10
+ retransmit timeout max 4
+ timeout setup 400
+ cookie-size 8
 !
 l2tp-class L2-CLASS-H
  hello 60

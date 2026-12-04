@@ -15,9 +15,11 @@ tables:
   bgp_aggregates:
     - {vrf: "", prefix: 198.51.100.0/23, summary_only: true, as_set: ""}
     - {vrf: "", prefix: 192.0.2.0/24, summary_only: true, as_set: true}
-unknown:
-  # No column: a range of neighbors (and the group that has nothing else),
-  # the default route of the process.
-  - "peer-group pg-b-range remote-as 64499"
-  - "listen range 198.51.100.0/24 alternate-as 64500"
-  - "originate-default"
+  # A group with a range of neighbors is kept whole; the default route of
+  # the address family is kept in its block (spec 14.44.1).
+  platform_lines:
+    - {section: "router bgp 64496", line: "peer-group pg-b-range remote-as 64499", vendor: nec_ix}
+    - {section: "router bgp 64496 / peer-group pg-b-range remote-as 64499", line: "listen range 198.51.100.0/24 alternate-as 64500", vendor: nec_ix}
+    - {section: "router bgp 64496", line: "address-family ipv4 unicast", vendor: nec_ix}
+    - {section: "router bgp 64496 / address-family ipv4 unicast", line: "originate-default", vendor: nec_ix}
+unknown: []

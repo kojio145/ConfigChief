@@ -1,0 +1,47 @@
+hostname rt-u23
+!
+interface Dialer1
+ ip address negotiated
+ encapsulation ppp
+ dialer pool 1
+ ppp chap hostname user-a@example.com
+ ppp chap password sample-pw-a
+ ppp pap sent-username user-a@example.com password sample-pw-a
+ no shutdown
+!
+interface Dialer5
+ ip address negotiated
+ encapsulation ppp
+ dialer pool 5
+ dialer-group 4
+ ppp authentication chap callin
+ ppp chap hostname user-b@example.com
+ ppp chap password sample-pw-b
+ no shutdown
+!
+interface Dialer6
+ ip address negotiated
+ encapsulation ppp
+ dialer pool 6
+ ppp chap hostname user-c@example.com
+ ppp chap password sample-pw-c
+ ppp pap sent-username user-d@example.com password sample-pw-d
+ no shutdown
+!
+interface GigabitEthernet0/0
+ ip address 192.0.2.1 255.255.255.0
+ no shutdown
+!
+interface GigabitEthernet0/1
+ pppoe enable group global
+ pppoe-client dial-pool-number 7
+ no shutdown
+!
+interface GigabitEthernet0/2
+ pppoe enable group global
+ pppoe-client dial-pool-number 1
+ no shutdown
+!
+dialer-list 4 protocol ip permit
+!
+end

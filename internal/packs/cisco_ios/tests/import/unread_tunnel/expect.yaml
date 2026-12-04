@@ -1,0 +1,19 @@
+# The kinds of tunnel the device finds the peer of (6to4, ISATAP, 6rd,
+# DMVPN) and GRE over IPv6 (spec 14.44.2; made-up values): the kind of
+# the row; the lines of 6rd and NHRP are kept as platform lines under the
+# interface (the key of NHRP as a secret).
+tables:
+  tunnels:
+    - {if_name: "Tunnel10", source: "GigabitEthernet0/0", type: "ipv6_6to4"}
+    - {if_name: "Tunnel11", source: "GigabitEthernet0/0", type: "ipv6_isatap"}
+    - {if_name: "Tunnel12", source: "GigabitEthernet0/0", type: "ipv6_6rd"}
+    - {if_name: "Tunnel13", destination_v6: "2001:db8:13::1", source: "GigabitEthernet0/0", type: "gre_ipv6"}
+    - {if_name: "Tunnel14", key: "100", source: "GigabitEthernet0/0", type: "gre_multipoint"}
+  platform_lines:
+    - {if_name: "Tunnel12", section: "", line: "tunnel 6rd prefix 2001:db8::/32"}
+    - {if_name: "Tunnel12", section: "", line: "tunnel 6rd ipv4 prefix-len 8 suffix-len 0"}
+    - {if_name: "Tunnel14", section: "", line: "ip nhrp authentication <secret-1>", secret: "dummyNhrp"}
+    - {if_name: "Tunnel14", section: "", line: "ip nhrp map multicast dynamic"}
+    - {if_name: "Tunnel14", section: "", line: "ip nhrp network-id 64496"}
+    - {if_name: "Tunnel14", section: "", line: "ip nhrp holdtime 300"}
+    - {if_name: "Tunnel14", section: "", line: "ip nhrp redirect"}

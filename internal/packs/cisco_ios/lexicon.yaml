@@ -18,6 +18,12 @@ tunnel_mode:
   ipsec: "ipsec ipv4"
   ipv4_over_ipv6: ipv6
   ipv6_over_ipv4: ipv6ip
+  ipv6_6to4: "ipv6ip 6to4"
+  ipv6_isatap: "ipv6ip isatap"
+  ipv6_6rd: "ipv6ip 6rd"
+  ipv6_auto: "ipv6ip auto-tunnel"
+  gre_ipv6: "gre ipv6"
+  gre_multipoint: "gre multipoint"
 
 ike_encryption:
   des: des

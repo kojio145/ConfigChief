@@ -1,0 +1,45 @@
+hostname rt-a08
+!
+system interfaces tunnel 64
+ip icmp error-interval 200
+ip multipath per-flow
+ipv6 hop-limit 32
+ipv6 autoselect enable
+ipv6 nd max-neighbors 2048
+l2tp hello-interval 120
+l2tp retransmit count 10 min-timeout 2 max-timeout 7
+snmpv3 engineboots sync
+ip pim register-rate-limit rate 10 burst 20
+ip mroute 233.252.0.1 GigaEthernet1.0
+ip access-list cache 2048
+ip access-list acl-in-a option optimize
+ipv6 dhcp duid-list duid-llt
+!
+ip access-list acl-in-a permit ip src 198.51.100.0/24 dest any
+ip access-list acl-in-b deny ip src 203.0.113.64/26 dest any
+ip access-list acl-parp permit ip src 192.0.2.0/25 dest any
+ipv6 access-list acl6-in-a permit ip src 2001:db8:30::/48 dest any
+!
+interface GigaEthernet0.0
+  ip address 203.0.113.1/29
+  ip filter acl-in-b 10 in suppress-logging
+  ip filter acl-in-a 20 in
+  ipv6 enable
+  ipv6 filter acl6-in-a 5 in suppress-logging
+  ipv6 nd ns-interval 2000
+  ipv6 nd ra linkmtu 1454
+  no ipv6 nd ra import-prefix
+  no shutdown
+!
+interface GigaEthernet1.0
+  ip address 192.0.2.1/25
+  ip proxy-arp acl-parp
+  ip igmp downstream
+  no shutdown
+!
+interface GigaEthernet2.0
+  ip address 192.0.2.129/25
+  no ip proxy-arp
+  vrrp 1 timers delay 30
+  no shutdown
+!

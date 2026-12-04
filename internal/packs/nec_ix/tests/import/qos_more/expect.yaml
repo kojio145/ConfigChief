@@ -22,6 +22,9 @@ tables:
     - {if_name: GigaEthernet0.0, direction: output, policy: pm-m-out}
     - {if_name: Tunnel0.0, direction: output, policy: "", ngn_default: true}
 # A MAC list (for bridging only) has no column.
-unknown:
-  - "match access-list mac-sample"
+  # A list of MAC addresses: kept in the block of the class-map (spec
+  # 14.44.1).
+  platform_lines:
+    - {section: "class-map match-any cm-m-ngn", line: "match access-list mac-sample", vendor: nec_ix}
+unknown: []
 ignored_min: 1

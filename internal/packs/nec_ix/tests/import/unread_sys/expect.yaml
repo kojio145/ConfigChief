@@ -1,0 +1,19 @@
+# The view and the IPv6 list of a community, the port of syslog, and the
+# lines of syslog that choose the logs of NAT and UTM or name a link-local
+# destination (spec 14.44.1; made-up values).
+tables:
+  snmp_communities:
+    - {community: dummy-comm-a, view: view-a, acl: acl-snmp-a, ipv6_acl: acl-snmp6-a, access: ro}
+    - {community: dummy-comm-b, view: view-b}
+  syslog_servers:
+    - {server: 198.51.100.50, transport: udp, port: 5514}
+    - {server: 198.51.100.51, port: ""}
+    - {server: 198.51.100.52, transport: udp, port: 5514}
+    - {server: "2001:db8:20::514", transport: udp, port: 5514}
+  platform_lines:
+    - {line: "syslog ip enable", vendor: nec_ix}
+    - {line: "syslog ipv6 enable", vendor: nec_ix}
+    - {line: "syslog ip host 198.51.100.51 match nat-access-log", vendor: nec_ix}
+    - {line: "syslog ip host 198.51.100.52 port 5514 unmatch nat-access-log utm-security-log", vendor: nec_ix}
+    - {line: "syslog ipv6 host fe80::514%GigaEthernet0.0", vendor: nec_ix}
+unknown: []

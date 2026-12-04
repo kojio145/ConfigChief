@@ -1,13 +1,9 @@
-# Made-up values. What two settings would fight for goes to the first one,
-# and the other one stays unknown (nothing is dropped without a word):
-# - a crypto map on a second interface (redundant interfaces that share a
-#   map: the row has one local interface);
-# - an access list that two entries of a crypto map, or two tunnel
-#   interfaces ("tunnel protection ipsec policy ipv4"), name: its lines are
-#   the selectors of the first one. The second one made a row without a
-#   selector before (an entry that protects nothing; a tunnel that tells the
-#   peer "any any"). Every line of the second one stays unknown, its head
-#   and the line that names the list too.
+# Made-up values. A crypto map entry and a tunnel interface, each with an
+# access list of its own. What two settings would fight for (a crypto map
+# on a second interface, an access list that two entries or two tunnel
+# interfaces name) has no form in a row: since the sixth round (spec
+# 14.44.2) the IPsec of the device is then kept as it is
+# (tests/import/unread_ipsec_shared holds the input that has them).
 tables:
   ipsec_tunnels:
     - {name: Tunnel1, style: tunnel_if, peer_address: 203.0.113.20, psk: dummy-psk-review-d}
@@ -17,11 +13,4 @@ tables:
     - {tunnel: CMAP-REVIEW/10, seq: 10, local_net: 198.51.100.0/24, remote_net: 192.0.2.0/25}
   interfaces:
     - {name: GigabitEthernet0/1, ipv4: 203.0.113.17/29}
-unknown:
-  - " set peer 203.0.113.20"
-  - " set transform-set TS-REVIEW"
-  - " tunnel protection ipsec profile PROF-REVIEW"
-  - " crypto map CMAP-REVIEW"
-  - "crypto map CMAP-REVIEW 20 ipsec-isakmp"
-  - " match address ACL-REVIEW-A"
-  - " tunnel protection ipsec policy ipv4 ACL-REVIEW-B"
+unknown: []

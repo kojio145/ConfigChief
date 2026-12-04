@@ -16,7 +16,17 @@ tables:
     - {name: admin, privilege: admin, secret: dummy-admin-secret-1}
   interfaces:
     - {name: Virtual-Template1, kind: other, ipv4: "unnumbered:Loopback0"}
-unknown:
-  - "digest secret dummy-digest-secret-1 hash sha"
-  - "ip tos reflect"
-  - "session-limit 10"
+  # The rest of the class of the control channel, in the class the
+  # template writes under the name of the pseudowire class (spec 14.44.2,
+  # the sixth round): the digest secret is a secret of the line.
+  platform_lines:
+    - {if_name: "", section: "pseudowire-class PW-SAMPLE-A", line: "ip tos reflect"}
+    - {if_name: "", section: "vpdn-group LNS-SAMPLE", line: "session-limit 10"}
+    - {if_name: "", section: "l2tp-class PW-SAMPLE-A", line: "digest secret <secret-1> hash sha", secret: "dummy-digest-secret-1"}
+    - {if_name: "", section: "l2tp-class PW-SAMPLE-A", line: "no digest check"}
+    - {if_name: "", section: "l2tp-class PW-SAMPLE-A", line: "hidden"}
+    - {if_name: "", section: "l2tp-class PW-SAMPLE-A", line: "retransmit retries 10"}
+    - {if_name: "", section: "l2tp-class PW-SAMPLE-A", line: "retransmit timeout max 4"}
+    - {if_name: "", section: "l2tp-class PW-SAMPLE-A", line: "timeout setup 400"}
+    - {if_name: "", section: "l2tp-class PW-SAMPLE-A", line: "cookie-size 8"}
+unknown: []

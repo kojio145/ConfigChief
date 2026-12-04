@@ -1,0 +1,39 @@
+{# The lines of the platform that make interfaces (spec 14.44.2; appendix A
+   3.35): the cards, the controllers of the lines, the clocks and the switch
+   type of ISDN, written before the interfaces as they are, with the rows of
+   their blocks (three levels). The other rows of platform_lines are written
+   by platform.j2. #}
+{% set pre = namespace(line=false, paths=[]) %}
+{% set rows_p = t.platform_lines | natural(attribute='seq') %}
+{% for a in rows_p %}
+{% if a.vendor == 'cisco_ios' and not a.if_name and not a.section and (a.line is startingwith('card type ') or a.line is startingwith('controller ') or a.line is startingwith('network-clock ') or a.line is startingwith('isdn switch-type ')) %}
+{% set pre.line = true %}
+{% set pre.paths = pre.paths + [a.line] %}
+{{ a.line | secrets(a.secret) }}
+{% for b in rows_p %}
+{% if b.vendor == 'cisco_ios' and not b.if_name and b.section == a.line %}
+{% set pre.paths = pre.paths + [a.line ~ ' / ' ~ b.line] %}
+ {{ b.line | secrets(b.secret) }}
+{% for c in rows_p %}
+{% if c.vendor == 'cisco_ios' and not c.if_name and c.section == a.line ~ ' / ' ~ b.line %}
+{% set pre.paths = pre.paths + [c.section ~ ' / ' ~ c.line] %}
+  {{ c.line | secrets(c.secret) }}
+{% for d in rows_p %}
+{% if d.vendor == 'cisco_ios' and not d.if_name and d.section == c.section ~ ' / ' ~ c.line %}
+   {{ d.line | secrets(d.secret) }}
+{% endif %}
+{% endfor %}
+{% endif %}
+{% endfor %}
+{% endif %}
+{% endfor %}
+{% endif %}
+{% endfor %}
+{% for a in rows_p %}
+{% if a.vendor == 'cisco_ios' and not a.if_name and a.section is startingwith('controller ') and a.section not in pre.paths %}
+{{ fail('機種固有の設定の行「' ~ a.line ~ '」: かたまり「' ~ a.section ~ '」の最初の行が表にありません（かたまりの最初の行を足すか、「かたまり」を直してください。かたまりは 3 段までです）') }}
+{% endif %}
+{% endfor %}
+{% if pre.line %}
+!
+{% endif %}

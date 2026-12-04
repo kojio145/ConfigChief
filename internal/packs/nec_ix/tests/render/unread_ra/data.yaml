@@ -1,0 +1,14 @@
+# A prefix of RA told with "expire", written in place of the line of the
+# pack (spec 14.44.1; made-up values).
+tables:
+  devices:
+    - {hostname: rt-a22, vendor: nec_ix}
+  interfaces:
+    - {name: GigaEthernet1.0, enabled: true, ipv4: 192.0.2.1/25}
+  ipv6_interfaces:
+    - {if_name: GigaEthernet1.0, enabled: true, ra: send}
+  ipv6_ra_prefixes:
+    - {if_name: GigaEthernet1.0, prefix: "2001:db8:90:1::/64", valid_lifetime: 4294967295, preferred_lifetime: 604800, on_link: true, autonomous: true}
+    - {if_name: GigaEthernet1.0, prefix: "2001:db8:90:2::/64", valid_lifetime: 2592000, preferred_lifetime: 604800, on_link: true, autonomous: true}
+  platform_lines:
+    - {if_name: GigaEthernet1.0, line: "ipv6 nd ra prefix-advertisement ra2 expire", vendor: nec_ix, seq: 1}

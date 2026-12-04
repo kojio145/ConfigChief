@@ -81,3 +81,31 @@ derive:
     when: "x.enabled"
     row: {table: rip_interfaces, key: {family: "{{ s.family }}", if_name: "{{ s.if_name }}"}}
     append: {summary: "{{ s.prefix }}"}
+  # The lines of RIP of an interface where RIP is not enabled (no "ip rip
+  # enable" / "ipv6 rip enable"; spec 14.44.1): no row of rip_interfaces, so
+  # they are kept as they are under the interface (a key in the secrets of
+  # the line). The values of their rows are read.
+  - id: rip.keep.line
+    for: x_rip_raw
+    as: l
+    let: {x: "lookup('x_rip_if', family=l.family, if_name=l.if_name)"}
+    when: "not x.enabled"
+    row: {table: platform_lines, key: {if_name: "{{ l.if_name }}", section: "", line: "{{ l.text }}"}}
+    set: {secret: "{{ l.secret }}", vendor: nec_ix, seq: "{{ rows('platform_lines') | length + 1 }}"}
+  - id: rip.keep.read
+    for: x_rip_raw
+    as: l
+    let: {x: "lookup('x_rip_if', family=l.family, if_name=l.if_name)"}
+    when: "x.enabled and read_all(l) > 0"
+    row: {table: devices, key: {}}
+  - id: rip.keep.read.if
+    for: x_rip_if
+    as: x
+    when: "not x.enabled and read_all(x) > 0"
+    row: {table: devices, key: {}}
+  - id: rip.keep.read.summary
+    for: x_rip_if_summary
+    as: s
+    let: {x: "lookup('x_rip_if', family=s.family, if_name=s.if_name)"}
+    when: "not x.enabled and read_all(s) > 0"
+    row: {table: devices, key: {}}

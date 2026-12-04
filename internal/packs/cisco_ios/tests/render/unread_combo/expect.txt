@@ -1,0 +1,25 @@
+hostname rt-u21
+!
+interface GigabitEthernet0/0
+ ip address 192.0.2.1 255.255.255.0
+ no shutdown
+!
+ip sla 11
+ icmp-echo 198.51.100.11 source-interface GigabitEthernet0/0
+ frequency 10
+ip sla schedule 11 life forever start-time now
+track 11 ip sla 11 reachability
+ delay down 5
+!
+ip sla 12
+ icmp-echo 198.51.100.12
+  frequency 30
+ip sla schedule 12 life 3600 start-time after 00:05:00
+ip sla 13
+ tcp-connect 198.51.100.13 443
+ip sla schedule 13 life forever start-time pending recurring
+track 12 ip sla 12 state
+ delay up 10
+track 14 ip sla 15 reachability
+!
+end

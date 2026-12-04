@@ -56,6 +56,16 @@ rules:
         match: '^match class-map (?P<v>\S+)$'
         row: {table: fw_class_matches, key: {class: "{{ parent.cname }}", seq: "{{ (rows('fw_class_matches', class=parent.cname) | length + 1) * 10 }}"}}
         set: {class_ref: "{{ v }}"}
+      # The other conditions (a protocol with "signature" or a parameter
+      # map, a security group), as they are (spec 14.44.2).
+      # Security Command Reference M to R: "match protocol protocol-name
+      # [parameter-map] [signature]".
+      - id: u.zfw.class.line
+        match: '^(?P<txt>match protocol [A-Za-z][\w-]*(?: \S+)?(?: signature)?)$'
+        emit:
+          - table: platform_lines
+            key: {if_name: "", section: "class-map type inspect match-{{ m }} {{ cname }}", line: "{{ txt }}"}
+            set: {vendor: cisco_ios, seq: "{{ rows('platform_lines') | length + 1 }}"}
 
   # ---- policies (Layer 3 and 4) ----
   # A policy has a row per class; "class-default" is "default" in the
@@ -203,6 +213,14 @@ rules:
       - id: zfw.param.sessions_rate
         match: '^sessions rate (?P<w>high|low) (?P<n>\d+) time (?P<d>\d+)$'
         set: {"sessions_rate_{{ w }}": "{{ n }}", sessions_rate_time: "{{ d }}"}
+      # The rest of the parameter map, as it is (spec 14.44.2;
+      # templates/zone_fw.j2).
+      - id: u.zfw.param.line
+        match: '^(?P<txt>alert (?:on|off)|audit-trail (?:on|off)|dns-timeout \d+|icmp idle-timeout \d+(?: ageout-time \d+)?|one-minute (?:low|high) \d+|sessions maximum \d+|log dropped-packets (?:disable|enable)|zone-mismatch drop|application-inspect \S+|tcp (?:synwait-time|finwait-time|idle-time) \d+(?: ageout-time \d+)?|tcp window-scale-enforcement loose|tcp syn-flood (?:rate per-destination|limit) \d+|udp half-open idle-time \d+(?: ageout-time \d+)?|max-incomplete(?: (?:icmp|tcp|udp))? \d+|max-incomplete \d+ aggressive-aging high (?:\d+ low \d+|percent \d+ low percent \d+)|per-box aggressive-aging high (?:\d+ low \d+|percent \d+ low percent \d+))$'
+        emit:
+          - table: platform_lines
+            key: {if_name: "", section: "parameter-map type inspect {{ pmn }}", line: "{{ txt }}"}
+            set: {vendor: cisco_ios, seq: "{{ rows('platform_lines') | length + 1 }}"}
 
   # The global parameter map of IOS XE: only the lines below are read.
   - id: zfw.param.device
@@ -218,6 +236,13 @@ rules:
       - id: zfw.param.device.zone_mismatch
         match: '^zone-mismatch drop$'
         set: {zone_mismatch_drop: true}
+      # The rest of the global parameter map, as it is (spec 14.44.2).
+      - id: u.zfw.param.device.line
+        match: '^(?P<txt>alert (?:on|off)|audit-trail (?:on|off)|dns-timeout \d+|icmp idle-timeout \d+(?: ageout-time \d+)?|one-minute (?:low|high) \d+|sessions maximum \d+|log dropped-packets (?:disable|enable)|zone-mismatch drop|application-inspect \S+|tcp (?:synwait-time|finwait-time|idle-time) \d+(?: ageout-time \d+)?|tcp window-scale-enforcement loose|tcp syn-flood (?:rate per-destination|limit) \d+|udp half-open idle-time \d+(?: ageout-time \d+)?|max-incomplete(?: (?:icmp|tcp|udp))? \d+|max-incomplete \d+ aggressive-aging high (?:\d+ low \d+|percent \d+ low percent \d+)|per-box aggressive-aging high (?:\d+ low \d+|percent \d+ low percent \d+))$'
+        emit:
+          - table: platform_lines
+            key: {if_name: "", section: "parameter-map type inspect-global", line: "{{ txt }}"}
+            set: {vendor: cisco_ios, seq: "{{ rows('platform_lines') | length + 1 }}"}
 
   # ---- the old inspection (CBAC) ----
   # A protocol of a set of inspection rules. The forms of a single protocol

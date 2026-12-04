@@ -1,0 +1,22 @@
+# IKEv2 the table cannot hold (spec 14.44.1; made-up values): a tunnel of a
+# peer of IPv6 and a tunnel of the dynamic VPN make no row; their lines are
+# kept as the device wrote them under their interfaces, the keys of IPv6 and
+# a key no row uses at the top (the key in the secrets of the line).
+tables:
+  ipsec_tunnels:
+    - {name: Tunnel0.0, ike_version: 2, peer_address: 203.0.113.20}
+  platform_lines:
+    - {if_name: "", section: "", line: "ikev2 authentication psk id ipv6 2001:db8:80::1 key char <secret-1>", secret: dummy-psk-6, vendor: nec_ix}
+    - {line: "ikev2 authentication psk id ipv6 2001:db8:80::2 key char <secret-1>", secret: dummy-psk-6, vendor: nec_ix}
+    - {line: "ikev2 authentication psk id fqdn spare.example.com key char <secret-1>", secret: dummy-psk-z, vendor: nec_ix}
+    - {if_name: Tunnel1.0, line: "tunnel mode ipsec-ikev2", vendor: nec_ix}
+    - {if_name: Tunnel1.0, line: "ikev2 peer 2001:db8:80::2 authentication psk id ipv6 2001:db8:80::2", vendor: nec_ix}
+    - {if_name: Tunnel1.0, line: "ikev2 local-authentication psk id ipv6 2001:db8:80::1", vendor: nec_ix}
+    - {if_name: Tunnel1.0, line: "ikev2 dpd interval 30", vendor: nec_ix}
+    - {if_name: Tunnel2.0, line: "tunnel mode mgre ipsec-ikev2", vendor: nec_ix}
+    - {if_name: Tunnel2.0, line: "nhrp nhs 192.0.2.254/24 nbma 198.51.100.99", vendor: nec_ix}
+    - {if_name: Tunnel2.0, line: "nhrp holding-time 600", vendor: nec_ix}
+    # A range of a traffic selector in the profile the tunnel of the table
+    # is bound to: under the tunnel, in the form of the interface.
+    - {if_name: Tunnel0.0, line: "ikev2 local-ts ipv4 address 192.0.2.0 192.0.2.127", vendor: nec_ix}
+unknown: []

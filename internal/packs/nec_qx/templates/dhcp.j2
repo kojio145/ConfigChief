@@ -104,5 +104,9 @@ dhcp server ip-pool {{ p.name }}
 {% endif %}
 {% endif %}
 {% endfor %}
+{% set blk = 'dhcp server ip-pool ' ~ p.name %}
+{% set ind = '' %}
+{% set only = '' %}
+{% include 'blk_platform.j2' %}
 #
 {% endfor %}

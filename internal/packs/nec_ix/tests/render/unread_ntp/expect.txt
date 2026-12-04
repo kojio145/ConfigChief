@@ -1,0 +1,15 @@
+hostname rt-a06
+!
+ip access-list acl-ntp-a permit udp src 198.51.100.0/24 dest any dport eq 123
+!
+ntp ip enable
+ntp server 203.0.113.123 version 4 timeout 64
+!
+ntp ipv6 enable
+ntp ip access-list acl-ntp-a
+ntp interval 86400
+!
+interface GigaEthernet0.0
+  ip address 203.0.113.1/29
+  no shutdown
+!

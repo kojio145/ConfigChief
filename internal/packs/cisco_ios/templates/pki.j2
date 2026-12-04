@@ -1,0 +1,56 @@
+{# PKI trustpoints (appendix A 3.34; the certificates are enrolled on the
+   device). Written before IPsec: an ISAKMP or IKEv2 profile kept as the
+   device writes it names its trustpoint ("ca trust-point", "pki
+   trustpoint"), and the device takes only a trustpoint it has (spec
+   14.44.2, the sixth round). The interface a trustpoint sends from is
+   written after the interfaces (mgmt_rest.j2). #}
+{% for p in t.pki_trustpoints %}
+crypto pki trustpoint {{ p.name }}
+{% if p.enrollment == 'selfsigned' %}
+ enrollment selfsigned
+{% elif p.enrollment == 'terminal' %}
+ enrollment terminal{{ ' pem' if p.enrollment_pem == true else '' }}
+{% elif p.enrollment == 'url' %}
+ enrollment url {{ p.enrollment_url | required('認証局の URL') }}{{ ' pem' if p.enrollment_pem == true else '' }}
+{% endif %}
+{% if p.enrollment != 'url' and p.enrollment_url %}
+{{ fail('証明書の置き場所 ' ~ p.name ~ ': 「認証局の URL」は、「証明書の取り方」が url のときだけ書けます') }}
+{% endif %}
+{% if p.enrollment_pem == true and p.enrollment not in ['url', 'terminal'] %}
+{{ fail('証明書の置き場所 ' ~ p.name ~ ': 「PEM の形でやり取りする」は、「証明書の取り方」が url か terminal のときだけ書けます') }}
+{% endif %}
+{% if p.serial_number == true %}
+ serial-number
+{% elif p.serial_number == false %}
+ serial-number none
+{% endif %}
+{% if p.ip_address %}
+ ip-address {{ p.ip_address }}
+{% endif %}
+{% if p.subject_name %}
+ subject-name {{ p.subject_name }}
+{% endif %}
+{% if p.vrf %}
+ vrf {{ p.vrf }}
+{% endif %}
+{% if p.revocation_check %}
+ revocation-check {{ p.revocation_check | join(' ') }}
+{% endif %}
+{% if p.rsakeypair %}
+ rsakeypair {{ p.rsakeypair }}{{ ' ' ~ p.rsakeypair_bits if p.rsakeypair_bits != '' else '' }}
+{% elif p.rsakeypair_bits != '' %}
+{{ fail('証明書の置き場所 ' ~ p.name ~ ': 「RSA 鍵の長さ」は、「RSA 鍵の名前」と一緒に書きます') }}
+{% endif %}
+{% if p.auto_enroll != '' %}
+ auto-enroll {{ p.auto_enroll }}{{ ' regenerate' if p.auto_enroll_regenerate == true else '' }}
+{% elif p.auto_enroll_regenerate == true %}
+{{ fail('証明書の置き場所 ' ~ p.name ~ ': 「取り直すときに鍵も作り直す」は、「自動で取り直す時期」と一緒に書きます') }}
+{% endif %}
+{% if p.hash %}
+ hash {{ p.hash }}
+{% endif %}
+{% if p.usage %}
+ usage {{ p.usage | join(' ') }}
+{% endif %}
+!
+{% endfor %}

@@ -1,0 +1,42 @@
+#
+ sysname sw-u01
+#
+ stp global enable
+#
+vlan 10
+#
+ irf auto-update enable
+ burst-mode enable
+#
+irf-port 1/1
+ port group interface Ten-GigabitEthernet1/0/49
+#
+poe-profile prof-a 1
+ poe max-power 15400
+#
+ ip route-static default-preference 70
+ header legal @
+sample legal 100%
+sample line 2@
+#
+interface GigabitEthernet1/0/1
+ port link-type access
+ port access vlan 10
+ jumboframe enable 9216
+ apply poe-profile name prof-a
+#
+line aux 0
+ authentication-mode scheme
+ set authentication password simple dummy-sample-aux
+ user-role network-admin
+#
+ ssh server enable
+#
+line vty 0 63
+ authentication-mode scheme
+ protocol inbound ssh
+ idle-timeout 10
+ user-role network-admin
+ history-command max-size 50
+#
+return

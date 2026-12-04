@@ -1,0 +1,15 @@
+hostname rt-a22
+!
+ipv6 prefix pfx-a 2001:db8:90:1::/64 infinity 604800 on-link autonomous
+ipv6 prefix pfx-b 2001:db8:90:2::/64 2592000 604800 on-link autonomous
+!
+interface GigaEthernet1.0
+  ip address 192.0.2.1/25
+  ipv6 enable
+  ipv6 address 2001:db8:90:1::1/64
+  ipv6 address 2001:db8:90:2::1/64
+  ipv6 nd ra enable
+  ipv6 nd ra prefix-advertisement pfx-a
+  ipv6 nd ra prefix-advertisement pfx-b expire
+  no shutdown
+!

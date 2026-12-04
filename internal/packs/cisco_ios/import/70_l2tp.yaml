@@ -26,6 +26,28 @@ rules:
       - id: l2tp.class.hello
         match: '^hello (?P<s>\d+)$'
         set: {hello: "{{ s }}"}
+      # The rest of the class, as the device writes it (spec 14.44.2, the
+      # sixth round; Wide-Area Networking Command Reference: "digest
+      # [secret [0 | 7] password] [hash {md5 | sha}]", "no digest check",
+      # "hidden", "password [encryption-type] password"; the configuration
+      # guide "Layer 2 Tunneling Protocol Version 3", IOS XE 16.6:
+      # "retransmit {initial retries N | retries N | timeout {max | min} N}",
+      # "timeout setup seconds", "digest check", and "cookie-size 8" in the
+      # class of its example of a static session; the size is 4 or 8): in the class the
+      # template writes under the name of each pseudowire class that names
+      # it (derive u.l2cls.keep). The secrets are secrets of the line.
+      - id: u.l2tp.class.digest
+        match: '^digest(?: secret (?P<t>[07] )?(?P<pw>\S+))?(?: hash (?P<h>md5|sha))?$'
+        emit:
+          - {table: x_raw_l2cls, key: {ln: "{{ line.number }}"}, set: {cls: "{{ cls }}", text: "digest{{ (' secret ' ~ t ~ '<secret-1>') if pw else '' }}{{ (' hash ' ~ h) if h else '' }}", secret: "{{ pw }}"}}
+      - id: u.l2tp.class.password7
+        match: '^password 7 (?P<pw>\S+)$'
+        emit:
+          - {table: x_raw_l2cls, key: {ln: "{{ line.number }}"}, set: {cls: "{{ cls }}", text: "password 7 <secret-1>", secret: "{{ pw }}"}}
+      - id: u.l2tp.class.line
+        match: '^(?P<txt>(?:no )?digest check|hidden|retransmit (?:initial retries \d+|retries \d+|timeout (?:max|min) \d+)|timeout setup \d+|cookie-size [48])$'
+        emit:
+          - {table: x_raw_l2cls, key: {ln: "{{ line.number }}"}, set: {cls: "{{ cls }}", text: "{{ txt }}"}}
 
   # ---- L2TPv3: the pseudowire class ----
   # "ip tos", "ip ttl" and "ip protocol" have no column.
@@ -51,6 +73,14 @@ rules:
       - id: l2tp.pw.sequencing
         match: '^sequencing (?P<dir>transmit|receive|both)$'
         set: {sequencing: "{{ dir }}"}
+      # The rest of the class, as it is (spec 14.44.2; Wide-Area Networking
+      # Command Reference, "ip tos (L2TP)", "ip ttl", "ip protocol").
+      - id: u.l2tp.pw.line
+        match: '^(?P<txt>ip tos (?:reflect|value \d+)|ip ttl \d+|ip protocol (?:l2tp|uti|\d+))$'
+        emit:
+          - table: platform_lines
+            key: {if_name: "", section: "pseudowire-class {{ pw }}", line: "{{ txt }}"}
+            set: {vendor: cisco_ios, seq: "{{ rows('platform_lines') | length + 1 }}"}
 
   # ---- VPDN: an LNS (accept-dialin) or a LAC (request-dialin) ----
   - id: vpdn.enable
@@ -89,6 +119,15 @@ rules:
             emit:
               - table: x_vpdn_domain
                 key: {group: "{{ grp }}", domain: "{{ dom }}"}
+      # The rest of the group, as it is (spec 14.44.2; VPDN Command
+      # Reference, "session-limit", "force-local-chap", "lcp renegotiation",
+      # "source-ip", "l2tp tunnel ...").
+      - id: u.vpdn.line
+        match: '^(?P<txt>session-limit \d+|force-local-chap|lcp renegotiation (?:always|on-mismatch)|source-ip \d+\.\d+\.\d+\.\d+|l2tp tunnel (?:hello \d+|receive-window \d+|nosession-timeout \d+|retransmit (?:retries \d+|timeout (?:min|max) \d+)|timeout setup \d+))$'
+        emit:
+          - table: platform_lines
+            key: {if_name: "", section: "vpdn-group {{ grp }}", line: "{{ txt }}"}
+            set: {vendor: cisco_ios, seq: "{{ rows('platform_lines') | length + 1 }}"}
       - id: vpdn.terminate
         match: '^terminate-from hostname (?P<h>\S+)$'
         set: {peer_name: "{{ h }}"}
@@ -149,6 +188,17 @@ derive:
       sequencing: "{{ pw.sequencing }}"
       pmtu: "{{ pw.pmtu }}"
       df_bit: "{{ pw.df_bit }}"
+
+  # The rest of a class of the control channel (u.l2tp.class.*): in the
+  # class the template writes for each pseudowire class that names it and
+  # makes a row (it takes the name of the pseudowire class).
+  - id: u.l2cls.keep
+    for: x_raw_l2cls
+    as: l
+    each: {w: "rows('x_pw_class', class=l.cls)"}
+    when: "rows('l2tpv3', profile=w.name) and read_all(l) > 0"
+    row: {table: platform_lines, key: {if_name: "", section: "l2tp-class {{ w.name }}", line: "{{ l.text }}"}}
+    set: {vendor: cisco_ios, seq: "{{ rows('platform_lines') | length + 1 }}", secret: "{{ l.secret }}"}
 
   # ---- VPDN ----
   # A group is an LNS or a LAC, not both. The Virtual-Template of an LNS

@@ -43,7 +43,7 @@
 {% if r.gateway_from %}
 {{ fail(what ~ ': 「ネクストホップの決め方」は、出力 IF だけを書いた経路に書きます') }}
 {% endif %}
-ipv6 route {{ dst }} {{ r.next_hop }}%{{ r.out_if }}{{ ' distance ' ~ r.distance if r.distance != '' else '' }}
+{% set rb = 'ipv6 route ' ~ dst ~ ' ' ~ r.next_hop ~ '%' ~ r.out_if %}{% include 'route6_line.j2' %}
 {% elif r.next_hop %}
 {% if r.next_hop is startingwith('fe80:') %}
 {{ fail(what ~ ': リンクローカルのネクストホップ ' ~ r.next_hop ~ ' には、出力 IF が要ります') }}
@@ -51,9 +51,9 @@ ipv6 route {{ dst }} {{ r.next_hop }}%{{ r.out_if }}{{ ' distance ' ~ r.distance
 {% if r.gateway_from %}
 {{ fail(what ~ ': 「ネクストホップの決め方」は、出力 IF だけを書いた経路に書きます') }}
 {% endif %}
-ipv6 route {{ dst }} {{ r.next_hop }}{{ ' distance ' ~ r.distance if r.distance != '' else '' }}
+{% set rb = 'ipv6 route ' ~ dst ~ ' ' ~ r.next_hop %}{% include 'route6_line.j2' %}
 {% elif r.out_if %}
-ipv6 route {{ dst }} {{ r.out_if }}{{ ' ' ~ r.gateway_from if r.gateway_from else '' }}{{ ' distance ' ~ r.distance if r.distance != '' else '' }}
+{% set rb = 'ipv6 route ' ~ dst ~ ' ' ~ r.out_if ~ (' ' ~ r.gateway_from if r.gateway_from else '') %}{% include 'route6_line.j2' %}
 {% else %}
 {{ fail(what ~ ' に、ネクストホップも出力 IF もありません') }}
 {% endif %}

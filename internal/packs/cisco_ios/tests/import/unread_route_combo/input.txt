@@ -1,0 +1,31 @@
+hostname rt-u26
+!
+interface GigabitEthernet0/0
+ ip address 192.0.2.1 255.255.255.0
+!
+interface GigabitEthernet0/1
+ ip address 198.51.100.1 255.255.255.0
+ ip rip send version 2
+ ip hello-interval eigrp 64510 7
+!
+router eigrp SAMPLE-NM
+ !
+ address-family ipv4 unicast autonomous-system 64509
+  !
+  af-interface GigabitEthernet0/1
+   hello-interval 4
+  exit-af-interface
+  !
+  topology base
+  exit-af-topology
+  network 192.0.2.0
+ exit-address-family
+!
+ip community-list expanded CL-SAMPLE-X permit 64496:1.*
+!
+route-map RM-SAMPLE-X permit 10
+ set comm-list CL-SAMPLE-X delete
+!
+ip route static bfd GigabitEthernet0/0 192.0.2.9
+!
+end

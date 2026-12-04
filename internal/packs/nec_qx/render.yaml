@@ -9,6 +9,7 @@ sections:
   - {id: qos,        template: qos.j2}
   - {id: switch_qos, template: switch_qos.j2}  # the priority maps (M32, appendix A 3.37)
   - {id: dhcp,       template: dhcp.j2}
+  - {id: platform,   template: platform.j2}     # the lines only this series has, as they are (spec 14.44.3; appendix A 3.35)
   - {id: interfaces, template: interfaces.j2}   # the aggregate interfaces first
   - {id: mirror,     template: mirror.j2}       # the mirroring groups name ports
   - {id: l2_more,    template: l2_more.j2}      # static MAC addresses name ports; the rest of layer 2 (M32)

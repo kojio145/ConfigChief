@@ -1,0 +1,21 @@
+#
+ sysname sw-u05
+#
+line vty 32 63
+ authentication-mode scheme
+ user-role network-operator
+ idle-timeout 5 0
+#
+ ssh server enable
+#
+line vty 0 15
+ authentication-mode scheme
+ protocol inbound ssh
+ idle-timeout 10
+#
+line vty 16 31
+ authentication-mode scheme
+ protocol inbound ssh
+ idle-timeout 10
+#
+return

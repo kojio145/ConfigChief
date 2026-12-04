@@ -4,7 +4,8 @@
 # written by its name, and the two VRFs: the outer one ("tunnel vrf", the
 # keyring, "match fvrf") and the inner one (the VRF of the tunnel
 # interface; "vrf" of the ISAKMP profile for a crypto map entry).
-# "tunnel vrf" on a tunnel without IPsec stays unknown.
+# "tunnel vrf" on a tunnel without IPsec is kept as the device writes it
+# under the interface (spec 14.44.2, the sixth round).
 tables:
   ipsec_tunnels:
     - {name: Tunnel1, style: tunnel_if, tunnel_if: Tunnel1, peer_address: rt-v09.example.com, ike_version: 1, psk: dummy-psk-sample-name, outer_vrf: "", inner_vrf: ""}
@@ -32,5 +33,6 @@ tables:
     - {name: Virtual-Template2, ipv4: "unnumbered:Loopback0"}
   ipsec_selectors:
     - {tunnel: CMAP-SAMPLE/10, seq: 10, local_net: 192.0.2.128/25, remote_net: 198.51.100.128/25, protocol: ip}
-unknown:
-  - " tunnel vrf wan-a"
+  platform_lines:
+    - {if_name: Tunnel4, section: "", line: "tunnel vrf wan-a"}
+unknown: []

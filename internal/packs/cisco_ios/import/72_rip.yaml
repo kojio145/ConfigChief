@@ -65,6 +65,31 @@ rules:
         when: "(n != '') == (src in ['ospf', 'bgp'])"
         row: {table: rip_redistribute, key: {family: ipv4, source: "{{ src }}"}}
         set: {process_id: "{{ n if src == 'ospf' else '' }}", metric: "{{ metric }}", filter: "{{ map }}"}
+      # The rest of the lines of RIP, as they are (spec 14.44.2): written
+      # back at the end of "router rip" (templates/rip.j2). The lines of a
+      # VRF ("address-family ipv4 vrf") are a block of their own.
+      - id: u.rip.line
+        match: '^(?P<txt>neighbor \d+\.\d+\.\d+\.\d+(?: bfd)?|offset-list \S+ (?:in|out) \d+(?: \S+)?|maximum-paths \d+|output-delay \d+|validate-update-source|input-queue \d+|flash-update-threshold \d+|timers basic \d+ \d+ \d+ \d+|default-information originate(?: on-passive| route-map \S+)?|default-metric \d+|distance \d+ \d+\.\d+\.\d+\.\d+ \d+\.\d+\.\d+\.\d+(?: \S+)?|distribute-list \S+ out(?: \S+)?|redistribute \S+(?: \d+)?(?: (?:metric (?:\d+(?: \d+){4}|\d+|transparent)|metric-type [12]|match (?:internal|external(?: [12])?|nssa-external(?: [12])?)|tag \d+|route-map \S+|subnets|nssa-only))*)$'
+        emit:
+          - table: platform_lines
+            key: {if_name: "", section: "router rip", line: "{{ txt }}"}
+            set: {vendor: cisco_ios, seq: "{{ rows('platform_lines') | length + 1 }}"}
+      - id: u.rip.vrf.end
+        match: '^exit-address-family$'
+        ignore: 終わりの印
+      - id: u.rip.vrf
+        match: '^(?P<af>address-family ipv4 vrf \S+)$'
+        emit:
+          - table: platform_lines
+            key: {if_name: "", section: "router rip", line: "{{ af }}"}
+            set: {vendor: cisco_ios, seq: "{{ rows('platform_lines') | length + 1 }}"}
+        children:
+          - id: u.rip.vrf.line
+            match: '^(?P<txt>neighbor \d+\.\d+\.\d+\.\d+(?: bfd)?|offset-list \S+ (?:in|out) \d+(?: \S+)?|maximum-paths \d+|output-delay \d+|validate-update-source|input-queue \d+|flash-update-threshold \d+|timers basic \d+ \d+ \d+ \d+|default-information originate(?: on-passive| route-map \S+)?|default-metric \d+|distance \d+ \d+\.\d+\.\d+\.\d+ \d+\.\d+\.\d+\.\d+(?: \S+)?|distribute-list \S+ out(?: \S+)?|redistribute \S+(?: \d+)?(?: (?:metric (?:\d+(?: \d+){4}|\d+|transparent)|metric-type [12]|match (?:internal|external(?: [12])?|nssa-external(?: [12])?)|tag \d+|route-map \S+|subnets|nssa-only))*|network \d+\.\d+\.\d+\.\d+|version [12])$'
+            emit:
+              - table: platform_lines
+                key: {if_name: "", section: "router rip / {{ af }}", line: "{{ txt }}"}
+                set: {vendor: cisco_ios, seq: "{{ rows('platform_lines') | length + 1 }}"}
 
   # ---- RIPng: only the process the interfaces of the device name first ----
   - id: ripng
@@ -109,6 +134,14 @@ rules:
         when: "(n != '') == (src in ['ospf', 'bgp'])"
         row: {table: rip_redistribute, key: {family: ipv6, source: "{{ src }}"}}
         set: {process_id: "{{ n if src == 'ospf' else '' }}", metric: "{{ metric }}", filter: "{{ map }}"}
+      # The rest of the lines of RIPng, as they are (spec 14.44.2): written
+      # back at the end of the process (its name is "ripng" there).
+      - id: u.ripng.line
+        match: '^(?P<txt>port \d+ multicast-group \S+|maximum-paths \d+|timers \d+ \d+ \d+ \d+|distance \d+|redistribute \S+(?: \d+)?(?: include-connected)?(?: metric \d+)?(?: route-map \S+)?|distribute-list prefix-list \S+ (?:in|out)(?: \S+)?|split-horizon)$'
+        emit:
+          - table: platform_lines
+            key: {if_name: "", section: "ipv6 router rip ripng", line: "{{ txt }}"}
+            set: {vendor: cisco_ios, seq: "{{ rows('platform_lines') | length + 1 }}"}
 
 derive:
   # RIP runs on an interface whose address is in a network of the process.

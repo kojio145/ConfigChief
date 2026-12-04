@@ -39,6 +39,19 @@ rules:
         row: {table: acl_entries, key: {acl: "{{ parent.name }}", seq: "{{ seq if seq else (rows('acl_entries', acl=parent.name) | length + rows('x_acl_remark', acl=parent.name) | length + 1) * 10 }}"}}
         set: {action: "{{ action }}", src: "{{ 'any' if sany else (shost if shost else ((snet | with_wildcard(swc) | network) if swc else snet)) }}"}
         append: {flags: "{{ 'log' if log else '' }}"}
+      # An entry with words no column holds, as it is (spec 14.44.2): kept
+      # with its number (an entry the device shows without one gets the
+      # number after the entries before it, 11, 12 ... after the tenth:
+      # written with it, it stands in its place) and written back in the
+      # list (templates/policy.j2). Nine such entries a list without
+      # numbers at most.
+      - id: u.acl.standard.line
+        match: '^(?:(?P<seq>\d+) )?(?P<txt>(?:permit|deny) .+)$'
+        when: "seq or rows('platform_lines', section='ip access-list standard ' ~ parent.name) | length < 9"
+        emit:
+          - table: platform_lines
+            key: {if_name: "", section: "ip access-list standard {{ parent.name }}", line: "{{ seq if seq else (rows('acl_entries', acl=parent.name) | length + rows('x_acl_remark', acl=parent.name) | length) * 10 + 1 + rows('platform_lines', section='ip access-list standard ' ~ parent.name) | length }} {{ txt }}"}
+            set: {vendor: cisco_ios, seq: "{{ rows('platform_lines') | length + 1 }}"}
 
   - id: acl.extended
     match: '^ip access-list extended (?P<name>\S+)$'
@@ -68,6 +81,15 @@ rules:
       # (lexicon.yaml); a line with another name stays unknown. One TCP flag
       # on a line at most: what several flags mean together is not
       # confirmed, and neither is the form with "match-all" / "match-any".
+      # The names of ports whose number the references do not give
+      # (README): the line is kept as it is (u.acl.extended.line).
+      - id: u.acl.extended.port_name
+        match: '^(?:(?P<seq>\d+) )?(?P<txt>(?:permit|deny) (?:tcp|udp) .*\b(?:non500-isakmp|tacacs-ds|drip)\b.*)$'
+        when: "seq or rows('platform_lines', section='ip access-list extended ' ~ parent.name) | length < 9"
+        emit:
+          - table: platform_lines
+            key: {if_name: "", section: "ip access-list extended {{ parent.name }}", line: "{{ seq if seq else (rows('acl_entries', acl=parent.name) | length + rows('x_acl_remark', acl=parent.name) | length) * 10 + 1 + rows('platform_lines', section='ip access-list extended ' ~ parent.name) | length }} {{ txt }}"}
+            set: {vendor: cisco_ios, seq: "{{ rows('platform_lines') | length + 1 }}"}
       - id: acl.extended.l4
         match: '^(?:(?P<seq>\d+) )?(?P<action>permit|deny) tcp (?:(?P<sany>any)|host (?P<shost>\d+\.\d+\.\d+\.\d+)|(?P<snet>\d+\.\d+\.\d+\.\d+) (?P<swc>\d+\.\d+\.\d+\.\d+))(?: (?P<sop>eq|gt|lt|neq) (?P<sp>[\w-]+)| range (?P<sp1>[\w-]+) (?P<sp2>[\w-]+))? (?:(?P<dany>any)|host (?P<dhost>\d+\.\d+\.\d+\.\d+)|(?P<dnet>\d+\.\d+\.\d+\.\d+) (?P<dwc>\d+\.\d+\.\d+\.\d+))(?: (?P<dop>eq|gt|lt|neq) (?P<dp>[\w-]+)| range (?P<dp1>[\w-]+) (?P<dp2>[\w-]+))?(?:(?P<est> established)|(?P<ack> ack)|(?P<fin> fin)|(?P<psh> psh)|(?P<rst> rst)|(?P<syn> syn)|(?P<urg> urg)|(?P<frag> fragments)|(?P<login> log-input)|(?P<log> log)| dscp (?P<dscp>\S+)| precedence (?P<prec>\S+)| tos (?P<tos>\S+)| time-range (?P<tr>\S+))*$'
         when: "((1 if ack else 0) + (1 if fin else 0) + (1 if psh else 0) + (1 if rst else 0) + (1 if syn else 0) + (1 if urg else 0)) <= 1"
@@ -146,6 +168,19 @@ rules:
           dst_port: "{{ ((dop | replace('neq', '!') | replace('eq', '') | replace('gt', '>') | replace('lt', '<')) ~ (dp if dp is digits else dp | unlex(proto ~ '_port'))) if dp else '' }}{{ ((dp1 if dp1 is digits else dp1 | unlex(proto ~ '_port')) ~ '-' ~ (dp2 if dp2 is digits else dp2 | unlex(proto ~ '_port'))) if dp1 else '' }}"
           time_range: "{{ tr }}"
         append: {flags: "{{ 'established' if est else '' }} {{ 'log_input' if login else '' }} {{ 'log' if log else '' }}"}
+      # An entry with words no column holds, as it is (spec 14.44.2): kept
+      # with its number (an entry the device shows without one gets the
+      # number after the entries before it, 11, 12 ... after the tenth:
+      # written with it, it stands in its place) and written back in the
+      # list (templates/policy.j2). Nine such entries a list without
+      # numbers at most.
+      - id: u.acl.extended.line
+        match: '^(?:(?P<seq>\d+) )?(?P<txt>(?:permit|deny|evaluate|dynamic) .+)$'
+        when: "seq or rows('platform_lines', section='ip access-list extended ' ~ parent.name) | length < 9"
+        emit:
+          - table: platform_lines
+            key: {if_name: "", section: "ip access-list extended {{ parent.name }}", line: "{{ seq if seq else (rows('acl_entries', acl=parent.name) | length + rows('x_acl_remark', acl=parent.name) | length) * 10 + 1 + rows('platform_lines', section='ip access-list extended ' ~ parent.name) | length }} {{ txt }}"}
+            set: {vendor: cisco_ios, seq: "{{ rows('platform_lines') | length + 1 }}"}
 
   # ---- numbered lists (1-99 and 1300-1999 standard, 100-199 and 2000-2699 extended) ----
   - id: acl.numbered.remark

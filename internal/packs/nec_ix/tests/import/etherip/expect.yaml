@@ -9,6 +9,9 @@ tables:
   tunnels:
     - {if_name: Tunnel0.0, type: etherip, source: 203.0.113.61, destination: 203.0.113.65}
 # EtherIP with IPsec has no row yet.
-unknown:
-  - "tunnel mode ether-ip ipsec"
+  # EtherIP with IPsec that makes no row: the tunnel is kept as it is (spec
+  # 14.44.1).
+  platform_lines:
+    - {if_name: Tunnel1.0, line: "tunnel mode ether-ip ipsec", vendor: nec_ix}
+unknown: []
 ignored_min: 0

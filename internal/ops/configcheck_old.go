@@ -55,7 +55,7 @@ func keepOldRows(res *compare.Result, pairs []OldPair) map[string]*oldRows {
 // the order of the tables), then those the new one lacks, then those only
 // the new one has. Where the device column holds the host name alone, the
 // row says nothing a person compares and is left out.
-func (e *Env) oldSettings(d *newConf, r *oldRows, lineOld map[int]string) []OldSetting {
+func (e *Env) oldSettings(d *newConf, r *oldRows, lineOld map[int]string, oc, nc *confText) []OldSetting {
 	out := []OldSetting{}
 	rank := map[string]int{"": 0, OldSame: 1, OldAdded: 2, OldChanged: 3}
 	markLines := func(row *model.Row, state string) int {
@@ -118,12 +118,14 @@ func (e *Env) oldSettings(d *newConf, r *oldRows, lineOld map[int]string) []OldS
 			s.Cells = append(s.Cells, OldValue{Column: title(p.Table, col), Old: shown(p.A, col), New: shown(p.B, col), Same: !diff})
 		}
 		s.Line = markLines(p.B, s.State)
+		s.OldLines, s.NewLines = oc.snip(rowLineNos(p.A, "")), nc.snip(rowLineNos(p.B, ""))
 		out = append(out, s)
 	}
 	for _, x := range r.onlyOld {
 		s := OldSetting{State: OldMissing}
 		s.Table, s.Where = name(x.Row)
 		s.Cells = e.rowValues(x.Row, devCol(x.Row), title, shown, true)
+		s.OldLines = oc.snip(rowLineNos(x.Row, ""))
 		out = append(out, s)
 	}
 	for _, x := range r.onlyNew {
@@ -131,6 +133,7 @@ func (e *Env) oldSettings(d *newConf, r *oldRows, lineOld map[int]string) []OldS
 		s.Table, s.Where = name(x.Row)
 		s.Cells = e.rowValues(x.Row, devCol(x.Row), title, shown, false)
 		s.Line = markLines(x.Row, OldAdded)
+		s.NewLines = nc.snip(rowLineNos(x.Row, ""))
 		out = append(out, s)
 	}
 	return out

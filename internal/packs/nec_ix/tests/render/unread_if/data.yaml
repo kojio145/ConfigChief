@@ -1,0 +1,28 @@
+# The rest of the lines without a column, written back where they stood
+# (spec 14.44.1; made-up values). A filter with "suppress-logging" is
+# written with that word, in place of the line of the pack.
+tables:
+  devices:
+    - {hostname: rt-a08, vendor: nec_ix}
+  interfaces:
+    - {name: GigaEthernet0.0, enabled: true, ipv4: 203.0.113.1/29, acl_in: acl-in-b, acl_in_more: [acl-in-a]}
+    - {name: GigaEthernet2.0, enabled: true, ipv4: 192.0.2.129/25, proxy_arp: false}
+  acls:
+    - {name: acl-in-a, type: extended}
+    - {name: acl-in-b, type: extended}
+  acl_entries:
+    - {acl: acl-in-a, seq: 10, action: permit, protocol: ip, src: 198.51.100.0/24, dst: any}
+    - {acl: acl-in-b, seq: 10, action: deny, protocol: ip, src: 203.0.113.64/26, dst: any}
+  ipv6_routes:
+    - {prefix: "2001:db8:300::/48", next_hop: "2001:db8:0:1::2", tag: 7}
+    - {prefix: "2001:db8:400::/48", next_hop: "2001:db8:0:1::2", tag: 8, distance: 20}
+  fhrp:
+    - {if_name: GigaEthernet2.0, group: 1, protocol: vrrp, virtual_ip: 192.0.2.130, priority: 110, preempt: true}
+  platform_lines:
+    - {if_name: GigaEthernet2.0, line: "vrrp 1 timers advertisement csec 150", vendor: nec_ix, seq: 10}
+    - {if_name: GigaEthernet2.0, line: "ip rip send version 2", vendor: nec_ix, seq: 11}
+    - {line: "ipv6 route 2001:db8:400::/48 2001:db8:0:1::2 metric 3 tag 8 distance 20", vendor: nec_ix, seq: 9}
+    - {line: "system interfaces tunnel 64", vendor: nec_ix, seq: 1}
+    - {line: "ipv6 hop-limit 32", vendor: nec_ix, seq: 2}
+    - {if_name: GigaEthernet0.0, line: "ip filter acl-in-b 1 in suppress-logging", vendor: nec_ix, seq: 3}
+    - {if_name: GigaEthernet0.0, line: "ipv6 nd ns-interval 2000", vendor: nec_ix, seq: 4}

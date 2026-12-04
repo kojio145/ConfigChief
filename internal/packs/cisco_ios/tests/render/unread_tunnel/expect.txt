@@ -1,0 +1,49 @@
+hostname rt-u06
+!
+ipv6 unicast-routing
+!
+interface GigabitEthernet0/0
+ ip address 192.0.2.1 255.255.255.0
+ ipv6 address 2001:db8:1::1/64
+ no shutdown
+!
+interface Tunnel10
+ ipv6 address 2001:db8:10::1/64
+ tunnel source GigabitEthernet0/0
+ tunnel mode ipv6ip 6to4
+ no shutdown
+!
+interface Tunnel11
+ ipv6 address 2001:db8:11::/64 eui-64
+ tunnel source GigabitEthernet0/0
+ tunnel mode ipv6ip isatap
+ no shutdown
+!
+interface Tunnel12
+ ipv6 address 2001:db8:12::1/64
+ tunnel source GigabitEthernet0/0
+ tunnel mode ipv6ip 6rd
+ tunnel 6rd prefix 2001:db8::/32
+ tunnel 6rd ipv4 prefix-len 8 suffix-len 0
+ no shutdown
+!
+interface Tunnel13
+ ip address 198.51.100.13 255.255.255.252
+ tunnel source GigabitEthernet0/0
+ tunnel destination 2001:db8:13::1
+ tunnel mode gre ipv6
+ no shutdown
+!
+interface Tunnel14
+ ip address 198.51.100.65 255.255.255.192
+ ip nhrp authentication dummyNhrp
+ ip nhrp map multicast dynamic
+ ip nhrp network-id 64496
+ ip nhrp holdtime 300
+ ip nhrp redirect
+ tunnel source GigabitEthernet0/0
+ tunnel mode gre multipoint
+ tunnel key 100
+ no shutdown
+!
+end

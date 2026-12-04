@@ -27,31 +27,33 @@ rules:
     row: {table: devices, key: {}}
     set: {domain_name: "{{ name }}"}
   # The dataset has one VPN instance for all the servers (or none): a
-  # server that stands in another one than the servers before it stays
-  # unknown, with the reason (it would be written back into their instance).
+  # server that stands in another one than the servers before it is kept as
+  # it is in platform_lines (import/99_platform.yaml; spec 14.44.3).
   - id: sys.name_server
     match: '^dns server (?P<addr>\d+\.\d+\.\d+\.\d+)$'
+    when: "not (rows('devices') and rows('devices')[0].name_servers_vrf)"
     row: {table: devices, key: {}}
-    append: {name_servers: "{{ addr if not row.name_servers_vrf else fail('前の DNS サーバは VPN インスタンス ' ~ row.name_servers_vrf ~ ' の中にあります。表の「DNS サーバの VRF」は機器に 1 つなので、VPN インスタンスの外のサーバは一緒に持てません（追加コンフィグに書いてください）') }}"}
+    append: {name_servers: "{{ addr }}"}
   - id: sys.name_server.vrf
     match: '^dns server (?P<addr>\d+\.\d+\.\d+\.\d+) vpn-instance (?P<vrf>\S+)$'
+    when: "not (rows('devices') and rows('devices')[0].name_servers and rows('devices')[0].name_servers_vrf != vrf)"
     row: {table: devices, key: {}}
-    append: {name_servers: "{{ addr if (not row.name_servers or row.name_servers_vrf == vrf) else fail('前の DNS サーバと VPN インスタンスが違います（' ~ (row.name_servers_vrf if row.name_servers_vrf else 'なし') ~ ' と ' ~ vrf ~ '）。表の「DNS サーバの VRF」は機器に 1 つなので、一緒に持てません（追加コンフィグに書いてください）') }}"}
+    append: {name_servers: "{{ addr }}"}
     set: {name_servers_vrf: "{{ vrf }}"}
 
   # Three banners have a column: "login" (before the login), "motd" (when
   # the connection opens) and "shell" (after the login). "header legal" and
   # "header incoming" (the generation before Version 7) stay unknown.
   - id: sys.header
-    match: '^header login .*$'
+    match: '^header login(?: .*)?$'
     row: {table: devices, key: {}}
     set: {banner: "{{ body }}"}
   - id: sys.header.motd
-    match: '^header motd .*$'
+    match: '^header motd(?: .*)?$'
     row: {table: devices, key: {}}
     set: {banner_motd: "{{ body }}"}
   - id: sys.header.shell
-    match: '^header shell .*$'
+    match: '^header shell(?: .*)?$'
     row: {table: devices, key: {}}
     set: {banner_exec: "{{ body }}"}
 
@@ -106,6 +108,57 @@ rules:
       - id: user.role
         match: '^authorization-attribute user-role (?P<role>[\w-]+)$'
         set: {privilege: "{{ '' if row.privilege else ('operator' if role == 'network-operator' else role) }}"}
+      # The commands of "Local user view|Device management user view" in the command manual (12 commands; pages 9-1-19, ..., 9-6-16), kept
+      # as they are in platform_lines, with the lines below them (seven levels) (spec 14.44.3). The pattern is made from their "Syntax" (import/99_platform.yaml).
+      - id: user.plt
+        match: '^(?P<p1>(?:undo )?(?:access-limit \S+|authorization-attribute(?: acl \S+| idle-cut \S+| user-role \S+| vlan \S+| work-directory \S+)+|bind-attribute(?: ip \S+| location interface \S+(?: \S+)*?| mac \S+| vlan \S+)+|group \S+|password(?:(?: hash| simple) .+)?|password-control aging \S+|password-control complexity(?: same-character| user-name) check|password-control composition type-number \S+(?: type-length \S+)?|password-control length \S+|password-control login-attempt \S+(?: exceed(?: lock| lock-time \S+| unlock))?|service-type(?: ftp| lan-access|(?: ssh| telnet| terminal)+)|state(?: active| block)|undo access-limit|undo authorization-attribute(?: acl| idle-cut| user-role \S+| vlan| work-directory)+|undo bind-attribute(?: ip| location| mac| vlan)+|undo group|undo password|undo password-control aging|undo password-control complexity(?: same-character| user-name) check|undo password-control composition|undo password-control length|undo password-control login-attempt|undo service-type(?: ftp| lan-access|(?: ssh| telnet| terminal)+)|undo state))$'
+        when: "not (rows('devices') and (rows('devices')[0].os_version | string) is startingwith('5.'))"
+        emit:
+          - table: platform_lines
+            key: {if_name: "", section: "local-user {{ name }} class manage", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in p1 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}
+            set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in p1 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
+        children:
+          - id: user.plt.2
+            match: '^(?P<p2>.+)$'
+            emit:
+              - table: platform_lines
+                key: {if_name: "", section: "local-user {{ name }} class manage / {{ p1 }}", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in p2 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}
+                set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in p2 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
+            children:
+              - id: user.plt.3
+                match: '^(?P<p3>.+)$'
+                emit:
+                  - table: platform_lines
+                    key: {if_name: "", section: "local-user {{ name }} class manage / {{ p1 }} / {{ p2 }}", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in p3 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}
+                    set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in p3 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
+                children:
+                  - id: user.plt.4
+                    match: '^(?P<p4>.+)$'
+                    emit:
+                      - table: platform_lines
+                        key: {if_name: "", section: "local-user {{ name }} class manage / {{ p1 }} / {{ p2 }} / {{ p3 }}", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in p4 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}
+                        set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in p4 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
+                    children:
+                      - id: user.plt.5
+                        match: '^(?P<p5>.+)$'
+                        emit:
+                          - table: platform_lines
+                            key: {if_name: "", section: "local-user {{ name }} class manage / {{ p1 }} / {{ p2 }} / {{ p3 }} / {{ p4 }}", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in p5 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}
+                            set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in p5 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
+                        children:
+                          - id: user.plt.6
+                            match: '^(?P<p6>.+)$'
+                            emit:
+                              - table: platform_lines
+                                key: {if_name: "", section: "local-user {{ name }} class manage / {{ p1 }} / {{ p2 }} / {{ p3 }} / {{ p4 }} / {{ p5 }}", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in p6 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}
+                                set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in p6 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
+                            children:
+                              - id: user.plt.7
+                                match: '^(?P<p7>.+)$'
+                                emit:
+                                  - table: platform_lines
+                                    key: {if_name: "", section: "local-user {{ name }} class manage / {{ p1 }} / {{ p2 }} / {{ p3 }} / {{ p4 }} / {{ p5 }} / {{ p6 }}", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in p7 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}
+                                    set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in p7 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
 
   # ---- remote login (Login management commands, SSH commands) ----
   # The servers are switched on for the device; a VTY line may narrow what
@@ -163,10 +216,27 @@ rules:
       - id: vty.password.saved
         match: '^set authentication password (?P<form>hash|cipher) (?P<value>\S+)$'
         set: {line_password: "{{ form }} {{ value }}"}
+      # The other lines of a user line (Fundamentals, "3. Login management
+      # commands", 1-3-1 to 1-3-28: the commands of the user line view):
+      # the role a user of the line gets ("user-role network-admin"), no
+      # authentication ("authentication-mode none"), the screen, the
+      # history, the shell ... No other vendor has the same setting: kept
+      # as the device writes it in platform_lines, the block "line vty"
+      # (spec 14.44.3). lines.j2 writes them in every block of VTY lines.
+      - id: vty.plt
+        when: "not (rows('devices') and (rows('devices')[0].os_version | string) is startingwith('5.'))"
+        match: '^(?P<txt>(?:undo )?(?:authentication-mode(?: none| password| scheme)|auto-execute command .+|databits(?: 7| 8)|escape-key(?: \S+| default)|history-command max-size \S+|idle-timeout \S+(?: \S+)?|parity(?: even| mark| none| odd| space)|protocol inbound(?: all| ssh| telnet)|screen-length \S+|set authentication password(?: hash| simple) .+|shell|speed \S+|stopbits(?: 1| 1\.5| 2)|terminal type(?: ansi| vt100)|undo authentication-mode|undo auto-execute command|undo databits|undo escape-key|undo history-command max-size|undo idle-timeout|undo parity|undo protocol inbound|undo screen-length|undo set authentication password|undo shell|undo speed|undo stopbits|undo terminal type|undo user-role(?: \S+)?|user-role \S+))$'
+        emit:
+          - table: platform_lines
+            key: {if_name: "", section: "line vty", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in txt | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}
+            set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in txt | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
 
   - id: vty.more
     match: '^(?:line|user-interface) vty (?P<first>[1-9]\d*)(?: (?P<last>\d+))?$'
     same_as: vty
+    # A range set in its own way is kept as it is (import/99_platform.yaml,
+    # the block "line vty <first> <last>"; spec 14.44.3).
+    if_different: next
     row: {table: remote_access, key: {}}
     append: {lines: "{{ first }}{{ ('-' ~ last) if last and last != first else '' }}"}
 
@@ -182,9 +252,19 @@ rules:
       - id: con.timeout
         match: '^idle-timeout (?P<min>\d+)(?: (?P<sec>\d+))?$'
         set: {console_timeout: "{{ min }}", console_timeout_sec: "{{ sec if sec and sec | int != 0 else '' }}"}
+      # The other lines of the AUX line (the same commands as vty.plt):
+      # the block "line aux" of platform_lines.
+      - id: con.plt
+        when: "not (rows('devices') and (rows('devices')[0].os_version | string) is startingwith('5.'))"
+        match: '^(?P<txt>(?:undo )?(?:authentication-mode(?: none| password| scheme)|auto-execute command .+|databits(?: 7| 8)|escape-key(?: \S+| default)|history-command max-size \S+|idle-timeout \S+(?: \S+)?|parity(?: even| mark| none| odd| space)|protocol inbound(?: all| ssh| telnet)|screen-length \S+|set authentication password(?: hash| simple) .+|shell|speed \S+|stopbits(?: 1| 1\.5| 2)|terminal type(?: ansi| vt100)|undo authentication-mode|undo auto-execute command|undo databits|undo escape-key|undo history-command max-size|undo idle-timeout|undo parity|undo protocol inbound|undo screen-length|undo set authentication password|undo shell|undo speed|undo stopbits|undo terminal type|undo user-role(?: \S+)?|user-role \S+))$'
+        emit:
+          - table: platform_lines
+            key: {if_name: "", section: "line aux", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in txt | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}
+            set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in txt | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
   - id: con.more
     match: '^(?:line|user-interface) aux [1-9]\d*(?: \d+)?$'
     same_as: con
+    if_different: next
 
   # ---- NTP (NTP commands). The form with "vpn-instance" stays unknown. ----
   # "source-interface" is the word of the generation before Version 7.
@@ -462,6 +542,57 @@ rules:
           - table: x_radius_scheme
             key: {scheme: "{{ scheme }}"}
             set: {name_format: "{{ {'keep-original': 'as_entered', 'without-domain': 'without_domain', 'with-domain': 'with_domain'}[how] }}"}
+      # The commands of "RADIUS scheme view" in the command manual (19 commands; pages 9-1-33, ..., 9-1-64), kept
+      # as they are in platform_lines, with the lines below them (seven levels) (spec 14.44.3). The pattern is made from their "Syntax" (import/99_platform.yaml).
+      - id: m32.radius.plt
+        match: '^(?P<p1>(?:undo )?(?:accounting-on enable(?: interval \S+| send \S+)?|data-flow-format(?: data(?: byte| giga-byte| kilo-byte| mega-byte)| packet(?: giga-packet| kilo-packet| mega-packet| one-packet))+|key(?: accounting| authentication)(?: cipher| simple) .+|nas-ip(?: \S+| ipv6 \S+)|primary accounting(?: \S+| \S+| ipv6 \S+)(?: \S+| key(?: cipher| simple) \S+| vpn-instance \S+)?|primary authentication(?: \S+| \S+| ipv6 \S+)(?: \S+| key(?: cipher| simple) \S+| vpn-instance \S+)?|reauthentication server-select(?: inherit| reselect)|retry \S+|retry realtime-accounting \S+|retry stop-accounting \S+|secondary accounting(?: \S+| \S+| ipv6 \S+)(?: \S+| key(?: cipher| simple) \S+| vpn-instance \S+)?|secondary authentication(?: \S+| \S+| ipv6 \S+)(?: \S+| key(?: cipher| simple) \S+| vpn-instance \S+)?|state primary(?: accounting| authentication)(?: active| block)|state secondary(?: accounting| authentication)(?:(?: \S+| \S+| ipv6 \S+)(?: \S+| vpn-instance \S+)?)?(?: active| block)|stop-accounting-buffer enable|timer quiet \S+|timer realtime-accounting \S+|timer response-timeout \S+|undo accounting-on enable|undo data-flow-format(?: data| packet)|undo key(?: accounting| authentication)|undo nas-ip(?: ipv6)?|undo primary accounting|undo primary authentication|undo reauthentication server-select|undo retry|undo retry realtime-accounting|undo retry stop-accounting|undo secondary accounting(?:(?: \S+| \S+| ipv6 \S+)(?: \S+| vpn-instance \S+)?)?|undo secondary authentication(?:(?: \S+| \S+| ipv6 \S+)(?: \S+| vpn-instance \S+)?)?|undo stop-accounting-buffer enable|undo timer quiet|undo timer realtime-accounting|undo timer response-timeout|undo user-name-format|user-name-format(?: keep-original| with-domain| without-domain)))$'
+        when: "not (rows('devices') and (rows('devices')[0].os_version | string) is startingwith('5.'))"
+        emit:
+          - table: platform_lines
+            key: {if_name: "", section: "radius scheme {{ scheme }}", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in p1 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}
+            set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in p1 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
+        children:
+          - id: m32.radius.plt.2
+            match: '^(?P<p2>.+)$'
+            emit:
+              - table: platform_lines
+                key: {if_name: "", section: "radius scheme {{ scheme }} / {{ p1 }}", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in p2 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}
+                set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in p2 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
+            children:
+              - id: m32.radius.plt.3
+                match: '^(?P<p3>.+)$'
+                emit:
+                  - table: platform_lines
+                    key: {if_name: "", section: "radius scheme {{ scheme }} / {{ p1 }} / {{ p2 }}", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in p3 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}
+                    set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in p3 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
+                children:
+                  - id: m32.radius.plt.4
+                    match: '^(?P<p4>.+)$'
+                    emit:
+                      - table: platform_lines
+                        key: {if_name: "", section: "radius scheme {{ scheme }} / {{ p1 }} / {{ p2 }} / {{ p3 }}", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in p4 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}
+                        set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in p4 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
+                    children:
+                      - id: m32.radius.plt.5
+                        match: '^(?P<p5>.+)$'
+                        emit:
+                          - table: platform_lines
+                            key: {if_name: "", section: "radius scheme {{ scheme }} / {{ p1 }} / {{ p2 }} / {{ p3 }} / {{ p4 }}", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in p5 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}
+                            set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in p5 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
+                        children:
+                          - id: m32.radius.plt.6
+                            match: '^(?P<p6>.+)$'
+                            emit:
+                              - table: platform_lines
+                                key: {if_name: "", section: "radius scheme {{ scheme }} / {{ p1 }} / {{ p2 }} / {{ p3 }} / {{ p4 }} / {{ p5 }}", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in p6 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}
+                                set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in p6 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
+                            children:
+                              - id: m32.radius.plt.7
+                                match: '^(?P<p7>.+)$'
+                                emit:
+                                  - table: platform_lines
+                                    key: {if_name: "", section: "radius scheme {{ scheme }} / {{ p1 }} / {{ p2 }} / {{ p3 }} / {{ p4 }} / {{ p5 }} / {{ p6 }}", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in p7 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}
+                                    set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in p7 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
   # The methods of the default ISP domain. "default" (all the kinds of
   # users at once) and the other domains have no word in the dataset.
   - id: m32.domain
@@ -478,6 +609,57 @@ rules:
             list: default
         append: {methods: "{{ ('group:' ~ scheme ~ (' local' if loc else '') ~ (' none' if non else '')) if scheme else how }}"}
         set: {record: "{{ 'start_stop' if kind == 'accounting' else '' }}"}
+      # The commands of "ISP domain view" in the command manual (13 commands; pages 9-1-1, ..., 9-1-9), kept
+      # as they are in platform_lines, with the lines below them (seven levels) (spec 14.44.3). The pattern is made from their "Syntax" (import/99_platform.yaml).
+      - id: m32.domain.plt
+        match: '^(?P<p1>(?:undo )?(?:accounting default(?: local(?: none)?| none| radius-scheme \S+(?: local)?(?: none)?)|accounting lan-access(?: local(?: none)?| none| radius-scheme \S+(?: local)?(?: none)?)|accounting login(?: local(?: none)?| none| radius-scheme \S+(?: local)?(?: none)?)|accounting start-fail(?: offline| online)|accounting update-fail(?:(?: max-times \S+)? offline| online)|authentication default(?: local(?: none)?| none| radius-scheme \S+(?: local)?(?: none)?)|authentication lan-access(?: local(?: none)?| none| radius-scheme \S+(?: local)?(?: none)?)|authentication login(?: local(?: none)?| none| radius-scheme \S+(?: local)?(?: none)?)|authorization command(?: local(?: none)?| none)|authorization default(?: local(?: none)?| none| radius-scheme \S+(?: local)?(?: none)?)|authorization lan-access(?: local(?: none)?| none| radius-scheme \S+(?: local)?(?: none)?)|authorization login(?: local(?: none)?| none| radius-scheme \S+(?: local)?(?: none)?)|state(?: active| block)|undo accounting default|undo accounting lan-access|undo accounting login|undo accounting start-fail|undo accounting update-fail|undo authentication default|undo authentication lan-access|undo authentication login|undo authorization command|undo authorization default|undo authorization lan-access|undo authorization login|undo state))$'
+        when: "not (rows('devices') and (rows('devices')[0].os_version | string) is startingwith('5.'))"
+        emit:
+          - table: platform_lines
+            key: {if_name: "", section: "domain system", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in p1 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}
+            set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in p1 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
+        children:
+          - id: m32.domain.plt.2
+            match: '^(?P<p2>.+)$'
+            emit:
+              - table: platform_lines
+                key: {if_name: "", section: "domain system / {{ p1 }}", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in p2 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}
+                set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in p2 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
+            children:
+              - id: m32.domain.plt.3
+                match: '^(?P<p3>.+)$'
+                emit:
+                  - table: platform_lines
+                    key: {if_name: "", section: "domain system / {{ p1 }} / {{ p2 }}", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in p3 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}
+                    set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in p3 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
+                children:
+                  - id: m32.domain.plt.4
+                    match: '^(?P<p4>.+)$'
+                    emit:
+                      - table: platform_lines
+                        key: {if_name: "", section: "domain system / {{ p1 }} / {{ p2 }} / {{ p3 }}", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in p4 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}
+                        set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in p4 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
+                    children:
+                      - id: m32.domain.plt.5
+                        match: '^(?P<p5>.+)$'
+                        emit:
+                          - table: platform_lines
+                            key: {if_name: "", section: "domain system / {{ p1 }} / {{ p2 }} / {{ p3 }} / {{ p4 }}", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in p5 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}
+                            set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in p5 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
+                        children:
+                          - id: m32.domain.plt.6
+                            match: '^(?P<p6>.+)$'
+                            emit:
+                              - table: platform_lines
+                                key: {if_name: "", section: "domain system / {{ p1 }} / {{ p2 }} / {{ p3 }} / {{ p4 }} / {{ p5 }}", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in p6 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}
+                                set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in p6 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
+                            children:
+                              - id: m32.domain.plt.7
+                                match: '^(?P<p7>.+)$'
+                                emit:
+                                  - table: platform_lines
+                                    key: {if_name: "", section: "domain system / {{ p1 }} / {{ p2 }} / {{ p3 }} / {{ p4 }} / {{ p5 }} / {{ p6 }}", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in p7 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}
+                                    set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in p7 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
 
 derive:
   # What the device answers on: the servers that are switched on, less what
@@ -644,6 +826,7 @@ derive:
       key: "au.key if au.key else skey"
       akey: "x.key if x.key else sakey"
       ok: "(not akey or (akey == key and not akey is startingwith('cipher '))) and (not au.address or x.vrf == au.vrf)"
+    when: "ok"
     row: {table: aaa_servers, key: {protocol: radius, name: "{{ x.address }}"}}
     set:
       address: "{{ ('' if au.address else x.address) if (ok and x.role) else fail('記録（accounting）のサーバの鍵は、認証の鍵と同じ平文のときだけ読めます（表に、記録だけの鍵の列がありません。機器が保存した形〈cipher〉の鍵は、同じかどうかを比べられません。VPN インスタンスも、認証の行と同じときだけです）。追加コンフィグの radius scheme の下に書いてください') }}"
@@ -651,6 +834,21 @@ derive:
       acct_port: "{{ '' if au.address else (x.port if x.port else '1813') }}"
       timeout: "{{ '' if au.address else sc.timeout }}"
       group_only: "{{ '' if au.address else 'true' }}"
+  # An accounting server whose key cannot be compared with the one of the
+  # authentication side (or that stands in another VPN instance) is kept as
+  # it is in the block of the scheme (platform_lines; spec 14.44.3).
+  - id: m32.radius.accounting.keep
+    for: x_radius_acct
+    as: x
+    let:
+      sc: "lookup('x_radius_scheme', scheme=x.scheme)"
+      au: "lookup('x_radius_auth', scheme=x.scheme, address=x.address)"
+      key: "au.key if au.key else sc.auth_key"
+      akey: "x.key if x.key else sc.acct_key"
+      ok: "(not akey or (akey == key and not akey is startingwith('cipher '))) and (not au.address or x.vrf == au.vrf)"
+    when: "not ok"
+    row: {table: platform_lines, key: {if_name: "", section: "radius scheme {{ x.scheme }}", line: "{{ x.role }} accounting {{ x.address }}{{ (' ' ~ x.port) if x.port else '' }}{{ (' key ' ~ ('cipher' if x.key is startingwith('cipher ') else 'simple') ~ ' <secret-1>') if x.key else '' }}{{ (' vpn-instance ' ~ x.vrf) if x.vrf else '' }}"}}
+    set: {vendor: nec_qx, secret: "{{ (x.key[7:] if x.key is startingwith('cipher ') else x.key) if x.key else '' }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
   - id: m32.radius.accounting.member
     for: x_radius_acct
     as: x
@@ -679,3 +877,88 @@ derive:
     when: "g.protocol == 'radius'"
     row: {table: aaa_server_groups, key: {protocol: radius, name: "{{ g.name }}"}}
     set: {user_name_format: "{{ sc.name_format if sc.name_format else 'with_domain' }}"}
+
+  # ==== the lines that count only together with others (spec 14.44.3) ====
+  # A line kept aside above counts when the setting it belongs to is in a
+  # table (a server, a community ...). Without it, the line is kept as it
+  # is in platform_lines, so that it is written back to this series (and
+  # told to another). The conditions are those of the derives above, the
+  # other way round; the line is put together again from what was kept
+  # (the words are those of the rule that read it).
+  - id: plt.ntp.enable
+    for: devices
+    as: d
+    let:
+      g: "lookup('x_ntp')"
+    when: "g.enabled and not rows('ntp_servers')"
+    row: {table: platform_lines, key: {if_name: "", section: "", line: "ntp-service enable"}}
+    set: {vendor: nec_qx, seq: "{{ rows('platform_lines') | length + 1 }}"}
+  - id: plt.ntp.source
+    for: devices
+    as: d
+    let:
+      g: "lookup('x_ntp_source')"
+    when: "g.source_if and not rows('ntp_servers')"
+    row: {table: platform_lines, key: {if_name: "", section: "", line: "ntp-service source {{ g.source_if }}"}}
+    set: {vendor: nec_qx, seq: "{{ rows('platform_lines') | length + 1 }}"}
+  - id: plt.ntp.auth
+    for: devices
+    as: d
+    let:
+      g: "lookup('x_ntp_auth')"
+    when: "g.enabled and not (rows('ntp_servers') | selectattr('auth_key') | list)"
+    row: {table: platform_lines, key: {if_name: "", section: "", line: "ntp-service authentication enable"}}
+    set: {vendor: nec_qx, seq: "{{ rows('platform_lines') | length + 1 }}"}
+  - id: plt.ntp.key
+    for: x_ntp_key
+    as: k
+    when: "not (rows('ntp_servers') | selectattr('auth_key', 'equalto', k.key) | list)"
+    row: {table: platform_lines, key: {if_name: "", section: "", line: "ntp-service authentication-keyid {{ k.id }} authentication-mode md5 {{ 'cipher' if k.key is startingwith('cipher ') else 'simple' }} <secret-1>"}}
+    set: {vendor: nec_qx, secret: "{{ k.key[7:] if k.key is startingwith('cipher ') else k.key }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
+  - id: plt.ntp.trust
+    for: x_ntp_trust
+    as: k
+    when: "not (rows('ntp_servers', auth_key_id=k.id) | selectattr('auth_key') | list)"
+    row: {table: platform_lines, key: {if_name: "", section: "", line: "ntp-service reliable authentication-keyid {{ k.id }}"}}
+    set: {vendor: nec_qx, seq: "{{ rows('platform_lines') | length + 1 }}"}
+  - id: plt.syslog
+    for: devices
+    as: d
+    let:
+      g: "lookup('x_logging')"
+    when: "(g.source_if or g.severity) and not rows('syslog_servers')"
+    each: {l: "[('info-center loghost source ' ~ g.source_if) if g.source_if else '', ('info-center source default loghost level ' ~ (g.severity | lex('severity'))) if g.severity else ''] | reject('eq', '') | list"}
+    row: {table: platform_lines, key: {if_name: "", section: "", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in l | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}}
+    set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in l | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
+  - id: plt.snmp.agent
+    for: devices
+    as: d
+    let:
+      g: "lookup('x_snmp_agent')"
+      n: "(rows('snmp_communities') | length) + (rows('snmp_hosts') | length) + (rows('snmp_users') | length)"
+    when: "g.agent and not (n > 0 or d.snmp_location or d.snmp_contact)"
+    row: {table: platform_lines, key: {if_name: "", section: "", line: "snmp-agent"}}
+    set: {vendor: nec_qx, seq: "{{ rows('platform_lines') | length + 1 }}"}
+  - id: plt.snmp.version
+    for: devices
+    as: d
+    let:
+      g: "lookup('x_snmp_version')"
+      n: "(rows('snmp_communities') | length) + (rows('snmp_hosts') | length) + (rows('snmp_users') | length)"
+    when: "g.versions and n == 0"
+    row: {table: platform_lines, key: {if_name: "", section: "", line: "snmp-agent sys-info version {{ g.versions }}"}}
+    set: {vendor: nec_qx, seq: "{{ rows('platform_lines') | length + 1 }}"}
+  - id: plt.snmp.trap_source
+    for: devices
+    as: d
+    let:
+      g: "lookup('x_snmp')"
+    when: "g.source_if and not rows('snmp_hosts')"
+    row: {table: platform_lines, key: {if_name: "", section: "", line: "snmp-agent trap source {{ g.source_if }}"}}
+    set: {vendor: nec_qx, seq: "{{ rows('platform_lines') | length + 1 }}"}
+  - id: plt.snmp.group
+    for: x_snmp_group
+    as: g
+    when: "not rows('snmp_users', group=g.name)"
+    row: {table: platform_lines, key: {if_name: "", section: "", line: "snmp-agent group v3 {{ g.name }}{{ ' authentication' if g.level == 'auth' else (' privacy' if g.level == 'priv' else '') }}{{ (' read-view ' ~ g.read_view) if g.read_view else '' }}{{ (' write-view ' ~ g.write_view) if g.write_view else '' }}{{ (' notify-view ' ~ g.notify_view) if g.notify_view else '' }}{{ (' acl ' ~ (g.acl if g.acl is digits else 'name ' ~ g.acl)) if g.acl else '' }}"}}
+    set: {vendor: nec_qx, seq: "{{ rows('platform_lines') | length + 1 }}"}

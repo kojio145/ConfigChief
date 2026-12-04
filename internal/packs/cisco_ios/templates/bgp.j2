@@ -377,14 +377,40 @@ router bgp {{ procs[0].asn }}
 {% endif %}
 {% endfor %}
 {% endif %}
+{# The lines of the platform in this part (templates/plt_in.j2; spec
+   14.44.2): "router bgp <AS>", its "address-family ipv4", or the address
+   family of the VRF. #}
+{% if b.vrf %}
+{% set plt_sec = 'router bgp ' ~ procs[0].asn ~ ' / address-family ipv4 vrf ' ~ b.vrf %}
+{% elif part == 'af' %}
+{% set plt_sec = 'router bgp ' ~ procs[0].asn ~ ' / address-family ipv4' %}
+{% else %}
+{% set plt_sec = 'router bgp ' ~ procs[0].asn %}
+{% endif %}
+{% set plt_ind = pad %}
+{% if t.platform_lines %}
+{% include 'plt_in.j2' %}
+{% endif %}
 {% if part == 'af' %}
  exit-address-family
 {% endif %}
 {% endfor %}
 {# Without afmode, a neighbor of the global table that does not exchange
-   IPv4 routes is switched off in the address family. #}
+   IPv4 routes is switched off in the address family; the lines of the
+   platform of "address-family ipv4" stand there too. #}
 {% if not b.vrf and not mode.af %}
 {% set off = namespace(n=0) %}
+{% set plt_sec = 'router bgp ' ~ procs[0].asn ~ ' / address-family ipv4' %}
+{% set plt_ind = '  ' %}
+{% for pa in t.platform_lines %}
+{% if pa.vendor == 'cisco_ios' and not pa.if_name and pa.section == plt_sec %}
+{% set off.n = off.n + 1 %}
+{% endif %}
+{% endfor %}
+{% if off.n > 0 %}
+ !
+ address-family ipv4
+{% endif %}
 {% for n in t.bgp_neighbors %}
 {% if not n.vrf and n.ipv4_unicast == false %}
 {% if off.n == 0 %}
@@ -395,6 +421,9 @@ router bgp {{ procs[0].asn }}
   no neighbor {{ n.neighbor }} activate
 {% endif %}
 {% endfor %}
+{% if t.platform_lines %}
+{% include 'plt_in.j2' %}
+{% endif %}
 {% if off.n > 0 %}
  exit-address-family
 {% endif %}

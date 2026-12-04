@@ -108,18 +108,13 @@ tables:
   vrfs:
     - {name: VRF-C, export_map: RM-SAMPLE-EXP, import_map: RM-SAMPLE-IMP, max_routes: 1000, max_routes_threshold: 80, multicast_routing: true, rd: "64496:30", rt_export: ["64496:30"], rt_import: ["64496:30"]}
     - {name: VRF-D, export_map: RM-SAMPLE-EXP, max_routes: 500, max_routes_warning_only: true, rd: "64496:40", rt_export: ["64496:40"], rt_import: ["64496:40"]}
+ignored_min: 7
 unknown:
-  - "ip sla reaction-configuration 1 react timeout threshold-type immediate action-type trapOnly"
-  - "ip sla enable reaction-alerts"
-  - "standby redirect"
-  - "default-information in"
-  - "traffic-share min across-interfaces"
-  - "ispf"
-  - "bgp bestpath as-path multipath-relax"
-  - "network 198.18.12.0 mask 255.255.255.128 backdoor"
+  # Not in the syntax of the command references (spec 14.44.2, fourth round).
   - "description sample policy routing"
   - "set global"
   - "set ip df 0"
   - "set metric +10"
   - "set as-path prepend last-as 2"
-ignored_min: 7
+  - "ispf"
+  - "bgp bestpath as-path multipath-relax"

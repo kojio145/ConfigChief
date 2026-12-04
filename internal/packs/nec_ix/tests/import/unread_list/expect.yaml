@@ -1,0 +1,23 @@
+# A list with a line the table cannot hold (a domain, a wildcard; for IPv6
+# "sequence-mode") is kept whole, in its order, in platform_lines; its
+# entries leave the table, its row of acls stays (spec 14.44.1; made-up
+# values). A list without such a line is read as before.
+tables:
+  acls:
+    - {name: acl-k, type: extended}
+    - {name: acl-s, type: extended, seq_step: 10}
+  acl_entries:
+    - {acl: acl-n, seq: 10, action: permit, protocol: ip, src: 192.0.2.0/25}
+  interfaces:
+    - {name: GigaEthernet0.0, acl_in: acl-k, acl_in_more: [acl-s, acl-n]}
+  platform_lines:
+    - {if_name: "", section: "", line: "ip access-list acl-k permit tcp src any dest 203.0.113.10/32 dport eq 443", vendor: nec_ix}
+    - {line: "ip access-list acl-k permit ip src-domain www.example.com dest any", vendor: nec_ix}
+    - {line: "ip access-list acl-k deny ip src any dest any", vendor: nec_ix}
+    - {line: "ip access-list acl-s sequence-mode 10", vendor: nec_ix}
+    - {line: "ip access-list acl-s 10 permit ip src 198.51.100.0 0.0.0.255 dest any", vendor: nec_ix}
+    - {line: "ip access-list acl-s 20 deny ip src any dest any", vendor: nec_ix}
+    - {line: "ipv6 access-list acl6-s sequence-mode 10", vendor: nec_ix}
+    - {line: "ipv6 access-list acl6-s 10 permit ip src 2001:db8:40::/48 dest any", vendor: nec_ix}
+    - {line: "ipv6 access-list acl6-s 20 deny ip src any dest any", vendor: nec_ix}
+unknown: []

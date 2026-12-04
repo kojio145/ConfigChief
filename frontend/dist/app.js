@@ -6659,17 +6659,22 @@ async function readCase() {
           v.readOnly ? null : button("取り消す", (e) => { e.stopPropagation(); ccUnapprove(f); }, { class: "link small", "data-key": f.key })]
         : f.stateWord;
       const ev = (f.evidence || []).map((p) => `${p.label}: ${p.value}`).join("\n");
+      // Beside the old side: the lines as written (spec 14.45).
+      const codes = ccCodes(f.oldLines, f.newLines);
       return h("tr", { class: cls("cc-f", "pick", c.key === f.key && "sel"), "data-key": f.key, onclick: () => ccMark(f.line, f.key) },
         td,
         h("td", { class: "whole cc-sign tn-" + f.tone, "data-tip": f.word }, f.sign),
         h("td", { class: "whole", "data-tip": f.title || null }, f.rule),
         h("td", { class: "num" }, f.line ? String(f.line) : ""),
-        h("td", { "data-tip": [f.fix && "直し方: " + f.fix, ev && "根拠:\n" + ev].filter(Boolean).join("\n") || null }, f.message,
-          f.what ? h("div", { class: "cc-what" }, f.what) : null),
+        h("td", { "data-tip": [f.fix && "直し方: " + f.fix, codes && f.what, ev && "根拠:\n" + ev].filter(Boolean).join("\n") || null }, f.message,
+          codes || (f.what ? h("div", { class: "cc-what" }, f.what) : null)),
         h("td", { class: "whole small" }, state));
     });
-    out.push(h("h3", { class: "row", id: "cc-f-head" }, h("span", null, `指摘（${F.length} 件。未承認 ${left.length}）`),
-      h("label", { class: "small cc-only" }, h("input", { type: "checkbox", id: "cc-only-open", checked: c.onlyOpen, onchange: (e) => { c.onlyOpen = e.target.checked; render(); } }), " 未承認だけ")), bar,
+    // The heading and the bar of the approval stay at the top of the list
+    // while it moves (spec 14.45).
+    const fTop = [h("h3", { class: "row", id: "cc-f-head" }, h("span", null, `指摘（${F.length} 件。未承認 ${left.length}）`),
+      h("label", { class: "small cc-only" }, h("input", { type: "checkbox", id: "cc-only-open", checked: c.onlyOpen, onchange: (e) => { c.onlyOpen = e.target.checked; render(); } }), " 未承認だけ")), bar];
+    out.push(
       !F.length ? h("p", { class: "dim small" }, "ありませんでした")
       : !list.length ? h("p", { class: "dim small", id: "cc-none-open" }, "未承認の指摘はありません（情報と承認済みだけです）")
       : h("div", { class: "table-wrap cc-findings" }, h("table", { id: "cc-findings" },
@@ -6698,19 +6703,144 @@ async function readCase() {
           : oldWord ? h("span", { class: "cc-why cc-oldw old-" + l.old }, oldWord) : null));
       }
       if (d.lines.length > c.lines) list.appendChild(button(`さらに表示（${d.lines.length - c.lines} 行）`, () => { c.lines += LINES; render(); }, { class: "link" }));
-      right.push(h("h3", { "data-tip": "指摘のある行に色を付け、右に短く理由を出しています。行を押すと、左のその行の指摘に印が付きます。薄い赤は読めなかった行、灰色は判定済みの行です。" },
+      right.push(h("h3", { "data-tip": "指摘のある行に色を付け、右に短く理由を出しています。行を押すと、左のその行の指摘に印が付きます。薄い赤は読めなかった行、灰色は判定済みの行です。行はドラッグで選んでコピーできます（行の番号と右の理由はコピーに入りません）。" },
         `コンフィグの全文（${d.lines.length} 行）`, h("span", { class: "dim small" }, "　行を押すと左の指摘に印")),
-        list);
+        ccFindBar(d), list);
+      if ((c.find || "").trim()) afterDraw.push(() => ccHits(d, false));
     }
     if (c.line || c.key) afterDraw.push(() => ccMark(c.line, c.key));
     // The findings, or the settings beside the old configuration of the
     // pair (spec 14.42.4).
-    if (!d.old) return { head, left: out, right };
+    if (!d.old) return { head, left: [h("div", { class: "cc-ltop" }, fTop), ...out], right };
     const n = (s) => d.old.filter((x) => x.state === s).length;
     const tabs = h("div", { class: "row cc-ltabs" },
       seg([["f", `指摘（${F.length}）`], ["old", `旧との対応（${d.old.length}）`]], c.side === "old" ? "old" : "f", (x) => { c.side = x; render(); }),
       h("span", { class: "dim small" }, `引き継げた ${n("same") + n("changed")}（値も同じ ${n("same")}・値が違う ${n("changed")}）・引き継げていない ${n("missing")}・新しく足した ${n("added")}`));
-    return { head, left: [tabs, c.side === "old" ? ccOldList(d) : out], right };
+    if (c.side === "old") {
+      const o = ccOldList(d);
+      return { head, left: [h("div", { class: "cc-ltop" }, tabs, o.top), o.list], right };
+    }
+    return { head, left: [h("div", { class: "cc-ltop" }, tabs, fTop), ...out], right };
+  }
+
+  // ccCodes shows the lines of the old configuration and of the new one a
+  // setting came from, as written, side by side (spec 14.45); null when
+  // none is known.
+  function ccCodes(oldLines, newLines) {
+    oldLines = oldLines || [];
+    newLines = newLines || [];
+    if (!oldLines.length && !newLines.length) return null;
+    const code = (lines, side) => h("div", { class: "cc-code cc-code-" + side },
+      h("div", { class: "cc-code-h" }, side === "old" ? "旧コンフィグ" : "新コンフィグ"),
+      lines.length
+        ? h("pre", null, lines.map((l) => h("span", { class: l.above ? "above" : null, "data-tip": l.no ? `${l.no} 行目` : null }, l.text + "\n")))
+        : h("div", { class: "dim small cc-code-none" }, side === "old" ? "（旧に無い）" : "（新に無い）"));
+    // The same lines on both sides are shown once.
+    const same = oldLines.length === newLines.length && oldLines.every((l, i) => l.text === newLines[i].text);
+    if (same) {
+      const one = code(newLines, "new");
+      one.className = "cc-code cc-code-same";
+      one.firstChild.textContent = "旧・新とも同じ";
+      return h("div", { class: "cc-codes" }, one);
+    }
+    return h("div", { class: "cc-codes" }, code(oldLines, "old"), code(newLines, "new"));
+  }
+
+  // ccFindBar is the search of the whole text and its copy (spec 14.45).
+  function ccFindBar(d) {
+    const c = st.cc;
+    const q = h("input", { type: "search", id: "cc-find", placeholder: "全文を検索（Enter で次・Shift+Enter で前）", value: c.find || "",
+      oninput: (e) => { c.find = e.target.value; c.hitAt = 0; ccHits(d, true); },
+      onkeydown: (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          ccFindStep(d, e.shiftKey ? -1 : 1);
+        } else if (e.key === "Escape" && c.find) {
+          e.preventDefault();
+          c.find = "";
+          e.target.value = "";
+          ccHits(d, false);
+        }
+      } });
+    return h("div", { class: "row cc-findbar" }, q,
+      h("span", { class: "dim small", id: "cc-find-n" }),
+      button("↑", () => ccFindStep(d, -1), { id: "cc-find-prev", title: "前に当たった行（Shift+Enter）" }),
+      button("↓", () => ccFindStep(d, 1), { id: "cc-find-next", title: "次に当たった行（Enter）" }),
+      button("全文をコピー", () => api().ClipboardSet(d.lines.map((l) => l.text).join("\r\n") + "\r\n").then(() => toast(`${d.lines.length} 行をコピーしました`)).catch((e) => toast(errText(e), "err")),
+        { id: "cc-copy-all", title: "コンフィグの全文をコピーします（秘密の値は、画面のとおり伏せたままです）" }));
+  }
+
+  function ccFindStep(d, by) {
+    const c = st.cc;
+    const n = ccHitNos(d).length;
+    if (!n) return;
+    c.hitAt = (((c.hitAt || 0) + by) % n + n) % n;
+    ccHits(d, true);
+  }
+
+  // ccHitNos gives the lines that hold what is searched, case ignored.
+  function ccHitNos(d) {
+    const q = (st.cc.find || "").trim().toLowerCase();
+    return q ? d.lines.filter((l) => l.text.toLowerCase().includes(q)).map((l) => l.no) : [];
+  }
+
+  // ccHits marks the lines that hold what is searched, the word within
+  // them, and the one now; go brings that one into sight within the text.
+  // A line not drawn yet (after 「さらに表示」) is drawn first.
+  function ccHits(d, go) {
+    const c = st.cc;
+    const q = (c.find || "").trim().toLowerCase();
+    const hits = ccHitNos(d);
+    if (c.hitAt >= hits.length) c.hitAt = 0;
+    const now = hits[c.hitAt || 0];
+    if (now) {
+      const at = d.lines.findIndex((l) => l.no === now);
+      if (at >= c.lines) {
+        c.lines = (Math.floor(at / LINES) + 1) * LINES;
+        render();
+        return;
+      }
+    }
+    const box = $("cc-text");
+    if (!box) return;
+    const want = new Set(hits);
+    for (const el of box.querySelectorAll(".cc-line")) {
+      const no = Number(el.id.slice(4));
+      const tx = el.querySelector(".tx");
+      const was = el.classList.contains("hit");
+      el.classList.toggle("hit", want.has(no));
+      el.classList.toggle("hit-now", no === now);
+      if (!want.has(no) && !was) continue;
+      const text = (d.lines[no - 1] && d.lines[no - 1].no === no ? d.lines[no - 1] : d.lines.find((l) => l.no === no) || { text: tx.textContent }).text;
+      tx.textContent = "";
+      if (!want.has(no)) {
+        tx.textContent = text;
+        continue;
+      }
+      const low = text.toLowerCase();
+      let i = 0;
+      for (let j = low.indexOf(q); j >= 0; j = low.indexOf(q, i)) {
+        if (j > i) tx.appendChild(document.createTextNode(text.slice(i, j)));
+        tx.appendChild(h("mark", null, text.slice(j, j + q.length)));
+        i = j + q.length;
+      }
+      if (i < text.length) tx.appendChild(document.createTextNode(text.slice(i)));
+    }
+    const n = $("cc-find-n");
+    if (n) n.textContent = q ? (hits.length ? `${(c.hitAt || 0) + 1} / ${hits.length} 行` : "当たる行はありません") : "";
+    const el = go && now ? $("cc-L" + now) : null;
+    if (el) box.scrollTop = Math.max(0, el.offsetTop - box.clientHeight / 2);
+  }
+
+  // Ctrl+F on a device of the check of configurations goes to the search
+  // of its whole text.
+  function ccFindKey(e) {
+    if (st.page !== "ccheck" || !(e.ctrlKey || e.metaKey) || e.altKey || e.key.toLowerCase() !== "f") return;
+    const q = $("cc-find");
+    if (!q || modalNow()) return;
+    e.preventDefault();
+    q.focus();
+    q.select();
   }
 
   // The words for a setting beside the old configuration (spec 14.42.4).
@@ -6720,35 +6850,47 @@ async function readCase() {
   // ccOldList is the settings of the device beside those of the old
   // configuration of its pair: what was not carried over, what was with
   // another value, what was added, and what was carried over as it was;
-  // each with the old and the new values of its columns (spec 14.42.4).
+  // each with the lines of the old configuration and of the new one that
+  // gave it, as written, side by side (spec 14.42.4, 14.45). It gives the
+  // part that stays at the top of the list, and the list.
   function ccOldList(d) {
     const c = st.cc;
     const flt = c.oldFlt || "all";
     const list = d.old.map((x, i) => [x, i]).filter(([x]) => flt === "all" || (flt === "diff" ? x.state !== "same" : x.state === flt))
       .sort((a, b) => OLD_RANK[a[0].state] - OLD_RANK[b[0].state] || a[1] - b[1]).map((x) => x[0]);
-    const cell = (s, v) => {
-      if (s.state === "missing") return h("div", null, h("span", { class: "dim" }, v.column + ": "), h("span", { class: "old-v" }, v.old));
-      if (s.state === "added") return h("div", null, h("span", { class: "dim" }, v.column + ": "), h("span", { class: "new-v" }, v.new));
-      if (v.same) return h("div", { class: "old-samev" }, h("span", { class: "dim" }, v.column + ": "), v.new || v.old, h("span", { class: "dim small" }, "（旧と同じ）"));
-      return h("div", { class: "old-diffv" }, h("span", { class: "dim" }, v.column + ": "), "旧 ", h("span", { class: "old-v" }, v.old || "（空）"), " → 新 ", h("span", { class: "new-v" }, v.new || "（空）"));
+    // The values in a line: those that differ as 旧 → 新; all of them when
+    // no line of a configuration is known.
+    const values = (s, codes) => {
+      const parts = [];
+      for (const v of s.cells) {
+        if (s.state === "changed" && !v.same) parts.push(h("span", { class: "old-diffv" }, h("span", { class: "dim" }, v.column + " "), h("span", { class: "old-v" }, v.old || "（空）"), " → ", h("span", { class: "new-v" }, v.new || "（空）")));
+        else if (!codes) parts.push(h("span", null, h("span", { class: "dim" }, v.column + " "), s.state === "missing" ? h("span", { class: "old-v" }, v.old) : s.state === "added" ? h("span", { class: "new-v" }, v.new) : (v.new || v.old)));
+      }
+      if (!parts.length) return null;
+      const out = h("div", { class: "cc-ovals" });
+      parts.forEach((p, i) => { if (i) out.appendChild(document.createTextNode("・")); out.appendChild(p); });
+      return out;
     };
-    const rows = list.map((s) => h("tr", { class: cls("cc-o", s.line && "pick", c.line && c.line === s.line && "sel"), "data-line": s.line || null, "data-state": s.state,
-      onclick: s.line ? () => ccMark(s.line, "") : null, "data-tip": s.line ? null : "新コンフィグに当たる行がありません" },
-      h("td", { class: "whole old-" + s.state }, OLD_WORD[s.state]),
-      h("td", null, h("div", null, h("b", null, s.table), s.where ? " " + s.where : ""),
-        s.cells.length ? s.cells.map((v) => cell(s, v)) : h("div", { class: "dim small" }, "（キーのほかに値はありません）")),
-      h("td", { class: "num" }, s.line ? String(s.line) : "")));
-    return h("div", { id: "cc-old" },
-      h("div", { class: "row" },
-        h("label", null, "表示 ", (() => {
-          const x = select([["all", "全部"], ["diff", "違う・無いだけ"], ["missing", "引き継げていない"], ["changed", "値が違う"], ["added", "新しく足した"], ["same", "旧と同じ"]], flt, (v) => { c.oldFlt = v; render(); });
-          x.id = "cc-old-flt";
-          return x;
-        })()),
-        h("span", { class: "dim small" }, "表の 1 行 1 行を、組にした旧コンフィグと比べた結果です。押すと右の全文のその行に印が付きます。")),
+    const rows = list.map((s) => {
+      const codes = ccCodes(s.oldLines, s.newLines);
+      return h("tr", { class: cls("cc-o", s.line && "pick", c.line && c.line === s.line && "sel"), "data-line": s.line || null, "data-state": s.state,
+        onclick: s.line ? () => ccMark(s.line, "") : null, "data-tip": s.line ? null : "新コンフィグに当たる行がありません" },
+        h("td", { class: "whole old-" + s.state }, OLD_WORD[s.state]),
+        h("td", null, h("div", null, h("b", null, s.table), s.where ? " " + s.where : ""),
+          values(s, codes), codes || (s.cells.length ? null : h("div", { class: "dim small" }, "（キーのほかに値はありません）"))),
+        h("td", { class: "num" }, s.line ? String(s.line) : ""));
+    });
+    const top = h("div", { class: "row" },
+      h("label", null, "表示 ", (() => {
+        const x = select([["all", "全部"], ["diff", "違う・無いだけ"], ["missing", "引き継げていない"], ["changed", "値が違う"], ["added", "新しく足した"], ["same", "旧と同じ"]], flt, (v) => { c.oldFlt = v; render(); });
+        x.id = "cc-old-flt";
+        return x;
+      })()),
+      h("span", { class: "dim small" }, "設定ごとに、旧コンフィグの行と新コンフィグの行を並べています。押すと右の全文のその行に印が付きます。"));
+    return { top, list: h("div", { id: "cc-old" },
       list.length ? h("div", { class: "table-wrap" }, h("table", { id: "cc-old-table" },
-        h("thead", null, h("tr", null, h("th", null, "旧と比べて"), h("th", null, "設定と値"), h("th", { class: "num" }, "行"))),
-        h("tbody", null, rows))) : h("p", { class: "dim small" }, "当たる設定はありません"));
+        h("thead", null, h("tr", null, h("th", null, "旧と比べて"), h("th", null, "設定（旧｜新）"), h("th", { class: "num" }, "行"))),
+        h("tbody", null, rows))) : h("p", { class: "dim small" }, "当たる設定はありません")) };
   }
 
   // ---- ログ ----
@@ -11299,6 +11441,7 @@ async function readCase() {
       if (had) had.querySelector("summary").focus();
     }, true);
     document.addEventListener("keydown", gDocKey, true);
+    document.addEventListener("keydown", ccFindKey, true);
     window.addEventListener("resize", () => { gCloseMenus(); gFit(); });
     document.addEventListener("keydown", zoomKey, true);
     document.addEventListener("wheel", zoomWheel, { passive: false });

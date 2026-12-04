@@ -248,6 +248,9 @@ type OldSetting struct {
 	State string // OldSame …
 	Cells []OldValue
 	Line  int // the line of the new configuration that gave it (0 = none)
+	// OldLines and NewLines are the lines of the old configuration and of
+	// the new one that gave it (spec 14.45; nil = none known).
+	OldLines, NewLines []ConfLine
 }
 
 // OldValue is a column of a setting: the old value and the new one, as a
@@ -307,9 +310,14 @@ type ConfigCheckOutcome struct {
 	oldShapes map[string]map[string]bool
 	// oldRows is the comparison with the old side, by new host name.
 	oldRows map[string]*oldRows
-	Check   ConfigCheckOptions
-	Bases   []BaseState
-	Devices []CheckedDevice // fail, then check, then pass; by host name within
+	// oldConf and newConf are the old configuration of the pair and the
+	// new one, by new host name; findLines the lines of the findings set
+	// beside the old side, by key (spec 14.45).
+	oldConf, newConf map[string]*confText
+	findLines        map[string]FindingLines
+	Check            ConfigCheckOptions
+	Bases            []BaseState
+	Devices          []CheckedDevice // fail, then check, then pass; by host name within
 	// Whole is the findings of no one device (（案件全体）).
 	Whole  []Judged
 	Unread []UnreadLine

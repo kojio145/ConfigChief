@@ -10,6 +10,8 @@ tables:
     - {name: dyn-z-out, type: stateful, stateful_acl: acl-z-out}
   fw_parameters:
     - {kind: device, name: "", tcp_synwait: 20, tcp_finwait: 5, tcp_idle: 1800, udp_idle: 60, dns_timeout: 5, icmp_idle: 10}
-unknown:
-  - ip access-list dynamic dyn-z-ftp ftp src 198.51.100.0/24 dest any
-  - ip access-list dynamic timer global-timeout 90
+  # Kept as they are (spec 14.44.1).
+  platform_lines:
+    - {line: "ip access-list dynamic dyn-z-ftp ftp src 198.51.100.0/24 dest any", vendor: nec_ix}
+    - {line: "ip access-list dynamic timer global-timeout 90", vendor: nec_ix}
+unknown: []

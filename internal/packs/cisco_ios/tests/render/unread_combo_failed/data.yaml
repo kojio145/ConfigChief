@@ -1,0 +1,14 @@
+# An IP SLA operation kept as the device wrote it with the number a watch of
+# a line of the table is written with stops the generation (spec 14.44.2;
+# made-up values).
+tables:
+  devices:
+    - {hostname: rt-u22, vendor: cisco_ios}
+  interfaces:
+    - {name: GigabitEthernet0/0, enabled: true, ipv4: 192.0.2.1/24}
+  tracks:
+    - {id: "12", type: icmp, target: 198.51.100.11, interval: 10}
+  platform_lines:
+    - {line: "ip sla 12", vendor: cisco_ios, seq: 1}
+    - {section: "ip sla 12", line: "icmp-echo 198.51.100.12", vendor: cisco_ios, seq: 2}
+findings: [G-601]

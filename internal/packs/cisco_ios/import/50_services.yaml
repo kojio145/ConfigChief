@@ -13,6 +13,7 @@ rules:
       - table: x_track
         key: {id: "{{ id }}"}
         set: {sla: "{{ op }}", how: "{{ how }}"}
+      - {table: x_track_raw, key: {id: "{{ id }}", ln: "{{ line.number }}"}, set: {sla: "{{ op }}", sec: "", text: "{{ line.text | trim }}"}}
     children:
       - id: track.sla.delay
         match: '^delay(?: up (?P<up>\d+))?(?: down (?P<down>\d+))?$'
@@ -21,6 +22,22 @@ rules:
           - table: x_track
             key: {id: "{{ id }}"}
             set: {up_delay: "{{ up }}", down_delay: "{{ down }}"}
+          - {table: x_track_raw, key: {id: "{{ id }}", ln: "{{ line.number }}"}, set: {sla: "{{ op }}", sec: "track {{ id }} ip sla {{ op }} {{ how }}", text: "{{ line.text | trim }}"}}
+  # Without "state" or "reachability" (IP SLAs Command Reference, "track ip
+  # sla": "track object-number ip sla operation-number [state |
+  # reachability]"): what the device takes without the word is not said, so
+  # the object makes no row; it is kept as the device writes it, with its
+  # operation (spec 14.44.2).
+  - id: track.sla.bare
+    match: '^track (?P<id>\d+) ip sla (?P<op>\d+)$'
+    emit:
+      - {table: x_track_raw, key: {id: "{{ id }}", ln: "{{ line.number }}"}, set: {sla: "{{ op }}", sec: "", text: "{{ line.text | trim }}", bare: "true"}}
+    children:
+      - id: track.sla.bare.delay
+        match: '^delay(?: up (?P<up>\d+))?(?: down (?P<down>\d+))?$'
+        when: "up or down"
+        emit:
+          - {table: x_track_raw, key: {id: "{{ id }}", ln: "{{ line.number }}"}, set: {sla: "{{ op }}", sec: "track {{ id }} ip sla {{ op }}", text: "{{ line.text | trim }}", bare: "true"}}
 
   - id: track.interface
     match: '^track (?P<id>\d+) interface (?P<ifn>\S+) (?P<how>line-protocol|ip routing)$'
@@ -76,45 +93,67 @@ rules:
   - id: sla
     match: '^ip sla (?P<n>\d+)$'
     row: {table: x_sla, key: {n: "{{ n }}"}}
+    emit:
+      - {table: x_sla_raw, key: {n: "{{ n }}", ln: "{{ line.number }}"}, set: {sec: "", text: "{{ line.text | trim }}"}}
     children:
       - id: sla.echo
-        match: '^icmp-echo (?P<dst>\d+\.\d+\.\d+\.\d+)(?: source-ip (?P<sip>\d+\.\d+\.\d+\.\d+)| source-interface (?P<sif>\S+))?$'
+        match: '^(?P<l1>icmp-echo (?P<dst>\d+\.\d+\.\d+\.\d+)(?: source-ip (?P<sip>\d+\.\d+\.\d+\.\d+)| source-interface (?P<sif>\S+))?)$'
         set: {target: "{{ dst }}", source_if: "{{ sif | ifname }}", source_ip: "{{ sip }}"}
+        emit:
+          - {table: x_sla_raw, key: {n: "{{ n }}", ln: "{{ line.number }}"}, set: {sec: "ip sla {{ n }}", text: "{{ line.text | trim }}"}}
         children:
           - id: sla.echo.frequency
             match: '^frequency (?P<s>\d+)$'
             set: {interval: "{{ s }}"}
+            emit:
+              - {table: x_sla_raw, key: {n: "{{ n }}", ln: "{{ line.number }}"}, set: {sec: "ip sla {{ n }} / {{ l1 }}", text: "{{ line.text | trim }}"}}
           - id: sla.echo.timeout
             match: '^timeout (?P<ms>\d+)$'
             set: {timeout: "{{ ms }}"}
+            emit:
+              - {table: x_sla_raw, key: {n: "{{ n }}", ln: "{{ line.number }}"}, set: {sec: "ip sla {{ n }} / {{ l1 }}", text: "{{ line.text | trim }}"}}
           - id: sla.echo.threshold
             match: '^threshold (?P<ms>\d+)$'
             set: {threshold: "{{ ms }}"}
+            emit:
+              - {table: x_sla_raw, key: {n: "{{ n }}", ln: "{{ line.number }}"}, set: {sec: "ip sla {{ n }} / {{ l1 }}", text: "{{ line.text | trim }}"}}
           - id: sla.echo.more
             match: '^(?P<what>vrf|request-data-size|tos) (?P<v>\S+)$'
             set: {"{{ what | replace('request-', '') | replace('-', '_') }}": "{{ v }}"}
+            emit:
+              - {table: x_sla_raw, key: {n: "{{ n }}", ln: "{{ line.number }}"}, set: {sec: "ip sla {{ n }} / {{ l1 }}", text: "{{ line.text | trim }}"}}
       # An IPv6 target (IP SLAs Command Reference, "icmp-echo": the
       # destination is an IPv4 or an IPv6 address; appendix A 3.23, 2026-11-21).
       # Whether "source-ip" takes an IPv6 address is not said: that form
       # stays unknown.
       - id: sla.echo6
-        match: '^icmp-echo (?P<dst>[0-9A-Fa-f]*:[0-9A-Fa-f:]+)(?: source-interface (?P<sif>\S+))?$'
+        match: '^(?P<l1>icmp-echo (?P<dst>[0-9A-Fa-f]*:[0-9A-Fa-f:]+)(?: source-interface (?P<sif>\S+))?)$'
         set: {target: "{{ dst | lower }}", source_if: "{{ sif | ifname }}"}
+        emit:
+          - {table: x_sla_raw, key: {n: "{{ n }}", ln: "{{ line.number }}"}, set: {sec: "ip sla {{ n }}", text: "{{ line.text | trim }}"}}
         children_from: sla.echo
       - id: sla.frequency
         match: '^frequency (?P<s>\d+)$'
         set: {interval: "{{ s }}"}
+        emit:
+          - {table: x_sla_raw, key: {n: "{{ n }}", ln: "{{ line.number }}"}, set: {sec: "ip sla {{ n }}", text: "{{ line.text | trim }}"}}
       - id: sla.timeout
         match: '^timeout (?P<ms>\d+)$'
         set: {timeout: "{{ ms }}"}
+        emit:
+          - {table: x_sla_raw, key: {n: "{{ n }}", ln: "{{ line.number }}"}, set: {sec: "ip sla {{ n }}", text: "{{ line.text | trim }}"}}
       - id: sla.threshold
         match: '^threshold (?P<ms>\d+)$'
         set: {threshold: "{{ ms }}"}
+        emit:
+          - {table: x_sla_raw, key: {n: "{{ n }}", ln: "{{ line.number }}"}, set: {sec: "ip sla {{ n }}", text: "{{ line.text | trim }}"}}
       # The VRF, the size of the data and the ToS of the probe (IP SLAs
       # Command Reference, "vrf (IP SLA)", "request-data-size", "tos").
       - id: sla.more
         match: '^(?P<what>vrf|request-data-size|tos) (?P<v>\S+)$'
         set: {"{{ what | replace('request-', '') | replace('-', '_') }}": "{{ v }}"}
+        emit:
+          - {table: x_sla_raw, key: {n: "{{ n }}", ln: "{{ line.number }}"}, set: {sec: "ip sla {{ n }}", text: "{{ line.text | trim }}"}}
       # ---- The other kinds of operation (appendix A 3.36; IP SLAs
       # Command Reference: "tcp-connect", "udp-echo", "udp-jitter", "http
       # {get | raw} url [name-server ip-address] ...", "dns
@@ -122,20 +161,28 @@ rules:
       # ip-address"). An IPv4 target; "source-port", a codec, "http raw" and
       # the other options stay unknown. ----
       - id: sla.tcp
-        match: '^(?P<op>tcp-connect|udp-echo) (?P<dst>\d+\.\d+\.\d+\.\d+) (?P<port>\d+)(?: source-ip (?P<sip>\d+\.\d+\.\d+\.\d+))?(?: control (?P<ctl>enable|disable))?$'
+        match: '^(?P<l1>(?P<op>tcp-connect|udp-echo) (?P<dst>\d+\.\d+\.\d+\.\d+) (?P<port>\d+)(?: source-ip (?P<sip>\d+\.\d+\.\d+\.\d+))?(?: control (?P<ctl>enable|disable))?)$'
         set: {kind: "{{ 'tcp' if op == 'tcp-connect' else 'udp_echo' }}", target: "{{ dst }}", port: "{{ port }}", source_ip: "{{ sip }}", control: "{{ ('true' if ctl == 'enable' else 'false') if ctl else '' }}"}
+        emit:
+          - {table: x_sla_raw, key: {n: "{{ n }}", ln: "{{ line.number }}"}, set: {sec: "ip sla {{ n }}", text: "{{ line.text | trim }}"}}
         children_from: sla.echo
       - id: sla.jitter
-        match: '^udp-jitter (?P<dst>\d+\.\d+\.\d+\.\d+) (?P<port>\d+)(?: source-ip (?P<sip>\d+\.\d+\.\d+\.\d+))?(?: control (?P<ctl>enable|disable))?(?: num-packets (?P<np>\d+))?(?: interval (?P<iv>\d+))?$'
+        match: '^(?P<l1>udp-jitter (?P<dst>\d+\.\d+\.\d+\.\d+) (?P<port>\d+)(?: source-ip (?P<sip>\d+\.\d+\.\d+\.\d+))?(?: control (?P<ctl>enable|disable))?(?: num-packets (?P<np>\d+))?(?: interval (?P<iv>\d+))?)$'
         set: {kind: udp_jitter, target: "{{ dst }}", port: "{{ port }}", source_ip: "{{ sip }}", control: "{{ ('true' if ctl == 'enable' else 'false') if ctl else '' }}", jitter_packets: "{{ np }}", jitter_interval: "{{ iv }}"}
+        emit:
+          - {table: x_sla_raw, key: {n: "{{ n }}", ln: "{{ line.number }}"}, set: {sec: "ip sla {{ n }}", text: "{{ line.text | trim }}"}}
         children_from: sla.echo
       - id: sla.http
-        match: '^http get (?P<url>https?://\S+)(?: name-server (?P<ns>\d+\.\d+\.\d+\.\d+))?(?: source-ip (?P<sip>\d+\.\d+\.\d+\.\d+))?$'
+        match: '^(?P<l1>http get (?P<url>https?://\S+)(?: name-server (?P<ns>\d+\.\d+\.\d+\.\d+))?(?: source-ip (?P<sip>\d+\.\d+\.\d+\.\d+))?)$'
         set: {kind: http, target: "{{ url }}", name_server: "{{ ns }}", source_ip: "{{ sip }}"}
+        emit:
+          - {table: x_sla_raw, key: {n: "{{ n }}", ln: "{{ line.number }}"}, set: {sec: "ip sla {{ n }}", text: "{{ line.text | trim }}"}}
         children_from: sla.echo
       - id: sla.dns
-        match: '^dns (?P<host>\S+) name-server (?P<ns>\d+\.\d+\.\d+\.\d+)(?: source-ip (?P<sip>\d+\.\d+\.\d+\.\d+))?$'
+        match: '^(?P<l1>dns (?P<host>\S+) name-server (?P<ns>\d+\.\d+\.\d+\.\d+)(?: source-ip (?P<sip>\d+\.\d+\.\d+\.\d+))?)$'
         set: {kind: dns, target: "{{ host }}", name_server: "{{ ns }}", source_ip: "{{ sip }}"}
+        emit:
+          - {table: x_sla_raw, key: {n: "{{ n }}", ln: "{{ line.number }}"}, set: {sec: "ip sla {{ n }}", text: "{{ line.text | trim }}"}}
         children_from: sla.echo
 
   # Only the form that runs the operation for ever from now on: an
@@ -146,52 +193,88 @@ rules:
       - table: x_sla
         key: {n: "{{ n }}"}
         set: {scheduled: "true"}
+      - {table: x_sla_raw, key: {n: "{{ n }}", ln: "{{ line.number }}"}, set: {sec: "", text: "{{ line.text | trim }}"}}
+  # The other forms of the schedule (IP SLAs Command Reference, "ip sla
+  # schedule": "ip sla schedule operation-number [life {forever | seconds}]
+  # [start-time {[hh:mm:ss] [month day | day month] | pending | now | after
+  # hh:mm:ss | random milliseconds}] [ageout seconds] [recurring]"): no
+  # watch of a line; the
+  # operation is kept as the device writes it (spec 14.44.2, derive
+  # sla.keep.line).
+  - id: sla.schedule.other
+    match: '^ip sla schedule (?P<n>\d+)(?: life (?:forever|\d+))?(?: start-time (?:pending|now|random \d+|after \d+:\d+:\d+|\d+:\d+(?::\d+)?(?: (?:\d+ [A-Za-z]+|[A-Za-z]+ \d+))?))?(?: ageout \d+)?(?: recurring)?$'
+    emit:
+      - {table: x_sla_raw, key: {n: "{{ n }}", ln: "{{ line.number }}"}, set: {sec: "", text: "{{ line.text | trim }}"}}
 
   # ---- IPsec: IKE version 1 ----
   # "encr" is the form seen in the examples of the command reference.
   - id: isakmp.policy
     match: '^crypto isakmp policy (?P<prio>\d+)$'
+    emit: [&ipraw {table: x_ipsec_raw, key: {ln: "{{ line.number }}"}, set: {sec: "{{ block }}", text: "{{ line.text | trim }}"}}]
     row: {table: x_isakmp_policy, key: {priority: "{{ prio }}"}}
     children:
       - id: isakmp.policy.encryption
         match: '^encr(?:yption)? (?P<enc>des|3des|aes|aes 192|aes 256)$'
+        emit: [*ipraw]
         set: {encryption: "{{ enc | unlex('ike_encryption') }}"}
       - id: isakmp.policy.hash
         match: '^hash (?P<hash>sha|sha256|sha384|md5)$'
+        emit: [*ipraw]
         set: {hash: "{{ hash | unlex('ike_hash') }}"}
       - id: isakmp.policy.authentication
         match: '^authentication (?P<auth>pre-share)$'
+        emit: [*ipraw]
         set: {auth: "{{ auth }}"}
       - id: isakmp.policy.group
         match: '^group (?P<g>1|2|5|14|15|16|19|20|21|24)$'
+        emit: [*ipraw]
         set: {dh: "dh{{ g }}"}
       - id: isakmp.policy.lifetime
         match: '^lifetime (?P<s>\d+)$'
+        emit: [*ipraw]
         set: {lifetime: "{{ s }}"}
+      # Proving by a certificate or by RSA nonces ("authentication (IKE
+      # policy)", A to C): no row (spec 14.44.2, the IPsec of the device kept
+      # as it is).
+      - id: u.isakmp.policy.auth
+        match: '^authentication (?:rsa-sig|rsa-encr|ecdsa-sig)$'
+        emit: [*ipraw, &ipbad {table: x_ipsec_bad, key: {ln: "{{ line.number }}"}}]
 
   # The key of a peer: by its address, for every address ("0.0.0.0", the key
   # of the peers whose address is not known), or by its name. A key the
   # device saved encrypted ("6 <value>", Security Command Reference A to C,
   # "crypto isakmp key") is kept as it stands, "6 <value>" (appendix A 3.26).
   - id: isakmp.key
-    match: '^crypto isakmp key (?:0 )?(?P<key>6 \S+|\S+) address (?P<peer>\d+\.\d+\.\d+\.\d+)(?: 255\.255\.255\.255)?$'
+    match: '^(?P<kpre>crypto isakmp key (?:0 )?)(?P<key>(?:6 )?(?P<kv>\S+))(?P<kpost> address (?P<peer>\d+\.\d+\.\d+\.\d+)(?: 255\.255\.255\.255)?)$'
     when: "peer != '0.0.0.0'"
     emit:
       - table: x_isakmp_key
         key: {address: "{{ peer }}"}
         set: {psk: "{{ key }}"}
+      - &ipkey {table: x_ipsec_raw, key: {ln: "{{ line.number }}"}, set: {sec: "{{ block }}", text: "{{ kpre }}{{ '6 ' if key != kv else '' }}<secret-1>{{ kpost }}", secret: "{{ kv }}"}}
   - id: isakmp.key.any
-    match: '^crypto isakmp key (?:0 )?(?P<key>6 \S+|\S+) address 0\.0\.0\.0(?: 0\.0\.0\.0)?$'
+    match: '^(?P<kpre>crypto isakmp key (?:0 )?)(?P<key>(?:6 )?(?P<kv>\S+))(?P<kpost> address 0\.0\.0\.0(?: 0\.0\.0\.0)?)$'
     emit:
       - table: x_isakmp_key
         key: {address: any}
         set: {psk: "{{ key }}"}
+      - *ipkey
   - id: isakmp.key.host
-    match: '^crypto isakmp key (?:0 )?(?P<key>6 \S+|\S+) hostname (?P<host>[A-Za-z][\w.\-]*)$'
+    match: '^(?P<kpre>crypto isakmp key (?:0 )?)(?P<key>(?:6 )?(?P<kv>\S+))(?P<kpost> hostname (?P<host>[A-Za-z][\w.\-]*))$'
     emit:
       - table: x_isakmp_key
         key: {address: "{{ host }}"}
         set: {psk: "{{ key }}"}
+      - *ipkey
+  # The key of a range of peers (a mask that is not of one host), and the
+  # identity of a certificate ("crypto isakmp identity dn"): no row; the
+  # IPsec of the device is kept as it is (spec 14.44.2).
+  - id: u.isakmp.key.mask
+    match: '^(?P<kpre>crypto isakmp key (?:0 )?)(?P<key>(?:6 )?(?P<kv>\S+))(?P<kpost> address \d+\.\d+\.\d+\.\d+ \d+\.\d+\.\d+\.\d+)$'
+    emit: [*ipkey, *ipbad]
+  - id: u.isakmp.identity.dn
+    match: '^crypto isakmp identity dn$'
+    emit: [*ipraw, *ipbad]
 
   # Seconds, then the seconds between the retries, then how it is sent
   # ("on-demand" is what the device does without the word).
@@ -201,6 +284,7 @@ rules:
       - table: x_isakmp_keepalive
         key: {}
         set: {interval: "{{ s }}", retry: "{{ r }}", mode: "{{ mode | replace('-', '_') }}"}
+      - *ipraw
 
   # What the device calls itself in IKE version 1, where no ISAKMP profile
   # says it: its address (what the device does unless told), or its host
@@ -211,6 +295,7 @@ rules:
       - table: x_isakmp_identity
         key: {}
         set: {kind: "{{ kind }}"}
+      - *ipraw
 
   - id: isakmp.nat_keepalive
     match: '^crypto isakmp nat keepalive (?P<s>\d+)$'
@@ -218,42 +303,56 @@ rules:
       - table: x_isakmp_nat
         key: {}
         set: {keepalive: "{{ s }}"}
+      - *ipraw
 
   # A keyring and an ISAKMP profile: the key, the identities and the
   # keepalive of the peers of one profile. A crypto map entry names the
   # profile ("set isakmp-profile").
   - id: isakmp.keyring
     match: '^crypto keyring (?P<kr>\S+)(?: vrf (?P<kvrf>\S+))?$'
+    emit: [*ipraw]
     children:
       - id: isakmp.keyring.key
-        match: '^pre-shared-key address (?P<peer>\d+\.\d+\.\d+\.\d+)(?: 255\.255\.255\.255)? key (?:0 )?(?P<key>6 \S+|\S+)$'
+        match: '^(?P<kpre>pre-shared-key address (?P<peer>\d+\.\d+\.\d+\.\d+)(?: 255\.255\.255\.255)? key (?:0 )?)(?P<key>(?:6 )?(?P<kv>\S+))(?P<kpost>)$'
         when: "peer != '0.0.0.0'"
         emit:
           - table: x_keyring
             key: {keyring: "{{ kr }}", address: "{{ peer }}"}
             set: {psk: "{{ key }}", vrf: "{{ kvrf }}"}
+          - *ipkey
       - id: isakmp.keyring.key.any
-        match: '^pre-shared-key address 0\.0\.0\.0(?: 0\.0\.0\.0)? key (?:0 )?(?P<key>6 \S+|\S+)$'
+        match: '^(?P<kpre>pre-shared-key address 0\.0\.0\.0(?: 0\.0\.0\.0)? key (?:0 )?)(?P<key>(?:6 )?(?P<kv>\S+))(?P<kpost>)$'
         emit:
           - table: x_keyring
             key: {keyring: "{{ kr }}", address: any}
             set: {psk: "{{ key }}", vrf: "{{ kvrf }}"}
+          - *ipkey
       - id: isakmp.keyring.key.host
-        match: '^pre-shared-key hostname (?P<host>[A-Za-z][\w.\-]*) key (?:0 )?(?P<key>6 \S+|\S+)$'
+        match: '^(?P<kpre>pre-shared-key hostname (?P<host>[A-Za-z][\w.\-]*) key (?:0 )?)(?P<key>(?:6 )?(?P<kv>\S+))(?P<kpost>)$'
         emit:
           - table: x_keyring
             key: {keyring: "{{ kr }}", address: "{{ host }}"}
             set: {psk: "{{ key }}", vrf: "{{ kvrf }}"}
+          - *ipkey
+      # "local-address" (K to L) and the key of a range of peers.
+      - id: u.isakmp.keyring.laddr
+        match: '^local-address \S+(?: \S+)?$'
+        emit: [*ipraw, *ipbad]
+      - id: u.isakmp.keyring.key.mask
+        match: '^(?P<kpre>pre-shared-key address \d+\.\d+\.\d+\.\d+ \d+\.\d+\.\d+\.\d+ key (?:0 )?)(?P<key>(?:6 )?(?P<kv>\S+))(?P<kpost>)$'
+        emit: [*ipkey, *ipbad]
 
   # "self-identity fqdn" has no value of its own: the device sends its host
   # name with its domain name; "self-identity address" is the address of the
   # interface the row sends from. One "match identity" for a profile.
   - id: isakmp.profile
     match: '^crypto isakmp profile (?P<name>\S+)$'
+    emit: [*ipraw]
     row: {table: x_isakmp_profile, key: {name: "{{ name }}"}}
     children:
       - id: isakmp.profile.keyring
         match: '^keyring (?P<kr>\S+)$'
+        emit: [*ipraw]
         set: {keyring: "{{ kr }}"}
       # Every address: the peers of the profile are not known by address.
       # The word after the mask is the outer VRF (fvrf) the peer is in
@@ -261,40 +360,57 @@ rules:
       - id: isakmp.profile.match.any
         match: '^match identity address 0\.0\.0\.0(?: 0\.0\.0\.0)?(?: (?P<fv>[A-Za-z][\w-]*))?$'
         when: "not lookup('x_isakmp_profile', name=name).remote"
+        emit: [*ipraw]
         set: {remote: any, fvrf: "{{ fv }}"}
       - id: isakmp.profile.match.address
         match: '^match identity address (?P<addr>\d+\.\d+\.\d+\.\d+)(?: 255\.255\.255\.255)?(?: (?P<fv>[A-Za-z][\w-]*))?$'
         when: "not lookup('x_isakmp_profile', name=name).remote"
+        emit: [*ipraw]
         set: {remote: "address:{{ addr }}", fvrf: "{{ fv }}"}
       - id: isakmp.profile.match.host
         match: '^match identity host (?P<host>[A-Za-z][\w.\-]*)$'
         when: "host != 'domain' and not lookup('x_isakmp_profile', name=name).remote"
+        emit: [*ipraw]
         set: {remote: "fqdn:{{ host }}"}
       - id: isakmp.profile.match.user
         match: '^match identity user (?P<user>[^\s@]+@\S+)$'
         when: "not lookup('x_isakmp_profile', name=name).remote"
+        emit: [*ipraw]
         set: {remote: "email:{{ user }}"}
       - id: isakmp.profile.self.address
         match: '^self-identity address$'
+        emit: [*ipraw]
         set: {self: address}
       - id: isakmp.profile.self.fqdn
         match: '^self-identity fqdn$'
+        emit: [*ipraw]
         set: {self: fqdn}
       - id: isakmp.profile.self.user
         match: '^self-identity user-fqdn (?P<user>\S+)$'
+        emit: [*ipraw]
         set: {self: "email:{{ user }}"}
       - id: isakmp.profile.keepalive
         match: '^keepalive (?P<s>\d+) retry (?P<r>\d+)$'
+        emit: [*ipraw]
         set: {ka_interval: "{{ s }}", ka_retry: "{{ r }}"}
       # The inner VRF (ivrf) of the traffic a crypto map entry protects
       # (Security Command Reference S to Z, "vrf (isakmp profile)").
       - id: isakmp.profile.vrf
         match: '^vrf (?P<iv>\S+)$'
+        emit: [*ipraw]
         set: {ivrf: "{{ iv }}"}
       # The virtual template the device makes the interface of a peer from.
       - id: isakmp.profile.vt
         match: '^virtual-template (?P<n>\d+)$'
+        emit: [*ipraw]
         set: {vt: "Virtual-Template{{ n }}"}
+      # What the rules above do not take (the subcommands of "crypto isakmp
+      # profile", A to C; "match identity", "ca trust-point", "local-address",
+      # "initiate mode"): a second "match identity", a group, a domain, a
+      # certificate.
+      - id: u.isakmp.profile.line
+        match: '^(?:description .+|ca trust-point \S+|match identity (?:group \S+|address \d+\.\d+\.\d+\.\d+(?: \d+\.\d+\.\d+\.\d+)?(?: \S+)?|host (?:domain )?\S+|user (?:domain )?\S+)|match certificate \S+|initiate mode aggressive|local-address \S+(?: \S+)?|keyring \S+)$'
+        emit: [*ipraw, *ipbad]
 
   # ---- IPsec: IKE version 2 ----
   # A proposal of IKE: one value of each kind or several, the first one
@@ -304,19 +420,24 @@ rules:
   # "(more)" columns.
   - id: ikev2.proposal
     match: '^crypto ikev2 proposal (?P<name>\S+)$'
+    emit: [*ipraw]
     row: {table: x_ikev2_proposal, key: {name: "{{ name }}"}}
     children:
       - id: ikev2.proposal.encryption
         match: '^encryption (?P<enc>3des|aes-cbc-128|aes-cbc-192|aes-cbc-256|aes-gcm-128|aes-gcm-256)(?P<more>(?: (?:3des|aes-cbc-128|aes-cbc-192|aes-cbc-256|aes-gcm-128|aes-gcm-256))*)$'
+        emit: [*ipraw]
         set: {encryption: "{{ enc | unlex('ikev2_encryption') }}", encryption_more: "{{ more | trim | split(' ') | map('unlex', 'ikev2_encryption') | join(' ') if (more | trim) else '' }}"}
       - id: ikev2.proposal.integrity
         match: '^integrity (?P<hash>md5|sha1|sha256|sha384|sha512)(?P<more>(?: (?:md5|sha1|sha256|sha384|sha512))*)$'
+        emit: [*ipraw]
         set: {hash: "{{ hash }}", hash_more: "{{ more | trim }}"}
       - id: ikev2.proposal.group
         match: '^group (?P<g>1|2|5|14|15|16|19|20|21|24)(?P<more>(?: (?:1|2|5|14|15|16|19|20|21|24))*)$'
+        emit: [*ipraw]
         set: {dh: "dh{{ g }}", dh_more: "{{ ('dh' ~ (more | trim | split(' ') | join(' dh'))) if (more | trim) else '' }}"}
       - id: ikev2.proposal.prf
         match: '^prf (?P<prf>md5|sha1|sha256|sha384|sha512)(?P<more>(?: (?:md5|sha1|sha256|sha384|sha512))*)$'
+        emit: [*ipraw]
         set: {prf: "{{ prf }}", prf_more: "{{ more | trim }}"}
 
   # A policy names its proposals, in the order the device offers them: the
@@ -325,6 +446,7 @@ rules:
   # device, and is not used here.
   - id: ikev2.policy
     match: '^crypto ikev2 policy (?P<name>\S+)$'
+    emit: [*ipraw]
     row: {table: x_ikev2_policy, key: {name: "{{ name }}"}}
     children:
       - id: ikev2.policy.proposal
@@ -333,15 +455,18 @@ rules:
           - table: x_ikev2_pp
             key: {policy: "{{ name }}", n: "{{ rows('x_ikev2_pp', policy=name) | length + 1 }}"}
             set: {proposal: "{{ prop }}"}
+          - *ipraw
       # The outer VRF the policy is for: one by its name, or "any". Without
       # the line the policy is for the peers outside every VRF (Security
       # Command Reference M to R, "match (IKEv2 policy)").
       - id: ikev2.policy.fvrf
         match: '^match fvrf (?P<fv>\S+)$'
+        emit: [*ipraw]
         set: {fvrf: "{{ fv }}"}
       - id: ikev2.policy.match
         match: '^match (?P<what>address local \S+)$'
         when: "not lookup('x_ikev2_policy', name=name).limited"
+        emit: [*ipraw]
         set: {limited: "{{ what }}"}
 
   # A keyring holds the keys by peer: by its address, for every address, or
@@ -353,68 +478,90 @@ rules:
   # for each way: a row has one form, and two ways in two forms make no row.
   - id: ikev2.keyring
     match: '^crypto ikev2 keyring (?P<kr>\S+)$'
+    emit: [*ipraw]
     children:
       - id: ikev2.keyring.peer
         match: '^peer (?P<peer>\S+)$'
+        emit: [*ipraw]
         row: {table: x_ikev2_key, key: {keyring: "{{ kr }}", peer: "{{ peer }}"}}
         children:
           - id: ikev2.keyring.address
             match: '^address (?P<addr>\d+\.\d+\.\d+\.\d+)(?: 255\.255\.255\.255)?$'
             when: "addr != '0.0.0.0'"
+            emit: [*ipraw]
             set: {address: "{{ addr }}"}
           - id: ikev2.keyring.address.any
             match: '^address 0\.0\.0\.0(?: 0\.0\.0\.0)?$'
+            emit: [*ipraw]
             set: {address: any}
           - id: ikev2.keyring.hostname
             match: '^hostname (?P<host>[A-Za-z][\w.\-]*)$'
+            emit: [*ipraw]
             set: {host: "{{ host }}"}
           - id: ikev2.keyring.key
-            match: '^pre-shared-key (?:(?P<way>local|remote) )?(?:(?P<hex>hex) |0 )?(?P<key>6 \S+|\S+)$'
+            match: '^(?P<kpre>pre-shared-key (?:(?P<way>local|remote) )?(?:(?P<hex>hex) |0 )?)(?P<key>(?:6 )?(?P<kv>\S+))(?P<kpost>)$'
             when: "key not in ['local', 'remote', 'hex', '0', '6']"
+            emit: [*ipkey]
             set: {"psk{{ '_' ~ way if way else '' }}": "{{ key }}", "form{{ '_' ~ way if way else '' }}": "{{ 'hex' if hex else 'text' }}"}
+          # "description", "identity" ("description (IKEv2 keyring)",
+          # D to L; "identity (IKEv2 keyring)", I) and a range of addresses.
+          - id: u.ikev2.keyring.line
+            match: '^(?:description .+|identity (?:address \S+|fqdn (?:domain )?\S+|email (?:domain )?\S+|key-id \S+)|address \d+\.\d+\.\d+\.\d+ \d+\.\d+\.\d+\.\d+)$'
+            emit: [*ipraw, *ipbad]
 
   # A profile: who the peer is, how both sides prove themselves (a
   # pre-shared key only), the keyring, the lifetime and the watch. The first
   # "match identity remote" is read.
   - id: ikev2.profile
     match: '^crypto ikev2 profile (?P<name>\S+)$'
+    emit: [*ipraw]
     row: {table: x_ikev2_profile, key: {name: "{{ name }}"}}
     children:
       - id: ikev2.profile.match.address
         match: '^match identity remote address (?P<addr>\d+\.\d+\.\d+\.\d+)(?: 255\.255\.255\.255)?$'
         when: "addr != '0.0.0.0' and not lookup('x_ikev2_profile', name=name).peer_id"
+        emit: [*ipraw]
         set: {peer_id: "address:{{ addr }}"}
       - id: ikev2.profile.match.any
         match: '^match identity remote (?:any|address 0\.0\.0\.0(?: 0\.0\.0\.0)?)$'
         when: "not lookup('x_ikev2_profile', name=name).peer_id"
+        emit: [*ipraw]
         set: {peer_id: any}
       - id: ikev2.profile.match.id
         match: '^match identity remote (?P<kind>fqdn|email|key-id) (?P<v>\S+)$'
         when: "v != 'domain' and not lookup('x_ikev2_profile', name=name).peer_id"
+        emit: [*ipraw]
         set: {peer_id: "{{ kind | replace('-', '') }}:{{ v }}"}
       - id: ikev2.profile.identity
         match: '^identity local (?P<kind>address|fqdn|email|key-id) (?P<v>\S+)$'
+        emit: [*ipraw]
         set: {self_id: "{{ kind | replace('-', '') }}:{{ v }}"}
       - id: ikev2.profile.authentication
         match: '^authentication (?P<way>local|remote) (?P<auth>pre-share)$'
+        emit: [*ipraw]
         set: {"auth_{{ way }}": "{{ auth }}"}
       - id: ikev2.profile.keyring
         match: '^keyring (?:local )?(?P<kr>\S+)$'
         when: "kr not in ['local', 'aaa']"
+        emit: [*ipraw]
         set: {keyring: "{{ kr }}"}
       - id: ikev2.profile.lifetime
         match: '^lifetime (?P<s>\d+)$'
+        emit: [*ipraw]
         set: {lifetime: "{{ s }}"}
       - id: ikev2.profile.dpd
         match: '^dpd (?P<s>\d+) (?P<r>\d+) (?P<mode>on-demand|periodic)$'
+        emit: [*ipraw]
         set: {dpd_interval: "{{ s }}", dpd_retry: "{{ r }}", dpd_mode: "{{ mode | replace('-', '_') }}"}
       - id: ikev2.profile.nat
         match: '^nat keepalive (?P<s>\d+)$'
+        emit: [*ipraw]
         set: {nat_keepalive: "{{ s }}"}
       # UDP encapsulation even where no NAT is found (the guide "Session
       # Initiation Protocol Triggered VPN" of the IOS XE 17 VPN guide).
       - id: ikev2.profile.nat_force
         match: '^nat force-encap$'
+        emit: [*ipraw]
         set: {nat_force: "true"}
       # The outer VRF of the peers of the profile ("any": every VRF), and the
       # inner VRF of the traffic a crypto map entry protects ("global": no
@@ -422,15 +569,25 @@ rules:
       # D to L, "ivrf".
       - id: ikev2.profile.fvrf
         match: '^match fvrf (?P<fv>\S+)$'
+        emit: [*ipraw]
         set: {fvrf: "{{ fv }}"}
       - id: ikev2.profile.ivrf
         match: '^ivrf (?P<iv>\S+)$'
+        emit: [*ipraw]
         set: {ivrf: "{{ iv }}"}
       # The virtual template the device makes the interface of a peer from.
       # "mode auto" stays unknown.
       - id: ikev2.profile.vt
         match: '^virtual-template (?P<n>\d+)$'
+        emit: [*ipraw]
         set: {vt: "Virtual-Template{{ n }}"}
+      # What the rules above do not take ("match (IKEv2 profile)", M to R;
+      # "identity local", I; "authentication (IKEv2 profile)", A to C; "pki
+      # trustpoint", P; "virtual-template (IKEv2 profile)", T): a second
+      # identity, a certificate, EAP, "mode auto".
+      - id: u.ikev2.profile.line
+        match: '^(?:description .+|identity local dn|match identity remote (?:address \S+(?: \S+)?|fqdn (?:domain )?\S+|email (?:domain )?\S+|key-id \S+|any)|match certificate \S+|authentication (?:local|remote) (?:rsa-sig|ecdsa-sig|eap(?: .+)?)|pki trust-?point \S+(?: sign| verify)?|virtual-template \d+ mode auto)$'
+        emit: [*ipraw, *ipbad]
 
   # For every profile that has no "dpd" / "nat keepalive" of its own.
   - id: ikev2.dpd
@@ -439,12 +596,14 @@ rules:
       - table: x_ikev2
         key: {}
         set: {dpd_interval: "{{ s }}", dpd_retry: "{{ r }}", dpd_mode: "{{ mode | replace('-', '_') }}"}
+      - *ipraw
   - id: ikev2.nat
     match: '^crypto ikev2 nat keepalive (?P<s>\d+)$'
     emit:
       - table: x_ikev2
         key: {}
         set: {nat_keepalive: "{{ s }}"}
+      - *ipraw
 
   # ---- IPsec: what both versions share ----
   # NAT traversal is on unless this line is there (the form the device
@@ -456,6 +615,7 @@ rules:
       - table: x_nat_t
         key: {}
         set: {"off": "true"}
+      - *ipraw
 
   # ---- IPsec: what the device does as a whole (ipsec_settings, appendix A
   # 3.20). Security Command Reference A to C. ----
@@ -491,6 +651,7 @@ rules:
       - table: x_ipsec_global
         key: {}
         set: {"{{ what }}": "{{ n }}"}
+      - *ipraw
 
   # A transform set: AH (first or last), ESP encryption, ESP hash, and the
   # mode below it. GCM ("esp-gcm", 128 bits, or "esp-gcm 256") stands
@@ -498,6 +659,7 @@ rules:
   - id: ipsec.transform_set
     match: '^crypto ipsec transform-set (?P<name>\S+)(?: (?P<ah1>ah-md5-hmac|ah-sha-hmac))? (?P<enc>esp-aes|esp-aes 192|esp-aes 256|esp-3des|esp-des|esp-null|esp-gcm|esp-gcm 256)(?: (?P<hash>esp-sha-hmac|esp-md5-hmac|esp-sha256-hmac|esp-sha384-hmac|esp-sha512-hmac))?(?: (?P<ah2>ah-md5-hmac|ah-sha-hmac))?$'
     when: "not (ah1 and ah2) and not (hash and enc is startingwith('esp-gcm'))"
+    emit: [*ipraw]
     row: {table: x_transform_set, key: {name: "{{ name }}"}}
     set:
       encryption: "{{ enc | unlex('esp_encryption') }}"
@@ -506,30 +668,44 @@ rules:
     children:
       - id: ipsec.transform_set.mode
         match: '^mode (?P<mode>tunnel|transport)$'
+        emit: [*ipraw]
         set: {mode: "{{ mode }}"}
 
   - id: ipsec.profile
     match: '^crypto ipsec profile (?P<name>\S+)$'
+    emit: [*ipraw]
     row: {table: x_ipsec_profile, key: {name: "{{ name }}"}}
     children:
       - id: ipsec.profile.transform_set
         match: '^set transform-set (?P<ts>\S+)(?: (?P<more>\S+(?: \S+){0,4}))?$'
+        emit: [*ipraw]
         set: {transform_set: "{{ ts }}", ts_more: "{{ more }}"}
       - id: ipsec.profile.pfs
         match: '^set pfs group(?P<g>1|2|5|14|15|16|19|20|21|24)$'
+        emit: [*ipraw]
         set: {pfs: "dh{{ g }}"}
       - id: ipsec.profile.lifetime
         match: '^set security-association lifetime seconds (?P<s>\d+)$'
+        emit: [*ipraw]
         set: {lifetime: "{{ s }}"}
       - id: ipsec.profile.lifetime_kb
         match: '^set security-association lifetime kilobytes (?P<kb>\d+)$'
+        emit: [*ipraw]
         set: {lifetime_kb: "{{ kb }}"}
       - id: ipsec.profile.ikev2
         match: '^set ikev2-profile (?P<p>\S+)$'
+        emit: [*ipraw]
         set: {ikev2: "{{ p }}"}
       - id: ipsec.profile.isakmp_profile
         match: '^set isakmp-profile (?P<p>\S+)$'
+        emit: [*ipraw]
         set: {isakmp_profile: "{{ p }}"}
+      # What the rules above do not take ("responder-only", R; "set
+      # security-association …", "set reverse-route", S to Z; and the lines
+      # of a crypto map entry an IPsec profile also takes).
+      - id: u.ipsec.profile.line
+        match: '^(?:responder-only|set peer \S+(?: dynamic)?(?: default)?|set transform-set \S+(?: \S+){0,5}|set pfs group\d+|set security-association (?:lifetime (?:seconds|kilobytes|days) \d+|idle-time \d+(?: default)?|replay (?:disable|window-size(?: \d+)?))|match address \S+|set isakmp-profile \S+|set ikev2-profile \S+|set nat demux|description .+|reverse-route(?: static| remote-peer(?: \S+)?(?: gateway)?(?: static)?)?|set reverse-route (?:distance \d+|tag \d+|gateway \S+))$'
+        emit: [*ipraw, *ipbad]
 
   # ---- IPsec with a crypto map: an access list chooses the traffic ----
   # Read: an entry with one peer (an address, or a name: "dynamic", which
@@ -538,6 +714,7 @@ rules:
   # ones become rows of ipsec_proposals). Several peers stay unknown.
   - id: ipsec.map
     match: '^crypto map (?P<name>\S+) (?P<seq>\d+) ipsec-isakmp$'
+    emit: [*ipraw]
     row: {table: x_crypto_map, key: {name: "{{ name }}", seq: "{{ seq }}"}}
     children:
       # "default" on the first peer: it is tried again before the next one
@@ -545,10 +722,12 @@ rules:
       - id: ipsec.map.peer
         match: '^set peer (?P<peer>\d+\.\d+\.\d+\.\d+)(?: (?P<dflt>default))?$'
         when: "not lookup('x_crypto_map', name=name, seq=seq).peer"
+        emit: [*ipraw]
         set: {peer: "{{ peer }}", peer_default: "{{ 'true' if dflt else '' }}"}
       - id: ipsec.map.peer.host
         match: '^set peer (?P<peer>[A-Za-z][\w.\-]*)(?: dynamic)?(?: (?P<dflt>default))?$'
         when: "peer not in ['dynamic', 'default'] and not lookup('x_crypto_map', name=name, seq=seq).peer"
+        emit: [*ipraw]
         set: {peer: "{{ peer }}", peer_default: "{{ 'true' if dflt else '' }}"}
       # A second and a later peer: tried in their order when the first one
       # does not answer ("set peer", Security Command Reference S to Z).
@@ -559,70 +738,133 @@ rules:
         emit:
           - table: x_crypto_peer
             key: {map: "{{ name }}", seq: "{{ seq }}", peer: "{{ peer }}"}
+          - *ipraw
       - id: ipsec.map.transform_set
         match: '^set transform-set (?P<ts>\S+)(?: (?P<more>\S+(?: \S+){0,4}))?$'
+        emit: [*ipraw]
         set: {transform_set: "{{ ts }}", ts_more: "{{ more }}"}
       - id: ipsec.map.pfs
         match: '^set pfs group(?P<g>1|2|5|14|15|16|19|20|21|24)$'
+        emit: [*ipraw]
         set: {pfs: "dh{{ g }}"}
       - id: ipsec.map.lifetime
         match: '^set security-association lifetime seconds (?P<s>\d+)$'
+        emit: [*ipraw]
         set: {lifetime: "{{ s }}"}
       - id: ipsec.map.lifetime_kb
         match: '^set security-association lifetime kilobytes (?P<kb>\d+)$'
+        emit: [*ipraw]
         set: {lifetime_kb: "{{ kb }}"}
       - id: ipsec.map.match
         match: '^match address (?P<acl>\S+)$'
+        emit: [*ipraw]
         set: {acl: "{{ acl }}"}
       - id: ipsec.map.isakmp_profile
         match: '^set isakmp-profile (?P<p>\S+)$'
+        emit: [*ipraw]
         set: {isakmp_profile: "{{ p }}"}
       # The callers of L2TP over IPsec behind one NAT are told apart ("set
       # nat demux", S to Z).
       - id: ipsec.map.nat_demux
         match: '^set nat demux$'
+        emit: [*ipraw]
         set: {nat_demux: "true"}
       - id: ipsec.map.ikev2
         match: '^set ikev2-profile (?P<p>\S+)$'
+        emit: [*ipraw]
         set: {ikev2: "{{ p }}"}
+      # The idle time and the replay window of the entry's security
+      # associations (Security Command Reference S to Z: "set
+      # security-association idle-time seconds [default]", "set
+      # security-association replay disable", "set security-association
+      # replay window-size [N]"): kept as the device writes them in the
+      # entry the table makes (spec 14.44.2, derive u.cmap.keep); an entry
+      # that makes no row leaves them unknown.
+      - id: u.ipsec.map.sa
+        match: '^(?P<txt>set security-association (?:idle-time \d+(?: default)?|replay (?:disable|window-size(?: \d+)?)))$'
+        emit:
+          - {table: x_raw_cmap, key: {ln: "{{ line.number }}"}, set: {map: "{{ name }}", seq: "{{ seq }}", text: "{{ txt }}"}}
+          - *ipraw
+      # The rest of an entry ("set peer", "reverse-route", "set
+      # reverse-route", "set security-association lifetime days", S to Z;
+      # R): a second peer with "default", and what the rules above do not
+      # take.
+      - id: u.ipsec.map.line
+        match: '^(?:set peer \S+(?: dynamic)?(?: default)?|set transform-set \S+(?: \S+){0,5}|set pfs group\d+|set security-association (?:lifetime (?:seconds|kilobytes|days) \d+|idle-time \d+(?: default)?|replay (?:disable|window-size(?: \d+)?))|match address \S+|set isakmp-profile \S+|set ikev2-profile \S+|set nat demux|description .+|reverse-route(?: static| remote-peer(?: \S+)?(?: gateway)?(?: static)?)?|set reverse-route (?:distance \d+|tag \d+|gateway \S+))$'
+        emit: [*ipraw, *ipbad]
 
   # An entry for the peers whose address is not known: it names a dynamic
   # map, which holds what the entry itself would hold. The first entry of
   # the dynamic map is read.
   - id: ipsec.map.dynamic
     match: '^crypto map (?P<name>\S+) (?P<seq>\d+) ipsec-isakmp dynamic (?P<dyn>\S+)$'
+    emit: [*ipraw]
     row: {table: x_crypto_map, key: {name: "{{ name }}", seq: "{{ seq }}"}}
     set: {dynamic: "{{ dyn }}"}
   - id: ipsec.dynamic
     match: '^crypto dynamic-map (?P<name>\S+) (?P<seq>\d+)$'
+    emit: [*ipraw]
     row: {table: x_dynamic_map, key: {name: "{{ name }}", seq: "{{ seq }}"}}
     children:
       - id: ipsec.dynamic.transform_set
         match: '^set transform-set (?P<ts>\S+)(?: (?P<more>\S+(?: \S+){0,4}))?$'
+        emit: [*ipraw]
         set: {transform_set: "{{ ts }}", ts_more: "{{ more }}"}
       - id: ipsec.dynamic.pfs
         match: '^set pfs group(?P<g>1|2|5|14|15|16|19|20|21|24)$'
+        emit: [*ipraw]
         set: {pfs: "dh{{ g }}"}
       - id: ipsec.dynamic.lifetime
         match: '^set security-association lifetime seconds (?P<s>\d+)$'
+        emit: [*ipraw]
         set: {lifetime: "{{ s }}"}
       - id: ipsec.dynamic.lifetime_kb
         match: '^set security-association lifetime kilobytes (?P<kb>\d+)$'
+        emit: [*ipraw]
         set: {lifetime_kb: "{{ kb }}"}
       - id: ipsec.dynamic.match
         match: '^match address (?P<acl>\S+)$'
+        emit: [*ipraw]
         set: {acl: "{{ acl }}"}
       - id: ipsec.dynamic.isakmp_profile
         match: '^set isakmp-profile (?P<p>\S+)$'
+        emit: [*ipraw]
         set: {isakmp_profile: "{{ p }}"}
       # The callers of L2TP over IPsec behind one NAT are told apart ("set
       # nat demux", S to Z).
       - id: ipsec.dynamic.nat_demux
         match: '^set nat demux$'
+        emit: [*ipraw]
         set: {nat_demux: "true"}
       - id: ipsec.dynamic.ikev2
         match: '^set ikev2-profile (?P<p>\S+)$'
+        emit: [*ipraw]
         set: {ikev2: "{{ p }}"}
+      - id: u.ipsec.dynamic.line
+        match: '^(?:set peer \S+(?: dynamic)?(?: default)?|set transform-set \S+(?: \S+){0,5}|set pfs group\d+|set security-association (?:lifetime (?:seconds|kilobytes|days) \d+|idle-time \d+(?: default)?|replay (?:disable|window-size(?: \d+)?))|match address \S+|set isakmp-profile \S+|set ikev2-profile \S+|set nat demux|description .+|reverse-route(?: static| remote-peer(?: \S+)?(?: gateway)?(?: static)?)?|set reverse-route (?:distance \d+|tag \d+|gateway \S+))$'
+        emit: [*ipraw, *ipbad]
+
+  # An entry keyed by hand ("crypto map … ipsec-manual", and "set
+  # session-key", S to Z: the keys are secrets of the line), an entry of a
+  # profile ("ipsec-isakmp profile"), and the address a map is sent from
+  # ("crypto map local-address", A to C): no row; the IPsec of the device
+  # is kept as it is (spec 14.44.2).
+  - id: u.ipsec.map.other
+    match: '^crypto map \S+ \d+ (?:ipsec-manual|ipsec-isakmp profile \S+)$'
+    emit: [*ipraw, *ipbad]
+    children:
+      - id: u.ipsec.map.manual.ah
+        match: '^(?P<kpre>set session-key (?:inbound|outbound) ah \d+ )(?P<kv>\S+)$'
+        emit: [{table: x_ipsec_raw, key: {ln: "{{ line.number }}"}, set: {sec: "{{ block }}", text: "{{ kpre }}<secret-1>", secret: "{{ kv }}"}}, *ipbad]
+      - id: u.ipsec.map.manual.esp
+        match: '^(?P<kpre>set session-key (?:inbound|outbound) esp \d+ cipher )(?P<kv>\S+)(?: authenticator (?P<kv2>\S+))?$'
+        emit: [{table: x_ipsec_raw, key: {ln: "{{ line.number }}"}, set: {sec: "{{ block }}", text: "{{ kpre }}<secret-1>{{ ' authenticator <secret-2>' if kv2 else '' }}", secret: "{{ kv }}{{ ' ' ~ kv2 if kv2 else '' }}"}}, *ipbad]
+      - id: u.ipsec.map.other.line
+        match: '^(?:set peer \S+(?: dynamic)?(?: default)?|set transform-set \S+(?: \S+){0,5}|set pfs group\d+|set security-association (?:lifetime (?:seconds|kilobytes|days) \d+|idle-time \d+(?: default)?|replay (?:disable|window-size(?: \d+)?))|match address \S+|set isakmp-profile \S+|set ikev2-profile \S+|set nat demux|description .+|reverse-route(?: static| remote-peer(?: \S+)?(?: gateway)?(?: static)?)?|set reverse-route (?:distance \d+|tag \d+|gateway \S+))$'
+        emit: [*ipraw, *ipbad]
+  - id: u.ipsec.map.laddr
+    match: '^crypto map \S+ local-address \S+$'
+    emit: [*ipraw, *ipbad]
 
   # ---- DHCP server ----
   - id: dhcp.pool
@@ -708,6 +950,13 @@ rules:
               - table: dhcp_pool_classes
                 key: {pool: "{{ name }}", seq: "{{ (rows('dhcp_pool_classes', pool=name) | length) * 10 }}"}
                 set: {range_start: "{{ a }}", range_end: "{{ b }}"}
+      # The rest of the pool, as it is (spec 14.44.2; templates/dhcp.j2).
+      - id: u.dhcp.pool.line
+        match: '^(?P<txt>update arp|import all|override utilization (?:high|low) \d+|reserved-only|relay source \d+\.\d+\.\d+\.\d+ \d+\.\d+\.\d+\.\d+|relay destination(?: vrf \S+| global)? \d+\.\d+\.\d+\.\d+|accounting \S+|origin (?:ipcp|dhcp(?: number \d+| subnet size initial \S+(?: autogrow \S+)?)?|file \S+(?: refresh(?: interval \d+)?)?)|renew deny unknown|netbios-name-server \d+\.\d+\.\d+\.\d+(?: \d+\.\d+\.\d+\.\d+){0,7}|netbios-node-type \S+|client-name \S+)$'
+        emit:
+          - table: platform_lines
+            key: {if_name: "", section: "ip dhcp pool {{ name }}", line: "{{ txt }}"}
+            set: {vendor: cisco_ios, seq: "{{ rows('platform_lines') | length + 1 }}"}
 
   - id: dhcp.excluded
     match: '^ip dhcp excluded-address (?P<start>\d+\.\d+\.\d+\.\d+)(?: (?P<end>\d+\.\d+\.\d+\.\d+))?$'
@@ -724,7 +973,7 @@ rules:
     emit:
       - table: x_dialer_list
         key: {group: "{{ n }}"}
-        set: {what: "{{ 'ip' if permit else acl }}"}
+        set: {what: "{{ 'ip' if permit else acl }}", text: "{{ line.text | trim }}"}
   # "global" (the profile of every port without one) stays unknown: a client
   # port says "pppoe enable group global" too, and the two cannot be told
   # apart.
@@ -737,19 +986,28 @@ rules:
         match: '^virtual-template (?P<n>\d+)$'
         set: {vt: "{{ n }}"}
       # What a PPPoE server of its own says (M32; appendix A 3.37; joined in
-      # import/79_ppp_rest.yaml). Under a LAC these stay unknown.
+      # import/79_ppp_rest.yaml). Under a LAC they are kept as the device
+      # writes them in the group the LAC writes (99_unread.yaml).
       - id: ppp2.bba.ac
         match: '^ac name (?P<v>\S+)$'
         set: {ac_name: "{{ v }}"}
+        emit:
+          - {table: x_raw_bba, key: {ln: "{{ line.number }}"}, set: {grp: "{{ grp }}", text: "{{ line.text | trim }}"}}
       - id: ppp2.bba.max
         match: '^sessions max limit (?P<n>\d+)(?: threshold (?P<t>\d+))?$'
         set: {sessions_max: "{{ n }}", sessions_max_threshold: "{{ t }}"}
+        emit:
+          - {table: x_raw_bba, key: {ln: "{{ line.number }}"}, set: {grp: "{{ grp }}", text: "{{ line.text | trim }}"}}
       - id: ppp2.bba.per_mac
         match: '^sessions per-mac limit (?P<n>\d+)$'
         set: {sessions_per_mac: "{{ n }}"}
+        emit:
+          - {table: x_raw_bba, key: {ln: "{{ line.number }}"}, set: {grp: "{{ grp }}", text: "{{ line.text | trim }}"}}
       - id: ppp2.bba.per_vlan
         match: '^sessions per-vlan limit (?P<n>\d+) inner (?P<i>\d+)$'
         set: {sessions_per_vlan: "{{ n }}", sessions_per_vlan_inner: "{{ i }}"}
+        emit:
+          - {table: x_raw_bba, key: {ln: "{{ line.number }}"}, set: {grp: "{{ grp }}", text: "{{ line.text | trim }}"}}
 
 derive:
   - id: track.icmp
@@ -780,6 +1038,46 @@ derive:
       data_size: "{{ s.data_size }}"
       tos: "{{ s.tos }}"
       down_delay: "{{ t.down_delay }}"
+
+  # ---- What makes no watch of a line (spec 14.44.2): an operation no
+  # track object follows, one that does not run for ever from now on, or
+  # whose object has no "state" or "reachability", is kept as the device
+  # writes it in platform_lines, with its schedule and its track objects,
+  # in their order (templates/platform.j2). An operation whose kind no rule
+  # reads stays unknown. The lines of the operations that make a row are
+  # read. ----
+  - id: sla.keep.line
+    for: x_sla_raw
+    as: l
+    let:
+      s: "lookup('x_sla', n=l.n)"
+      used: "s.target and s.scheduled and rows('x_track', sla=l.n) | length > 0"
+    when: "s.target and not used and read_all(l, s) >= 0"
+    row: {table: platform_lines, key: {if_name: "", section: "{{ l.sec }}", line: "{{ l.text }}"}}
+    set: {vendor: cisco_ios, seq: "{{ rows('platform_lines') | length + 1 }}"}
+  - id: sla.keep.read
+    for: x_sla_raw
+    as: l
+    let:
+      s: "lookup('x_sla', n=l.n)"
+    when: "s.target and s.scheduled and rows('x_track', sla=l.n) | length > 0 and read_all(l) > 0"
+    row: {table: devices, key: {}}
+  - id: track.keep.line
+    for: x_track_raw
+    as: l
+    let:
+      s: "lookup('x_sla', n=l.sla)"
+      t: "lookup('x_track', id=l.id)"
+    when: "(l.bare or not (s.target and s.scheduled)) and read_all(l, t) >= 0"
+    row: {table: platform_lines, key: {if_name: "", section: "{{ l.sec }}", line: "{{ l.text }}"}}
+    set: {vendor: cisco_ios, seq: "{{ rows('platform_lines') | length + 1 }}"}
+  - id: track.keep.read
+    for: x_track_raw
+    as: l
+    let:
+      s: "lookup('x_sla', n=l.sla)"
+    when: "not l.bare and s.target and s.scheduled and read_all(l) > 0"
+    row: {table: devices, key: {}}
 
   # The Dialer interface and the physical interface share the pool number.
   - id: pppoe
@@ -1191,6 +1489,52 @@ derive:
       local_port: "{{ e.src_port }}"
       remote_port: "{{ e.dst_port }}"
 
+  # ---- The IPsec of the device kept as it is (spec 14.44.2) ----
+  # The policies and the keys of IKE version 1 belong to the whole device,
+  # and the profiles, keyrings, transform sets and maps tie into one
+  # another: where any part of the IPsec of the device makes no row (a row
+  # of a work table no step used: unused), or a line has no form in a row
+  # (x_ipsec_bad), none of it makes a row. Every line of it is kept as the
+  # device writes it, in its order, in platform_lines (the keys in the
+  # secrets of the line): the lines at the top are written by ipsec.j2
+  # before the interfaces, those under an interface by if_platform.j2. The
+  # access lists stay whole. A derive makes no row of a work table, so each
+  # step below asks unused itself, before ipsec.keep.all reads every row.
+  # "tunnel vrf" on a tunnel without IPsec (GRE): no IPsec, no column of
+  # the tunnel; kept as the device writes it under the interface.
+  - id: tunnel.vrf.keep
+    for: x_tunnel_protection
+    as: t
+    when: "not t.profile and not t.policy_acl and t.vrf and read_all(t) > 0"
+    row: {table: platform_lines, key: {if_name: "{{ t.if_name }}", section: "", line: "tunnel vrf {{ t.vrf }}"}}
+    set: {vendor: cisco_ios, seq: "{{ rows('platform_lines') | length + 1 }}"}
+  - id: ipsec.keep.drop
+    for: ipsec_tunnels
+    as: r
+    when: &ipoff "unused('x_isakmp_policy', 'x_isakmp_key', 'x_isakmp_keepalive', 'x_isakmp_identity', 'x_isakmp_nat', 'x_keyring', 'x_isakmp_profile', 'x_ikev2_proposal', 'x_ikev2_policy', 'x_ikev2_pp', 'x_ikev2_key', 'x_ikev2_profile', 'x_ikev2', 'x_nat_t', 'x_ipsec_global', 'x_transform_set', 'x_ipsec_profile', 'x_crypto_map', 'x_crypto_peer', 'x_dynamic_map', 'x_crypto_map_if', 'x_tunnel_protection', 'x_ipsec_bad') > 0"
+    remove: true
+  - id: ipsec.keep.drop.proposals
+    for: ipsec_proposals
+    as: r
+    when: *ipoff
+    remove: true
+  - id: ipsec.keep.drop.selectors
+    for: ipsec_selectors
+    as: r
+    when: *ipoff
+    remove: true
+  - id: ipsec.keep.line
+    for: x_ipsec_raw
+    as: l
+    when: "unused('x_isakmp_policy', 'x_isakmp_key', 'x_isakmp_keepalive', 'x_isakmp_identity', 'x_isakmp_nat', 'x_keyring', 'x_isakmp_profile', 'x_ikev2_proposal', 'x_ikev2_policy', 'x_ikev2_pp', 'x_ikev2_key', 'x_ikev2_profile', 'x_ikev2', 'x_nat_t', 'x_ipsec_global', 'x_transform_set', 'x_ipsec_profile', 'x_crypto_map', 'x_crypto_peer', 'x_dynamic_map', 'x_crypto_map_if', 'x_tunnel_protection', 'x_ipsec_bad') > 0 and not rows('platform_lines', if_name=l.if_name, section=l.sec, line=l.text)"
+    row: {table: platform_lines, key: {if_name: "{{ l.if_name }}", section: "{{ l.sec }}", line: "{{ l.text }}"}}
+    set: {vendor: cisco_ios, seq: "{{ rows('platform_lines') | length + 1 }}", secret: "{{ l.secret }}"}
+  - id: ipsec.keep.read
+    for: x_ipsec_raw
+    as: l
+    when: "unused('x_isakmp_policy', 'x_isakmp_key', 'x_isakmp_keepalive', 'x_isakmp_identity', 'x_isakmp_nat', 'x_keyring', 'x_isakmp_profile', 'x_ikev2_proposal', 'x_ikev2_policy', 'x_ikev2_pp', 'x_ikev2_key', 'x_ikev2_profile', 'x_ikev2', 'x_nat_t', 'x_ipsec_global', 'x_transform_set', 'x_ipsec_profile', 'x_crypto_map', 'x_crypto_peer', 'x_dynamic_map', 'x_crypto_map_if', 'x_tunnel_protection', 'x_ipsec_bad') == 0 and read_all(l) > 0"
+    row: {table: devices, key: {}}
+
   # A line that became a selector leaves the access lists, and so does the
   # list once it is empty: the template makes the list from the selectors.
   # A list that a filter, NAT, a login line, SNMP, a class of QoS, a route
@@ -1240,6 +1584,14 @@ derive:
       u11: "first('bgp_neighbors', acl_out=a.name)"
     when: "t.name and not rest.seq and not (u1.name or u2.name or u3.name or u4.acl or u5.acl or u6.acl or u7.name or u8.name or u9.filter_in_acl or u10.acl_in or u11.acl_out)"
     remove: true
+
+  # Last: every row of the IPsec kept above is read (the lines stand in
+  # platform_lines), and the idle times of the entries (x_raw_cmap).
+  - id: ipsec.keep.all
+    for: devices
+    as: d
+    when: "unused('x_isakmp_policy', 'x_isakmp_key', 'x_isakmp_keepalive', 'x_isakmp_identity', 'x_isakmp_nat', 'x_keyring', 'x_isakmp_profile', 'x_ikev2_proposal', 'x_ikev2_policy', 'x_ikev2_pp', 'x_ikev2_key', 'x_ikev2_profile', 'x_ikev2', 'x_nat_t', 'x_ipsec_global', 'x_transform_set', 'x_ipsec_profile', 'x_crypto_map', 'x_crypto_peer', 'x_dynamic_map', 'x_crypto_map_if', 'x_tunnel_protection', 'x_ipsec_bad') > 0 and read_all(rows('x_isakmp_policy'), rows('x_isakmp_key'), rows('x_isakmp_keepalive'), rows('x_isakmp_identity'), rows('x_isakmp_nat'), rows('x_keyring'), rows('x_isakmp_profile'), rows('x_ikev2_proposal'), rows('x_ikev2_policy'), rows('x_ikev2_pp'), rows('x_ikev2_key'), rows('x_ikev2_profile'), rows('x_ikev2'), rows('x_nat_t'), rows('x_ipsec_global'), rows('x_transform_set'), rows('x_ipsec_profile'), rows('x_crypto_map'), rows('x_crypto_peer'), rows('x_dynamic_map'), rows('x_crypto_map_if'), rows('x_tunnel_protection'), rows('x_ipsec_bad'), rows('x_raw_cmap'), rows('x_ipsec_raw')) >= 0"
+    row: {table: devices, key: {}}
 
   # An excluded range goes to the pool whose network has its first address.
   - id: dhcp.excluded.join

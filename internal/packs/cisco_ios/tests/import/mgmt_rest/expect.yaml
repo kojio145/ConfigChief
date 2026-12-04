@@ -136,28 +136,21 @@ tables:
     - {name: TP-SAMPLE-CA, enrollment: url, enrollment_url: "http://192.0.2.90:80", subject_name: "cn=rt-g01.example.com,o=Example", serial_number: false, ip_address: "none", revocation_check: [crl, "none"], rsakeypair: KP-SAMPLE, rsakeypair_bits: 2048, source_if: Loopback0, vrf: VRF-SAMPLE-MGMT, auto_enroll: 80, auto_enroll_regenerate: true, hash: sha256}
     - {name: TP-SAMPLE-PASTE, enrollment: terminal, enrollment_pem: true, revocation_check: ["none"]}
 unknown:
-  # filters of the log by a discriminator
-  - "logging discriminator DSC-SAMPLE severity drops 7 facility drops SYS mnemonics drops CONFIG_I"
-  - "logging buffered discriminator DSC-SAMPLE 32768"
-  - "logging host 192.0.2.55 discriminator DSC-SAMPLE"
-  # no limit at all on the log: the column of the limit has no "off"
-  - "no logging rate-limit"
-  # forms the command references do not give
-  - "enable algorithm-type scrypt secret dummySampleEnable01"
   - "login on-failure log every 3"
   - "login on-success log every 2"
+  - "snmp-server engineID remote 192.0.2.60 800000090300112233445566"
+  # filters of the log by a discriminator
+  # no limit at all on the log: the column of the limit has no "off"
+  # forms the command references do not give
+  - "enable algorithm-type scrypt secret dummySampleEnable01"
   - "exec prompt timestamp"
   - "exec prompt timestamp"
   - "exec prompt timestamp"
   # the password of another privilege level: no column (the device has one)
-  - "enable secret level 5 9 $9$dummySampleSalt$dummySampleHashValueForTestsOnly2"
   # a name looked up as IPv4 only: no column for the family of the lookup
-  - "ntp server ip ntp2.example.com"
   # a key typed in full: the device keeps its hash
   - "key-string"
   - "AAAAB3NzaC1yc2EAAAADAQABAAABAQDdummySampleValueForTestsOnly00000000"
   - "exit"
   # a remote engine and its user
-  - "snmp-server engineID remote 192.0.2.60 800000090300112233445566"
-  - "snmp-server user usr-sample-f GRP-SAMPLE-RO remote 192.0.2.60 v3 auth sha dummySampleAuthF"
 ignored_min: 14

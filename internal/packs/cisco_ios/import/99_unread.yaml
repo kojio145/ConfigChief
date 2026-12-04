@@ -1,0 +1,359 @@
+# The lines that were left unknown before (spec 14.44.2): forms no column
+# holds. They are kept as the device writes them in platform_lines (appendix
+# A 3.35), one row a line, and written back as they are to Cisco
+# (templates/platform.j2, platform_pre.j2, if_platform.j2 and the templates
+# of the blocks they stand in); another vendor's pack leaves them out and
+# tells (G-614).
+#
+# This file is read last: a line a rule of an earlier file takes is read
+# there, and the families named here take only what is left (a form with
+# words no column holds). Each rule names commands whose syntax is in the
+# Cisco command references named in the README ("読まなかった行を機種固有の
+# 設定に（14.44.2）"). A line that holds a secret (a password, a key) stays
+# unknown: the column is not a secret one.
+rules:
+  # ---- the device ----
+  # The banners the other rules do not read (Configuration Fundamentals
+  # Command Reference, "banner incoming", "banner slip-ppp", "banner
+  # prompt-timeout", "banner config-save"). The text and its delimiter go
+  # into the one line.
+  - id: u.banner
+    match: '^banner (?:incoming|slip-ppp|config-save) (?P<d>\^C|.).*$'
+    row: {table: platform_lines, key: {if_name: "", section: "", line: "{{ line.text }}\n{{ body ~ '\n' if body else '' }}{{ d }}"}}
+    set: &pltset {vendor: cisco_ios, seq: "{{ rows('platform_lines') | length + 1 }}"}
+
+  # One line at the top, as it is.
+  - id: u.top
+    match: '^(?:logging rate-limit (?:\d+|all \d+|console (?:\d+|all \d+))(?: except \S+)?|no logging rate-limit|boot system flash \S+|ip tacacs source-interface \S+ vrf \S+|logging host (?:ipv6 )?\S+(?: vrf \S+)?(?: transport (?:udp|tcp)(?: port \d+)?)?(?: discriminator \S+)?|logging discriminator \S+(?: (?:facility|mnemonics|msg-body) (?:drops|includes) \S+| severity (?:drops|includes) [\d,]+| rate-limit \d+)+|logging buffered discriminator \S+(?: \d+)?(?: (?:\d|emergencies|alerts|critical|errors|warnings|notifications|informational|debugging))?|ip host \S+ \d+ \d+\.\d+\.\d+\.\d+(?: \d+\.\d+\.\d+\.\d+){0,7}|ip icmp rate-limit unreachable(?: df)?(?: \d+)?(?: log(?: \d+(?: \d+)?)?)?|ntp server(?: vrf \S+)? (?:ip|ipv6) [A-Za-z][\w.-]*(?: (?:normal-sync|version \d|key \d+|source \S+|prefer|maxpoll \d+|minpoll \d+|burst|iburst))*|ip bgp-community new-format|dialer-list \d+ protocol \S+ (?:permit|deny|list \d+|access-group \S+)|crypto isakmp fragmentation|crypto ipsec fragmentation (?:before|after)-encryption|crypto ipsec nat-transparency spi-matching|crypto ipsec security-association lifetime kilobytes disable|ip nat (?:inside|outside) source (?:static (?:(?:tcp|udp) )?\S+(?: \d+)? \S+(?: \d+)?|list \S+|route-map \S+)(?: (?:extendable|no-alias|no-payload|reversible|match-in-vrf|forced|garp-interface|overload|add-route|route-map \S+|redundancy \S+|mapping-id \d+|vrf \S+|pool \S+|interface \S+))+|ip nat inside destination list \S+ pool \S+|ip nat pool \S+ \d+\.\d+\.\d+\.\d+ \d+\.\d+\.\d+\.\d+ (?:netmask \d+\.\d+\.\d+\.\d+|prefix-length \d+)(?: type (?:match-host|rotary))|ip nat translation max-entries (?:all-host|all-vrf|host \S+|list \S+|vrf \S+) \d+|vtp (?:file \S+|interface \S+(?: only)?|mode (?:client|server|transparent|off)(?: (?:mst|unknown|vlan))?|domain \S+|version \d|pruning)|spanning-tree (?:logging|mst max-hops \d+|transmit hold-count \d+|uplinkfast max-update-rate \d+|vlan [\d,-]+ root (?:primary|secondary)(?: diameter \d+)?(?: hello-time \d+)?)|errdisable (?:detect cause \S+(?: shutdown vlan)?|recovery (?:cause \S+|interval \d+))|lldp (?:tlv-select \S+|holdtime \d+|reinit \d+|timer \d+)|(?:no )?cdp (?:advertise-v2|log mismatch duplex|source-interface \S+|run|timer \d+|holdtime \d+)|ip source binding \S+ vlan \d+ \d+\.\d+\.\d+\.\d+ interface \S+|mac address-table (?:aging-time \d+ vlan \d+|learning vlan \S+|static \S+ vlan \d+ (?:interface \S+(?: \S+)*|drop)|notification (?:change(?: .+)?|mac-move|threshold(?: .+)?))|bridge \d+ (?:hello-time|forward-time|max-age|priority) \d+|ip dhcp snooping (?:database (?:\S+:\S*|timeout \d+|write-delay \d+)|verify mac-address|vlan [\d,-]+ information option format-type circuit-id string \S+)|no ip dhcp snooping verify mac-address|ip arp inspection (?:validate(?: (?:src-mac|dst-mac|ip))+|filter \S+ vlan [\d,-]+(?: static)?|log-buffer (?:entries \d+|logs \d+ interval \d+))|monitor session \d+ (?:source (?:remote )?vlan [\d,\- ]+(?: (?:both|rx|tx))?|source interface \S+(?: [,-] \S+)*(?: (?:both|rx|tx))?|destination (?:interface \S+(?: [,-] \S+)*(?: encapsulation (?:replicate|dot1q|isl|untagged))?(?: ingress .+)?|remote vlan \d+)|filter vlan [\d,\- ]+)|port-channel load-balance extended(?: (?:dst-ip|dst-mac|dst-port|ipv6-label|l3-proto|src-ip|src-mac|src-port))*|ipv6 route(?: vrf \S+)? [0-9A-Fa-f:]+/\d+(?: \S+){1,2}(?: (?:\d+|multicast|unicast|nexthop-vrf \S+|tag \d+|name \S+|track \d+|permanent))*|hw-module subslot \S+ shutdown(?: (?:powered|unpowered))?|diagnostic monitor interval module \d+ test \S+ \d\d:\d\d:\d\d \d+ \d+|ip pim (?:vrf \S+ )?(?:accept-register (?:list|route-map) \S+|rp-announce-filter rp-list \S+(?: group-list \S+)?|allow-rp(?: rp-list \S+)?(?: group-list \S+)?|spt-threshold (?:infinity|\d+)(?: group-list \S+)?|rp-address \S+(?: \S+)*|ssm (?:default|range \S+)|bsr-candidate .+|rp-candidate .+|send-rp-announce .+|send-rp-discovery .+|autorp listener|register-source \S+|register-rate-limit \d+)|ip multicast-routing vrf \S+(?: distributed)?|ip extcommunity-list \d+ (?:permit|deny) .+|ip extcommunity-list (?:standard|expanded) \S+ (?:permit|deny) .+|ip sla (?:responder|enable reaction-alerts|reaction-configuration \d+ .+)|ip inspect (?:tcp (?:block-non-session|reassembly .+|window-scale-enforcement .+|idle-time .+|synwait-time .+|finwait-time .+|max-incomplete .+)|udp idle-time .+|dns-timeout .+|max-incomplete (?:low|high) .+|one-minute (?:low|high) .+|hashtable-size \d+|name \S+ .+|log drop-pkt|audit-trail(?: vrf \S+)?|alert-off(?: vrf \S+)?|waas enable|L2-transparent dhcp-passthrough))$'
+    when: &nosecret "not (' password ' in (' ' ~ line.text ~ ' ') or ' secret ' in (' ' ~ line.text ~ ' ') or ' key ' in (' ' ~ line.text ~ ' ') or ' key-string ' in (' ' ~ line.text ~ ' ') or ' community ' in (' ' ~ line.text ~ ' ') or ' credentials ' in (' ' ~ line.text ~ ' '))"
+    row: &plt {table: platform_lines, key: {if_name: "", section: "", line: "{{ line.text }}"}}
+    set: *pltset
+
+  # The hardware of the lines (cards, clocks, ISDN): written before the
+  # interfaces they make (templates/platform_pre.j2).
+  - id: u.hw
+    match: '^(?:card type (?:t1|e1) \d+(?: \d+)?|network-clock synchronization automatic|isdn switch-type \S+)$'
+    row: *plt
+    set: *pltset
+
+  # A block at the top: its first line, and the lines below it as they are,
+  # three levels deep (the children of plt.block in 14_platform.yaml; a line
+  # that holds a secret stays unknown).
+  - id: u.block
+    match: '^(?P<blk>bba-group pppoe global|transport-map type persistent (?:ssh|telnet) \S+|arp access-list \S+|ip extcommunity-list (?:standard|expanded) \S+|crypto ipsec transform-set \S+ (?:esp-gmac|esp-seal|comp-lzs|ah-\S+)(?: \S+)*|parameter-map type (?:inspect-zone|inspect-vrf|urlfilter|urlfpolicy \S+|urlf-glob|protocol-info|ooo global|consent|webfilter|content-scan|umbrella|regex-ext) \S+|parameter-map type (?:ooo global|inspect global)|class-map type (?:urlfilter|inspect-zone|webfilter)(?: \S+)* \S+|policy-map type inspect urlfilter \S+|track \d+ (?:ip route \S+ \S+ metric threshold|interface \S+ ip routing))$'
+    row: &pltblk {table: platform_lines, key: {if_name: "", section: "", line: "{{ blk }}"}}
+    set: *pltset
+    children_from: plt.block
+  # A controller of a line (E1, T1, DSL ...), written before the interfaces
+  # it makes. The controller of a cellular modem is read in 78_lte.yaml.
+  - id: u.controller
+    match: '^(?P<blk>controller (?P<ct>[TtEeJj]1) \S+)$'
+    row: *pltblk
+    set: *pltset
+    children_from: plt.block
+
+  # An entry of a numbered access list with words no column holds, as it is
+  # (spec 14.44.2): kept with the list, as "ip access-list" writes it, with
+  # the number after the entries before it (11, 12 ... after the tenth; nine
+  # such entries a list at most), and written back in the list
+  # (templates/policy.j2).
+  - id: u.acl.numbered
+    match: '^access-list (?P<n>\d+) (?P<txt>(?:permit|deny|dynamic) .+)$'
+    when: "((n | int) < 200 or ((n | int) >= 1300 and (n | int) < 2700)) and rows('platform_lines', section='ip access-list ' ~ ('standard' if ((n | int) < 100 or ((n | int) >= 1300 and (n | int) < 2000)) else 'extended') ~ ' ' ~ n) | length < 9"
+    row: {table: acls, key: {name: "{{ n }}"}}
+    set: {type: "{{ 'standard' if ((n | int) < 100 or ((n | int) >= 1300 and (n | int) < 2000)) else 'extended' }}"}
+    emit:
+      - table: platform_lines
+        key: {if_name: "", section: "ip access-list {{ 'standard' if ((n | int) < 100 or ((n | int) >= 1300 and (n | int) < 2000)) else 'extended' }} {{ n }}", line: "{{ rows('acl_entries', acl=n) | length * 10 + 1 + rows('platform_lines', section='ip access-list ' ~ ('standard' if ((n | int) < 100 or ((n | int) >= 1300 and (n | int) < 2000)) else 'extended') ~ ' ' ~ n) | length }} {{ txt }}"}
+        set: *pltset
+
+  # ---- the lines that hold a secret (spec 14.44.2): the secret is kept in
+  # the column "secret" and the line holds <secret-1> ... in its place
+  # (appendix A 3.35); the generation puts it back. Syntax: Security
+  # Command Reference D to L ("enable password", "enable secret"), SNMP
+  # Support Command Reference ("snmp-server user"), Security Command
+  # Reference A to C ("crypto isakmp key"). ----
+  - id: u.secret.enable
+    match: '^(?P<pre>enable (?:password|secret level \d+)(?: level \d+)?(?: (?:0|5|7|8|9))?) (?P<pw>\S+)$'
+    row: {table: platform_lines, key: {if_name: "", section: "", line: "{{ pre }} <secret-1>"}}
+    set: {vendor: cisco_ios, seq: "{{ rows('platform_lines') | length + 1 }}", secret: "{{ pw }}"}
+  - id: u.secret.snmp_user_remote
+    match: '^(?P<pre>snmp-server user \S+ \S+ remote \S+(?: udp-port \d+)?(?: vrf \S+)? v3(?: encrypted)? auth (?:md5|sha)) (?P<a>\S+)(?: (?P<pp>priv (?:des|3des|aes \d+)) (?P<p>\S+))?(?P<post>(?: access .+)?)$'
+    row: {table: platform_lines, key: {if_name: "", section: "", line: "{{ pre }} <secret-1>{{ (' ' ~ pp ~ ' <secret-2>') if pp else '' }}{{ post }}"}}
+    set: {vendor: cisco_ios, seq: "{{ rows('platform_lines') | length + 1 }}", secret: "{{ a }}{{ (' ' ~ p) if pp else '' }}"}
+  - id: u.secret.isakmp_key_noxauth
+    match: '^crypto isakmp key (?P<t>(?:0|6) )?(?P<k>\S+) (?P<post>(?:address|hostname) .+ no-xauth)$'
+    row: {table: platform_lines, key: {if_name: "", section: "", line: "crypto isakmp key {{ t }}<secret-1> {{ post }}"}}
+    set: {vendor: cisco_ios, seq: "{{ rows('platform_lines') | length + 1 }}", secret: "{{ k }}"}
+
+  # ---- the older form of a cellular line (spec 14.44.2): a chat script
+  # and the asynchronous line of the modem (Dial Technologies Command
+  # Reference, "chat-script", "script dialer", "modem"; Terminal Services
+  # Command Reference, "line"). Kept as they are; the lines under the
+  # interface (encapsulation slip, async mode) are in 20_interfaces.yaml. ----
+  - id: u.lte_old.chat
+    match: '^chat-script \S+ .+$'
+    row: {table: platform_lines, key: {if_name: "", section: "", line: "{{ line.text }}"}}
+    set: {vendor: cisco_ios, seq: "{{ rows('platform_lines') | length + 1 }}"}
+  - id: u.lte_old.line
+    match: '^(?P<blk>line \d+/\d+/\d+)$'
+    row: {table: platform_lines, key: {if_name: "", section: "", line: "{{ blk }}"}}
+    set: {vendor: cisco_ios, seq: "{{ rows('platform_lines') | length + 1 }}"}
+    children:
+      - id: u.lte_old.line.child
+        match: '^(?P<c1>script (?:dialer|startup|reset) \S+|modem (?:InOut|Dialin|Host|Printer|CTS-Required|RI-is-CD|DTR-active)|no exec|exec-timeout \d+ \d+|transport (?:input|output|preferred) \S+(?: \S+)*|speed \d+|rxspeed \d+|txspeed \d+|stopbits \S+|databits \d|parity \S+|flowcontrol (?:hardware|software|none)|autoselect (?:ppp|arap|slip|during-login)|login(?: local)?|no login)$'
+        row: {table: platform_lines, key: {if_name: "", section: "{{ blk }}", line: "{{ c1 }}"}}
+        set: {vendor: cisco_ios, seq: "{{ rows('platform_lines') | length + 1 }}"}
+
+derive:
+  # ---- A Dialer that makes no row of PPPoE (spec 14.44.2): a pool whose
+  # port is not in the configuration, names and passwords the row cannot
+  # hold, a list of what starts a call the row cannot name ... The lines of
+  # the Dialer, the port that names its pool, and the list it names are kept
+  # as the device writes them (a password in the secrets of the line). The
+  # lines of an interface without a pool that the PPP options do not take
+  # are kept the same way. The lines of the rows are read. ----
+  - id: u.dialer.keep
+    for: x_dialer_raw
+    as: l
+    let:
+      d: "lookup('x_dialer', if_name=l.if_name)"
+      p: "lookup('pppoe', name=l.if_name)"
+      dl: "lookup('x_dialer_list', group=(d.group if d.group else '-'))"
+      dl6: "lookup('x_dialer_list6', group=(d.group if d.group else '-'))"
+      kept: "(not p.name) if d.pool else (l.col not in ['encap', 'idle_timeout', 'group'] or (l.col != 'encap' and d.group and not (dl.what or dl6.what)))"
+    when: "kept and read_all(l, d) >= 0"
+    row: {table: platform_lines, key: {if_name: "{{ l.if_name }}", section: "", line: "{{ l.text }}"}}
+    set: {vendor: cisco_ios, seq: "{{ rows('platform_lines') | length + 1 }}", secret: "{{ l.secret }}"}
+  - id: u.dialer.read
+    for: x_dialer_raw
+    as: l
+    let:
+      d: "lookup('x_dialer', if_name=l.if_name)"
+      p: "lookup('pppoe', name=l.if_name)"
+      dl: "lookup('x_dialer_list', group=(d.group if d.group else '-'))"
+      dl6: "lookup('x_dialer_list6', group=(d.group if d.group else '-'))"
+      kept: "(not p.name) if d.pool else (l.col not in ['encap', 'idle_timeout', 'group'] or (l.col != 'encap' and d.group and not (dl.what or dl6.what)))"
+    when: "not kept and read_all(l) > 0"
+    row: {table: devices, key: {}}
+  - id: u.pppoe_client.keep
+    for: x_pppoe_client
+    as: c
+    let:
+      ds: "rows('x_dialer', pool=c.pool) | map(attribute='if_name') | list"
+      made: "rows('pppoe', physical_if=c.physical_if) | selectattr('logical_if', 'in', ds) | list | length > 0"
+    when: "not made and read_all(c) >= 0"
+    row: {table: platform_lines, key: {if_name: "{{ c.physical_if }}", section: "", line: "{{ c.text }}"}}
+    set: {vendor: cisco_ios, seq: "{{ rows('platform_lines') | length + 1 }}"}
+  - id: u.pppoe_client.read
+    for: x_pppoe_client
+    as: c
+    let:
+      ds: "rows('x_dialer', pool=c.pool) | map(attribute='if_name') | list"
+      made: "rows('pppoe', physical_if=c.physical_if) | selectattr('logical_if', 'in', ds) | list | length > 0"
+    when: "made and read_all(c) > 0"
+    row: {table: devices, key: {}}
+  - id: u.dialer_list.keep
+    for: x_dialer_list
+    as: g
+    let:
+      us: "rows('x_dialer', group=g.group)"
+      made: "(us | rejectattr('pool') | list | length) + (rows('pppoe') | selectattr('logical_if', 'in', us | map(attribute='if_name') | list) | list | length) > 0"
+    when: "not made and read_all(g) >= 0"
+    row: {table: platform_lines, key: {if_name: "", section: "", line: "{{ g.text }}"}}
+    set: {vendor: cisco_ios, seq: "{{ rows('platform_lines') | length + 1 }}"}
+  - id: u.dialer_list.read
+    for: x_dialer_list
+    as: g
+    let:
+      us: "rows('x_dialer', group=g.group)"
+      made: "(us | rejectattr('pool') | list | length) + (rows('pppoe') | selectattr('logical_if', 'in', us | map(attribute='if_name') | list) | list | length) > 0"
+    when: "made and read_all(g) > 0"
+    row: {table: devices, key: {}}
+
+  # ---- BGP (spec 14.44.2): a peer group no neighbor is a member of, and an
+  # IPv6 neighbor without its AS number or without "activate", make no row
+  # (the dataset has no groups; the template writes "activate" for every
+  # IPv6 neighbor). Their lines are kept as the device writes them in their
+  # block, a password in the secrets of the line. ----
+  - id: u.bgp_pg.keep
+    for: x_bgp_pg_raw
+    as: l
+    let:
+      g: "lookup('x_bgp_pg', name=l.name)"
+    when: "rows('x_bgp_pg_member', group=l.name) | length == 0 and read_all(l, g) >= 0"
+    row: {table: platform_lines, key: {if_name: "", section: "{{ l.sec }}", line: "{{ l.text }}"}}
+    set: {vendor: cisco_ios, seq: "{{ rows('platform_lines') | length + 1 }}", secret: "{{ l.secret }}"}
+  - id: u.bgp_pg.read
+    for: x_bgp_pg_raw
+    as: l
+    when: "rows('x_bgp_pg_member', group=l.name) | length > 0 and read_all(l) > 0"
+    row: {table: devices, key: {}}
+  - id: u.bgp_n6.keep
+    for: x_bgp_n6_raw
+    as: l
+    let:
+      n: "lookup('x_bgp_n6', neighbor=l.neighbor)"
+    when: "not (n.remote_as and n.activate) and read_all(l, n) >= 0"
+    row: {table: platform_lines, key: {if_name: "", section: "{{ l.sec }}", line: "{{ l.text }}"}}
+    set: {vendor: cisco_ios, seq: "{{ rows('platform_lines') | length + 1 }}", secret: "{{ l.secret }}"}
+  - id: u.bgp_n6.read
+    for: x_bgp_n6_raw
+    as: l
+    let:
+      n: "lookup('x_bgp_n6', neighbor=l.neighbor)"
+    when: "n.remote_as and n.activate and read_all(l) > 0"
+    row: {table: devices, key: {}}
+
+  # ---- What an interface says of a routing protocol that does not run on
+  # it, and the other lines a row of the routing does not take (spec
+  # 14.44.2): kept as the device writes them, where they stand. ----
+  # RIP on an interface no network of the process covers.
+  - id: u.rip_if.keep
+    for: x_raw_rip
+    as: l
+    let:
+      x: "lookup('x_rip_if', if_name=l.if_name)"
+      sm: "lookup('x_rip_if_summary', if_name=l.if_name, prefix=(l.prefix if l.prefix else '-'))"
+      r: "lookup('rip_interfaces', family='ipv4', if_name=l.if_name)"
+    when: "not r.if_name and read_all(l, x, sm) >= 0"
+    row: {table: platform_lines, key: {if_name: "{{ l.if_name }}", section: "", line: "{{ l.text }}"}}
+    set: {vendor: cisco_ios, seq: "{{ rows('platform_lines') | length + 1 }}"}
+  - id: u.rip_if.read
+    for: x_raw_rip
+    as: l
+    let:
+      r: "lookup('rip_interfaces', family='ipv4', if_name=l.if_name)"
+    when: "r.if_name and read_all(l) > 0"
+    row: {table: devices, key: {}}
+  # Classic EIGRP: the lines of an interface that does not run the process
+  # of their AS number.
+  - id: u.eigrp_if.keep
+    for: x_raw_eigrp_if
+    as: l
+    let:
+      i: "lookup('interfaces', name=l.if_name)"
+      e: "lookup('eigrp_interfaces', family=l.family, if_name=l.if_name)"
+      proc: "rows('eigrp_processes', family=l.family) | selectattr('vrf', 'equalto', i.vrf) | first"
+      made: "e.if_name and proc and not proc.name and (proc.as_number ~ '') == l.asn"
+      x: "lookup('x_eigrp_if', family=l.family, as=l.asn, if_name=l.if_name)"
+      on: "lookup('x_eigrp6_on', as=l.asn, if_name=l.if_name)"
+      sm: "lookup('x_eigrp_if_summary', family=l.family, if_name=l.if_name, prefix=(l.prefix if l.prefix else '-'))"
+    when: "not made and read_all(l, (x if not l.on and not l.prefix else ''), (on if l.on else ''), sm) >= 0"
+    row: {table: platform_lines, key: {if_name: "{{ l.if_name }}", section: "", line: "{{ l.text }}"}}
+    set: {vendor: cisco_ios, seq: "{{ rows('platform_lines') | length + 1 }}"}
+  - id: u.eigrp_if.read
+    for: x_raw_eigrp_if
+    as: l
+    let:
+      i: "lookup('interfaces', name=l.if_name)"
+      e: "lookup('eigrp_interfaces', family=l.family, if_name=l.if_name)"
+      proc: "rows('eigrp_processes', family=l.family) | selectattr('vrf', 'equalto', i.vrf) | first"
+    when: "e.if_name and proc and not proc.name and (proc.as_number ~ '') == l.asn and read_all(l) > 0"
+    row: {table: devices, key: {}}
+  # Named EIGRP: the settings of an interface that does not run in the
+  # address family, the "af-interface" line with them.
+  - id: u.eigrp_af.keep
+    for: x_raw_eigrp_af
+    as: l
+    let:
+      e: "lookup('eigrp_interfaces', family=l.family, if_name=l.if_name)"
+      x: "lookup('x_eigrp_af_if', family=l.family, vrf=l.vrf, if_name=l.if_name)"
+      shut: "x.shutdown == 'true' and not (x.passive or x.hello or x.hold or x.auth_mode or x.key_chain or x.split_horizon or x.next_hop_self or x.bandwidth_percent)"
+    when: "not e.if_name and not shut and read_all(l, x) >= 0"
+    row: {table: platform_lines, key: {if_name: "", section: "{{ l.sec }}", line: "{{ l.text }}"}}
+    set: {vendor: cisco_ios, seq: "{{ rows('platform_lines') | length + 1 }}"}
+  - id: u.eigrp_af.read
+    for: x_raw_eigrp_af
+    as: l
+    let:
+      e: "lookup('eigrp_interfaces', family=l.family, if_name=l.if_name)"
+      x: "lookup('x_eigrp_af_if', family=l.family, vrf=l.vrf, if_name=l.if_name)"
+      shut: "x.shutdown == 'true' and not (x.passive or x.hello or x.hold or x.auth_mode or x.key_chain or x.split_horizon or x.next_hop_self or x.bandwidth_percent)"
+    when: "(e.if_name or shut) and read_all(l) > 0"
+    row: {table: devices, key: {}}
+  # A static neighbor on an interface that does not run EIGRP in the VRF of
+  # the process.
+  - id: u.eigrp_nbr.keep
+    for: x_raw_eigrp_nbr
+    as: l
+    let:
+      e: "lookup('eigrp_interfaces', family='ipv4', if_name=l.if_name)"
+      i: "lookup('interfaces', name=l.if_name)"
+      x: "lookup('x_eigrp_nbr', vrf=l.vrf, if_name=l.if_name, addr=l.addr)"
+    when: "not (e.if_name and (i.vrf ~ '@') == l.vrf) and read_all(l, x) >= 0"
+    row: {table: platform_lines, key: {if_name: "", section: "{{ l.sec }}", line: "{{ l.text }}"}}
+    set: {vendor: cisco_ios, seq: "{{ rows('platform_lines') | length + 1 }}"}
+  - id: u.eigrp_nbr.read
+    for: x_raw_eigrp_nbr
+    as: l
+    let:
+      e: "lookup('eigrp_interfaces', family='ipv4', if_name=l.if_name)"
+      i: "lookup('interfaces', name=l.if_name)"
+    when: "e.if_name and (i.vrf ~ '@') == l.vrf and read_all(l) > 0"
+    row: {table: devices, key: {}}
+  # The BFD of a gateway no static route uses.
+  - id: u.static_bfd.keep
+    for: x_raw_static_bfd
+    as: l
+    let:
+      x: "lookup('x_static_bfd', if_name=l.if_name, next_hop=l.next_hop)"
+    when: "rows('static_routes', out_if=l.if_name, next_hop=l.next_hop) | rejectattr('vrf') | list | length == 0 and read_all(l, x) >= 0"
+    row: {table: platform_lines, key: {if_name: "", section: "", line: "{{ l.text }}"}}
+    set: {vendor: cisco_ios, seq: "{{ rows('platform_lines') | length + 1 }}"}
+  - id: u.static_bfd.read
+    for: x_raw_static_bfd
+    as: l
+    when: "rows('static_routes', out_if=l.if_name, next_hop=l.next_hop) | rejectattr('vrf') | list | length > 0 and read_all(l) > 0"
+    row: {table: devices, key: {}}
+  # "set comm-list ... delete" with a list of another shape than the row
+  # takes (rp.comm_delete in 35_route_policy.yaml).
+  - id: u.rp_cdel.keep
+    for: x_raw_rp_cdel
+    as: l
+    let:
+      m: "lookup('x_rp_cdel', name=l.name, seq=l.seq)"
+      rp: "lookup('route_policies', name=l.name, seq=l.seq)"
+    when: "not rp.set_community_delete and read_all(l, m) >= 0"
+    row: {table: platform_lines, key: {if_name: "", section: "{{ l.sec }}", line: "{{ l.text }}"}}
+    set: {vendor: cisco_ios, seq: "{{ rows('platform_lines') | length + 1 }}"}
+  - id: u.rp_cdel.read
+    for: x_raw_rp_cdel
+    as: l
+    let:
+      rp: "lookup('route_policies', name=l.name, seq=l.seq)"
+    when: "rp.set_community_delete and read_all(l) > 0"
+    row: {table: devices, key: {}}
+
+  # The idle time and the replay window of an entry of a crypto map, in the
+  # entry the table makes (templates/ipsec.j2 writes the entry with its own
+  # name and number).
+  - id: u.cmap.keep
+    for: x_raw_cmap
+    as: l
+    let:
+      r: "lookup('ipsec_tunnels', name=(l.map ~ '/' ~ l.seq))"
+    when: "r.name and r.peer_address != 'any' and read_all(l) > 0"
+    row: {table: platform_lines, key: {if_name: "", section: "crypto map {{ l.map }} {{ l.seq }} ipsec-isakmp", line: "{{ l.text }}"}}
+    set: {vendor: cisco_ios, seq: "{{ rows('platform_lines') | length + 1 }}"}
+
+  # The words of a PPPoE group under a LAC (spec 14.44.2): the group is
+  # written by the LAC under its own name (templates/l2tp.j2), and these
+  # lines go in there as the device writes them.
+  - id: u.bba_lac.keep
+    for: x_raw_bba
+    as: l
+    let:
+      lacs: "rows('l2tp_groups', role='lac')"
+      lac: "lacs | first"
+      g: "lookup('x_bba', name=l.grp)"
+    when: "lacs | length == 1 and lac.access_ifs and g.vt and read_all(l, g) > 0"
+    row: {table: platform_lines, key: {if_name: "", section: "bba-group pppoe {{ lac.name }}", line: "{{ l.text }}"}}
+    set: {vendor: cisco_ios, seq: "{{ rows('platform_lines') | length + 1 }}"}
+  - id: u.bba_lac.read
+    for: x_raw_bba
+    as: l
+    let:
+      lacs: "rows('l2tp_groups', role='lac')"
+    when: "lacs | length == 0 and read_all(l) > 0"
+    row: {table: devices, key: {}}

@@ -9,7 +9,7 @@
 snmp-agent ip enable
 {% endif %}
 {% for c in comms %}
-snmp-agent ip community {{ c.community }}{{ ' ' ~ c.acl if c.acl else '' }}{{ ' ' ~ c.access if c.access else '' }}
+snmp-agent ip community {{ c.community }}{{ ' view ' ~ c.view if c.view else '' }}{{ ' ' ~ c.acl if c.acl else '' }}{{ ' ' ~ c.access if c.access else '' }}
 {% endfor %}
 {% for h in traps %}
 {% if h.source_if != traps[0].source_if %}
@@ -52,10 +52,10 @@ snmp-agent ipv6 enable
 {% if h.community and h.community not in done.names %}
 {% set done.names = done.names + [h.community] %}
 {% for c in comms if c.community == h.community %}
-{% if c.acl %}
+{% if c.acl and not c.ipv6_acl %}
 {{ fail('SNMP 通知先 ' ~ h.host ~ ': コミュニティに「接続元の制限」があります。NEC IX の IPv6 のコミュニティには IPv6 のリストを当てるので、IPv4 の ACL のままでは書けません（制限のないコミュニティを使うか、追加コンフィグに書いてください）') }}
 {% endif %}
-snmp-agent ipv6 community {{ c.community }}{{ ' ' ~ c.access if c.access else '' }}
+snmp-agent ipv6 community {{ c.community }}{{ ' view ' ~ c.view if c.view else '' }}{{ ' ' ~ c.ipv6_acl if c.ipv6_acl else '' }}{{ ' ' ~ c.access if c.access else '' }}
 {% endfor %}
 {% endif %}
 {% endfor %}
@@ -125,11 +125,24 @@ ntp source {{ ntps[0].source_if }}
 {{ fail('ログ転送先のファシリティは、NEC IX では機器に 1 つです。全部の行で同じ値にしてください') }}
 {% endif %}
 {% endfor %}
+{# The port is that of UDP (CRM p.32-25). A line of platform_lines that
+   starts with the same words and has "match" / "unmatch" is the line of
+   this server: platform.j2 writes it, and this one is left out (spec
+   14.44.1). #}
 {% for s in logs %}
-{% if ':' in s.server %}
-syslog ipv6 host {{ s.server }}
-{% else %}
-syslog{{ ' vrf ' ~ s.vrf if s.vrf else '' }} ip host {{ s.server }}
+{% if s.transport == 'tcp' %}
+{{ fail('ログ転送先 ' ~ s.server ~ ': 送り方 tcp は書けません（NEC IX の syslog は UDP だけです）') }}
+{% endif %}
+{% set base = ('syslog ipv6 host ' ~ s.server) if ':' in s.server else ('syslog' ~ (' vrf ' ~ s.vrf if s.vrf else '') ~ ' ip host ' ~ s.server) %}
+{% set base = base ~ (' port ' ~ s.port if s.port != '' else '') %}
+{% set sl = namespace(own=false) %}
+{% for a in t.platform_lines %}
+{% if a.vendor == 'nec_ix' and not a.if_name and not a.section and ((a.line is startingwith(base ~ ' match ')) or (a.line is startingwith(base ~ ' unmatch '))) %}
+{% set sl.own = true %}
+{% endif %}
+{% endfor %}
+{% if not sl.own %}
+{{ base }}
 {% endif %}
 {% endfor %}
 {# The source is an address of this device (CRM p.32-26): the address of

@@ -1,0 +1,25 @@
+{# The lines only this series has in a block another template writes
+   (spec 14.44.3): included with "blk", the block as "section" names it
+   ("line vty", "radius scheme rs-a", "ospf 1 / area 0.0.0.0" ...), and
+   "ind", the indent of the first line of the block (empty for a block at
+   the left). The rows of platform_lines of that block, as they are, in
+   their order, with the rows of the blocks below them, each level one
+   space deeper, as deep as they go (a row stands below the row whose line,
+   with its secrets, ends its "section").
+   "only" (may be left undefined): 'single' writes the rows without rows
+   below them, 'blocks' the rows with rows below them, each after a line
+   "#" of the indent of the rows (BGP writes its blocks after the address
+   families). #}
+{% set rows_b = t.platform_lines | natural(attribute='seq') | selectattr('vendor', 'equalto', 'nec_qx') | rejectattr('if_name') | list %}
+{% set only_b = only if only is defined else '' %}
+{% for a in rows_b %}
+{% set kids_b = rows_b | selectattr('section', 'equalto', blk ~ ' / ' ~ (a.line | secrets(a.secret))) | list %}
+{% if a.section == blk and (only_b == '' or (only_b == 'blocks') == (kids_b | length > 0)) %}
+{% if only_b == 'blocks' %}
+{{ ind }} #
+{% endif %}
+{{ ind }} {{ a.line | secrets(a.secret) }}
+{% for b in kids_b recursive %}{{ ind }} {{ ' ' * ((b.section | split(' / ') | length) - (blk | split(' / ') | length)) }}{{ b.line | secrets(b.secret) }}
+{{ loop(rows_b | selectattr('section', 'equalto', b.section ~ ' / ' ~ (b.line | secrets(b.secret))) | list) }}{% endfor %}
+{% endif %}
+{% endfor %}

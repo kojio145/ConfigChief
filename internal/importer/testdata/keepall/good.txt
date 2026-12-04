@@ -1,0 +1,8 @@
+hostname rt-a22
+!
+group red
+ member 198.51.100.1
+  note first
+ member 198.51.100.2
+!
+end

@@ -1,0 +1,15 @@
+hostname rt-u27
+!
+ipv6 unicast-routing
+!
+interface GigabitEthernet0/0
+ ipv6 address 2001:db8:7::1/64
+ ipv6 ospf 1 area 0
+ no shutdown
+!
+ipv6 router ospf 1
+ router-id 192.0.2.7
+ area 0 encryption ipsec spi 700 esp aes-cbc 128 0123456789ABCDEF0123456789ABCDEF sha1 0123456789ABCDEF0123456789ABCDEF01234567
+ area 1 encryption ipsec spi 701 esp null sha1 0123456789ABCDEF0123456789ABCDEF01234567
+!
+end

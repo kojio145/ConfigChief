@@ -1,0 +1,55 @@
+# The lines no column holds, kept as the device writes them (spec 14.44.2;
+# made-up values): at the top, in a block, under an interface. The cards,
+# the clocks and the controller of a line are written before the
+# interfaces (tests/render/unread_top). A secret is kept in the column
+# secret and its place in the line is <secret-n>.
+tables:
+  platform_lines:
+    - {if_name: "", section: "", line: "enable password 7 <secret-1>", secret: "dummySampleEnablePw"}
+    - {if_name: "", section: "", line: "snmp-server user usr-sample GRP-SAMPLE remote 203.0.113.9 v3 auth sha <secret-1> priv aes 128 <secret-2>", secret: "dummySampleAuthPw dummySamplePrivPw"}
+    - {if_name: "", section: "", line: "card type e1 0 1"}
+    - {if_name: "", section: "", line: "network-clock synchronization automatic"}
+    - {if_name: "", section: "", line: "isdn switch-type primary-ntt"}
+    - {if_name: "", section: "", line: "boot system flash bootflash:sample-universalk9.bin"}
+    - {if_name: "", section: "", line: "logging rate-limit all 200 except warnings"}
+    - {if_name: "", section: "", line: "ip tacacs source-interface GigabitEthernet0/0/0 vrf MGMT"}
+    - {if_name: "", section: "", line: "logging host log-a.example.com"}
+    - {if_name: "", section: "", line: "logging host ipv6 2001:db8:1::99 transport tcp port 1470"}
+    - {if_name: "", section: "", line: "ip host www.example.com 8080 192.0.2.80"}
+    - {if_name: "", section: "", line: "ip icmp rate-limit unreachable log 100 10000"}
+    - {if_name: "", section: "", line: "ip bgp-community new-format"}
+    - {if_name: "", section: "", line: "crypto isakmp fragmentation"}
+    - {if_name: "", section: "", line: "crypto ipsec fragmentation before-encryption"}
+    - {if_name: "", section: "", line: "crypto ipsec nat-transparency spi-matching"}
+    - {if_name: "", section: "", line: "crypto ipsec transform-set TS-GMAC esp-gmac"}
+    - {if_name: "", section: "crypto ipsec transform-set TS-GMAC esp-gmac", line: "mode tunnel"}
+    - {if_name: "", section: "", line: "ip nat translation max-entries all-host 100"}
+    - {if_name: "", section: "", line: "ip nat inside source static 198.51.100.5 203.0.113.5 no-payload"}
+    - {if_name: "", section: "", line: "ip nat pool PL-OUT 203.0.113.10 203.0.113.20 netmask 255.255.255.0 type match-host"}
+    - {if_name: "", section: "", line: "ip nat outside source list 2 pool PL-OUT"}
+    - {if_name: "", section: "", line: "ipv6 route 2001:db8:6::/64 2001:db8:1::2 multicast"}
+    - {if_name: "", section: "", line: "hw-module subslot 0/1 shutdown"}
+    - {if_name: "", section: "", line: "ip pim accept-register route-map RM-REG"}
+    - {if_name: "", section: "", line: "ip pim vrf RED spt-threshold infinity"}
+    - {if_name: "", section: "", line: "ip extcommunity-list standard EX-SAMPLE"}
+    - {if_name: "", section: "ip extcommunity-list standard EX-SAMPLE", line: "permit rt 64496:10"}
+    - {if_name: "", section: "", line: "transport-map type persistent ssh TM-SAMPLE"}
+    - {if_name: "", section: "transport-map type persistent ssh TM-SAMPLE", line: "rsa keypair-name sample-kp"}
+    - {if_name: "", section: "transport-map type persistent ssh TM-SAMPLE", line: "transport interface GigabitEthernet0"}
+    - {if_name: "", section: "", line: "controller E1 0/1/0"}
+    - {if_name: "", section: "controller E1 0/1/0", line: "clock source internal"}
+    - {if_name: "", section: "controller E1 0/1/0", line: "channel-group 0 timeslots 1-31"}
+    - {if_name: "", section: "", line: "banner incoming ^C\nSample incoming banner\nsecond line\n^C"}
+    - {if_name: "GigabitEthernet0/0/0", section: "", line: "carrier-delay up 2"}
+    - {if_name: "GigabitEthernet0/0/0", section: "", line: "carrier-delay down msec 100"}
+    - {if_name: "GigabitEthernet0/0/0", section: "", line: "ip directed-broadcast 110"}
+    - {if_name: "GigabitEthernet0/0/0", section: "", line: "ip virtual-reassembly max-reassemblies 64"}
+    - {if_name: "GigabitEthernet0/0/0", section: "", line: "snmp trap link-status permit duplicates"}
+    - {if_name: "GigabitEthernet0/0/0", section: "", line: "logging event subif-link-status"}
+    - {if_name: "GigabitEthernet0/0/0", section: "", line: "dampening"}
+    - {if_name: "GigabitEthernet0/0/0", section: "", line: "qos pre-classify"}
+    - {if_name: "GigabitEthernet0/0/0", section: "", line: "crypto ipsec df-bit clear"}
+    - {if_name: "GigabitEthernet0/0/0", section: "", line: "ip pim query-interval 500 msec"}
+    - {if_name: "GigabitEthernet0/0/0", section: "", line: "ipv6 nd router-preference High"}
+    - {if_name: "GigabitEthernet0/0/0", section: "", line: "ipv6 dhcp server automatic"}
+    - {if_name: "GigabitEthernet0/0/0", section: "", line: "ipv6 ospf encryption ipsec spi 300 esp null sha1 <secret-1>", secret: "0123456789ABCDEF0123456789ABCDEF01234567"}

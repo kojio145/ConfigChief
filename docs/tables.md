@@ -1047,7 +1047,7 @@
 |---|---|---|---|---|---|---|
 | 機器 | device | 参照（devices.hostname） | ○ | ○ |  | ホスト名。* は全機器、@グループ名 はそのグループの機器 |
 | トンネル IF | if_name | IF 名 | ○ | ○ |  | アドレスはインタフェースのシートに書く |
-| 種類 | type | 選択（gre、ipip、ipsec、l2tpv3、ipv4_over_ipv6、ipv6_over_ipv4、map_e、auto_ds_lite、auto_ipip、etherip） | ○ |  |  | ipsec は IPsec のシートのトンネル IF と対になる。ipv4_over_ipv6 = IPv6 の網で IPv4 を運ぶ（DS-Lite・固定 IP の IPIP）、map_e = MAP-E、auto_ds_lite・auto_ipip = 回線の事業者から設定をもらう |
+| 種類 | type | 選択（gre、ipip、ipsec、l2tpv3、ipv4_over_ipv6、ipv6_over_ipv4、map_e、auto_ds_lite、auto_ipip、etherip、ipv6_6to4、ipv6_isatap、ipv6_6rd、ipv6_auto、gre_ipv6、gre_multipoint） | ○ |  |  | ipsec は IPsec のシートのトンネル IF と対になる。ipv4_over_ipv6 = IPv6 の網で IPv4 を運ぶ（DS-Lite・固定 IP の IPIP）、map_e = MAP-E、auto_ds_lite・auto_ipip = 回線の事業者から設定をもらう、ipv6_6to4・ipv6_isatap・ipv6_6rd・ipv6_auto（IPv4 互換アドレスの自動トンネル） = IPv4 の網で IPv6 を運ぶ自動トンネル（宛先なし）、gre_ipv6 = IPv6 の網を通る GRE、gre_multipoint = 相手を NHRP で決める GRE（DMVPN。宛先なし） |
 | 送信元 | source | 文字 |  |  |  | IF 名かアドレス。種類が ipsec 以外では必須 |
 | 宛先 | destination | IPv4 アドレス |  |  |  | 種類が ipsec 以外では必須 |
 | 鍵（GRE） | key | 数 |  |  |  |  |
@@ -3358,6 +3358,7 @@
 | インタフェース | if_name | IF 名 |  | ○ |  | IF の下に書く行なら、その IF。空 = 機器全体の行 |
 | かたまり | section | 文字 |  | ○ |  | この行が入るかたまりの最初の行（例: redundancy）。かたまりの中のかたまりは「 / 」でつなぐ。空 = いちばん上の行 |
 | 設定の行 | line | 文字 | ○ | ○ |  | その機種・ソフトウェアだけの設定の行。機器の書き方のまま持ち、同じメーカーへはそのまま書く。別のメーカーへは書かずに知らせる |
+| 行の中の秘密 | secret | 秘密の値 |  |  |  | 行の中の秘密の値（鍵・パスワード）。行の中では <secret-1>、<secret-2> … と書き、値はこの列に空白で区切って順に持つ。生成が行に戻して書く 画面とレポートでは伏せます |
 | 書き方のメーカー | vendor | 文字 | ○ |  |  | この行の書き方のメーカーパックの ID（cisco_ios など） |
 | 順番 | seq | 数（1〜） |  |  |  | コンフィグに書く順番（小さい順）。空の行は後ろ。コンフィグには出ない コンフィグには書きません |
 

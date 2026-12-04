@@ -1,0 +1,15 @@
+# A made-up vendor for the test of a template that a step of the import
+# includes (appendix B 3.6). It describes no real device.
+id: incl
+title: {ja: "試験用のパック（取り込みの include）", en: "Test pack (include in the import)"}
+version: 0.0.1
+schema: 1
+syntax: indent
+comment_prefixes: ["!"]
+end_marker: '^end$'
+
+hostname: '^hostname (?P<name>\S+)$'
+
+interfaces:
+  types:
+    - {name: GigabitEthernet, short: [Gi], kind: physical}

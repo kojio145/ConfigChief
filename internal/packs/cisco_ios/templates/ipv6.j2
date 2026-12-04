@@ -90,6 +90,11 @@ ipv6 router ospf {{ p.process_id }}
 {{ fail('OSPFv3 ' ~ p.process_id ~ ' の再配布の指定（' ~ o.source ~ '）は、OSPFv3 の表の「再配布する経路」に ' ~ o.source ~ ' があるときだけ書けます') }}
 {% endif %}
 {% endfor %}
+{% set plt_sec = 'ipv6 router ospf ' ~ p.process_id %}
+{% set plt_ind = ' ' %}
+{% if t.platform_lines %}
+{% include 'plt_in.j2' %}
+{% endif %}
 !
 {% endfor %}
 {% for o in t.ospfv3_interfaces %}
@@ -130,9 +135,14 @@ ipv6 prefix-list {{ p.name }} seq {{ p.seq }} {{ p.action }} {{ p.prefix }}{{ ' 
    without their numbers; any other numbering is written out at the end of
    every line ("sequence <n>"), which a remark cannot carry. #}
 {% set cur = namespace(name='', i=0, plain=true) %}
+{% set plt_ind = ' ' %}
 {% for x in t.ipv6_acl_entries %}
 {% if x.acl != cur.name %}
 {% if cur.name %}
+{% set plt_sec = 'ipv6 access-list ' ~ cur.name %}
+{% if t.platform_lines %}
+{% include 'plt_in.j2' %}
+{% endif %}
 !
 {% endif %}
 {% set cur.name = x.acl %}
@@ -256,5 +266,25 @@ ipv6 access-list {{ x.acl }}
 {% endif %}
 {% endfor %}
 {% if t.ipv6_acl_entries %}
+{% set plt_sec = 'ipv6 access-list ' ~ cur.name %}
+{% if t.platform_lines %}
+{% include 'plt_in.j2' %}
+{% endif %}
 !
 {% endif %}
+{# A list whose entries all have words no column holds (spec 14.44.2). #}
+{% set orphan = namespace(names=[]) %}
+{% for pa in t.platform_lines %}
+{% if pa.vendor == 'cisco_ios' and not pa.if_name and pa.section is startingwith('ipv6 access-list ') %}
+{% set an = pa.section[17:] %}
+{% if an not in orphan.names and not (t.ipv6_acl_entries | selectattr('acl', 'equalto', an) | list) %}
+{% set orphan.names = orphan.names + [an] %}
+ipv6 access-list {{ an }}
+{% set plt_sec = pa.section %}
+{% if t.platform_lines %}
+{% include 'plt_in.j2' %}
+{% endif %}
+!
+{% endif %}
+{% endif %}
+{% endfor %}

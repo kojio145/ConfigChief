@@ -5,7 +5,8 @@
 # received is delegated on by the name of a pool: the name is not kept (the
 # parts all start at the head of the received prefix here: a sample file may
 # only hold example addresses, and "::" is one). A
-# line whose bits to fill in are not 0 (pd-sample-lan3) is not read.
+# line whose bits to fill in are not 0 (pd-sample-lan3) is kept as it is in
+# the block of its profile (spec 14.44.1).
 tables:
   ipv6_interfaces:
     - {if_name: GigaEthernet0.0, pd_request: pd-sample, dhcp_request: [dns]}
@@ -34,10 +35,13 @@ tables:
       dhcp_pd_length: 48
       dhcp_pd_valid: infinite
       dhcp_pd_preferred: infinite
-unknown:
-  - "ia-pd redistribute pool pd-sample-static ::/62"
-  - "ia-option ia-pd 300 600"
-  - "ia-pd redistribute-static fe80::1 pool pd-sample-static"
-  - "ia-pd prefix 2001:db8:2001::/48 nla-length 8"
-  - "ia-pd static fe80::2 2001:db8:3000::/48"
+  # Lines of a profile without a column: kept in the block of the profile
+  # (spec 14.44.1).
+  platform_lines:
+    - {section: "ipv6 dhcp server-profile pd-sample-lan1", line: "ia-option ia-pd 300 600", vendor: nec_ix}
+    - {section: "ipv6 dhcp server-profile pd-sample-lan2", line: "ia-pd redistribute-static fe80::1 pool pd-sample-static", vendor: nec_ix}
+    - {section: "ipv6 dhcp server-profile pd-sample-lan3", line: "ia-pd static fe80::2 2001:db8:3000::/48", vendor: nec_ix}
+    - {section: "ipv6 dhcp client-profile pd-sample", line: "ia-pd redistribute pool pd-sample-static ::/62", vendor: nec_ix}
+    - {section: "ipv6 dhcp server-profile pd-sample-lan3", line: "ia-pd prefix 2001:db8:2001::/48 nla-length 8", vendor: nec_ix}
+unknown: []
 ignored_min: 1

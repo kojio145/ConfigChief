@@ -61,7 +61,8 @@ func rowsOf(res *importer.Result, table string) []*model.Row {
 // import says that in full with a rule behind the last one. A list that a
 // traffic class, policy-based routing or a routing policy names as well must
 // not get that rule (they would match everything): its "packet-filter" line
-// stays unknown and the list stays as it is. Made-up values.
+// is kept as it is under the interface (platform_lines; spec 14.44.3) and
+// the list stays as it is. Made-up values.
 func TestQXFilterListAlsoUsedElsewhere(t *testing.T) {
 	res := qxImport(t, `#
  version 7.1.070, Release 1201
@@ -119,14 +120,20 @@ return
 			t.Errorf("list %s has %d entries, want %d", acl, count[acl], want)
 		}
 	}
-	unknown := unknownLines(res)
-	for _, line := range []string{"packet-filter 3000 inbound", "packet-filter 3001 outbound", "packet-filter 2001 outbound"} {
-		if _, ok := unknown[line]; !ok {
-			t.Errorf("%q was taken in; the list is used for something else too", line)
+	if unknown := unknownLines(res); len(unknown) != 0 {
+		t.Errorf("unknown lines: %v", unknown)
+	}
+	kept := map[string]string{}
+	for _, r := range rowsOf(res, "platform_lines") {
+		kept[r.Get("line")] = r.Get("if_name")
+	}
+	for line, ifn := range map[string]string{"packet-filter 3000 inbound": "Vlan-interface10", "packet-filter 3001 outbound": "Vlan-interface10", "packet-filter 2001 outbound": "Vlan-interface20"} {
+		if kept[line] != ifn {
+			t.Errorf("%q is not kept as a line of %s; the list is used for something else too (platform_lines %v)", line, ifn, kept)
 		}
 	}
-	if _, ok := unknown["packet-filter 3002 inbound"]; ok {
-		t.Error("the filter of a list nothing else names stayed unknown")
+	if _, ok := kept["packet-filter 3002 inbound"]; ok {
+		t.Error("the filter of a list nothing else names was kept as a line")
 	}
 	for _, r := range rowsOf(res, "interfaces") {
 		switch r.Get("name") {
@@ -217,9 +224,17 @@ return
 			t.Errorf("list %s = %q, want %q", k, got[k], v)
 		}
 	}
-	unknown := unknownLines(res)
-	if _, ok := unknown["ip community-list 200 permit 64496:4"]; !ok || len(unknown) != 1 {
+	// A number out of both ranges is no community list of the table: the
+	// line is kept as it is in platform_lines (spec 14.44.3).
+	if unknown := unknownLines(res); len(unknown) != 0 {
 		t.Errorf("unknown lines: %v", unknown)
+	}
+	kept := false
+	for _, r := range rowsOf(res, "platform_lines") {
+		kept = kept || r.Get("line") == "ip community-list 200 permit 64496:4"
+	}
+	if !kept {
+		t.Errorf("platform_lines = %v", rowsOf(res, "platform_lines"))
 	}
 }
 
@@ -398,10 +413,11 @@ end
 
 // The table has one VPN instance for all the name servers. A server in
 // another instance than the ones before it (or outside any, after one that
-// is inside) stays unknown: it is not written back into their instance.
+// is inside) is not written back into their instance: it is kept as it is
+// in platform_lines (spec 14.44.3).
 func TestQXNameServersOfTwoInstances(t *testing.T) {
 	for _, c := range []struct {
-		lines, servers, vrf, unknown string
+		lines, servers, vrf, kept string
 	}{
 		{" dns server 192.0.2.53\n dns server 192.0.2.54 vpn-instance vpn-a\n", "192.0.2.53", "", "dns server 192.0.2.54 vpn-instance vpn-a"},
 		{" dns server 192.0.2.54 vpn-instance vpn-a\n dns server 192.0.2.53\n", "192.0.2.54", "vpn-a", "dns server 192.0.2.53"},
@@ -413,14 +429,15 @@ func TestQXNameServersOfTwoInstances(t *testing.T) {
 		if d.Get("name_servers") != c.servers || d.Get("name_servers_vrf") != c.vrf {
 			t.Errorf("%q: servers %q in %q, want %q in %q", c.lines, d.Get("name_servers"), d.Get("name_servers_vrf"), c.servers, c.vrf)
 		}
-		u := unknownLines(res)
-		if c.unknown == "" && len(u) != 0 {
+		if u := unknownLines(res); len(u) != 0 {
 			t.Errorf("%q: unknown lines: %v", c.lines, u)
 		}
-		if c.unknown != "" {
-			if _, ok := u[c.unknown]; !ok || len(u) != 1 {
-				t.Errorf("%q: unknown lines: %v", c.lines, u)
-			}
+		kept := ""
+		for _, r := range rowsOf(res, "platform_lines") {
+			kept += r.Get("line")
+		}
+		if kept != c.kept {
+			t.Errorf("%q: platform_lines %q, want %q", c.lines, kept, c.kept)
 		}
 	}
 }

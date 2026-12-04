@@ -1,0 +1,17 @@
+hostname rt-a10
+!
+ppp profile ppp-b
+  authentication myname sample-user@example.net
+  authentication password sample-user@example.net dummy-ppp-password-b
+  authentication accept chap-pap
+!
+interface GigaEthernet0.0
+  no shutdown
+!
+interface GigaEthernet0.2
+  ip address ipcp
+  no auto-connect
+  ppp binding ppp-b
+  idle-time 300 outbound
+  no shutdown
+!

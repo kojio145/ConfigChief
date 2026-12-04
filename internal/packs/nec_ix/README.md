@@ -324,7 +324,7 @@ NEC の公開ページから 2026-11-14 に入手し、2026-11-20〜21 に同じ
 | VLAN のタグ | `encapsulation dot1q <番号> [tpid <16 進数>]`。サブインタフェース（`.1` 以降）以外にあるとエラーにします。くわしくは「VLAN とスイッチ」の節 |
 | 帯域・MTU・MSS | `bandwidth <kbps>`、`ip mtu`、`ip tcp adjust-mss <数>\|auto` |
 | DHCP リレー | 転送先が 1 つでもあれば、機器全体の `ip dhcp-relay enable` を書きます |
-| 代理 ARP | 「有効」は `ip proxy-arp`。「無効」は書けません（既定と、止める行の出方を確かめていないため、エラーにします。セルを空にしてください） |
+| 代理 ARP | 「有効」は `ip proxy-arp`、「無効」は `no ip proxy-arp`（CRM p.8-13。既定は無効。2026-12-04 から。前は止まっていました）。リストを付けた形は機種固有の設定 |
 | トンネル | トンネル IF の下に `tunnel mode gre｜ipsec`。gre は `tunnel source`・`tunnel destination`（必須）・`tunnel key`・`tunnel keepalive period <間隔> retries <回数>`（2 つは組）。種類が ipsec の行は、IPsec の表に、そのトンネル IF の行が要ります（書き方は「IPsec」の節）。種類 ipip・l2tpv3 は新しいメーカーに同じ語がないエラー（G-603） |
 | EtherIP | `tunnel mode ether-ip ip` → `tunnel source` → `tunnel destination` → `bridge-group`。トンネル IF に「ブリッジグループ」がないと止まります。「宛先（IPv6）」のあるトンネルは、`tunnel mode ether-ip ipv6`・`tunnel source`・`tunnel destination <IPv6>` |
 
@@ -340,7 +340,7 @@ NEC の公開ページから 2026-11-14 に入手し、2026-11-20〜21 に同じ
 |---|---|
 | ICMP リダイレクトを送る | `ip redirects`・`no ip redirects`（CRM 8-13。取り込みも） |
 | ダイレクトブロードキャストを転送する | 有効は `ip directed-broadcast`（CRM 8-10。取り込みも）。無効は既定と同じなので黙って外します |
-| ローカル代理 ARP | 有効は `ip local-proxy-arp`（CRM 8-10。取り込みも。ACL 付きの形は読みません）。無効は黙って外します |
+| ローカル代理 ARP | 有効は `ip local-proxy-arp`（CRM 8-10。取り込みも。ACL 付きの形は機種固有の設定）。無効は黙って外します |
 | ICMPv6 リダイレクトを送る（ipv6_interfaces） | `ipv6 redirects`・`no ipv6 redirects`（取り込みも） |
 | GRE のチェックサム・順番の番号（tunnels） | `tunnel checksum`・`tunnel sequence-number`（CRM 12 章。取り込みも）。無効は黙って外します |
 | 自動交渉・結線の自動の有効、アプリケーションの統計の無効、経路の MTU を探るの無効 | 既定と同じなので黙って外します |
@@ -497,17 +497,8 @@ VLAN・内蔵スイッチ・ブリッジの「読まない行」と「確かめ�
 
 | 行 | 理由 |
 |---|---|
-| `ipv6 ufs-cache` の `enable` 以外の行（`hash`・`max-entries`・`timeout`）、`ipv6 hop-limit`、`ipv6 redirects`、`ipv6 nd ns-interval`、`ipv6 interface-identifier`、`ipv6 unnumbered`、`ipv6 autoselect …`、`ipv6 name-server <リンクローカル>%<IF>` など、上の表にない `ipv6 …` の行 | 入れる列がありません |
-| `ipv6 nd ra prefix-advertisement <名前> expire`、`ipv6 prefix` の `infinity`、`no ipv6 nd ra import-prefix`、`ipv6 nd ra linkmtu`・`cur-hoplimit`・`reachable-time`・`retrans-timer`・`domain-name`、`ipv6 nd local-proxy` | 入れる列がありません |
-| `ipv6 route` に `metric`・`tag` を付けた形、`ipv6 route vrf …` | 入れる列がありません。VRF の中の IPv6 の経路の書き方を確かめていません |
-| フィルタの行のうち、`src-domain`・`dest-domain`、ワイルドカード、`linkmgr`、`tc`、`precedence`、語の対応表にないメッセージ名（TCP のフラグ 1 つと、ICMPv6 の `type <番号> code <番号>` は読みます）、`ipv6 access-list dynamic …`・`cache`・`option`・`sequence-mode` | 入れる列がありません |
-| `ipv6 filter` に `suppress-logging` を付けた形 | 入れる列がありません（同じ向きの 2 つ目以降のフィルタは、「入力 IPv6 フィルタ（2 つ目以降）」などに入ります） |
-| DHCPv6 クライアントの `ia-option`・`client-identifier`・`no auto-default`・`no reconfigure-accept`、サーバの `dns-server autoconfig`・`ia-pd static`・`ia-pd redistribute-static`・`no auto-static`、`ipv6 dhcp duid-list`・`ipv6 dhcp code` | 入れる列がありません（相手ごとに決めたプレフィックスを配る形は、相手の見分け方がメーカーで違うので表にしていません） |
-| OSPFv3 の `redistribute ospf <番号> …`（ほかのプロセスの経路）、`originate-default` に `metric-type`・`route-map`・`tag` を付けた形、`distance`、`timers`、`ipv6 ospf neighbor`・`retransmit-interval`・`transmit-delay` | 入れる列がありません（`redistribute` にメトリック・メトリックの種類・タグ・ルートマップを付けた形は、「OSPFv3 再配布の指定」の表に入ります） |
-| `tunnel mode 6-over-6`・`ether-ip`・`l2tp-…`・`mgre`・`ipsec-ikev2`、`tunnel v6pv url`・`tunnel v6pv user`、`tunnel outgoing-interface`、`tunnel adjust-mtu` | 入れる列がありません（L2TP と IKEv2 のトンネルは「L2TP」「IPsec」の節で読みます） |
-
-| 同じ IPv6 のグループの 2 つ目以降のリンクローカルアドレス（`vrrp <番号> ipv6 fe80::…`）、IPv6 のグループの `vrrp <番号> authentication`、`vrrp <番号> timers delay`、IPv4 のグループの `timers advertisement csec` | 入れる列がありません（表の仮想リンクローカルアドレスは 1 つです。版 3 に認証はなく、機器でも働きません（FD 2.27）。切り戻りタイマは IPv4 と同じく読みません） |
-| `syslog ipv6 host` に `port`・`match`・`unmatch` を付けた形、リンクローカルアドレスの宛先（`fe80::1%<IF>`）、`snmp-agent ipv6 community` に `view`・リストを付けた形 | 入れる列がありません（IPv6 の SNMP のリストは IPv6 のアクセスリストで、表の「接続元の制限」は IPv4 の ACL です） |
+| フィルタの行の `src-domain` など・`sequence-mode`、`tunnel mode 6-over-6` など、`tunnel v6pv user`、2 つ目のリンクローカルの `vrrp <番号> ipv6`、`ipv6 access-list dynamic`、DHCPv6 のプロファイルの残り、RA の `expire`・`infinity`、版 3 の `vrrp <番号> authentication` | 読みます（「読まないと分かっていた行を読む」の節） |
+| `ipv6 route vrf …` | 機器に機能がありません（機能説明書 2.17「IPv6 はルーティング機能を含めて VRF 未対応」） |
 
 ### 生成
 
@@ -749,21 +740,17 @@ VLAN・内蔵スイッチ・ブリッジの「読まない行」と「確かめ�
 
 | 行 | 理由 |
 |---|---|
-| ピアグループの下の `listen range …`、`passive`、`connect-interval`、`send-capability`、メンバーが 1 つもないグループ | 範囲で受けるネイバーは、ネイバーごとの行にできません。ほかは入れる列がありません |
-| BGP の `originate-default [always]`、`default-metric`、`multipath`、`cluster-id`、`redistribute-internal`、`bgp listen limit`、`neighbor … passive`・`connect-interval`・`outgoing-interface`・`send-capability` | 入れる列がありません（`originate-default` は、Cisco の BGP の `default-information originate` と意味がそろいません） |
 | 空白を含む `neighbor <アドレス> password <値>` | 秘密の値に空白は入れられません（空白のある値は「機器が暗号化した形」として扱うため。別紙 A 3.26） |
-| OSPF の `distance … nssa-external <数>` の付いた形 | NSSA の外部経路の値を入れる列がありません |
-| `area <エリア> virtual-link` に `authentication`・`authentication-key`・`message-digest-key`・`retransmit-interval`・`transmit-delay` を付けた形 | 入れる列がありません |
-| OSPF の `originate-default … tag <数>` など、上の表にない語の付いた形 | 入れる列がありません |
+| OSPF の `originate-default … tag <数>` | CRM の IPv4 の OSPF の `originate-default` の入力形式に `tag` がありません（機器に無い形です） |
+
+BGP の `originate-default [always]`・`multipath`・`redistribute-internal`・`bgp listen limit`・`neighbor … connect-interval`・`outgoing-interface`・`send-capability`、OSPF の `distance … nssa-external`・`virtual-link` の残りの語（鍵は「行の中の秘密」）は、かたまりの「機種固有の設定」として読みます（「読まないと分かっていた行を読む」の節。`cluster-id`・`default-metric`・`neighbor … passive` は、前から表の列に読んでいます）。
 
 ### 公開資料で確かめられず、読まないもの
 
-公開資料で書き方か意味を確かめられなかったもの、設計データの形に入らないものです。どれも「読めなかった」として画面に出ます（黙って落としません）。
+公開資料で書き方か意味を確かめられなかったもの、機器に無い形です。どれも「読めなかった」として画面に出ます（黙って落としません）。ワイルドカードのアクセスリスト・とびとびの NAT のプールは、2026-12-04 から機種固有の設定として読みます（仕様書 14.44.1）。
 
 | 書き方 | 探した資料と、読まない理由 |
 |---|---|
-| アクセスリストのアドレスをワイルドカードで書いた形（`src 192.0.2.0 0.0.0.255`） | CRM 24 章は、入力の形としてワイルドカードを示していますが、入れた行を機器が running-config にどう表示するか（プレフィックス長に直すか、ワイルドカードのままか）は書いていません。とびとびのワイルドカード（`0.0.255.0` など）は設計データのアドレスの型に入らないので、読んでいません |
-| 同じ名前の `ip nat pool` が 2 行以上（とびとびの範囲） | 設計データのプールは、先頭と末尾の 1 組です。行を増やすと、NAT の行の名前（自動で振る名前）と Cisco の側のプール（1 行）に合わなくなるので、読んでいません |
 | VRF の中の IPv6 の経路（`ipv6 route vrf …`） | 機能説明書 2.17 の VRF 機能の対応状況の一覧に「IPv6 はルーティング機能を含めて VRF 未対応です」とあります。機器にない設定なので、読み書きしません |
 | MAP-E の規則を手で書く形（Cisco の `nat64 map-e domain …`・`basic-mapping-rule` に当たるもの） | この機器の MAP-E は、事業者を選んで規則を自動でもらう形（`tunnel mode map-e jpix\|ocn\|ocn-fixed`。CRM 12 章、FD 2.33.10）だけで、規則を手で書く行がありません。Cisco の規則の値を書く先がなく、事業者の規則に置き換えると値が使われないまま別の規則で動くので、置き換えもしません |
 | OSPFv3 の認証・バーチャルリンク | CRM 10 章の OSPFv3 のコマンド一覧にありません（Cisco の OSPFv3 の認証を書こうとすると止まります） |
@@ -803,8 +790,9 @@ VLAN・内蔵スイッチ・ブリッジの「読まない行」と「確かめ�
 
 | 行 | 理由 |
 |---|---|
-| `ip rip neighbor`・`send unicast`、`send-default`・`receive-default`、IF の `originate-default` のネクストホップ | 入れる列がありません |
 | VRF の中の RIP | 機器に機能がありません（機能説明書 2.17 の対応状況の一覧で、VRF の RIP は「×」です） |
+
+`ip rip neighbor`・`send unicast`・`send-default`・`receive-default`・IF の `originate-default <ネクストホップ>`・`summary-address … send-all` は、IF の下の「機種固有の設定」として読みます（「読まないと分かっていた行を読む」の節）。
 
 ## IPsec
 
@@ -917,103 +905,20 @@ Cisco のゾーンのファイアウォールと古い検査（CBAC）の行（�
 
 ## 読まない行（「読めなかった」として画面に出ます）
 
-対応一覧にない行は、「読めなかった」として画面に出ます（黙って落としません）。分野ごとに、分かっているものと理由を挙げます。**「機器に機能がありません」と書いたものは、この機種では生成もできません。** IPv6 の行は「IPv6」の節、ルートマップ・BGP・OSPF の細かい行は「経路制御・BGP・OSPF の残り」の節の「読まない行」にあります。
+対応一覧にない行は、「読めなかった」として画面に出ます（黙って落としません）。2026-12-04 に、ここに挙げていた行のほとんどを読むようにしました（「読まないと分かっていた行を読む」の節。仕様書 14.44.1）。残っているのは次の行です。**「機器に機能がありません」と書いたものは、この機種では生成もできません。**
 
-### 機器の基本
-
-| 行 | 理由 |
-|---|---|
-| `logging subsystem <対象> include\|exclude <番号> …` | メッセージの番号を選ぶ形は、入れる列がありません |
-| VRF の付いた行と付かない行が混ざった `ip name-server` | DNS サーバの VRF は 1 つです。先に読んだ行と違う行が「読めなかった」になります |
-| `syslog ip host … port <番号>` など、オプションの付いた形 | 入れる列がありません |
-| `snmp-agent ip community … view …` | 入れる列がありません |
-| `service password-encryption` を入れた機器が表示する、暗号化した形の秘密（PPP・SNMP など） | 資料で形を確かめられたのは `l2tp password secret <値>` と、IPsec の鍵の `key-type secret 1`・`key secret <値>` だけです（「確かめていないこと」） |
-
-### インタフェースとトンネル
+### 機器に機能がない・資料で形を確かめられない
 
 | 行 | 理由 |
 |---|---|
-| インタフェースの `mtu` | 入れる列に当たる行を確かめていません（`ip mtu` は読みます） |
-| `no ip proxy-arp` | 既定と、止める行の出方を確かめていません |
-| `tunnel mode gre ipsec` などの組み合わせのモード | 入れる列がありません |
-| `tunnel mode` の `hostname <名前>` の付いた形 | 何の名前かの説明が資料にありません（MAP-E の `hostname` は読みます。「IPv6」の節） |
+| インタフェースの `mtu` | 機器に機能がありません（CRM にあるのは `ip mtu`・`ipv6 mtu` だけで、どちらも読みます） |
+| LLDP・CDP・スパニングツリー・LACP の行 | 機器に機能がありません（CRM に `lldp`・`cdp` のコマンドはありません。FD p.2-78、p.2-20）。別メーカーのデータは、外して知らせるか、「VLAN とスイッチ」の節の置き換えのとおりです |
+| VRF の中の OSPF・RIP、VRF の中の IPv6 の経路 | 機器に機能がありません（FD 2.17 の対応状況の一覧で「×」、「IPv6 はルーティング機能を含めて VRF 未対応」） |
+| AS パスのリスト、コミュニティのリスト、L2TPv3 | 機器に機能がありません（コミュニティはルートマップの行にじかに書きます。FD の対応していない機能の一覧に「L2TPv3 は対応しておりません」） |
+| 動作（`permit`・`deny`）か番号を省いた `route-map` の行 | 入力では省けますが、省いたときに機器が何を補って表示するかを資料で確かめられていません（保存した文面には出ない見込みです）。その下の行も「読めなかった」になります |
+| `service password-encryption` を入れた機器が表示する、暗号化した形の秘密のうち、下の節で読むもの以外 | 資料で形を確かめられたのは、`l2tp password secret`、IPsec の鍵の `secret`、PPP の `authentication secret-password 1`、`tunnel v6pv user … secret-password`、SNMPv3 の `secret` だけです（どれも読みます） |
 
-### VLAN・内蔵スイッチ・ブリッジ
-
-| 行 | 理由 |
-|---|---|
-| `device` の下の `connector-type`・`ifspeed-change`・`shutdown`・`keepalive`・`output-buffer`・`igmp-snooping …`・`sflow …` | 入れる列がありません（`device` の `shutdown` は、別紙 A 3.17 のとおり） |
-| `bridge-group <番号> permanent-address <MAC>` | 入れる列がありません（MAC アドレスを 1 つ持つだけの列を足していません） |
-| IF の下の `bridge ip filter …`・`bridge ipv6 filter …`・`bridge ip tcp adjust-mss`・`bridge ipv6 tcp adjust-mss` | 入れる列がありません（ブリッジのフィルタと MSS は、表にしていません） |
-| `system interfaces tunnel\|loopback\|null <数>` | 入れる列がありません |
-| LLDP・CDP の行 | 機器に機能がありません（CRM に `lldp`・`cdp` のコマンドはありません。OpenFlow の設定の中の語だけです）。別メーカーのデータの CDP・LLDP は、外して知らせます |
-| スパニングツリー、LACP | 機器に機能がありません（FD p.2-78、p.2-20）。別メーカーのデータは、「VLAN とスイッチ」の節の置き換えのとおりです |
-
-### 経路
-
-| 行 | 理由 |
-|---|---|
-| VRF の中の OSPF | 機器に機能がありません。機能説明書 2.17 の対応状況の一覧で、VRF の OSPF・RIP は「×」です。VRF で使える経路制御は、スタティックと BGP だけです |
-| AS パスのリスト、コミュニティのリスト | 機器に機能がありません（コミュニティは、ルートマップの行にじかに書きます。AS パスで経路を見分ける設定はありません） |
-| ルートマップの下の `match ip url-offload` | 入れる列がありません |
-| 動作（`permit`・`deny`）か番号を省いた `route-map` の行 | 入力では省けますが、省いたときの扱いと表示を資料で確かめられていません。その下の行も「読めなかった」になります |
-| ピアグループの `listen range` など、ルートマップ・BGP・OSPF のそのほかの行 | 「経路制御・BGP・OSPF の残り」の節の「読まない行」 |
-
-### アクセスリスト・NAT
-
-| 行 | 理由 |
-|---|---|
-| アクセスリストのアドレスをワイルドカードで書いた形（`src 192.0.2.0 0.0.0.255`）、`src-domain`・`dest-domain`、`linkmgr …` | ワイルドカードで入れた行を機器がどう表示するかを確かめていません。ドメイン名とリンクマネージャは、入れる列がありません |
-| TCP のフラグを 2 つ以上並べた行 | 入力の形（CRM p.24-3）は `[FLAGS]` を 1 つだけ示しています |
-| `ip access-list dynamic <名前> ftp\|tftp\|http\|dns\|telnet\|sip [<ポート>] src … dest …`（プロトコルを書く形）、`ip access-list dynamic <名前> access <ACL> in\|out <ACL> …`（戻り以外の通信も開ける形）、`ip access-list dynamic cache …`、`ip access-list dynamic timer global-timeout …`・時間 0、`ip access-list cache …`・`option …` | 入れる列がありません（読むのは `access <ACL>` だけの形と 6 つの時間。2026-12-02。M32。ACL の種類 stateful、検査の設定の種類 device） |
-| `ip filter … suppress-logging` | 入れる列がありません |
-| 同じ名前の `ip nat pool` が 2 行以上（とびとびの範囲）と、それを使う `ip nat dynamic list` | 設計データのプールは、先頭と末尾の 1 組です |
-| `ip napt service` の `icmp`・`any`・ポートの範囲（`ping`・`ftp`・`any` の予約名も）、`ip napt static` のプロトコル番号・ポートの範囲・IF 名の形、`ip napt address <IF>` | 設計データのポート転送は、tcp・udp のポート 1 つです |
-| `ip nat static network` の、内側と外側で長さが違う形 | 設計データは長さを 1 つ持ちます |
-
-### 回線監視
-
-| 行 | 理由 |
-|---|---|
-| 番号が違う event と `sub` の付いた event が混ざった監視グループ | 「どれか」と「全部」の組み合わせは、列で表せません。グループの行がすべて「読めなかった」に戻ります |
-| `event … ip reach-host`・`reach-route`（届くようになったら動く）、`vr-active`・`vr-inactive`、`watch-group-status`、`always`、`interface-up`、`ipv6 reach-host`・`ipv6 reach-route`、`ngn …`、`nm …` | 入れる列がありません |
-| 指す event が監視グループに無い `probe-mode` | 指す先がありません |
-| 回線監視の表の行にならない監視グループ（`network-monitor <名前> enable` が無いなど）の `action`・`probe-size` などと、その `network-monitor <名前> directed-response｜startup-delay` | グループの行と一緒に「読めなかった」に残ります |
-| 名前の無い `network-monitor enable`・`directed-response`・`startup-delay` | CRM の入力形式は、どれもウォッチグループの名前を取ります（p.17-20） |
-
-### PPPoE・QoS
-
-| 行 | 理由 |
-|---|---|
-| `idle-time` の向きの語（`inbound`・`outbound`）の付いた形 | 入れる列がありません |
-| PPP プロファイルの `authentication secret-password`（暗号化した形のパスワード） | 取り込みも生成もしていません |
-| `authentication accept` と `authentication request` の方式が違う PPPoE のクライアントのプロファイル | 表の「認証方式」は 1 つです。PPPoE の行を作りません |
-| QoS の `match access-list <MAC のリスト>`（ブリッジ専用） | 表にしていません |
-| QoS のポリシーの中の `class default`・`class local`・`class dynamic`（利用者のクラスが、この 3 つの名前のとき）と、その下の行 | 表では、この 3 つの名前は機器の決まったクラス（`class-default`・`class-local`・`class-dynamic`）です。同じ行に入れると見分けられなくなります |
-| QoS の `shape ngn <IF> [<数>]` | 表にしていません |
-
-### IPsec
-
-- **ID の種類 `ipv6`、相手・ID が IPv6 の形**（`ikev2 authentication psk id ipv6 …`、`local-authentication psk id ipv6 …`、`ikev2 peer-fqdn-ipv6`、`ike policy` の IPv6 の `peer`・`peer-fqdn-ipv6`、`ike local-id … address <IPv6>`、`ipsec local-id`・`remote-id` の IPv6、`local-ts`・`remote-ts ipv6`、`ikev2 source-address <IPv6>`）: 読まず、書きません。この機種の書き方はコマンドリファレンスで確かめられましたが（例: `ike policy ipolicy1 peer 2001:db8::111 key …`）、IPsec の表は相手・対象通信を IPv4 で持ち、もう片方のメーカー（Cisco）の IPv6 の鍵の行の書き方が公開資料でそろわず、往復を作れませんでした（Cisco のパックの README）
-- **IKEv2 の証明書・EAP**（`local-authentication rsa｜eap-md5`、`ikev2 authentication eap-md5 …`、`ikev2 peer … authentication rsa`）: 表にしません。証明書は、機器の中で鍵を作って認証局に登録して入れるもので、コンフィグの行を表に写しても別の機器では動きません。EAP は利用者の確かめの設定で、相手の機器の種類に左右されます。このパックが扱う認証は、事前共有鍵だけです（IKE の版 1 は、機器も事前共有鍵だけです。CRM p.13-43）
-- **データコネクト（NGN）の相手**（`ike policy … peer ngn-dynamic`、`ikev2 peer-ngn-dynamic`）と、そのための設定: 相手のアドレスを NTT の網のサービスから取る、回線のサービスに固有の決め方で、ほかのメーカーに当たるものがなく、入れる列がありません
-- **ダイナミック VPN**（`tunnel mode mgre ipsec-ikev2`、`nhrp nhs`、`nhrp local` など。FD 2.39）: 表にしません。「IX と WA のみ接続可能です。それ以外の装置とは接続できません」（FD 2.39.1 の「制限事項」）とあり、Cisco の DMVPN とつながらず、設定の考え方も違います（Cisco のパックの README に、表にするならの案）
-- EtherIP 以外で使う `ipsec policy transport <マップ> with-id-payload`: 入れる列がありません（`with-id-payload` を読むのは、EtherIP のトンネルの下だけです。メーカーが「EtherIP 使用時は設定してください」と書いている形で、列にせず、その形の行にいつも書きます）
-- `ipsec policy` の `in`・`df-bit`・`without-id-payload`・`pre-fragment`、`ipsec autokey-map`・`ipsec dynamic-map` の `esp-level`・`ah-level`、`ipsec anti-replay <マップ>`・`anti-replay off`: 入れる列がありません。`df-bit` と再送攻撃の検出は、Cisco では機器全体に 1 つの設定（表「IPsec の全体設定」）で、この機種の行ごと・マップごとの指定と粒度が合いません。`esp-level`・`ah-level`（守られていない受信を捨てるかどうか）と `in` は、Cisco に当たる行がありません。こうした語の付いた行は「読めなかった」に残り、そのマップの IPsec の行も作りません
-- 方式 policy のマップに付いた `ipsec local-id`・`ipsec remote-id`、**`/32` と書いた `ipsec local-id`・`remote-id`**（相手へ送る ID の種類がアドレス 1 つの形と違います＝コマンドリファレンスの `ipsec local-id` のノート。対象通信の行は `/32` を 1 つの形でしか持てず、書き戻すと種類が変わります）、**アドレスの範囲・ポートの範囲で書いた `local-ts`・`remote-ts`**（対象通信の行はネットワークと 1 つのポートで持ちます）
-- `ipsec source-address`、`ike commit-bit`、`ike suppress-dangling`、`ike initial-contact`、`ike rekey …`、`ipsec commit-bit`、`ipsec rekey …` などの細かい調整: 入れる列がありません
-- `ike policy`・`ipsec autokey-map`・`ipsec dynamic-map` に、機器の上限（IKE 4 つ・IPsec 8 つ）を超えてプロポーザルを並べた形
-- **相手が any の IKE ポリシーが 2 つ以上ある機器の、IKE ポリシーを指さない `ipsec dynamic-map`**: 行にしません。`ike <ポリシー>` も `ike-binding <ポリシー>` もないマップは、どの IKE ポリシーともつながっていません（コマンドリファレンスの `ipsec dynamic-map`: `ike` は「指定 IKE ポリシによる IPsec の Rekey を開始を許可」、`ike-binding` は「ネゴシエーションを指定 IKE ポリシに固定」）。相手が any のポリシーが 1 つなら、その鍵と ID の行として読みますが、2 つ以上あると、どのポリシーで確かめた相手もそのマップを使えるので、鍵と ID を 1 組しか持てない行では表せません。マップと、どの行にも使われなかった IKE ポリシーの行が「読めなかった」に残ります（マップに `ike <ポリシー>` を書けば読めます）
-- 相手監視のない行の `retransmit`（相手監視があるときだけ読みます）
-
-### L2TP
-
-- **L2TPv3: 機器に機能がありません**（FD の対応していない機能の一覧）
-- 機器全体の `l2tp hello-interval`・`l2tp retransmit`・`l2tp history max-records`
-- `url-list` の `deny`・`ip`・`any` の行と、`*` が頭以外にあるドメイン（LAC が使うリストでも、その行だけ「読めなかった」です）
-- PPP プロファイルの `authentication request … callin`、`authentication list`（AAA）、`ipcp provide-ip-address <アドレス>`（範囲でない形）、アドレスなしの `ipcp provide-remote-dns`
-- `pppoe access-concentrator`、LAC を通さずに自分で PPPoE を終える PPPoE サーバ（利用者とアドレスの払い出しを持つプロファイル）
-- PPPoE のプロファイルにある `lcp pfc`・`lcp acfc`・`ipcp ip-compression`（LNS のプロファイルの行としてだけ読みます）
+2026-12-04 の 3 回目で、表の行と組で動く行（DHCPv6 のプロファイル・BGP のピアグループ・QoS の 2 段のかたまり・RA の `expire`・`infinity`・PPPoE の認証方式の食い違いと自分で終える PPPoE サーバ・VRRP の `csec` と版 3 の `authentication`・RIP を有効にしていない IF の RIP の行・割り当てたプロファイルの中の IKEv2 の行）も読むようにしました（「読まないと分かっていた行を読む」の節）。
 
 ## 確かめていないこと
 
@@ -1046,7 +951,7 @@ Cisco のゾーンのファイアウォールと古い検査（CBAC）の行（�
 ### インタフェースとトンネル
 
 - Loopback と Null が、`no shutdown` の行なしで「有効」であること（どちらの行も出ないという観察からの読みです。資料の文ではありません）
-- `ip proxy-arp` の既定（既定値は入れていません）
+- `ip proxy-arp` の既定（CRM p.8-13 は「無効」。既定値は入れていません。`no ip proxy-arp` を保存した文面に出すかどうかは確かめていません）
 - `ipv6 address` だけで IPv6 が働くか（`ipv6 enable` は、表に値があるときだけ書きます。「IPv6」の節）
 - IPv6 の網を通る EtherIP の `tunnel source` に書けるもの（IPv6 のアドレスか IF 名を、表の値のまま書いています）
 
@@ -1183,6 +1088,67 @@ Cisco の読める行を増やしたときに足した列のうち、CRM（ver.1
 - IF の下の行に「かたまり」は書けません（止まります）
 - **IKEv2 の残りの行・プロファイル（2026-12-04。仕様書 14.43）**: `anti-replay`・`cert …`・`nonce-size`・`outgoing-interface`・`suppress`・`initial-contact` は、トンネルごとに IF → 割り当てたプロファイル → 既定のプロファイルの順に選んだ行を、トンネル IF の下の行（`ikev2 …`）として持ち、IF の下に書きます（パックはトンネルごとにプロファイルを作り直すので、同じ働きを IF の書き方で書きます）。IF やプロファイルの同じ行に隠れて、どのトンネルにも効かないプロファイルの行は「読んだ行」とし、表には残しません（書き戻さなくても動きは同じです）。どのトンネルにも割り当てていないプロファイル・IKEv2 のトンネルが無い機器の既定のプロファイルは、そのまま持って書き戻します
 - **行の中の IF 名**: 書き換え（旧 → 新）で、行の中の語が IF 名なら、新旧対照表（ポート）に従って置き換わります（`action ipsec clear-sa Tunnel0.0`、`ntp server dhcpv6 … source <IF>`、`ikev2 outgoing-interface <IF>`、`fe80::1%<IF>` など。別紙 A の `if_words`）。外す IF（`-`）の名前は変えません
+## 読まないと分かっていた行を読む（仕様書 14.44.1。2026-12-04）
+
+この README の「読まない行」に挙げていた行を、なるべく全部読むようにしました。表の列に当たる行は表に、当たらない行は表「機種固有の設定」（platform_lines。書き方のメーカー `nec_ix`）に機器の書き方のまま入れ、NEC IX へは書き戻します。別メーカーへは、今までの機種固有の設定と同じく外して知らせます（G-614）。構文は CRM（ver.10.11 第1.1版）で 1 行ずつ確かめました。見本は `tests/import` と `tests/render` の `unread_ike`・`unread_ntp`・`unread_sys`・`unread_if`・`unread_dev`・`unread_ppp`・`unread_blk`（と `unread_ike_failed`）です。
+
+| 行（CRM の頁） | 入る所 |
+|---|---|
+| IKE 版 1・IPsec の機器全体の調整: `[no] ike commit-bit`・`send-delete`・`suppress-dangling`・`initial-contact always｜payload`、`ike retransmit-count｜retransmit-interval <数>`、`ike rekey remaining-lifetime default second <秒>`、`[no] ipsec commit-bit`・`anti-replay`・`interoperability deny-pfs-missmatch`・`rekey unconditional-rekeying`・`sa-autorefresh`・`delete-notify [<数> <秒>]`、`ipsec poller queue-length <数>…`、`ipsec rekey remaining-lifetime default second <秒>`（p.13-24〜13-46） | 機種固有の設定（いちばん上の行） |
+| マップか IKE ポリシーを名前で指す調整: `[no] ipsec anti-replay <マップ>`、`ipsec commit-bit <マップ> [quick-mode]`、`ipsec rekey remaining-lifetime policy <マップ> second <秒>`、`ipsec rekey unconditional-rekeying policy <マップ>`、`ike commit-bit｜suppress-dangling <ポリシー>`、`ike interoperability unprotected-aggressive-mode policy <ポリシー>`、`ike rekey remaining-lifetime policy <ポリシー> second <秒>`、IF の `ipsec source-address [<マップ>] <アドレス｜IF>`（p.13-33。実行モードはインタフェース） | 機種固有の設定。**名前は、生成がその行に付ける名前に直して入れます**（トンネル IF Tunnel<n>.0 のマップは `ipsec-<n>`・IKE ポリシーは `ike-<n>`、方式 policy の k 番目の行のマップはその行の名前・IKE ポリシーは `ike-p<k>`）。往復しても同じ行になります。IPsec の表の行にならないマップ・ポリシーを指す行は「読めなかった」のままです |
+| `ipsec policy` の `in`・`out`・`df-bit …`・`with-id-payload`・`without-id-payload`・`pre-fragment`（p.13-30） | IPsec の行は今までどおり作り、行の全体を IF の下の機種固有の設定にも入れます（マップの名前は上と同じく直します）。生成は、その行があればパックの `ipsec policy …` の行の代わりに書きます（`templates/if_own_line.j2`） |
+| `ipsec autokey-map`・`ipsec dynamic-map` の `esp-level｜ah-level use｜require`（p.13-24、13-26） | 語だけを、かたまり `ipsec autokey-map <生成のマップ名>`（相手が any なら `ipsec dynamic-map …`）の行として入れ、生成はマップの行に付けて書きます。そのマップを書かないときは止まります（G-601） |
+| `ike keepalive <ポリシー>`（秒の無い形。p.13-41） | 相手監視の間隔 10 秒（機器の既定）として読みます |
+| NTP: `ntp interval <秒>`（16〜999999）、`ntp ip access-list｜ipv6 access-list <リスト>`、`ntp ipv6 enable`（p.26-3、26-4） | 機種固有の設定（Cisco の `maxpoll` は 2 のべき乗でサーバごと、`ntp access-group` は種類ごとで、意味がそろいません）。範囲の外の値は「読めなかった」 |
+| syslog: `syslog [vrf <VRF>] ip host <アドレス> port <番号>`、`syslog ipv6 host <アドレス> port <番号>`（p.32-25、32-27） | ログ転送先の「送り方」udp・「ポート」 |
+| syslog の `match｜unmatch nat-access-log｜utm-security-log`、リンクローカルの宛先 `fe80::…%<IF>`、`[no] syslog ip｜ipv6 enable` | 転送先の行は今までどおり作り、行の全体を機種固有の設定にも入れます（生成は、その行があればパックの行の代わりに書きます）。リンクローカルと `enable` は機種固有の設定だけ |
+| SNMP: `snmp-agent ip community <名前> view <ビュー> …`、`snmp-agent ipv6 community <名前> [view <ビュー>] [<IPv6 のリスト>] [ro｜rw]`（p.22-14、22-17） | SNMP コミュニティの「見せるビュー」「接続元の制限（IPv6）」 |
+| `logging subsystem <対象> include｜exclude <番号>…`（p.32-18）、ほかの行と VRF が違う `ip name-server`、`ipv6 name-server <リンクローカル>%<IF>` | 機種固有の設定 |
+| `no ip proxy-arp`（p.8-13。既定は無効） | IF の「代理 ARP」の無効（生成も `no ip proxy-arp` と書きます。前は止まっていました） |
+| `ip filter｜ipv6 filter … suppress-logging`（p.13-3） | フィルタは今までどおり表に読み、行は生成が振る番号（1、2、3 …）に直して IF の下の機種固有の設定にも入れます（生成は、その行があればパックの行の代わりに書きます） |
+| `idle-time <秒> inbound｜outbound`（p.3-4）、`bridge-group <番号> permanent-address <MAC>`（p.6-5）、`ip proxy-arp <リスト>`・`ip local-proxy-arp <リスト>`、ブリッジの `bridge ip｜ipv6 filter …`・`tcp adjust-mss`（6 章）、`tunnel outgoing-interface`・`tunnel adjust-mtu`・`tunnel v6pv url`（12 章）、IPv6 の IF の行（`ipv6 nd ns-interval`・`dad-attempts`・`static-neighbor`・`local-proxy`、`ipv6 interface-identifier`・`unnumbered`、`ipv6 nd ra linkmtu`・`cur-hoplimit`・`reachable-time`・`retrans-timer`・`domain-name`・`[no] import-prefix`。9 章）、RIP の `ip rip neighbor`・`send unicast`・`send-default`・`receive-default`・`originate-default <ネクストホップ>`（10 章）、`ipv6 ospf neighbor｜retransmit-interval｜transmit-delay`、`vrrp <番号> timers delay <秒>`（p.16-5）、`ip igmp upstream｜downstream` | IF の下の機種固有の設定 |
+| 機器全体の行: `system interfaces tunnel｜loopback｜null <数>`（2 章）、8 章・9 章の残り（`ip cache-size`・`icmp error-interval`・`forced-fragment`・`multipath`・`reassembly buffers`・`source-routing`、`ipv6 hop-limit`・`autoselect …`・`cache-size`・`forced-reassembly`・`icmp error-interval`・`multipath`・`nd garbage-time`・`nd max-neighbors`・`reassembly buffers`・`traffic-class`）、`sflow agent｜collector｜max-…`（22 章）、`l2tp hello-interval`・`retransmit`・`history max-records`（12 章）、`snmpv3 engine-id`・`trap`・`no-password enable`・`engineboots`（22 章）、`ip pim accept-join-prune`・`message-interval`・`register-checksum`・`register-rate-limit`、`ip mroute`（11 章）、`ip｜ipv6 access-list dynamic cache`・`ip access-list dynamic timer global-timeout`・時間 0 の `timer`、プロトコルを書く動的フィルタ `ip｜ipv6 access-list dynamic <名前> ftp｜tftp｜http｜dns｜telnet｜sip …`、`ip｜ipv6 access-list cache [timeout] …`・`<名前> option nocache｜optimize`（24 章）、`ipv6 dhcp duid-list`・`ipv6 dhcp code`（9 章） | 機種固有の設定（いちばん上の行）。同じ形を IF の下でも読みます（実行モードがどちらでも、書かれていた所へ書き戻すため） |
+| `device` の下の `connector-type`・`[no] ifspeed-change`・`keepalive`・`shutdown`・`output-buffer`・`igmp-snooping …`・`sflow polling-interval｜sampling-rate`（3 章・11 章・14 章・22 章） | かたまり `device <名前>` の機種固有の設定。生成は `device` のかたまりの中に書きます（その機器の IF が表に無ければ止まります） |
+| かたまりの中の行: `router bgp` の `originate-default [always]`・`multipath`・`[no] redistribute-internal`・`bgp listen limit`・`neighbor … connect-interval｜outgoing-interface｜send-capability`（p.10-55〜10-66）、`ip router ospf` の `distance … nssa-external`・`area … virtual-link` の `authentication`・`retransmit-interval`・`transmit-delay`（鍵の無い形）、`ipv6 router ospf` の `redistribute ospf`・`originate-default` の `metric-type｜route-map｜tag`・`distance`・`timers`、`route-map` の `match ip url-offload`（p.29-9）、`ppp profile` の `authentication request … callin`・`authentication list`・`ipcp provide-ip-address <アドレス>`・アドレスの無い `ipcp provide-remote-dns`（7 章） | かたまり（`router bgp <AS>`・`ip router ospf <番号>`・`ipv6 router ospf <番号>`・`route-map <名前> <動作> <番号>`・`ppp profile <名前>`）の機種固有の設定。生成は、表から書いたかたまりの後ろ（節 `platform`）で、同じかたまりにもう一度入って書きます（機器は同じかたまりに入り直して行を足します） |
+| `ipv6 route … [metric <数>] [tag <数>]`（p.9-16） | IPv6 の経路の「タグ」。`metric` は IPv6 の経路の表に列が無いので、行の全体を機種固有の設定にも入れます（生成は、その行があればパックの行の代わりに書きます） |
+
+**2 回目（同じ日。依頼者「読まないと分かっているものは全部」）**: 1 回目に残した 3 種類（秘密の値を含む行・リストの中の 1 行・表の行と組で動く行）も読むようにしました。見本は `tests/import` と `tests/render` の `unread_secret`・`unread_list`・`unread_url`・`unread_wg`・`unread_nat`・`unread_tun`・`unread_sec`・`unread_v2`・`unread_misc` です。
+
+| 行 | 入る所 |
+|---|---|
+| 秘密の値を含む行: 固定鍵 `ipsec manualkey …`（p.13-28）と `ipsec manualkey-map …`・それを指す `ipsec policy`、`area … virtual-link … authentication-key｜message-digest-key …`、`tunnel v6pv user <名前> password｜secret-password <パスワード>`（p.12-6）、表に当たらない `snmpv3 user …`（sha224 など）、表に入らない IPsec の `ike policy`・`ikev2 authentication psk …` | 機種固有の設定。秘密の語は「行の中の秘密」（列 secret。伏せる列）に分け、行の中は `<secret-1>`・`<secret-2>` … にします（別紙 A 3.35。生成はフィルタ `secrets` で戻して書きます） |
+| PPP の `authentication secret-password 0｜1 <名前> <パスワード>`（p.7-5） | PPPoE・L2TP の接続パスワード。`1`（暗号化した形）は「secret <値>」（別紙 A 3.26 の形）。生成は `secret <値>` を `authentication secret-password 1 …` で書きます |
+| アクセスリストの 1 行が表に入らないとき（ドメイン・ワイルドカード・`linkmgr`・TCP のフラグを並べた形など、IPv6 の `sequence-mode`） | **リストをまるごと**、機器の書き方のまま順番どおりに機種固有の設定にし、その行は表から外します（ACL の行は残します。フィルタなどが名前で指すため）。生成はリストの表の行の後ろ（`policy.j2`）に書きます |
+| `url-list` の `deny`・`ip`・`any`、`*` が頭以外にあるドメイン | リストをまるごと機種固有の設定にします。LAC が使うリストなら、LAC の行は今までどおりドメインを読み、生成はドメインから作る行の代わりに、まるごとの行を書きます（`l2tp.j2`） |
+| 回線監視の表の行にならない監視グループ（ほかの種類の event・`sub` の混ざった event・`network-monitor <名前> enable` の無いグループ） | グループをまるごと、`watch-group <名前> <番号>` のかたまりと `network-monitor <名前> …` の行で機種固有の設定にします |
+| 表のトンネルの種類に当たらない `tunnel mode`（`gre ipsec`・`6-over-6`・`mgre …`・`hostname` の付いた形）、IPsec の表の行を作れないトンネル（IKE の版 1・版 2・EtherIP） | トンネルの行をまるごと IF の下の機種固有の設定にし、トンネルの表から外します（`tunnel mode` を先に書きます。モードを変えると、ほかのトンネルの行が消えるため。CRM p.12-5）。`tunnel keepalive … recoveries`・`tunnel df-bit`・`tunnel vsid` も機種固有の設定 |
+| IKE の版 1・IPsec で、表の行にならないもの（IPv6 の相手、`ngn-dynamic`、相手が any のポリシーが 2 つ、どの IF も指さないマップ、上限を超えたプロポーザル、`/32`・IPv6 の ID） | その IKE ポリシー・プロポーザル・マップ・ID と、マップを指す IF の行を、機器の書き方のまま（自分の名前のまま）機種固有の設定にします。表の行になるマップ・ポリシーの ID の行は、生成がそのマップ・ポリシーに付ける名前に直します |
+| IKEv2 で、表の行にならないトンネル（IPv6 の相手、`peer-ngn-dynamic`、証明書・EAP、ダイナミック VPN の `mgre`・`nhrp …`）と、どの行にも使われない鍵 | トンネルの IKEv2 の行をまるごと IF の下の機種固有の設定にし、鍵の行は秘密を分けて持ちます。表に入らない行（範囲のトラフィックセレクタなど）は、トンネルが表の行になるときも IF の下に残します。そのトンネルが割り当てのない既定のプロファイルを使うなら、既定のプロファイルも残します |
+| NAT・NAPT の残り（とびとびの `ip nat pool` とそれを使う `ip nat dynamic list`、`ip napt service` の icmp・any・範囲、`ip napt static` のプロトコル番号・範囲・IF、`ip napt address <IF>`、長さの違う `ip nat static network`） | 機種固有の設定（ほかの NAT の行が無い IF の `ip nat enable` も） |
+| `scheduler timetable` の、表の予定に当たらない形（`*`・年・曜日と月） | 機種固有の設定。生成はコマンドリストの後ろ（`kron.j2`）に書きます |
+| PPPoE のクライアントのプロファイルの `lcp pfc`・`lcp acfc`・`ipcp ip-compression` | かたまり `ppp profile <名前>` の機種固有の設定 |
+| `ip(v6) access-list dynamic <名前> access <ACL> in <ACL> [out <ACL>]`、IPv6 の `ipv6 access-list dynamic <名前> access <ACL>`、`ip rip summary-address … send-all`、`pppoe access-concentrator <名前>`、2 つ目のリンクローカルの `vrrp <番号> ipv6 fe80::…` | 機種固有の設定 |
+
+**3 回目（同じ日）**: 2 回目に残した、表の行と組で動く行も読むようにしました。本体は、取り込みのテンプレートの `each` からパックのテンプレートを include できるようにしました（別紙 B 3.6 の書きぶりどおり。adapt と同じ読み込み口）。見本は `tests/import` と `tests/render` の `unread_ra`・`unread_pppx`・`unread_dhcp6`・`unread_qos`、`unread_blk`・`unread_v2`・`unread_if` の追加分、`dhcp6_pd`・`bgp_more`・`m30`・`qos_more`・`rip`・`vrrp3` の期待です。
+
+| 行 | 入る所 |
+|---|---|
+| DHCPv6 のプロファイルの `ia-option`・`client-identifier`・`no auto-default`・`no reconfigure-accept`・`dns-server autoconfig`・`ia-pd static`・`ia-pd redistribute-static`・`no auto-static`、頭からでない配り直しのプレフィックス（p.9-33〜9-40） | プロファイルのかたまり（`ipv6 dhcp client-profile <名前>`・`server-profile <名前>`。クライアントは生成が付ける名前: プレフィックスをもらうならその名前、ほかは `dhcpv6-<IF の順番>`）の機種固有の設定。生成は、表から書いたかたまりの後ろで同じかたまりにもう一度入って書きます |
+| BGP のピアグループの `passive`・`connect-interval`・`send-capability`、`listen range`、メンバーの無いグループ、アドレスファミリの `originate-default` | `passive` はメンバーの列「自分からつなぎにいかない」に、`connect-interval`・`send-capability` はメンバーごとの `neighbor <アドレス> …` の行として `router bgp` のかたまりに。`listen range` のあるグループ・メンバーの無いグループは、まるごと `router bgp <AS>` の中の 2 段のかたまりに（パスワードは「行の中の秘密」）。`originate-default` は `address-family ipv4 unicast` の 2 段のかたまりに |
+| QoS の `match access-list <MAC のリスト>`（class-map の中）、`shape ngn <IF> [<NGN のクラス>]`（policy-map の class の中。p.14-11）、利用者のクラスの名前が `default`・`local`・`dynamic` の class-map と policy-map の class | class-map のかたまり（生成が書く `class-map match-<all｜any> <名前>`）・policy-map の中の 2 段のかたまりの機種固有の設定。名前が機器のクラスと同じものは、表の決まったクラスと混ざらないよう、まるごと持ちます |
+| RA の `ipv6 prefix … infinity`、`ipv6 nd ra prefix-advertisement <名前> expire`（p.9-14、9-15） | `infinity` は 4294967295 秒として表に。`expire` は、生成がプレフィックスに付ける名前（`ra<番号>`）の行として IF の下に持ち、生成はその行をパックの行の代わりに書きます |
+| PPPoE のクライアントの、受ける方式と違う `authentication request`、LAC を通さずに自分で終える PPPoE サーバ | クライアントは受ける方式で表に読み、`authentication request` をプロファイルのかたまりに持ちます（生成は自分の request の行を書きません）。表の行にも L2TP にも使われないプロファイル・IF の PPP の行は、まるごと機器の書き方のまま（パスワードは「行の中の秘密」） |
+| VRRP の IPv4 のグループの `timers advertisement csec`、IPv6 のグループの `authentication`、2 つ目のリンクローカル | IF の下の機種固有の設定（鍵は「行の中の秘密」） |
+| RIP を有効にしていない IF の RIP の行 | IF の下の機種固有の設定（`ip rip authentication text` の鍵は「行の中の秘密」） |
+| 割り当てたプロファイル・既定のプロファイルの中の、表に入らない行（範囲のトラフィックセレクタなど） | そのプロファイルが効くトンネルごとに、IF の書き方（`ikev2 …`）で IF の下に（既定のプロファイルの行は、割り当てたプロファイルが同じ設定を言わないときだけ） |
+
+決めたこと:
+
+- **行の代わりに書く行**: 表の行と機種固有の設定の行の両方に入る行（`ipsec policy … df-bit …`、`ip filter … suppress-logging`、`syslog … match …`、`ipv6 route … metric …`、`tunnel keepalive … recoveries`）は、生成がパックの行の頭の語で機種固有の設定を探し、あればパックの行を書かずに、機種固有の設定の行を書きます。表の値は使ったことにします
+- **秘密の値は「行の中の秘密」に分けます**（2 回目。本体の変更: 別紙 A 3.35 の列 secret と、別紙 B 5.3 のフィルタ `secrets`）。コンフィグチェックの画面や Excel では伏せて見えます
+- **リストはまるごと**: リストの中の 1 行だけを機種固有の設定にすると、生成でリストの中の順番が変わり、合う行が変わります。表に入らない行が 1 つでもあれば、そのリストの全部の行を、機器の書き方のまま順番どおりに持ちます
+- **表の行にならないものは、まるごと自分の名前のまま**: 監視グループ・トンネル・IPsec の部品は、表の行になれば表に、なれなければ全部の行を機器の書き方のまま持ちます。どちらにも入らない行が残らないように、作業用の表の値はそこで読んだことにします
+
 ## SNMPv3（別紙 A 3.34。仕様書 14.34.2。M32）
 
 CRM（ver.10.11 第1.1版）の 22 章で、2026-12-02 に確かめました。取り込みは `import/13_snmp3.yaml`、生成は `templates/snmp3.j2`（節 `snmp3`。`services.j2` の後ろ）。見本は `tests/import/snmp3`・`tests/render/snmp3`・`tests/render/snmp3_failed`（架空の値）。
@@ -1198,7 +1164,7 @@ CRM（ver.10.11 第1.1版）の 22 章で、2026-12-02 に確かめました。�
 - ユーザがあれば `snmp-agent ip enable` も書きます（SNMPv3 も、この行で応答します）
 - グループの行が無いユーザは、`adapt.yaml` でグループの行を作ります。ユーザの値がグループと違えば止めます（Cisco と同じ）
 - SNMP のエンジン ID は、IX の形（文字の ID）と Cisco の形（16 進）が違うので、外して知らせます（G-614。IX が自分で決めます）
-- sha224 の行は表の値に無いので「読めなかった」に残ります。`snmpv3 engine-id`・`snmpv3 trap`・`snmpv3 no-password enable`・`snmpv3 engineboots` は読みません（入れる列がありません）
+- sha224 の行は表の値に無いので「読めなかった」に残ります。`snmpv3 engine-id`・`snmpv3 trap`・`snmpv3 no-password enable`・`snmpv3 engineboots` は、機種固有の設定として読みます（2026-12-04。仕様書 14.44.1）
 - そのほかの M32 の列と表（ログインの守り・SSH・Web の管理・ログ・NTP・TCP・service・DNS・メモリと CPU・別名・権限の段・メニュー・SSH の公開鍵・線の残り、ユーザ・NTP・syslog に足した列）は、IX の書き方を確かめていないので書きません。値があれば「使われなかった値」（G-602）。kron・EEM・証明書の置き場所は下の「kron・EEM・証明書の置き場所」
 
 ## 経路の残り（2 回目。別紙 A 3.36。仕様書 14.34.4。2026-12-02）
@@ -1233,7 +1199,7 @@ Cisco の読める行を増やしたときに足した表・列のうち、CRM�
 - **外して知らせるもの（G-614）**: PIM の代表ルータ（DR）の優先度（この機種はアドレスのいちばん大きいルータが DR。FD 2.23.5 の基本設定）、PIM の Hello の間隔（30 秒固定。30 なら黙って外します）、送信元の木へ移る速さ（この機種は近い道があればすぐ移ります。0 なら黙って外します）、集合点への登録の送信元 IF、集合点への登録の上限（この機種はパケット数とバーストで、Cisco と単位が違います）
 - **止まるもの（G-601）**: SSM、「Auto-RP の知らせを通す」（前は G-602 でした）、「集合点が受け付ける登録（ACL）」「参加を受け付ける集合点」、IGMP の上限（機器・IF）、「PIM の隣になれるルータ（ACL）」「BSR の知らせを通さない」「PIM を受け身にする」「マルチキャストの境目（ACL）」、permit 1 行にできないグループの ACL、VRRP の仮想アドレスの RP、「自動で知った RP より優先する」が行で混ざっているとき。どれも外すと、通るものが増えるか、集合点が分からなくなります
 - **対応していない機能（`unsupported`）は変わりません**: MSDP の相手（Anycast-RP の MSDP の形も）、マルチキャストの静的な経路
-- **読まない行**: `ip pim accept-join-prune`・`message-interval`・`register-checksum`・`register-rate-limit`、IGMP プロキシ（`ip igmp upstream`・`downstream`）、`ip mroute`（グループごとの静的な転送）。Cisco に当たる列がありません
+- **機種固有の設定として読む行**（2026-12-04。仕様書 14.44.1）: `ip pim accept-join-prune`・`message-interval`・`register-checksum`・`register-rate-limit`、IGMP プロキシ（`ip igmp upstream`・`downstream`）、`ip mroute`（グループごとの静的な転送）。Cisco に当たる列がありません
 
 ## PPP・Dialer の残り（M32。別紙 A 3.37。仕様書 14.34.5）
 

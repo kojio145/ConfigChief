@@ -1,0 +1,27 @@
+# The lines of tests/import/unread_third, written back (spec 14.44.2;
+# made-up values). Read back, they give the same rows.
+tables:
+  devices:
+    - {hostname: "rt-u07", ipv6_routing: "true", vendor: "cisco_ios"}
+  interfaces:
+    - {name: "GigabitEthernet0/0", enabled: "true", ipv4: "192.0.2.1/24", ipv6: ["2001:db8:1::1/64"], kind: "physical"}
+    - {name: "Tunnel20", enabled: "true", ipv6: ["2001:db8:20::1/64"], kind: "tunnel"}
+    - {name: "Cellular0/2/0", enabled: "true", ipv4: "negotiated", kind: "physical"}
+  ipv6_interfaces:
+  ospfv3_processes:
+    - {process_id: "7", router_id: "192.0.2.1"}
+  tunnels:
+    - {if_name: "Tunnel20", source: "GigabitEthernet0/0", type: "ipv6_auto"}
+  platform_lines:
+    - {line: "chat-script chat-sample \"\" \"AT!CALL\" TIMEOUT 20 \"OK\"", seq: "1", vendor: "cisco_ios"}
+    - {if_name: "Cellular0/2/0", line: "encapsulation slip", seq: "2", vendor: "cisco_ios"}
+    - {if_name: "Cellular0/2/0", line: "async mode interactive", seq: "3", vendor: "cisco_ios"}
+    - {line: "router ospfv3 7", seq: "1", vendor: "cisco_ios"}
+    - {section: "router ospfv3 7", line: "address-family ipv4 unicast", seq: "4", vendor: "cisco_ios"}
+    - {section: "router ospfv3 7 / address-family ipv4 unicast", line: "area 1 stub", seq: "6", vendor: "cisco_ios"}
+    - {section: "router ospfv3 7 / address-family ipv4 unicast", line: "redistribute connected", seq: "7", vendor: "cisco_ios"}
+    - {line: "line 0/2/0", seq: "8", vendor: "cisco_ios"}
+    - {section: "line 0/2/0", line: "script dialer chat-sample", seq: "9", vendor: "cisco_ios"}
+    - {section: "line 0/2/0", line: "modem InOut", seq: "10", vendor: "cisco_ios"}
+    - {section: "line 0/2/0", line: "no exec", seq: "11", vendor: "cisco_ios"}
+    - {section: "line 0/2/0", line: "transport input all", seq: "12", vendor: "cisco_ios"}

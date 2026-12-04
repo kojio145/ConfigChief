@@ -1034,6 +1034,19 @@ func (e *Env) oldBase(bk *book.Book, src *Source, newSet map[string]bool, out *C
 	}
 	devs, ifs, fromBook := e.ccPairs(bk, old.Data, src.Data, newSet, picks, out)
 	out.oldShapes = oldShapesOf(old, out.OldPairs)
+	out.oldConf, out.newConf = map[string]*confText{}, map[string]*confText{}
+	used := func(s *Source, host string) *importer.Result {
+		for _, f := range s.Files {
+			if f.Result != nil && f.Left == "" && f.Result.Device == host {
+				return f.Result
+			}
+		}
+		return nil
+	}
+	for _, p := range out.OldPairs {
+		out.oldConf[p.New] = e.confOf(used(old, p.Old))
+		out.newConf[p.New] = e.confOf(used(src, p.New))
+	}
 	a := convert.Apply(e.Schema, old.Data, devs, ifs, e.names)
 	// M-407 is no finding here: the old devices that are no pair are told
 	// (spec 14.36.3). M-406 is of the pairs of 新旧対照表 only.
@@ -1073,7 +1086,9 @@ func (e *Env) oldBase(bk *book.Book, src *Source, newSet map[string]bool, out *C
 	newData, _ := e.onlyHosts(src.Data, inOld)
 	res := compare.Datasets(e.Schema, oldData, newData)
 	out.oldRows = keepOldRows(res, out.OldPairs)
-	findings = append(findings, e.diffFindings(res, true)...)
+	diff := e.diffFindings(res, true)
+	out.keepFindingLines(res, diff)
+	findings = append(findings, diff...)
 	n := res.Rows + len(res.OnlyA) + len(res.OnlyB)
 	for _, id := range []string{"M-403", "M-404", "M-405"} {
 		tally.Look(id, "", n)
@@ -1471,7 +1486,7 @@ func (e *Env) settleDevices(out *ConfigCheckOutcome, devs []*newConf, shown map[
 		}
 		lineOld := map[int]string{}
 		if r := out.oldRows[d.host]; r != nil {
-			cd.Old = e.oldSettings(d, r, lineOld)
+			cd.Old = e.oldSettings(d, r, lineOld, out.oldConf[d.host], out.newConf[d.host])
 		}
 		for _, l := range d.res.Lines {
 			cl := CheckedLine{No: l.Line, Text: d.plain(l.Line), Findings: onLine[l.Line], Old: lineOld[l.Line]}

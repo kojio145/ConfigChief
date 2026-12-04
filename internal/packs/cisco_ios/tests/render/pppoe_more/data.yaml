@@ -22,3 +22,5 @@ tables:
     - {name: Dialer2, physical_if: GigabitEthernet0/1, logical_if: Dialer2, username: sample-user@example.net, password: dummy-ppp-password-b, auth: pap, service_name: sample-b, dial_trigger: 10}
   l2tp_groups:
     - {name: lac-sample, role: lac, peer_address: 203.0.113.50, tunnel_auth: false, domains: [example.net], access_ifs: [GigabitEthernet0/2], logical_ifs: [Virtual-Template1], auth: chap}
+  platform_lines:
+    - {section: "bba-group pppoe lac-sample", line: "sessions max limit 100", vendor: cisco_ios, seq: 1}

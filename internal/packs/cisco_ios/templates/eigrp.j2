@@ -108,9 +108,22 @@ router eigrp {{ nm }}
 {% if p.name == nm %}
 {% set named = true %}
  address-family {{ p.family }}{{ ' vrf ' ~ p.vrf if p.vrf else '' }} autonomous-system {{ p.as_number }}
-{% if p.passive_default == true %}
+{% set plt_sec = 'router eigrp ' ~ p.name ~ ' / address-family ' ~ p.family ~ (' vrf ' ~ p.vrf if p.vrf else '') ~ ' autonomous-system ' ~ p.as_number ~ ' / af-interface default' %}
+{% set plt_ind = '   ' %}
+{% set afd = namespace(n=0) %}
+{% for pa in t.platform_lines %}
+{% if pa.vendor == 'cisco_ios' and not pa.if_name and pa.section == plt_sec %}
+{% set afd.n = afd.n + 1 %}
+{% endif %}
+{% endfor %}
+{% if p.passive_default == true or afd.n > 0 %}
   af-interface default
+{% if p.passive_default == true %}
    passive-interface
+{% endif %}
+{% if t.platform_lines %}
+{% include 'plt_in.j2' %}
+{% endif %}
   exit-af-interface
 {% endif %}
 {% for r in t.eigrp_interfaces %}

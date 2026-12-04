@@ -1,0 +1,20 @@
+hostname rt-a20
+!
+ppp profile ppp-d
+  lcp pfc
+!
+ppp profile ppp-d
+  authentication myname sample-user@example.net
+  authentication password sample-user@example.net dummy-ppp-password-d
+  authentication accept chap
+!
+interface GigaEthernet0.0
+  no shutdown
+!
+interface GigaEthernet0.1
+  ip address ipcp
+  ppp binding ppp-d
+  no shutdown
+!
+scheduler timetable cl-a datetime * 30
+!

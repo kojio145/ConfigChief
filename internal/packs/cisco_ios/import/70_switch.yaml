@@ -27,6 +27,19 @@ rules:
       - id: vlan.private.association
         match: '^private-vlan association (?P<list>\d[\d,-]*)$'
         append: {private_vlan_secondaries: "{{ list }}"}
+      # The words of the older media and the rest, as they are (spec
+      # 14.44.2; templates/switch.j2). The forms of LAN Switching Command
+      # Reference, "vlan": "[are hops] [backupcrf mode] [bridge type |
+      # bridge-number] [media type] [mtu mtu-size] [parent parent-vlan-id]
+      # [ring ring-number] [said sa-id-value] [stp type type] [tb-vlan1
+      # tb-vlan1-id] [tb-vlan2 tb-vlan2-id]", one a line in the mode of the
+      # VLAN.
+      - id: u.vlan.line
+        match: '^(?P<txt>are \d+|backupcrf (?:enable|disable)|bridge (?:\d+|type (?:srb|srt))|media \S+|mtu \d+|parent \d+|ring \d+|said \d+|stp type (?:ieee|ibm|auto)|tb-vlan[12] \d+)$'
+        emit:
+          - table: platform_lines
+            key: {if_name: "", section: "vlan {{ id }}", line: "{{ txt }}"}
+            set: {vendor: cisco_ios, seq: "{{ rows('platform_lines') | length + 1 }}"}
 
   # ---- spanning tree ----
   - id: stp.mode

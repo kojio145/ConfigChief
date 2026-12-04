@@ -57,6 +57,21 @@ rules:
         match: '^match (?P<neg>not )?class-map (?P<v>\S+)$'
         row: {table: qos_class_matches, key: {class: "{{ parent.name }}", seq: "{{ (rows('qos_class_matches', class=parent.name) | length + 1) * 10 }}"}}
         set: {class_ref: "{{ v }}", negate: "{{ 'true' if neg else '' }}"}
+      # The rest of the conditions, as they are (spec 14.44.2): written back
+      # in the class (templates/qos.j2). The forms of QoS: Solutions Command
+      # Reference ("match packet length {max maximum-length-value [min
+      # minimum-length-value] | min minimum-length-value [max
+      # maximum-length-value]}", "match discard-class class-number", "match
+      # ip rtp starting-port-number port-range", "match protocol http [url
+      # url-string | host hostname-string | mime MIME-type | c-header-field
+      # c-header-field-string | s-header-field s-header-field-string]",
+      # "match protocol protocol-name"), and the description of the class.
+      - id: u.qos.class.line
+        match: '^(?P<txt>description .+|match packet length (?:max \d+(?: min \d+)?|min \d+(?: max \d+)?)|match discard-class \d+|match ip rtp \d+ \d+|match protocol http(?: (?:url|host|mime|c-header-field|s-header-field) \S+)?|match protocol [A-Za-z][\w-]*)$'
+        emit:
+          - table: platform_lines
+            key: {if_name: "", section: "class-map {{ m if m else 'match-all' }} {{ name }}", line: "{{ txt }}"}
+            set: {vendor: cisco_ios, seq: "{{ rows('platform_lines') | length + 1 }}"}
 
   # A policy has a row per class; "class-default" is "default" in the
   # dataset.
@@ -178,6 +193,14 @@ rules:
               - table: x_qos_nest
                 key: {policy: "{{ name }}", class: "{{ 'default' if cls == 'class-default' else cls }}"}
                 set: {child: "{{ child }}"}
+          # The rest of what a class does, as it is (spec 14.44.2): written
+          # back in the class (templates/qos.j2).
+          - id: u.qos.policy.line
+            match: '^(?P<txt>random-detect dscp \S+ \d+ \d+(?: \d+)?|police cir percent \d+(?: \d+)?(?: bc \d+ ms)?(?: be \d+ ms)?(?: pir percent \d+)?(?: conform-action \S+(?: exceed-action \S+(?: violate-action \S+)?)?)?|police cir \d+(?: bc \d+)?(?: pir \d+)?(?: be \d+)?(?: conform-action \S+(?: exceed-action \S+(?: violate-action \S+)?)?)?|police \d+(?: \d+)?(?: \d+)? conform-action \S+ exceed-action \S+(?: violate-action \S+)?|shape (?:average|peak) \d+(?: \d+)?(?: \d+)?|shape (?:average|peak) percent \d+(?: \d+ ms)?(?: be \d+ ms)?(?: bc \d+ ms)?|bandwidth (?:\d+|(?:remaining )?percent \d+)|bandwidth remaining ratio \d+|priority (?:\d+|percent \d+)(?: \d+)?|priority level \d+|queue-limit \d+(?: (?:bytes|ms|us|packets))?|fair-queue(?: \d+)?|drop|set (?:dscp|precedence|cos|qos-group) \S+(?: table \S+)?|service-policy \S+)$'
+            emit:
+              - table: platform_lines
+                key: {if_name: "", section: "policy-map {{ name }} / class {{ cls }}", line: "{{ txt }}"}
+                set: {vendor: cisco_ios, seq: "{{ rows('platform_lines') | length + 1 }}"}
 
   # ---- the forms before MQC (cmdref 7.17) ----
   # A priority list is one class "pq<n>" whose conditions carry the queue;
@@ -322,16 +345,17 @@ derive:
       more: "p.priority or p.priority_level or p.bandwidth_kbps or p.bandwidth_percent or p.bandwidth_remaining or p.priority_burst or p.police_bps or p.police_bc or p.police_be or p.police_exceed or p.police_exceed_value or p.set_dscp or p.set_precedence or p.queue_limit or p.fair_queue or p.set_cos or p.set_qos_group or p.set_ipv6_dscp or p.set_ipv6_precedence or p.shape_mode or p.shape_percent or p.police_percent or p.police_pir_bps or p.police_violate or p.police_violate_value or p.random_detect or p.queue_limit_unit"
       outb: "first('x_qos_bind', policy=p.policy, direction='output')"
       inb: "first('x_qos_bind', policy=p.policy, direction='input')"
-    when: "p.class == 'default' and count == 1 and p.shape_bps and not more and outb.policy and not inb.policy and (n.child or not nest.child)"
+    when: "p.class == 'default' and count == 1 and p.shape_bps and not more and outb.policy and not inb.policy and (n.child or not nest.child) and not rows('platform_lines', section='policy-map ' ~ p.policy ~ ' / class class-default')"
     remove: true
-  # "class class-default" with nothing under it says nothing: no row.
+  # "class class-default" with nothing under it says nothing: no row (a
+  # line of the platform under it is something: spec 14.44.2).
   - id: qos.policy.bare
     for: qos_policies
     as: p
     let:
       n: "lookup('x_qos_nest', policy=p.policy, class=p.class)"
       more: "p.priority or p.priority_level or p.bandwidth_kbps or p.bandwidth_percent or p.bandwidth_remaining or p.priority_burst or p.police_bps or p.police_bc or p.police_be or p.police_exceed or p.police_exceed_value or p.set_dscp or p.set_precedence or p.queue_limit or p.fair_queue or p.set_cos or p.set_qos_group or p.set_ipv6_dscp or p.set_ipv6_precedence or p.shape_mode or p.shape_percent or p.police_percent or p.police_pir_bps or p.police_violate or p.police_violate_value or p.random_detect or p.queue_limit_unit"
-    when: "p.class == 'default' and not more and not p.shape_bps and not p.shape_bc and not p.shape_be and not n.child"
+    when: "p.class == 'default' and not more and not p.shape_bps and not p.shape_bc and not p.shape_be and not n.child and not rows('platform_lines', section='policy-map ' ~ p.policy ~ ' / class class-default')"
     remove: true
 
   # ---- the forms before MQC ----

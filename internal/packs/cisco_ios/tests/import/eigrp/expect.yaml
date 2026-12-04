@@ -56,7 +56,10 @@ tables:
     - {family: ipv4, vrf: "", source: bgp, process_id: "", metric_bandwidth: 1000}
     - {family: ipv4, vrf: VRF-SAMPLE, source: static}
     - {family: ipv6, vrf: "", source: static, metric_bandwidth: 10000, metric_mtu: 1500}
-unknown:
-  - "ip hello-interval eigrp 64496 2"
-  - "ipv6 eigrp 64505"
+  # Lines of an interface that does not run their process, kept as the
+  # device writes them (spec 14.44.2).
+  platform_lines:
+    - {if_name: "GigabitEthernet0/3", section: "", line: "ip hello-interval eigrp 64496 2"}
+    - {if_name: "GigabitEthernet0/3", section: "", line: "ipv6 eigrp 64505"}
+unknown: []
 ignored_min: 1

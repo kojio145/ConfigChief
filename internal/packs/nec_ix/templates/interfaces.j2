@@ -392,6 +392,11 @@ bridge irb enable
 {% endif %}
 {% endfor %}
 {% endfor %}
+{% for a in t.platform_lines %}
+{% if a.vendor == 'nec_ix' and not a.if_name and a.section == 'device ' ~ d %}
+{% set dev.any = true %}
+{% endif %}
+{% endfor %}
 {% if dev.any %}
 device {{ d }}
 {% for j in ifs %}
@@ -481,6 +486,12 @@ device {{ d }}
 {% endif %}
 {% endfor %}
 {% endfor %}
+{# The lines of the device without a column (spec 14.44.1). #}
+{% for a in t.platform_lines | natural(attribute='seq') %}
+{% if a.vendor == 'nec_ix' and not a.if_name and a.section == 'device ' ~ d %}
+  {{ a.line | secrets(a.secret) }}
+{% endif %}
+{% endfor %}
 !
 {% endif %}
 {% endif %}
@@ -531,20 +542,20 @@ interface {{ i.name }}
    lists are numbered 1, 2, 3 ... in their order (CRM 13-3: the smaller
    number is looked at first). #}
 {% if i.acl_in %}
-  ip filter {{ i.acl_in }} 1 in
+{% set base = 'ip filter ' ~ i.acl_in ~ ' 1 in' %}{% set tail = '' %}{% include 'if_own_line.j2' %}
 {% elif i.acl_in_more %}
 {{ fail(i.name ~ ': 「入力 ACL（2 つ目以降）」があるのに、「入力 ACL」が空です') }}
 {% endif %}
 {% for a in i.acl_in_more %}
-  ip filter {{ a }} {{ loop.index + 1 }} in
+{% set base = 'ip filter ' ~ a ~ ' ' ~ (loop.index + 1) ~ ' in' %}{% set tail = '' %}{% include 'if_own_line.j2' %}
 {% endfor %}
 {% if i.acl_out %}
-  ip filter {{ i.acl_out }} 1 out
+{% set base = 'ip filter ' ~ i.acl_out ~ ' 1 out' %}{% set tail = '' %}{% include 'if_own_line.j2' %}
 {% elif i.acl_out_more %}
 {{ fail(i.name ~ ': 「出力 ACL（2 つ目以降）」があるのに、「出力 ACL」が空です') }}
 {% endif %}
 {% for a in i.acl_out_more %}
-  ip filter {{ a }} {{ loop.index + 1 }} out
+{% set base = 'ip filter ' ~ a ~ ' ' ~ (loop.index + 1) ~ ' out' %}{% set tail = '' %}{% include 'if_own_line.j2' %}
 {% endfor %}
 {% for a in i.dhcp_relay %}
   ip dhcp-relay server {{ a }}
@@ -552,7 +563,7 @@ interface {{ i.name }}
 {% if i.proxy_arp == true %}
   ip proxy-arp
 {% elif i.proxy_arp == false %}
-{{ fail(i.name ~ ' の代理 ARP「無効」は書けません（NEC IX の既定と、止める行の出方を確かめていません。セルを空にしてください）') }}
+  no ip proxy-arp
 {% endif %}
 {% if i.policy_route %}
   ip policy route-map {{ i.policy_route }}
@@ -842,16 +853,27 @@ interface {{ i.name }}
 {% endif %}
 {% elif eip.on %}
   tunnel mode ether-ip ipsec
-  ipsec policy transport ipsec-{{ num }} with-id-payload
+{% set base = 'ipsec policy transport ipsec-' ~ num %}{% set tail = ' with-id-payload' %}{% include 'if_own_line.j2' %}
 {% else %}
   tunnel mode ipsec
-  ipsec policy tunnel ipsec-{{ num }} out
+{% set base = 'ipsec policy tunnel ipsec-' ~ num %}{% set tail = ' out' %}{% include 'if_own_line.j2' %}
 {% endif %}
+{% endif %}
+{% endfor %}
+{# A tunnel whose IPsec is kept in platform_lines (a map of fixed keys,
+   or a map no row of the table makes; spec 14.44.1): the line of the map
+   stands under the interface there. #}
+{% set kept = namespace(on=false) %}
+{% for a in t.platform_lines %}
+{% if a.vendor == 'nec_ix' and a.if_name == i.name and not a.section and (a.line is startingwith('ipsec policy ')) %}
+{% set kept.on = true %}
 {% endif %}
 {% endfor %}
 {% if not sec.seen %}
   tunnel mode ipsec
+{% if not kept.on %}
 {{ fail(what ~ ' は種類が ipsec ですが、IPsec の表に、このトンネル IF の行がありません') }}
+{% endif %}
 {% endif %}
 {% elif u.type in ['map_e', 'auto_ds_lite', 'auto_ipip'] %}
 {% if u.destination or u.destination_v6 or u.destination_fqdn %}
@@ -881,7 +903,7 @@ interface {{ i.name }}
   tunnel key {{ u.key }}
 {% endif %}
 {% if u.keepalive_interval != '' or u.keepalive_retry != '' %}
-  tunnel keepalive period {{ u.keepalive_interval | required(what ~ ' の監視間隔（再送回数と組で書きます）') }} retries {{ u.keepalive_retry | required(what ~ ' の監視の再送回数（監視間隔と組で書きます）') }}
+{% set base = 'tunnel keepalive' %}{% set tail = ' period ' ~ (u.keepalive_interval | required(what ~ ' の監視間隔（再送回数と組で書きます）')) ~ ' retries ' ~ (u.keepalive_retry | required(what ~ ' の監視の再送回数（監視間隔と組で書きます）')) %}{% include 'if_own_line.j2' %}
 {% endif %}
 {# The checksum and the sequence numbers of GRE (CRM 12 章「チェックサム設定」
    「シーケンス番号設定」; appendix A 3.30). #}
@@ -910,9 +932,9 @@ interface {{ i.name }}
 {{ fail('IPsec ' ~ r.name ~ ': 自分側 IF ' ~ i.name ~ ' には、トランスポートモードの IPsec の行（' ~ q.name ~ '）がもうあります（このパックが 1 つの IF で読み書きできるトランスポートモードの行は 1 つです。トンネルモードの行は、いくつでも書けます）') }}
 {% endif %}
 {% endfor %}
-  ipsec policy transport {{ r.name | replace('/', '-') }}
+{% set base = 'ipsec policy transport ' ~ (r.name | replace('/', '-')) %}{% set tail = '' %}{% include 'if_own_line.j2' %}
 {% else %}
-  ipsec policy tunnel {{ r.name | replace('/', '-') }} out
+{% set base = 'ipsec policy tunnel ' ~ (r.name | replace('/', '-')) %}{% set tail = ' out' %}{% include 'if_own_line.j2' %}
 {% endif %}
 {% endif %}
 {% endfor %}
@@ -929,7 +951,7 @@ interface {{ i.name }}
 {% if g.role == 'lns' %}
   ppp binding {{ g.name }}
   tunnel mode l2tp-lns ipsec
-  ipsec policy transport {{ g.ipsec_policy | required(what ~ ' の IPsec の設定名（NEC IX の LNS は、IPsec と組でしか動きません。IPsec の表に、相手アドレスが any・IPsec のモードが transport・方式が policy の行を作り、その名前を書いてください）') | replace('/', '-') }}
+{% set base = 'ipsec policy transport ' ~ (g.ipsec_policy | required(what ~ ' の IPsec の設定名（NEC IX の LNS は、IPsec と組でしか動きません。IPsec の表に、相手アドレスが any・IPsec のモードが transport・方式が policy の行を作り、その名前を書いてください）') | replace('/', '-')) %}{% set tail = '' %}{% include 'if_own_line.j2' %}
 {% else %}
 {% set peer = g.peer_address | required(what ~ ' の相手アドレス') %}
   tunnel mode l2tp-lac ip
@@ -969,7 +991,7 @@ interface {{ i.name }}
 {% if p.on_demand == true %}
   no auto-connect
 {% if p.idle_timeout != '' %}
-  idle-time {{ p.idle_timeout }}
+{% set base = 'idle-time ' ~ p.idle_timeout %}{% set tail = '' %}{% include 'if_own_line.j2' %}
 {% endif %}
 {% elif p.idle_timeout != '' %}
 {{ fail('PPPoE ' ~ p.name ~ ': 「無通信で切る時間」は、「通信があるときだけつなぐ」が有効のときだけ書けます（NEC IX は、いつもつなぐ IF を無通信で切りません）') }}

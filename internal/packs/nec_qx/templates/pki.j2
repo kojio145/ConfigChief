@@ -84,5 +84,9 @@ pki domain {{ p.name }}
 {% if rc == ['none'] %}
  undo crl check enable
 {% endif %}
+{% set blk = 'pki domain ' ~ p.name %}
+{% set ind = '' %}
+{% set only = '' %}
+{% include 'blk_platform.j2' %}
 #
 {% endfor %}

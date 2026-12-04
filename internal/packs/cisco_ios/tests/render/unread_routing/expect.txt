@@ -1,0 +1,97 @@
+hostname rt-u02
+!
+vrf definition BLUE
+ rd 64496:2
+ route-target export 64496:2
+ route-target import 64496:2
+ vpn id 64496:2
+ address-family ipv4
+  maximum routes 200 75 reinstall 60
+ exit-address-family
+ address-family ipv6
+  route-target export 64496:3
+  maximum routes 100 warning-only
+ exit-address-family
+!
+ipv6 unicast-routing
+!
+interface GigabitEthernet0/0
+ ip address 192.0.2.1 255.255.255.0
+ ipv6 address 2001:db8:1::1/64
+ ipv6 ospf 10 area 0
+ ipv6 rip ripng enable
+ ip ospf 1 area 0
+ no shutdown
+!
+interface GigabitEthernet0/1
+ vrf forwarding BLUE
+ ip address 198.51.100.1 255.255.255.0
+ no shutdown
+!
+router ospf 1
+ router-id 192.0.2.1
+ max-metric router-lsa external-lsa include-stub
+ distribute-list ACL-OSPF-OUT out static
+!
+router bgp 64496
+ bgp router-id 192.0.2.1
+ neighbor 192.0.2.2 remote-as 64497
+ !
+ address-family ipv4
+  network 192.0.2.0 mask 255.255.255.128 backdoor
+ exit-address-family
+ address-family ipv4 vrf BLUE
+  neighbor 198.51.100.2 remote-as 64498
+  bgp dmzlink-bw
+ exit-address-family
+ neighbor 2001:db8:1::2 remote-as 64497
+ address-family ipv6
+  neighbor 2001:db8:1::2 activate
+ exit-address-family
+!
+router rip
+ version 2
+ network 192.0.2.0
+ auto-summary
+ neighbor 192.0.2.7
+ offset-list 10 in 2 GigabitEthernet0/0
+ maximum-paths 2
+ address-family ipv4 vrf BLUE
+  network 198.51.100.0
+  version 2
+ exit-address-family
+!
+ipv6 router rip ripng
+ port 600 multicast-group FF02::9
+!
+router eigrp 64496
+ network 192.0.2.1 0.0.0.0
+ traffic-share min across-interfaces
+ eigrp default-route-tag 100
+!
+router eigrp EIGRP-NAMED
+ address-family ipv4 vrf BLUE autonomous-system 64497
+  af-interface default
+   hello-interval 10
+  exit-af-interface
+  topology base
+   traffic-share min across-interfaces
+  exit-af-topology
+  network 198.51.100.1 0.0.0.0
+ exit-address-family
+!
+ipv6 router ospf 10
+ router-id 192.0.2.1
+ area 1 range 2001:db8:7::/48 cost 10
+!
+ip access-list standard ACL-OSPF-OUT
+ permit 192.0.2.0 0.0.0.255
+!
+route-map RM-SAMPLE permit 10
+ match route-type level-1
+ set dampening 15 750 2000 60
+ set level level-1
+ set automatic-tag
+ set metric -10
+!
+end

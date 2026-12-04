@@ -46,7 +46,7 @@ rules:
       # The switch that makes the VRF carry IPv4: the dataset has no column
       # for it, and the template always writes it.
       - id: vrf.af
-        match: '^address-family ipv4$'
+        match: '^(?P<afh>address-family ipv4)$'
         ignore: VRF で IPv4 を使う印（表に列がありません。生成では必ず書きます）
         # The route targets stand under the VRF or under its address family
         # (cmdref 4.5): the VRF borrows the rule from here.
@@ -73,6 +73,18 @@ rules:
           - id: vrf.max_routes
             match: '^maximum routes (?P<n>\d+) (?:(?P<w>warning-only)|(?P<thr>\d+))$'
             set: {max_routes: "{{ n }}", max_routes_threshold: "{{ thr }}", max_routes_warning_only: "{{ 'true' if w else '' }}"}
+          # The rest of a VRF, as it is (spec 14.44.2): kept with the VRF or
+          # its address family and written back there (templates/vrf.j2).
+          # The forms of the MPLS Command Reference ("route-target [import |
+          # export | both] route-target-ext-community", "maximum routes limit
+          # {warning-only | warn-threshold [reinstall reinstall-threshold]}",
+          # "vpn id oui:vpn-index").
+          - id: u.vrf.line
+            match: '^(?P<txt>route-target(?: (?:import|export|both))? (?:\d+|\d+\.\d+\.\d+\.\d+):\d+|maximum routes \d+ (?:warning-only|\d+(?: reinstall \d+)?)|vpn id [0-9A-Fa-f]+:[0-9A-Fa-f]+|import(?: ipv4)?(?: (?:unicast|multicast))?(?: \d+)? map \S+|export map \S+|export (?:ipv4|ipv6) (?:unicast|multicast)(?: \d+)? map \S+)$'
+            emit:
+              - table: platform_lines
+                key: {if_name: "", section: "vrf definition {{ name }}{{ ' / address-family ipv4' if 'afh' in parent else '' }}", line: "{{ txt }}"}
+                set: {vendor: cisco_ios, seq: "{{ rows('platform_lines') | length + 1 }}"}
       # IPv6 in the VRF, with its own route targets.
       - id: vrf.af6
         match: '^address-family ipv6$'
@@ -83,6 +95,12 @@ rules:
             append:
               rt6_import: "{{ rt if dir != 'export' else '' }}"
               rt6_export: "{{ rt if dir != 'import' else '' }}"
+          - id: u.vrf.af6.line
+            match: '^(?P<txt>route-target(?: (?:import|export|both))? (?:\d+|\d+\.\d+\.\d+\.\d+):\d+|maximum routes \d+ (?:warning-only|\d+(?: reinstall \d+)?)|import(?: ipv4)?(?: (?:unicast|multicast))?(?: \d+)? map \S+|export map \S+|export (?:ipv4|ipv6) (?:unicast|multicast)(?: \d+)? map \S+)$'
+            emit:
+              - table: platform_lines
+                key: {if_name: "", section: "vrf definition {{ name }} / address-family ipv6", line: "{{ txt }}"}
+                set: {vendor: cisco_ios, seq: "{{ rows('platform_lines') | length + 1 }}"}
           - id: vrf.af6.end
             match: '^exit-address-family$'
             ignore: 終わりの印
@@ -272,6 +290,14 @@ rules:
       - id: ospf.mpls_ldp
         match: '^mpls ldp (?P<what>sync|autoconfig)$'
         set: {"mpls_ldp_{{ what }}": true}
+      # The rest of the lines of the process, as they are (spec 14.44.2):
+      # written back at the end of the process (templates/ospf.j2).
+      - id: u.ospf.line
+        match: '^(?P<txt>nsf(?: enforce global)?|nsf cisco(?: enforce global| helper(?: disable)?)?|nsf ietf(?: restart-interval \d+| helper(?: disable| strict-lsa-checking)?)?|capability (?:lls|transit|vrf-lite)|discard-route(?: external(?: \d+)?)?(?: internal(?: \d+)?)?|ignore lsa mospf|max-lsa \d+(?: \d+)?(?: warning-only)?(?: ignore-time \d+)?(?: ignore-count \d+)?(?: reset-time \d+)?|summary-address \d+\.\d+\.\d+\.\d+ \d+\.\d+\.\d+\.\d+(?: not-advertise)?(?: tag \d+)?(?: nssa-only)?|mpls ldp sync|mpls traffic-eng area \d+|mpls traffic-eng router-id \S+|bfd all-interfaces|domain-id (?:\d+\.\d+\.\d+\.\d+(?: secondary)?|null|type \S+ value [0-9A-Fa-f]+(?: secondary)?)|domain-tag \d+|default-information originate(?: always)?(?: metric \d+)?(?: metric-type [12])?(?: route-map \S+)?|redistribute maximum-prefix \d+(?: \d+)?(?: warning-only| withdraw)?|redistribute \S+(?: \d+)?(?: (?:metric (?:\d+(?: \d+){4}|\d+|transparent)|metric-type [12]|match (?:internal|external(?: [12])?|nssa-external(?: [12])?)|tag \d+|route-map \S+|subnets|nssa-only))*|log-adjacency-changes(?: detail)?|auto-cost reference-bandwidth \d+|compatible rfc1583|shutdown|timers throttle spf \d+ \d+ \d+|timers throttle lsa all \d+ \d+ \d+|timers lsa arrival \d+|timers pacing (?:flood|lsa-group|retransmission) \d+|max-metric router-lsa(?: external-lsa(?: \d+)?)?(?: include-stub)?(?: on-startup (?:\d+|wait-for-bgp))?(?: summary-lsa(?: \d+)?)?|distribute-list (?:prefix )?\S+ out(?: \S+(?: \d+)?)?|area \S+ range \d+\.\d+\.\d+\.\d+ \d+\.\d+\.\d+\.\d+(?: advertise| not-advertise)?(?: cost \d+)?|area \S+ virtual-link \d+\.\d+\.\d+\.\d+ authentication key-chain \S+(?: hello-interval \d+)?(?: retransmit-interval \d+)?(?: transmit-delay \d+)?(?: dead-interval \d+)?(?: ttl-security hops \d+)?|distance ospf(?: (?:external|inter-area|intra-area) \d+)+|distance \d+ \d+\.\d+\.\d+\.\d+ \d+\.\d+\.\d+\.\d+(?: \S+)?|maximum-paths \d+|fast-reroute per-prefix enable(?: area \S+)? prefix-priority (?:high|low)|queue-depth (?:hello|update) (?:\d+|unlimited))$'
+        emit:
+          - table: platform_lines
+            key: {if_name: "", section: "router ospf {{ pid }}{{ ' vrf ' ~ vrf if vrf else '' }}", line: "{{ txt }}"}
+            set: {vendor: cisco_ios, seq: "{{ rows('platform_lines') | length + 1 }}"}
 
   # ---- BGP ----
   # The lines of a neighbor, "network" and "redistribute" stand in three
@@ -386,7 +412,7 @@ rules:
 
       # A line that only holds other lines.
       - id: bgp.af
-        match: '^address-family ipv4$'
+        match: '^(?P<afh>address-family ipv4)$'
         children_from: bgp.afv
 
       - id: bgp.afv
@@ -510,6 +536,7 @@ rules:
               - table: x_bgp_pg
                 key: {name: "{{ pg }}"}
                 set: {made: "true"}
+              - {table: x_bgp_pg_raw, key: {name: "{{ pg }}", ln: "{{ line.number }}"}, set: {sec: "router bgp {{ asn }}{{ (' / address-family ipv4 vrf ' ~ parent.vrf) if 'vrf' in parent else (' / address-family ipv4' if 'afh' in parent else '') }}", text: "{{ line.text | trim }}"}}
           - id: bgp.pg.member
             match: '^neighbor (?P<addr>\d+\.\d+\.\d+\.\d+) peer-group (?P<pg>\S+)$'
             emit:
@@ -522,108 +549,126 @@ rules:
               - table: x_bgp_pg
                 key: {name: "{{ pg }}"}
                 set: {remote_as: "{{ ras }}"}
+              - {table: x_bgp_pg_raw, key: {name: "{{ pg }}", ln: "{{ line.number }}"}, set: {sec: "router bgp {{ asn }}{{ (' / address-family ipv4 vrf ' ~ parent.vrf) if 'vrf' in parent else (' / address-family ipv4' if 'afh' in parent else '') }}", text: "{{ line.text | trim }}"}}
           - id: bgp.pg.description
             match: '^neighbor (?P<pg>[A-Za-z][\w.-]*) description (?P<text>.+)$'
             emit:
               - table: x_bgp_pg
                 key: {name: "{{ pg }}"}
                 set: {description: "{{ text }}"}
+              - {table: x_bgp_pg_raw, key: {name: "{{ pg }}", ln: "{{ line.number }}"}, set: {sec: "router bgp {{ asn }}{{ (' / address-family ipv4 vrf ' ~ parent.vrf) if 'vrf' in parent else (' / address-family ipv4' if 'afh' in parent else '') }}", text: "{{ line.text | trim }}"}}
           - id: bgp.pg.password7
             match: '^neighbor (?P<pg>[A-Za-z][\w.-]*) password 7 (?P<pw>\S+)$'
             emit:
               - table: x_bgp_pg
                 key: {name: "{{ pg }}"}
                 set: {password: "7 {{ pw }}"}
+              - {table: x_bgp_pg_raw, key: {name: "{{ pg }}", ln: "{{ line.number }}"}, set: {sec: "router bgp {{ asn }}{{ (' / address-family ipv4 vrf ' ~ parent.vrf) if 'vrf' in parent else (' / address-family ipv4' if 'afh' in parent else '') }}", text: "neighbor {{ pg }} password 7 <secret-1>", secret: "{{ pw }}"}}
           - id: bgp.pg.password
             match: '^neighbor (?P<pg>[A-Za-z][\w.-]*) password (?:0 )?(?P<pw>\S+)$'
             emit:
               - table: x_bgp_pg
                 key: {name: "{{ pg }}"}
                 set: {password: "{{ pw }}"}
+              - {table: x_bgp_pg_raw, key: {name: "{{ pg }}", ln: "{{ line.number }}"}, set: {sec: "router bgp {{ asn }}{{ (' / address-family ipv4 vrf ' ~ parent.vrf) if 'vrf' in parent else (' / address-family ipv4' if 'afh' in parent else '') }}", text: "neighbor {{ pg }} password <secret-1>", secret: "{{ pw }}"}}
           - id: bgp.pg.multihop
             match: '^neighbor (?P<pg>[A-Za-z][\w.-]*) ebgp-multihop (?P<ttl>\d+)$'
             emit:
               - table: x_bgp_pg
                 key: {name: "{{ pg }}"}
                 set: {ebgp_multihop: "{{ ttl }}"}
+              - {table: x_bgp_pg_raw, key: {name: "{{ pg }}", ln: "{{ line.number }}"}, set: {sec: "router bgp {{ asn }}{{ (' / address-family ipv4 vrf ' ~ parent.vrf) if 'vrf' in parent else (' / address-family ipv4' if 'afh' in parent else '') }}", text: "{{ line.text | trim }}"}}
           - id: bgp.pg.update_source
             match: '^neighbor (?P<pg>[A-Za-z][\w.-]*) update-source (?P<ifn>\S+)$'
             emit:
               - table: x_bgp_pg
                 key: {name: "{{ pg }}"}
                 set: {update_source: "{{ ifn | ifname }}"}
+              - {table: x_bgp_pg_raw, key: {name: "{{ pg }}", ln: "{{ line.number }}"}, set: {sec: "router bgp {{ asn }}{{ (' / address-family ipv4 vrf ' ~ parent.vrf) if 'vrf' in parent else (' / address-family ipv4' if 'afh' in parent else '') }}", text: "{{ line.text | trim }}"}}
           - id: bgp.pg.shutdown
             match: '^neighbor (?P<pg>[A-Za-z][\w.-]*) shutdown$'
             emit:
               - table: x_bgp_pg
                 key: {name: "{{ pg }}"}
                 set: {enabled: "false"}
+              - {table: x_bgp_pg_raw, key: {name: "{{ pg }}", ln: "{{ line.number }}"}, set: {sec: "router bgp {{ asn }}{{ (' / address-family ipv4 vrf ' ~ parent.vrf) if 'vrf' in parent else (' / address-family ipv4' if 'afh' in parent else '') }}", text: "{{ line.text | trim }}"}}
           - id: bgp.pg.next_hop_self
             match: '^neighbor (?P<pg>[A-Za-z][\w.-]*) next-hop-self$'
             emit:
               - table: x_bgp_pg
                 key: {name: "{{ pg }}"}
                 set: {next_hop_self: "true"}
+              - {table: x_bgp_pg_raw, key: {name: "{{ pg }}", ln: "{{ line.number }}"}, set: {sec: "router bgp {{ asn }}{{ (' / address-family ipv4 vrf ' ~ parent.vrf) if 'vrf' in parent else (' / address-family ipv4' if 'afh' in parent else '') }}", text: "{{ line.text | trim }}"}}
           - id: bgp.pg.soft_in
             match: '^neighbor (?P<pg>[A-Za-z][\w.-]*) soft-reconfiguration inbound$'
             emit:
               - table: x_bgp_pg
                 key: {name: "{{ pg }}"}
                 set: {soft_reconfig_in: "true"}
+              - {table: x_bgp_pg_raw, key: {name: "{{ pg }}", ln: "{{ line.number }}"}, set: {sec: "router bgp {{ asn }}{{ (' / address-family ipv4 vrf ' ~ parent.vrf) if 'vrf' in parent else (' / address-family ipv4' if 'afh' in parent else '') }}", text: "{{ line.text | trim }}"}}
           - id: bgp.pg.prefix_list
             match: '^neighbor (?P<pg>[A-Za-z][\w.-]*) prefix-list (?P<list>\S+) (?P<dir>in|out)$'
             emit:
               - table: x_bgp_pg
                 key: {name: "{{ pg }}"}
                 set: {"prefix_list_{{ dir }}": "{{ list }}"}
+              - {table: x_bgp_pg_raw, key: {name: "{{ pg }}", ln: "{{ line.number }}"}, set: {sec: "router bgp {{ asn }}{{ (' / address-family ipv4 vrf ' ~ parent.vrf) if 'vrf' in parent else (' / address-family ipv4' if 'afh' in parent else '') }}", text: "{{ line.text | trim }}"}}
           - id: bgp.pg.route_map
             match: '^neighbor (?P<pg>[A-Za-z][\w.-]*) route-map (?P<map>\S+) (?P<dir>in|out)$'
             emit:
               - table: x_bgp_pg
                 key: {name: "{{ pg }}"}
                 set: {"filter_{{ dir }}": "{{ map }}"}
+              - {table: x_bgp_pg_raw, key: {name: "{{ pg }}", ln: "{{ line.number }}"}, set: {sec: "router bgp {{ asn }}{{ (' / address-family ipv4 vrf ' ~ parent.vrf) if 'vrf' in parent else (' / address-family ipv4' if 'afh' in parent else '') }}", text: "{{ line.text | trim }}"}}
           - id: bgp.pg.send_community
             match: '^neighbor (?P<pg>[A-Za-z][\w.-]*) send-community(?: standard)?$'
             emit:
               - table: x_bgp_pg
                 key: {name: "{{ pg }}"}
                 set: {send_community: "true"}
+              - {table: x_bgp_pg_raw, key: {name: "{{ pg }}", ln: "{{ line.number }}"}, set: {sec: "router bgp {{ asn }}{{ (' / address-family ipv4 vrf ' ~ parent.vrf) if 'vrf' in parent else (' / address-family ipv4' if 'afh' in parent else '') }}", text: "{{ line.text | trim }}"}}
           - id: bgp.pg.send_community.both
             match: '^neighbor (?P<pg>[A-Za-z][\w.-]*) send-community both$'
             emit:
               - table: x_bgp_pg
                 key: {name: "{{ pg }}"}
                 set: {send_community: "true", send_ext_community: "true"}
+              - {table: x_bgp_pg_raw, key: {name: "{{ pg }}", ln: "{{ line.number }}"}, set: {sec: "router bgp {{ asn }}{{ (' / address-family ipv4 vrf ' ~ parent.vrf) if 'vrf' in parent else (' / address-family ipv4' if 'afh' in parent else '') }}", text: "{{ line.text | trim }}"}}
           - id: bgp.pg.send_community.extended
             match: '^neighbor (?P<pg>[A-Za-z][\w.-]*) send-community extended$'
             emit:
               - table: x_bgp_pg
                 key: {name: "{{ pg }}"}
                 set: {send_ext_community: "true"}
+              - {table: x_bgp_pg_raw, key: {name: "{{ pg }}", ln: "{{ line.number }}"}, set: {sec: "router bgp {{ asn }}{{ (' / address-family ipv4 vrf ' ~ parent.vrf) if 'vrf' in parent else (' / address-family ipv4' if 'afh' in parent else '') }}", text: "{{ line.text | trim }}"}}
           - id: bgp.pg.default_originate
             match: '^neighbor (?P<pg>[A-Za-z][\w.-]*) default-originate(?: route-map (?P<map>\S+))?$'
             emit:
               - table: x_bgp_pg
                 key: {name: "{{ pg }}"}
                 set: {default_originate: "true", default_originate_filter: "{{ map }}"}
+              - {table: x_bgp_pg_raw, key: {name: "{{ pg }}", ln: "{{ line.number }}"}, set: {sec: "router bgp {{ asn }}{{ (' / address-family ipv4 vrf ' ~ parent.vrf) if 'vrf' in parent else (' / address-family ipv4' if 'afh' in parent else '') }}", text: "{{ line.text | trim }}"}}
           - id: bgp.pg.timers
             match: '^neighbor (?P<pg>[A-Za-z][\w.-]*) timers (?P<ka>\d+) (?P<hold>\d+)$'
             emit:
               - table: x_bgp_pg
                 key: {name: "{{ pg }}"}
                 set: {keepalive: "{{ ka }}", holdtime: "{{ hold }}"}
+              - {table: x_bgp_pg_raw, key: {name: "{{ pg }}", ln: "{{ line.number }}"}, set: {sec: "router bgp {{ asn }}{{ (' / address-family ipv4 vrf ' ~ parent.vrf) if 'vrf' in parent else (' / address-family ipv4' if 'afh' in parent else '') }}", text: "{{ line.text | trim }}"}}
           - id: bgp.pg.filter_list
             match: '^neighbor (?P<pg>[A-Za-z][\w.-]*) filter-list (?P<list>\d+) (?P<dir>in|out)$'
             emit:
               - table: x_bgp_pg
                 key: {name: "{{ pg }}"}
                 set: {"as_path_filter_{{ dir }}": "{{ list }}"}
+              - {table: x_bgp_pg_raw, key: {name: "{{ pg }}", ln: "{{ line.number }}"}, set: {sec: "router bgp {{ asn }}{{ (' / address-family ipv4 vrf ' ~ parent.vrf) if 'vrf' in parent else (' / address-family ipv4' if 'afh' in parent else '') }}", text: "{{ line.text | trim }}"}}
           - id: bgp.pg.distribute_list
             match: '^neighbor (?P<pg>[A-Za-z][\w.-]*) distribute-list (?P<list>\S+) (?P<dir>in|out)$'
             emit:
               - table: x_bgp_pg
                 key: {name: "{{ pg }}"}
                 set: {"acl_{{ dir }}": "{{ list }}"}
+              - {table: x_bgp_pg_raw, key: {name: "{{ pg }}", ln: "{{ line.number }}"}, set: {sec: "router bgp {{ asn }}{{ (' / address-family ipv4 vrf ' ~ parent.vrf) if 'vrf' in parent else (' / address-family ipv4' if 'afh' in parent else '') }}", text: "{{ line.text | trim }}"}}
           - id: bgp.pg.max_prefix
             match: '^neighbor (?P<pg>[A-Za-z][\w.-]*) maximum-prefix (?P<max>\d+)(?: (?P<thr>\d+))?(?P<disc> discard-extra)?(?: restart (?P<rst>\d+))?(?P<warn> warning-only)?$'
             when: "not (disc and warn)"
@@ -631,24 +676,28 @@ rules:
               - table: x_bgp_pg
                 key: {name: "{{ pg }}"}
                 set: {max_prefix: "{{ max }}", max_prefix_threshold: "{{ thr }}", max_prefix_restart: "{{ rst }}", max_prefix_action: "{{ 'warning_only' if warn else ('discard_extra' if disc else '') }}"}
+              - {table: x_bgp_pg_raw, key: {name: "{{ pg }}", ln: "{{ line.number }}"}, set: {sec: "router bgp {{ asn }}{{ (' / address-family ipv4 vrf ' ~ parent.vrf) if 'vrf' in parent else (' / address-family ipv4' if 'afh' in parent else '') }}", text: "{{ line.text | trim }}"}}
           - id: bgp.pg.weight
             match: '^neighbor (?P<pg>[A-Za-z][\w.-]*) weight (?P<n>\d+)$'
             emit:
               - table: x_bgp_pg
                 key: {name: "{{ pg }}"}
                 set: {weight: "{{ n }}"}
+              - {table: x_bgp_pg_raw, key: {name: "{{ pg }}", ln: "{{ line.number }}"}, set: {sec: "router bgp {{ asn }}{{ (' / address-family ipv4 vrf ' ~ parent.vrf) if 'vrf' in parent else (' / address-family ipv4' if 'afh' in parent else '') }}", text: "{{ line.text | trim }}"}}
           - id: bgp.pg.rr_client
             match: '^neighbor (?P<pg>[A-Za-z][\w.-]*) route-reflector-client$'
             emit:
               - table: x_bgp_pg
                 key: {name: "{{ pg }}"}
                 set: {route_reflector_client: "true"}
+              - {table: x_bgp_pg_raw, key: {name: "{{ pg }}", ln: "{{ line.number }}"}, set: {sec: "router bgp {{ asn }}{{ (' / address-family ipv4 vrf ' ~ parent.vrf) if 'vrf' in parent else (' / address-family ipv4' if 'afh' in parent else '') }}", text: "{{ line.text | trim }}"}}
           - id: bgp.pg.adv_interval
             match: '^neighbor (?P<pg>[A-Za-z][\w.-]*) advertisement-interval (?P<n>\d+)$'
             emit:
               - table: x_bgp_pg
                 key: {name: "{{ pg }}"}
                 set: {advertisement_interval: "{{ n }}"}
+              - {table: x_bgp_pg_raw, key: {name: "{{ pg }}", ln: "{{ line.number }}"}, set: {sec: "router bgp {{ asn }}{{ (' / address-family ipv4 vrf ' ~ parent.vrf) if 'vrf' in parent else (' / address-family ipv4' if 'afh' in parent else '') }}", text: "{{ line.text | trim }}"}}
           # ---- The rest of a neighbor (appendix A 3.31; BGP Command
           # Reference: "neighbor local-as", "neighbor next-hop-self [all]",
           # "neighbor remove-private-as [all [replace-as]]", "neighbor
@@ -701,54 +750,63 @@ rules:
               - table: x_bgp_pg
                 key: {name: "{{ pg }}"}
                 set: {"{{ flag | replace('-', '_') | replace(' ', '_') }}": "true"}
+              - {table: x_bgp_pg_raw, key: {name: "{{ pg }}", ln: "{{ line.number }}"}, set: {sec: "router bgp {{ asn }}{{ (' / address-family ipv4 vrf ' ~ parent.vrf) if 'vrf' in parent else (' / address-family ipv4' if 'afh' in parent else '') }}", text: "{{ line.text | trim }}"}}
           - id: bgp.pg.next_hop_self_all
             match: '^neighbor (?P<pg>[A-Za-z][\w.-]*) next-hop-self all$'
             emit:
               - table: x_bgp_pg
                 key: {name: "{{ pg }}"}
                 set: {next_hop_self: "true", next_hop_self_all: "true"}
+              - {table: x_bgp_pg_raw, key: {name: "{{ pg }}", ln: "{{ line.number }}"}, set: {sec: "router bgp {{ asn }}{{ (' / address-family ipv4 vrf ' ~ parent.vrf) if 'vrf' in parent else (' / address-family ipv4' if 'afh' in parent else '') }}", text: "{{ line.text | trim }}"}}
           - id: bgp.pg.passive
             match: '^neighbor (?P<pg>[A-Za-z][\w.-]*) transport connection-mode passive$'
             emit:
               - table: x_bgp_pg
                 key: {name: "{{ pg }}"}
                 set: {passive: "true"}
+              - {table: x_bgp_pg_raw, key: {name: "{{ pg }}", ln: "{{ line.number }}"}, set: {sec: "router bgp {{ asn }}{{ (' / address-family ipv4 vrf ' ~ parent.vrf) if 'vrf' in parent else (' / address-family ipv4' if 'afh' in parent else '') }}", text: "{{ line.text | trim }}"}}
           - id: bgp.pg.ttl_security
             match: '^neighbor (?P<pg>[A-Za-z][\w.-]*) ttl-security hops (?P<n>\d+)$'
             emit:
               - table: x_bgp_pg
                 key: {name: "{{ pg }}"}
                 set: {ttl_security_hops: "{{ n }}"}
+              - {table: x_bgp_pg_raw, key: {name: "{{ pg }}", ln: "{{ line.number }}"}, set: {sec: "router bgp {{ asn }}{{ (' / address-family ipv4 vrf ' ~ parent.vrf) if 'vrf' in parent else (' / address-family ipv4' if 'afh' in parent else '') }}", text: "{{ line.text | trim }}"}}
           - id: bgp.pg.timers3
             match: '^neighbor (?P<pg>[A-Za-z][\w.-]*) timers (?P<ka>\d+) (?P<hold>\d+) (?P<min>\d+)$'
             emit:
               - table: x_bgp_pg
                 key: {name: "{{ pg }}"}
                 set: {keepalive: "{{ ka }}", holdtime: "{{ hold }}", min_holdtime: "{{ min }}"}
+              - {table: x_bgp_pg_raw, key: {name: "{{ pg }}", ln: "{{ line.number }}"}, set: {sec: "router bgp {{ asn }}{{ (' / address-family ipv4 vrf ' ~ parent.vrf) if 'vrf' in parent else (' / address-family ipv4' if 'afh' in parent else '') }}", text: "{{ line.text | trim }}"}}
           - id: bgp.pg.local_as
             match: '^neighbor (?P<pg>[A-Za-z][\w.-]*) local-as (?P<asn>\d+)(?P<np> no-prepend(?P<ra> replace-as(?P<da> dual-as)?)?)?$'
             emit:
               - table: x_bgp_pg
                 key: {name: "{{ pg }}"}
                 set: {local_as: "{{ asn }}", local_as_no_prepend: "{{ 'true' if np else '' }}", local_as_replace_as: "{{ 'true' if ra else '' }}", local_as_dual_as: "{{ 'true' if da else '' }}"}
+              - {table: x_bgp_pg_raw, key: {name: "{{ pg }}", ln: "{{ line.number }}"}, set: {sec: "router bgp {{ asn }}{{ (' / address-family ipv4 vrf ' ~ parent.vrf) if 'vrf' in parent else (' / address-family ipv4' if 'afh' in parent else '') }}", text: "{{ line.text | trim }}"}}
           - id: bgp.pg.allowas_in
             match: '^neighbor (?P<pg>[A-Za-z][\w.-]*) allowas-in(?: (?P<n>\d+))?$'
             emit:
               - table: x_bgp_pg
                 key: {name: "{{ pg }}"}
                 set: {allowas_in: "{{ n if n else '3' }}"}
+              - {table: x_bgp_pg_raw, key: {name: "{{ pg }}", ln: "{{ line.number }}"}, set: {sec: "router bgp {{ asn }}{{ (' / address-family ipv4 vrf ' ~ parent.vrf) if 'vrf' in parent else (' / address-family ipv4' if 'afh' in parent else '') }}", text: "{{ line.text | trim }}"}}
           - id: bgp.pg.remove_private_as
             match: '^neighbor (?P<pg>[A-Za-z][\w.-]*) remove-private-as(?P<all> all(?P<rep> replace-as)?)?$'
             emit:
               - table: x_bgp_pg
                 key: {name: "{{ pg }}"}
                 set: {remove_private_as: "{{ 'replace' if rep else ('all' if all else 'private_only') }}"}
+              - {table: x_bgp_pg_raw, key: {name: "{{ pg }}", ln: "{{ line.number }}"}, set: {sec: "router bgp {{ asn }}{{ (' / address-family ipv4 vrf ' ~ parent.vrf) if 'vrf' in parent else (' / address-family ipv4' if 'afh' in parent else '') }}", text: "{{ line.text | trim }}"}}
           - id: bgp.pg.advertise_map
             match: '^neighbor (?P<pg>[A-Za-z][\w.-]*) advertise-map (?P<am>\S+) (?P<kind>exist-map|non-exist-map) (?P<cm>\S+)$'
             emit:
               - table: x_bgp_pg
                 key: {name: "{{ pg }}"}
                 set: {advertise_map: "{{ am }}", "advertise_{{ kind | replace('-map', '') | replace('-', '_') }}_map": "{{ cm }}"}
+              - {table: x_bgp_pg_raw, key: {name: "{{ pg }}", ln: "{{ line.number }}"}, set: {sec: "router bgp {{ asn }}{{ (' / address-family ipv4 vrf ' ~ parent.vrf) if 'vrf' in parent else (' / address-family ipv4' if 'afh' in parent else '') }}", text: "{{ line.text | trim }}"}}
           # The address family of a peer group is switched on like that of a
           # neighbor (on by default for IPv4): the line sets no value.
           - id: bgp.pg.activate
@@ -757,6 +815,7 @@ rules:
               - table: x_bgp_pg
                 key: {name: "{{ pg }}"}
                 set: {activate: "true"}
+              - {table: x_bgp_pg_raw, key: {name: "{{ pg }}", ln: "{{ line.number }}"}, set: {sec: "router bgp {{ asn }}{{ (' / address-family ipv4 vrf ' ~ parent.vrf) if 'vrf' in parent else (' / address-family ipv4' if 'afh' in parent else '') }}", text: "{{ line.text | trim }}"}}
           # Without "mask" the network is one of a class (the tech note 19345
           # of the README: "Networks that fall on a major net boundary do
           # not need to have a mask included"). An address that is not the
@@ -850,6 +909,25 @@ rules:
           - id: bgp.maximum_paths.eibgp
             match: '^maximum-paths eibgp (?P<n>\d+)$'
             set: {max_paths_eibgp: "{{ n }}"}
+          # The rest of the lines of BGP, as they are (spec 14.44.2): kept with
+          # the block they stand in ("router bgp <AS>", its "address-family
+          # ipv4", or the address family of the VRF) and written back there
+          # (templates/plt_in.j2). This rule is the last of the three places.
+          # The forms of the BGP Command Reference ("neighbor {ip-address |
+          # peer-group-name} maximum-prefix maximum [threshold]
+          # [discard-extra] [restart restart-interval] [warning-only]",
+          # "network ip-address backdoor", "aggregate-address address mask
+          # [as-set] [as-confed-set] [summary-only] [suppress-map map-name]
+          # [advertise-map map-name] [attribute-map map-name]", "bgp
+          # dmzlink-bw", "distance bgp external-distance internal-distance
+          # local-distance") and of the MPLS Command Reference ("neighbor
+          # send-label [explicit-null]").
+          - id: u.bgp.line
+            match: '^(?P<txt>neighbor \S+ maximum-prefix \d+(?: \d+)?(?: discard-extra)?(?: restart \d+)?(?: warning-only)?|neighbor \S+ send-label(?: explicit-null)?|network \d+\.\d+\.\d+\.\d+(?: mask \d+\.\d+\.\d+\.\d+)? backdoor|aggregate-address \d+\.\d+\.\d+\.\d+ \d+\.\d+\.\d+\.\d+(?: as-set)?(?: as-confed-set)?(?: summary-only)?(?: suppress-map \S+)?(?: advertise-map \S+)?(?: attribute-map \S+)?|bgp dmzlink-bw|distance bgp \d+ \d+ \d+)$'
+            emit:
+              - table: platform_lines
+                key: {if_name: "", section: "router bgp {{ asn }}{{ (' / address-family ipv4 vrf ' ~ parent.vrf) if 'vrf' in parent else (' / address-family ipv4' if 'afh' in parent else '') }}", line: "{{ txt }}"}
+                set: {vendor: cisco_ios, seq: "{{ rows('platform_lines') | length + 1 }}"}
 
       # ---- IPv6 (appendix A 3.23): the session of a neighbor stands under
       # "router bgp", what it does with IPv6 routes under "address-family
@@ -867,42 +945,49 @@ rules:
           - table: x_bgp_n6
             key: {neighbor: "{{ addr | ip }}"}
             set: {remote_as: "{{ ras }}"}
+          - {table: x_bgp_n6_raw, key: {neighbor: "{{ addr | ip }}", ln: "{{ line.number }}"}, set: {sec: "router bgp {{ asn }}", text: "{{ line.text | trim }}"}}
       - id: bgp.n6.description
         match: '^neighbor (?P<addr>[0-9A-Fa-f]*:[0-9A-Fa-f:]+) description (?P<text>.+)$'
         emit:
           - table: x_bgp_n6
             key: {neighbor: "{{ addr | ip }}"}
             set: {description: "{{ text }}"}
+          - {table: x_bgp_n6_raw, key: {neighbor: "{{ addr | ip }}", ln: "{{ line.number }}"}, set: {sec: "router bgp {{ asn }}", text: "{{ line.text | trim }}"}}
       - id: bgp.n6.password7
         match: '^neighbor (?P<addr>[0-9A-Fa-f]*:[0-9A-Fa-f:]+) password 7 (?P<pw>\S+)$'
         emit:
           - table: x_bgp_n6
             key: {neighbor: "{{ addr | ip }}"}
             set: {password: "7 {{ pw }}"}
+          - {table: x_bgp_n6_raw, key: {neighbor: "{{ addr | ip }}", ln: "{{ line.number }}"}, set: {sec: "router bgp {{ asn }}", text: "neighbor {{ addr }} password 7 <secret-1>", secret: "{{ pw }}"}}
       - id: bgp.n6.password
         match: '^neighbor (?P<addr>[0-9A-Fa-f]*:[0-9A-Fa-f:]+) password (?:0 )?(?P<pw>\S+)$'
         emit:
           - table: x_bgp_n6
             key: {neighbor: "{{ addr | ip }}"}
             set: {password: "{{ pw }}"}
+          - {table: x_bgp_n6_raw, key: {neighbor: "{{ addr | ip }}", ln: "{{ line.number }}"}, set: {sec: "router bgp {{ asn }}", text: "neighbor {{ addr }} password <secret-1>", secret: "{{ pw }}"}}
       - id: bgp.n6.multihop
         match: '^neighbor (?P<addr>[0-9A-Fa-f]*:[0-9A-Fa-f:]+) ebgp-multihop (?P<ttl>\d+)$'
         emit:
           - table: x_bgp_n6
             key: {neighbor: "{{ addr | ip }}"}
             set: {ebgp_multihop: "{{ ttl }}"}
+          - {table: x_bgp_n6_raw, key: {neighbor: "{{ addr | ip }}", ln: "{{ line.number }}"}, set: {sec: "router bgp {{ asn }}", text: "{{ line.text | trim }}"}}
       - id: bgp.n6.update_source
         match: '^neighbor (?P<addr>[0-9A-Fa-f]*:[0-9A-Fa-f:]+) update-source (?P<ifn>\S+)$'
         emit:
           - table: x_bgp_n6
             key: {neighbor: "{{ addr | ip }}"}
             set: {update_source: "{{ ifn | ifname }}"}
+          - {table: x_bgp_n6_raw, key: {neighbor: "{{ addr | ip }}", ln: "{{ line.number }}"}, set: {sec: "router bgp {{ asn }}", text: "{{ line.text | trim }}"}}
       - id: bgp.n6.shutdown
         match: '^neighbor (?P<addr>[0-9A-Fa-f]*:[0-9A-Fa-f:]+) shutdown$'
         emit:
           - table: x_bgp_n6
             key: {neighbor: "{{ addr | ip }}"}
             set: {enabled: "false"}
+          - {table: x_bgp_n6_raw, key: {neighbor: "{{ addr | ip }}", ln: "{{ line.number }}"}, set: {sec: "router bgp {{ asn }}", text: "{{ line.text | trim }}"}}
       # A line that only holds other lines.
       - id: bgp.af6
         match: '^address-family ipv6(?: unicast)?$'
@@ -915,36 +1000,42 @@ rules:
               - table: x_bgp_n6
                 key: {neighbor: "{{ addr | ip }}"}
                 set: {activate: "true"}
+              - {table: x_bgp_n6_raw, key: {neighbor: "{{ addr | ip }}", ln: "{{ line.number }}"}, set: {sec: "router bgp {{ asn }} / address-family ipv6", text: "{{ line.text | trim }}"}}
           - id: bgp.af6.next_hop_self
             match: '^neighbor (?P<addr>[0-9A-Fa-f]*:[0-9A-Fa-f:]+) next-hop-self$'
             emit:
               - table: x_bgp_n6
                 key: {neighbor: "{{ addr | ip }}"}
                 set: {next_hop_self: "true"}
+              - {table: x_bgp_n6_raw, key: {neighbor: "{{ addr | ip }}", ln: "{{ line.number }}"}, set: {sec: "router bgp {{ asn }} / address-family ipv6", text: "{{ line.text | trim }}"}}
           - id: bgp.af6.soft_in
             match: '^neighbor (?P<addr>[0-9A-Fa-f]*:[0-9A-Fa-f:]+) soft-reconfiguration inbound$'
             emit:
               - table: x_bgp_n6
                 key: {neighbor: "{{ addr | ip }}"}
                 set: {soft_reconfig_in: "true"}
+              - {table: x_bgp_n6_raw, key: {neighbor: "{{ addr | ip }}", ln: "{{ line.number }}"}, set: {sec: "router bgp {{ asn }} / address-family ipv6", text: "{{ line.text | trim }}"}}
           - id: bgp.af6.prefix_list
             match: '^neighbor (?P<addr>[0-9A-Fa-f]*:[0-9A-Fa-f:]+) prefix-list (?P<list>\S+) (?P<dir>in|out)$'
             emit:
               - table: x_bgp_n6
                 key: {neighbor: "{{ addr | ip }}"}
                 set: {"prefix_list_{{ dir }}": "{{ list }}"}
+              - {table: x_bgp_n6_raw, key: {neighbor: "{{ addr | ip }}", ln: "{{ line.number }}"}, set: {sec: "router bgp {{ asn }} / address-family ipv6", text: "{{ line.text | trim }}"}}
           - id: bgp.af6.route_map
             match: '^neighbor (?P<addr>[0-9A-Fa-f]*:[0-9A-Fa-f:]+) route-map (?P<map>\S+) (?P<dir>in|out)$'
             emit:
               - table: x_bgp_n6
                 key: {neighbor: "{{ addr | ip }}"}
                 set: {"filter_{{ dir }}": "{{ map }}"}
+              - {table: x_bgp_n6_raw, key: {neighbor: "{{ addr | ip }}", ln: "{{ line.number }}"}, set: {sec: "router bgp {{ asn }} / address-family ipv6", text: "{{ line.text | trim }}"}}
           - id: bgp.af6.send_community
             match: '^neighbor (?P<addr>[0-9A-Fa-f]*:[0-9A-Fa-f:]+) send-community(?P<kind> standard| both| extended)?$'
             emit:
               - table: x_bgp_n6
                 key: {neighbor: "{{ addr | ip }}"}
                 set: {send_community: "{{ 'true' if kind != ' extended' else '' }}", send_ext_community: "{{ 'true' if kind in [' both', ' extended'] else '' }}"}
+              - {table: x_bgp_n6_raw, key: {neighbor: "{{ addr | ip }}", ln: "{{ line.number }}"}, set: {sec: "router bgp {{ asn }} / address-family ipv6", text: "{{ line.text | trim }}"}}
           - id: bgp.af6.network
             match: '^network (?P<p>[0-9A-Fa-f:]+/\d+)$'
             row: {table: bgp_processes, key: {vrf: ""}}
@@ -964,6 +1055,18 @@ rules:
               - table: bgp_ipv6_redistribute
                 key: {source: "{{ 'ospf' if src is startingwith('ospf') else src }}"}
                 set: {metric: "{{ metric }}", filter: "{{ map }}"}
+          # The rest of the lines of the address family, as they are (spec
+          # 14.44.2; templates/bgp_ipv6.j2).
+          # The forms of the BGP and IPv6 Command References: the maximum of
+          # a neighbor's prefixes, a summary of an IPv6 prefix
+          # ("aggregate-address ipv6-prefix/prefix-length [as-set]
+          # [summary-only] ..."), the distances.
+          - id: u.bgp.af6.line
+            match: '^(?P<txt>neighbor \S+ maximum-prefix \d+(?: \d+)?(?: discard-extra)?(?: restart \d+)?(?: warning-only)?|neighbor \S+ send-label(?: explicit-null)?|distance bgp \d+ \d+ \d+)$'
+            emit:
+              - table: platform_lines
+                key: {if_name: "", section: "router bgp {{ asn }} / address-family ipv6", line: "{{ txt }}"}
+                set: {vendor: cisco_ios, seq: "{{ rows('platform_lines') | length + 1 }}"}
 
       - id: bgp.af.end
         match: '^exit-address-family$'

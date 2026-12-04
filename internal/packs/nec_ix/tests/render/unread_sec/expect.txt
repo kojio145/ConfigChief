@@ -1,0 +1,33 @@
+hostname rt-a18
+!
+ip access-list acl-v6 permit ip src any dest any
+!
+ip access-list sec-0 permit ip src any dest any
+ike proposal ike-prop-0 encryption aes-256 hash sha2-256 group 2048-bit lifetime 28800
+ike policy ike-0 peer 203.0.113.20 key dummy-psk-a ike-prop-0
+ipsec autokey-proposal ipsec-prop-0 esp-aes-256 esp-sha
+ipsec autokey-map ipsec-0 sec-0 peer 203.0.113.20 ipsec-prop-0
+!
+ike proposal prop-6 encryption aes-256 hash sha2-256 group 2048-bit
+ike policy pol-6 peer 2001:db8:70::2 key dummy-psk-6 prop-6
+ike local-id pol-6 address 2001:db8:70::1
+ipsec autokey-proposal sprop-6 esp-aes-256 esp-sha
+ipsec autokey-map map-6 acl-v6 peer 2001:db8:70::2 sprop-6
+ipsec local-id ipsec-0 192.0.2.1/32
+!
+interface GigaEthernet0.0
+  ip address 203.0.113.1/29
+  no shutdown
+!
+interface Tunnel0.0
+  ip unnumbered GigaEthernet0.0
+  tunnel mode ipsec
+  ipsec policy tunnel ipsec-0 out
+  no shutdown
+!
+interface Tunnel1.0
+  ip unnumbered GigaEthernet0.0
+  tunnel mode ipsec
+  ipsec policy tunnel map-6 out
+  no shutdown
+!

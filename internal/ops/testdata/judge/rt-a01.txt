@@ -12,11 +12,11 @@ interface GigabitEthernet0/1
  ip load-sharing per-packet
 !
 ip sla 10
- icmp-echo 192.0.2.254
+ icmp-jitter 192.0.2.254
  frequency 30
 ip sla schedule 10 life forever start-time now
 ip sla 20
- icmp-echo 198.51.100.254
+ icmp-jitter 198.51.100.254
 !
 line vty 0 4
  transport input ssh

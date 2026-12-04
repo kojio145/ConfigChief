@@ -1,0 +1,3 @@
+sections:
+  - {id: main, template: main.j2}
+  - {id: extra, slot: extra}

@@ -2,8 +2,8 @@
 # - "area <id>" alone registers an area and says nothing more: read, no row.
 # - "match ipv6 access-list <list> cos <n>" (CRM, chapter 14).
 # - "class default" is a class map of the user; in the dataset "default" is
-#   class-default of the device. The block stays unknown, so that the two do
-#   not share a row.
+#   class-default of the device. The blocks are kept as the device wrote
+#   them, so that the two do not share a row (spec 14.44.1).
 # - "probe-timer wait" (CRM 17-23): the timeout of a probe, in seconds or in
 #   milliseconds. The dataset has milliseconds.
 tables:
@@ -18,10 +18,14 @@ tables:
   qos_class_matches:
     - {class: cm-z-v6, seq: 10, ipv6_acl: al-z-v6, cos: [3], queue: high}
     - {class: cm-z-v6, seq: 20, ipv6_acl: al-z-v6, cos: [4]}
-    - {class: default, seq: 10}
   qos_policies:
     - {policy: pm-z, class: cm-z-v6, bandwidth_kbps: 300}
     - {policy: pm-z, class: default, bandwidth_kbps: 200}
-unknown:
-  - "class default"
-  - "bandwidth 100"
+  # The class map "default" of the user and its class in the policy are
+  # kept whole, as the device wrote them (spec 14.44.1).
+  platform_lines:
+    - {section: "", line: "class-map match-any default", vendor: nec_ix}
+    - {section: "class-map match-any default", line: "match any", vendor: nec_ix}
+    - {section: "policy-map pm-z", line: "class default", vendor: nec_ix}
+    - {section: "policy-map pm-z / class default", line: "bandwidth 100", vendor: nec_ix}
+unknown: []

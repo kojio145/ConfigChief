@@ -21,9 +21,10 @@ tables:
     - {vrf: "", prefix: 198.51.100.0/23, summary_only: true, as_set: ""}
     - {vrf: "", prefix: 192.0.2.0/24, summary_only: true, as_set: true}
     - {vrf: "", prefix: 203.0.113.0/24, suppress_map: RM-SAMPLE-SUP}
+  # A group without a member is kept as the device writes it (spec 14.44.2).
+  platform_lines:
+    - {if_name: "", section: "router bgp 64496", line: "neighbor PG-SAMPLE-NONE peer-group"}
+    - {if_name: "", section: "router bgp 64496", line: "neighbor PG-SAMPLE-NONE remote-as 64500"}
 unknown:
   # Not on the boundary of its class: no prefix without a mask.
   - "network 192.0.2.64"
-  # A group without a member belongs to no row.
-  - "neighbor PG-SAMPLE-NONE peer-group"
-  - "neighbor PG-SAMPLE-NONE remote-as 64500"

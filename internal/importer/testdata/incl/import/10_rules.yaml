@@ -1,0 +1,17 @@
+rules:
+  - id: host
+    match: '^hostname (?P<name>\S+)$'
+    row: {table: devices, key: {}}
+  - id: net
+    match: '^net (?P<net>\S+)$'
+    emit:
+      - table: x_net
+        key: {prefix: "{{ net }}"}
+
+derive:
+  # The networks come from a template of the pack (templates/routes.j2).
+  - id: route
+    for: devices
+    as: d
+    each: {it: "{% include 'routes.j2' %}"}
+    row: {table: static_routes, key: {prefix: "{{ it }}", next_hop: 192.0.2.1}}

@@ -35,11 +35,18 @@ detect:
 blocks:
   # A banner: the text stands between two marks, the first character after
   # the keyword and the same character again (Operation Manual, "バナー入力
-  # モード"). The form that starts on the next line and ends with "%" has
-  # no mark on its first line and is not read (README).
+  # モード"). The form that starts on the next line is header_bare below.
   - id: header
     start: '^header (?P<kind>incoming|legal|login|motd|shell) (?P<delim>.)'
     end_by: delim
+  # A banner typed on the lines after the keyword: the device asks for the
+  # text and ends it with "%" (Command References, Fundamentals 10.1.33
+  # header, 1-10-31: "You can enter the banner message on the same line as
+  # the keywords or on different lines"; the example "Please input banner
+  # content, and quit with the character '%'"; spec 14.44.3).
+  - id: header_bare
+    start: '^header (?P<kind>legal|login|motd|shell)$'
+    end_mark: '%'
 
 hostname: '^sysname (?P<name>\S+)$'
 

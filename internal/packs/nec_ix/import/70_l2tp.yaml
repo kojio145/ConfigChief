@@ -15,8 +15,38 @@ rules:
     emit:
       - table: x_url_domain
         key: {list: "{{ list }}", domain: "{{ dom }}"}
+      - table: x_url_line
+        key: {list: "{{ list }}", n: "{{ line.number }}"}
+        set: {text: "{{ line.text | trim }}"}
+  # The other entries ("deny", "ip", "any", a name with "*" elsewhere; CRM
+  # p.13-19; spec 14.44.1): the whole list is kept as the device wrote it,
+  # in its order, in platform_lines ("url.keep.*" below). A LAC that uses
+  # the list still takes its domains; l2tp.j2 writes the kept lines in
+  # place of the lines it makes from them.
+  - id: url_list.odd
+    match: '^url-list (?P<list>[\w-]+) (?:permit|deny) (?:domain \S+|ip \S+|any)$'
+    emit:
+      - table: x_url_odd
+        key: {list: "{{ list }}"}
+      - table: x_url_line
+        key: {list: "{{ list }}", n: "{{ line.number }}"}
+        set: {text: "{{ line.text | trim }}"}
 
 derive:
+  # ---- the lists of URL (spec 14.44.1) ----
+  - id: url.keep.line
+    for: x_url_line
+    as: l
+    let: {odd: "lookup('x_url_odd', list=l.list)"}
+    when: "odd.list"
+    row: {table: platform_lines, key: {if_name: "", section: "", line: "{{ l.text }}"}}
+    set: {vendor: nec_ix, seq: "{{ rows('platform_lines') | length + 1 }}"}
+  - id: url.keep.read
+    for: x_url_line
+    as: l
+    let: {odd: "lookup('x_url_odd', list=l.list)"}
+    when: "not odd.list and read_all(l) > 0"
+    row: {table: devices, key: {}}
   # ---- LNS ----
   # A tunnel interface in the mode "l2tp-lns ipsec" is bound to a PPP
   # profile: the profile is the row, and each such interface is one caller

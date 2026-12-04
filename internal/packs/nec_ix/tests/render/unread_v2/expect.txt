@@ -1,0 +1,39 @@
+hostname rt-a19
+!
+ikev2 authentication psk id ipv4 203.0.113.1 key char dummy-psk-a
+ikev2 authentication psk id ipv4 203.0.113.20 key char dummy-psk-a
+!
+ikev2 profile ikev2-0
+  child-lifetime 28800
+  local-authentication psk
+  sa-lifetime 86400
+!
+ikev2 authentication psk id ipv6 2001:db8:80::1 key char dummy-psk-6
+ikev2 authentication psk id ipv6 2001:db8:80::2 key char dummy-psk-6
+!
+interface GigaEthernet0.0
+  ip address 203.0.113.1/29
+  no shutdown
+!
+interface Tunnel0.0
+  ip unnumbered GigaEthernet0.0
+  tunnel mode ipsec-ikev2
+  ikev2 binding ikev2-0
+  ikev2 peer 203.0.113.20 authentication psk
+  ikev2 source-address GigaEthernet0.0
+  ikev2 local-ts ipv4 address 192.0.2.0 192.0.2.127
+  no shutdown
+!
+interface Tunnel1.0
+  ip unnumbered GigaEthernet0.0
+  tunnel mode ipsec-ikev2
+  ikev2 peer 2001:db8:80::2 authentication psk id ipv6 2001:db8:80::2
+  ikev2 local-authentication psk id ipv6 2001:db8:80::1
+  no shutdown
+!
+interface Tunnel2.0
+  ip unnumbered GigaEthernet0.0
+  tunnel mode mgre ipsec-ikev2
+  nhrp nhs 192.0.2.254/24 nbma 198.51.100.99
+  no shutdown
+!

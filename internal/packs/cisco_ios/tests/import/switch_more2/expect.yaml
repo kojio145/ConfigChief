@@ -12,11 +12,8 @@ tables:
     - {if_name: GigabitEthernet1/0/2, ip_source_guard: ip_mac, arp_inspection_unlimited: true, poe: never, auth_reauth_period: "7200", mab: eap}
     - {if_name: GigabitEthernet1/0/3, poe: auto, poe_max: 15400}
     - {if_name: GigabitEthernet1/0/48, trunk_pruning_vlans: [10-20], dhcp_snooping_trust: true, arp_inspection_trust: true}
-unknown:
-  # The form of 802.1X with "access-session" goes with a policy of the type
-  # "control subscriber" that has no table.
-  - "access-session port-control auto"
-  # The older form of IP source guard with the MAC address.
-  - "ip verify source port-security"
-  # The subtraction from the allowed VLANs (appendix A 3.22).
-  - "switchport trunk allowed vlan remove 35"
+  # access-session on a port without a control policy, kept as the device
+  # writes it (spec 14.44.2).
+  platform_lines:
+    - {if_name: "GigabitEthernet1/0/2", section: "", line: "access-session port-control auto"}
+unknown: []

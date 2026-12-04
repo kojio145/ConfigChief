@@ -110,7 +110,8 @@ note|{{ what }}: コマンドを {{ target }} の書き方に直して書きま�
 {% endif %}
 {% set pols = o.policies | list %}
 {% if mode == 'check' %}
-{% if not s.ok %}
+{% set ptime = rows('platform_lines', section='scheduler schedule ' ~ o.name) | selectattr('vendor', 'equalto', 'nec_qx') | map(attribute='line') | select('startingwith', 'time ') | list %}
+{% if not s.ok and not (ptime and not o.schedule) %}
 {% set fails.v = fails.v + [what ~ ': 時刻の決まり「' ~ o.schedule ~ '」が読めません（at 時:分 [月 日 | 日] [曜日] か in [[日:]時:]分 で書きます）'] %}
 {% endif %}
 {% elif s.ok and s.v != o.schedule %}

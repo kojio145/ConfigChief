@@ -46,9 +46,13 @@ rules:
       # one of the two). The addresses are H-H-H on the device and written
       # with dots in the dataset.
       - id: dhcp.pool.m32.bind
+        # The table has a network or one address given to one client: a
+        # second binding, or a binding in a pool with a network, is kept as
+        # it is (dhcp.pool.plt below; spec 14.44.3).
+        when: "not (row.host or row.network)"
         match: '^static-bind ip-address (?P<addr>\d+\.\d+\.\d+\.\d+) (?:mask (?P<mask>\d+\.\d+\.\d+\.\d+)|(?P<len>\d+)) (?P<kind>hardware-address|client-identifier) (?P<id>[0-9a-f]{4}(?:-[0-9a-f]{4})*(?:-[0-9a-f]{2})?)$'
         set:
-          host: "{{ ((addr | with_mask(mask)) if mask else (addr ~ '/' ~ len)) if not (row.host or row.network) else fail('この表のプールは、ネットワークか、固定で配るアドレス 1 つの、どちらかです（2 つ目の static-bind と、network のあるプールの static-bind は持てません。追加コンフィグに書いてください）') }}"
+          host: "{{ ((addr | with_mask(mask)) if mask else (addr ~ '/' ~ len)) }}"
           hardware_address: "{{ (id | replace('-', '.')) if kind == 'hardware-address' else '' }}"
           client_id: "{{ (id | replace('-', '.')) if kind == 'client-identifier' else '' }}"
       - id: dhcp.pool.m32.nbns
@@ -71,6 +75,57 @@ rules:
         match: '^option (?P<code>\d+) (?P<kind>ascii|hex) (?P<text>\S+)$'
         row: {table: dhcp_options, key: {pool: "{{ parent.name }}", code: "{{ code }}"}}
         set: {kind: "{{ kind }}", value: "{{ text }}"}
+      # The commands of "DHCP address pool view" in the command manual (17 commands; pages 4-6-18, ..., 4-6-4), kept
+      # as they are in platform_lines, with the lines below them (seven levels) (spec 14.44.3). The pattern is made from their "Syntax" (import/99_platform.yaml).
+      - id: dhcp.pool.plt
+        match: '^(?P<p1>(?:undo )?(?:address range \S+(?: \S+)*?|bims-server ip \S+(?: port \S+)? sharekey(?: cipher| simple) .+|bootfile-name \S+|dns-list \S+|domain-name \S+|expired(?: day \S+(?: hour \S+(?: minute \S+(?: second \S+)?)?)?| unlimited)|forbidden-ip \S+|gateway-list \S+|nbns-list \S+|netbios-type(?: b-node| h-node| m-node| p-node)|network \S+(?: \S+| mask \S+)?(?: secondary)?|next-server \S+|option \S+(?: ascii \S+| hex \S+| ip-address \S+)|static-bind ip-address \S+(?: \S+| mask \S+)?(?: client-identifier \S+| hardware-address \S+(?: ethernet| token-ring)?)|tftp-server domain-name \S+|tftp-server ip-address \S+|undo address range|undo bims-server|undo bootfile-name|undo dns-list(?: \S+)?|undo domain-name|undo expired|undo forbidden-ip(?: \S+)?|undo gateway-list(?: \S+)?|undo nbns-list(?: \S+)?|undo netbios-type|undo network \S+(?: \S+| mask \S+)?(?: secondary)?|undo next-server|undo option \S+|undo static-bind ip-address \S+|undo tftp-server domain-name|undo tftp-server ip-address|undo voice-config(?: as-ip| fail-over| ncp-ip| voice-vlan)?|voice-config(?: as-ip \S+| fail-over \S+(?: \S+)*?| ncp-ip \S+| voice-vlan \S+(?: disable| enable))))$'
+        when: "not (rows('devices') and (rows('devices')[0].os_version | string) is startingwith('5.'))"
+        emit:
+          - table: platform_lines
+            key: {if_name: "", section: "dhcp server ip-pool {{ name }}", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in p1 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}
+            set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in p1 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
+        children:
+          - id: dhcp.pool.plt.2
+            match: '^(?P<p2>.+)$'
+            emit:
+              - table: platform_lines
+                key: {if_name: "", section: "dhcp server ip-pool {{ name }} / {{ p1 }}", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in p2 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}
+                set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in p2 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
+            children:
+              - id: dhcp.pool.plt.3
+                match: '^(?P<p3>.+)$'
+                emit:
+                  - table: platform_lines
+                    key: {if_name: "", section: "dhcp server ip-pool {{ name }} / {{ p1 }} / {{ p2 }}", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in p3 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}
+                    set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in p3 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
+                children:
+                  - id: dhcp.pool.plt.4
+                    match: '^(?P<p4>.+)$'
+                    emit:
+                      - table: platform_lines
+                        key: {if_name: "", section: "dhcp server ip-pool {{ name }} / {{ p1 }} / {{ p2 }} / {{ p3 }}", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in p4 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}
+                        set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in p4 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
+                    children:
+                      - id: dhcp.pool.plt.5
+                        match: '^(?P<p5>.+)$'
+                        emit:
+                          - table: platform_lines
+                            key: {if_name: "", section: "dhcp server ip-pool {{ name }} / {{ p1 }} / {{ p2 }} / {{ p3 }} / {{ p4 }}", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in p5 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}
+                            set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in p5 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
+                        children:
+                          - id: dhcp.pool.plt.6
+                            match: '^(?P<p6>.+)$'
+                            emit:
+                              - table: platform_lines
+                                key: {if_name: "", section: "dhcp server ip-pool {{ name }} / {{ p1 }} / {{ p2 }} / {{ p3 }} / {{ p4 }} / {{ p5 }}", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in p6 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}
+                                set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in p6 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
+                            children:
+                              - id: dhcp.pool.plt.7
+                                match: '^(?P<p7>.+)$'
+                                emit:
+                                  - table: platform_lines
+                                    key: {if_name: "", section: "dhcp server ip-pool {{ name }} / {{ p1 }} / {{ p2 }} / {{ p3 }} / {{ p4 }} / {{ p5 }} / {{ p6 }}", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in p7 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}
+                                    set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in p7 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
 
   # Addresses kept back for the whole device: they go to the pool whose
   # network holds them. "forbidden-ip" inside a pool stays unknown.

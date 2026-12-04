@@ -201,6 +201,10 @@ acl {{ kind }} name {{ a.name }}
 {% endif %}
 {% endif %}
 {% endfor %}
+{% set blk = 'acl ' ~ a.name %}
+{% set ind = '' %}
+{% set only = '' %}
+{% include 'blk_platform.j2' %}
 #
 {% endfor %}
 {# IPv6 lists: basic when the number says so (2000-2999), or when a named
@@ -325,6 +329,10 @@ acl ipv6 {{ 'basic' if shape.basic else 'advanced' }} name {{ name }}
 {% endif %}
 {% endif %}
 {% endfor %}
+{% set blk = 'acl ipv6 ' ~ name %}
+{% set ind = '' %}
+{% set only = '' %}
+{% include 'blk_platform.j2' %}
 #
 {% endfor %}
 {# Prefix lists, AS path lists and community lists. #}
@@ -372,6 +380,14 @@ acl ipv6 {{ 'basic' if shape.basic else 'advanced' }} name {{ name }}
 {% for i in t.interfaces %}
 {% if i.policy_route and i.policy_route not in pbr.names %}
 {% set pbr.names = pbr.names + [i.policy_route] %}
+{% endif %}
+{% endfor %}
+{# A policy whose node has lines only this series has, kept in the block
+   "policy-based-route <name> ..." (spec 14.44.3), is one for packets too. #}
+{% for x in t.platform_lines %}
+{% set ps = (x.section | split(' / '))[0] | split(' ') %}
+{% if x.vendor == 'nec_qx' and not x.if_name and ps[0] == 'policy-based-route' and ps | length == 5 and ps[1] not in pbr.names %}
+{% set pbr.names = pbr.names + [ps[1]] %}
 {% endif %}
 {% endfor %}
 {% for r in t.route_policies %}
@@ -474,6 +490,10 @@ route-policy {{ r.name }} {{ r.action | required(what ~ ' の動作') }} node {{
  apply ip-address next-hop {{ x }}
 {% endfor %}
 {% endif %}
+{% set blk = ('policy-based-route ' if r.name in pbr.names else 'route-policy ') ~ r.name ~ ' ' ~ r.action ~ ' node ' ~ r.seq %}
+{% set ind = '' %}
+{% set only = '' %}
+{% include 'blk_platform.j2' %}
 #
 {% endfor %}
 {% if device.local_policy_route %}

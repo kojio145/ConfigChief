@@ -1,0 +1,20 @@
+# Third round of spec 14.44.2 (made-up values): the automatic tunnel of
+# IPv4-compatible addresses, OSPFv3 for IPv4 (kept whole under a
+# "router ospfv3" of its own) and the older form of a cellular line (a
+# chat script, SLIP and the line of the modem).
+tables:
+  tunnels:
+    - {if_name: "Tunnel20", source: "GigabitEthernet0/0", type: "ipv6_auto"}
+  platform_lines:
+    - {if_name: "", section: "", line: "chat-script chat-sample \"\" \"AT!CALL\" TIMEOUT 20 \"OK\""}
+    - {if_name: "Cellular0/2/0", section: "", line: "encapsulation slip"}
+    - {if_name: "Cellular0/2/0", section: "", line: "async mode interactive"}
+    - {if_name: "", section: "", line: "router ospfv3 7"}
+    - {if_name: "", section: "router ospfv3 7", line: "address-family ipv4 unicast"}
+    - {if_name: "", section: "router ospfv3 7 / address-family ipv4 unicast", line: "area 1 stub"}
+    - {if_name: "", section: "router ospfv3 7 / address-family ipv4 unicast", line: "redistribute connected"}
+    - {if_name: "", section: "", line: "line 0/2/0"}
+    - {if_name: "", section: "line 0/2/0", line: "script dialer chat-sample"}
+    - {if_name: "", section: "line 0/2/0", line: "modem InOut"}
+    - {if_name: "", section: "line 0/2/0", line: "no exec"}
+    - {if_name: "", section: "line 0/2/0", line: "transport input all"}

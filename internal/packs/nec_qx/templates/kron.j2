@@ -42,9 +42,19 @@ scheduler job {{ n }}
 {% if o.user %}
 {{ fail(what ~ ': 「動かすユーザ」は書けません（NEC QX のスケジュールが持つのはユーザの役割〈user-role〉で、ユーザではありません）') }}
 {% endif %}
-{% set w = o.schedule | required('時刻の決まり') | string | split %}
+{% set ptime = namespace(v=false) %}
+{% for a in t.platform_lines %}
+{% if a.vendor == 'nec_qx' and not a.if_name and a.section == 'scheduler schedule ' ~ o.name and a.line is startingwith('time ') %}
+{% set ptime.v = true %}
+{% endif %}
+{% endfor %}
+{% if ptime.v and o.schedule %}
+{{ fail(what ~ ': 「時刻の決まり」と、機種固有の設定の time の行の、両方があります（どちらか 1 つにしてください）') }}
+{% endif %}
+{% set w = (o.schedule | string | split) if ptime.v else (o.schedule | required('時刻の決まり') | string | split) %}
 {% set line = namespace(v='') %}
-{% if o.repeat == 'system-startup' %}
+{% if ptime.v %}
+{% elif o.repeat == 'system-startup' %}
 {{ fail(what ~ ': 起動のときに動かす予定は書けません（NEC QX のスケジュールに当たる指定がありません）') }}
 {% elif w[0] == 'at' %}
 {% set rest = w[2:] %}
@@ -78,6 +88,12 @@ scheduler schedule {{ o.name }}
 {% for p in o.policies %}
  job {{ p }}
 {% endfor %}
+{% if line.v %}
  {{ line.v }}
+{% endif %}
+{% set blk = 'scheduler schedule ' ~ o.name %}
+{% set ind = '' %}
+{% set only = '' %}
+{% include 'blk_platform.j2' %}
 #
 {% endfor %}

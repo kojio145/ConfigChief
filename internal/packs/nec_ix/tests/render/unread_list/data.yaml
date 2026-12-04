@@ -1,0 +1,20 @@
+# The lists kept whole, written after the lists of the table and before the
+# interfaces that name them (spec 14.44.1; made-up values).
+tables:
+  devices:
+    - {hostname: rt-a13, vendor: nec_ix}
+  interfaces:
+    - {name: GigaEthernet0.0, enabled: true, ipv4: 203.0.113.1/29, acl_in: acl-k, acl_in_more: [acl-s, acl-n]}
+  acls:
+    - {name: acl-k, type: extended}
+    - {name: acl-s, type: extended, seq_step: 10}
+    - {name: acl-n, type: extended}
+  acl_entries:
+    - {acl: acl-n, seq: 10, action: permit, protocol: ip, src: 192.0.2.0/25, dst: any}
+  platform_lines:
+    - {line: "ip access-list acl-k permit tcp src any dest 203.0.113.10/32 dport eq 443", vendor: nec_ix, seq: 1}
+    - {line: "ip access-list acl-k permit ip src-domain www.example.com dest any", vendor: nec_ix, seq: 2}
+    - {line: "ip access-list acl-k deny ip src any dest any", vendor: nec_ix, seq: 3}
+    - {line: "ip access-list acl-s sequence-mode 10", vendor: nec_ix, seq: 4}
+    - {line: "ip access-list acl-s 10 permit ip src 198.51.100.0 0.0.0.255 dest any", vendor: nec_ix, seq: 5}
+    - {line: "ip access-list acl-s 20 deny ip src any dest any", vendor: nec_ix, seq: 6}

@@ -12,11 +12,17 @@
  no mop sysid
 {% endif %}
 {% for a in t.platform_lines | natural(attribute='seq') %}
-{% if a.vendor == 'cisco_ios' and a.if_name == i.name and not a.section %}
- {{ a.line }}
+{% set tun_l = (a.line is startingwith('tunnel protection ') or a.line is startingwith('tunnel vrf ')) and (t.tunnels | selectattr('if_name', 'equalto', i.name) | list) %}
+{% if a.vendor == 'cisco_ios' and a.if_name == i.name and not a.section and not (a.line is startingwith('tunnel 6rd ')) and not tun_l %}
+{% if a.line is startingwith('pppoe-client ') %}
+{# The switch of PPPoE on the port is read as a mark (ignore.yaml): it is
+   written with the client line kept as it is (spec 14.44.2). #}
+ pppoe enable group global
+{% endif %}
+ {{ a.line | secrets(a.secret) }}
 {% for b in t.platform_lines | natural(attribute='seq') %}
 {% if b.vendor == 'cisco_ios' and b.if_name == i.name and b.section == a.line %}
-  {{ b.line }}
+  {{ b.line | secrets(b.secret) }}
 {% endif %}
 {% endfor %}
 {% endif %}

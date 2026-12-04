@@ -224,6 +224,13 @@ ip access-list {{ kind }} {{ a.name }}
 {% endif %}
 {% endif %}
 {% endfor %}
+{# The entries with words no column holds, with their numbers (templates/
+   plt_in.j2; spec 14.44.2). #}
+{% set plt_sec = 'ip access-list ' ~ kind ~ ' ' ~ a.name %}
+{% set plt_ind = ' ' %}
+{% if t.platform_lines %}
+{% include 'plt_in.j2' %}
+{% endif %}
 !
 {% endfor %}
 {# The description of a list stands on its first row (appendix A 3.36; BGP

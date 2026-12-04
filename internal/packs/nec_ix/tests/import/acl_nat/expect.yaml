@@ -65,19 +65,20 @@ tables:
     - {name: dhcp-f-b, network: 192.0.2.128/25, lease: infinite}
     - {name: dhcp-f-c, network: 192.0.2.0/25, lease: 100s}
 
-unknown:
-  # An address with a wildcard, and a domain.
-  - "ip access-list acl-f-wild permit ip src 192.0.2.0 0.0.0.255 dest any"
-  - "ip access-list acl-f-dom permit ip src-domain host1.example.com dest any"
-  # A pool with two ranges, and the translation that uses it.
-  - "ip nat pool pool-f-b 203.0.113.41 203.0.113.42"
-  - "ip nat pool pool-f-b 203.0.113.45 203.0.113.46"
-  - "ip nat dynamic list acl-f-nat2 pool pool-f-b"
-  # A reserved service that is not TCP or UDP.
-  - "ip napt service ping 198.51.100.24"
-  # A group that mixes events with and without "sub".
-  - "watch-group wg-f-mix 40"
-  - "event 10 sub 10 ip unreach-host 203.0.113.11"
-  - "event 20 ip unreach-host 203.0.113.12"
-  - "network-monitor wg-f-mix enable"
+  # A list with a wildcard or a domain is kept whole (spec 14.44.1).
+  platform_lines:
+    - {if_name: "", section: "", line: "ip access-list acl-f-wild permit ip src 192.0.2.0 0.0.0.255 dest any", vendor: nec_ix}
+    - {line: "ip access-list acl-f-dom permit ip src-domain host1.example.com dest any", vendor: nec_ix}
+    # A group that mixes events with and without "sub" is kept whole.
+    - {line: "watch-group wg-f-mix 40", vendor: nec_ix}
+    - {section: "watch-group wg-f-mix 40", line: "event 10 sub 10 ip unreach-host 203.0.113.11", vendor: nec_ix}
+    - {section: "watch-group wg-f-mix 40", line: "event 20 ip unreach-host 203.0.113.12", vendor: nec_ix}
+    - {line: "network-monitor wg-f-mix enable", vendor: nec_ix}
+    # A pool with two ranges, and the translation that uses it; a reserved
+    # service that is not TCP or UDP.
+    - {line: "ip nat pool pool-f-b 203.0.113.41 203.0.113.42", vendor: nec_ix}
+    - {line: "ip nat pool pool-f-b 203.0.113.45 203.0.113.46", vendor: nec_ix}
+    - {if_name: GigaEthernet0.0, line: "ip nat dynamic list acl-f-nat2 pool pool-f-b", vendor: nec_ix}
+    - {if_name: GigaEthernet0.0, line: "ip napt service ping 198.51.100.24", vendor: nec_ix}
+unknown: []
 ignored_min: 0

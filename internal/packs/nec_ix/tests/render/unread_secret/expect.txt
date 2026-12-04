@@ -1,0 +1,27 @@
+hostname rt-a12
+!
+ip access-list acl-mk permit ip src 192.0.2.0/25 dest 198.51.100.0/24
+!
+ipsec manualkey mk-in esp-aes dummy-esp-key-in esp-sha dummy-hash-key-in
+ipsec manualkey-map map-mk acl-mk peer 203.0.113.20 mk-in/300/ none
+!
+ppp profile ppp-c
+  authentication myname sample-user@example.net
+  authentication secret-password 1 sample-user@example.net dummy-encrypted-pw
+  authentication accept chap
+!
+interface GigaEthernet0.0
+  ip address 203.0.113.1/29
+  no shutdown
+!
+interface GigaEthernet0.1
+  ip address ipcp
+  ppp binding ppp-c
+  no shutdown
+!
+interface Tunnel0.0
+  ip unnumbered GigaEthernet0.0
+  tunnel mode ipsec
+  ipsec policy tunnel map-mk out
+  no shutdown
+!

@@ -1,0 +1,14 @@
+# Made-up values: the input of tests/import/ipsec_review_keyring before the
+# sixth round (spec 14.44.2). A peer of the IKEv2 keyring with an address
+# and a host name at once (site-a), and one with one way in hexadecimal and
+# the other in text (site-c), have no form in a row: the IPsec of the
+# device makes no row, and every line of it is kept as the device writes
+# it, in its order, in platform_lines (the keys in the secrets of the line;
+# the lines under the tunnel interfaces under them). The tunnels keep their
+# rows (type ipsec).
+tables:
+  ipsec_tunnels: []
+  ipsec_proposals: []
+  ipsec_selectors: []
+  platform_lines:
+unknown: []

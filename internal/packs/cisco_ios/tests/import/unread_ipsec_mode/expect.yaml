@@ -1,0 +1,13 @@
+# Made-up values: the input of tests/import/ipsec_review_pfs_mode before the
+# sixth round (spec 14.44.2). A later transform set of a crypto map entry
+# in another mode than the row's has no form in a row: the IPsec of the
+# device is kept as the device writes it, in its order, in platform_lines;
+# the access list stays whole.
+tables:
+  ipsec_tunnels: []
+  ipsec_proposals: []
+  ipsec_selectors: []
+  acls:
+    - {name: ACL-REVIEW}
+  platform_lines:
+unknown: []

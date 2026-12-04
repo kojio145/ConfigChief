@@ -39,11 +39,13 @@ tables:
     - {family: ipv4, source: bgp, process_id: "", metric: 5}
     - {family: ipv6, source: static, metric: 2}
     - {family: ipv6, source: ospf, process_id: 1, filter: RM-SAMPLE-RIP}
+  # An interface no network of the process covers: its RIP line is kept as
+  # the device writes it (spec 14.44.2).
+  platform_lines:
+    - {if_name: "GigabitEthernet0/2", section: "", line: "ip rip send version 2"}
+    - {if_name: "GigabitEthernet0/1", section: "", line: "ipv6 rip sample default-information only"}
 unknown:
-  - "ipv6 rip other enable"
-  - "ipv6 rip sample default-information only"
-  - "ip rip send version 2"
+  # Not in the syntax of the command references (spec 14.44.2, fourth round).
   - "distance 140"
-  - "neighbor 192.0.2.2"
-  - "offset-list 10 in 2 GigabitEthernet0/0"
+  - "ipv6 rip other enable"
 ignored_min: 1

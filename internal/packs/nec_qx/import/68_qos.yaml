@@ -42,10 +42,62 @@ rules:
         match: '^if-match protocol (?P<p>ip|ipv6)$'
         row: {table: qos_class_matches, key: {class: "{{ name }}", seq: "{{ (rows('qos_class_matches', class=name) | length + 1) * 10 }}"}}
         set: {protocol: "{{ p }}"}
+      # The commands of "Traffic class view" in the command manual (1 commands; pages 8-2-2), kept
+      # as they are in platform_lines, with the lines below them (seven levels) (spec 14.44.3). The pattern is made from their "Syntax" (import/99_platform.yaml).
+      - id: qos.class.plt
+        match: '^(?P<p1>(?:undo )?(?:if-match .+|undo if-match .+))$'
+        when: "not (rows('devices') and (rows('devices')[0].os_version | string) is startingwith('5.'))"
+        emit:
+          - table: platform_lines
+            key: {if_name: "", section: "traffic classifier {{ name }}", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in p1 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}
+            set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in p1 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
+        children:
+          - id: qos.class.plt.2
+            match: '^(?P<p2>.+)$'
+            emit:
+              - table: platform_lines
+                key: {if_name: "", section: "traffic classifier {{ name }} / {{ p1 }}", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in p2 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}
+                set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in p2 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
+            children:
+              - id: qos.class.plt.3
+                match: '^(?P<p3>.+)$'
+                emit:
+                  - table: platform_lines
+                    key: {if_name: "", section: "traffic classifier {{ name }} / {{ p1 }} / {{ p2 }}", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in p3 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}
+                    set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in p3 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
+                children:
+                  - id: qos.class.plt.4
+                    match: '^(?P<p4>.+)$'
+                    emit:
+                      - table: platform_lines
+                        key: {if_name: "", section: "traffic classifier {{ name }} / {{ p1 }} / {{ p2 }} / {{ p3 }}", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in p4 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}
+                        set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in p4 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
+                    children:
+                      - id: qos.class.plt.5
+                        match: '^(?P<p5>.+)$'
+                        emit:
+                          - table: platform_lines
+                            key: {if_name: "", section: "traffic classifier {{ name }} / {{ p1 }} / {{ p2 }} / {{ p3 }} / {{ p4 }}", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in p5 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}
+                            set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in p5 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
+                        children:
+                          - id: qos.class.plt.6
+                            match: '^(?P<p6>.+)$'
+                            emit:
+                              - table: platform_lines
+                                key: {if_name: "", section: "traffic classifier {{ name }} / {{ p1 }} / {{ p2 }} / {{ p3 }} / {{ p4 }} / {{ p5 }}", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in p6 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}
+                                set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in p6 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
+                            children:
+                              - id: qos.class.plt.7
+                                match: '^(?P<p7>.+)$'
+                                emit:
+                                  - table: platform_lines
+                                    key: {if_name: "", section: "traffic classifier {{ name }} / {{ p1 }} / {{ p2 }} / {{ p3 }} / {{ p4 }} / {{ p5 }} / {{ p6 }}", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in p7 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}
+                                    set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in p7 | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
 
   # What is done to a class. The rate is in kbps on the device and in bps in
-  # the dataset; the bursts are in bytes on both sides. "filter",
-  # "accounting", "redirect" and the other actions stay unknown.
+  # the dataset; the bursts are in bytes on both sides. Every line is also
+  # kept aside as it is (x_qos_bplt; "known" for the lines read into the
+  # columns): a behavior no policy uses is kept whole (qos.behavior.keep).
   - id: qos.behavior
     match: '^traffic behavior (?P<name>\S+)$'
     emit:
@@ -66,18 +118,40 @@ rules:
               police_be: "{{ ebs }}"
               police_exceed: "{{ 'transmit' if rpass else ('set_dscp' if rdscp else ('drop' if rdisc else '')) }}"
               police_exceed_value: "{{ rdscp }}"
+          - table: x_qos_bplt
+            key: {name: "{{ name }}", n: "{{ 1000000 + line.number }}"}
+            set: {line: "{{ line.text | trim }}", known: "true"}
       - id: qos.behavior.dscp
         match: '^remark dscp (?P<v>[\w-]+)$'
         emit:
           - table: x_qos_behavior
             key: {name: "{{ name }}"}
             set: {set_dscp: "{{ v if v is digits else v | unlex('dscp') }}"}
+          - table: x_qos_bplt
+            key: {name: "{{ name }}", n: "{{ 1000000 + line.number }}"}
+            set: {line: "{{ line.text | trim }}", known: "true"}
       - id: qos.behavior.cos
         match: '^remark dot1p (?P<v>[0-7])$'
         emit:
           - table: x_qos_behavior
             key: {name: "{{ name }}"}
             set: {set_cos: "{{ v }}"}
+          - table: x_qos_bplt
+            key: {name: "{{ name }}", n: "{{ 1000000 + line.number }}"}
+            set: {line: "{{ line.text | trim }}", known: "true"}
+      # The other actions of a behavior (the commands of "Traffic behavior
+      # view" in the command manual, ACL and QoS 2 章, 8-2-1 to 8-2-16:
+      # filter, accounting, redirect, remark of the other marks, car with
+      # pir ...; spec 14.44.3) are kept aside with their order, and become
+      # platform_lines of the behavior the pack writes for each class that
+      # uses it ("traffic behavior <policy>-<class>"; qos.behavior.plt).
+      - id: qos.behavior.more
+        match: '^(?P<txt>(?:undo )?(?:accounting|car|filter|mirror-to|nest|redirect|remark)(?: .*)?)$'
+        when: "not (rows('devices') and (rows('devices')[0].os_version | string) is startingwith('5.'))"
+        emit:
+          - table: x_qos_bplt
+            key: {name: "{{ name }}", n: "{{ 1000000 + line.number }}"}
+            set: {line: "{{ txt }}"}
 
   - id: qos.policy
     match: '^qos policy (?P<name>\S+)$'
@@ -88,13 +162,13 @@ rules:
           - table: x_qos_cb
             key: {policy: "{{ name }}", class: "{{ class }}"}
             set: {behavior: "{{ behavior }}", n: "{{ (rows('x_qos_cb', policy=name) | length + 1) * 10 }}"}
-
 derive:
   - id: qos.policy.join
     for: x_qos_cb
     as: x
     let:
       b: "lookup('x_qos_behavior', name=x.behavior)"
+      raw: "(rows('x_qos_bplt', name=x.behavior) | map(attribute='line') | list | length) + (rows('x_qos_bplt', name=x.behavior) | map(attribute='known') | list | length)"
     when: "b.seen"
     row: {table: qos_policies, key: {policy: "{{ x.policy }}", class: "{{ x.class }}"}}
     set:
@@ -106,3 +180,31 @@ derive:
       police_exceed_value: "{{ b.police_exceed_value }}"
       set_dscp: "{{ b.set_dscp }}"
       set_cos: "{{ b.set_cos }}"
+  - id: qos.behavior.plt
+    for: x_qos_cb
+    as: x
+    let:
+      b: "lookup('x_qos_behavior', name=x.behavior)"
+    when: "b.seen"
+    each: {l: "rows('x_qos_bplt', name=x.behavior) | rejectattr('known') | sort(attribute='n') | map(attribute='line') | list"}
+    row: {table: platform_lines, key: {if_name: "", section: "traffic behavior {{ x.policy }}-{{ x.class }}", line: "{% set ns = namespace(o=[], n=0, p='') %}{% for x in l | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.n = ns.n + 1 %}{% set ns.o = ns.o + ['<secret-' ~ ns.n ~ '>'] %}{% else %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}"}}
+    set: {vendor: nec_qx, secret: "{% set ns = namespace(o=[], p='') %}{% for x in l | split(' ') %}{% if ns.p in ['cipher', 'simple', 'plain', 'hash'] and x not in ['cipher', 'simple', 'plain', 'hash'] %}{% set ns.o = ns.o + [x] %}{% endif %}{% set ns.p = x %}{% endfor %}{{ ns.o | join(' ') }}", seq: "{{ rows('platform_lines') | length + 1 }}"}
+  # A behavior that no policy uses (spec 14.44.3): kept whole as it is, the
+  # block "traffic behavior <name>" with its lines in their order.
+  - id: qos.behavior.keep
+    for: x_qos_behavior
+    as: b
+    let:
+      all: "read_all(b)"
+    when: "not rows('x_qos_cb', behavior=b.name)"
+    row: {table: platform_lines, key: {if_name: "", section: "", line: "traffic behavior {{ b.name }}"}}
+    set: {vendor: nec_qx, seq: "{{ rows('platform_lines') | length + 1 }}"}
+  - id: qos.behavior.keep.lines
+    for: x_qos_behavior
+    as: b
+    let:
+      kn: "rows('x_qos_bplt', name=b.name) | map(attribute='known') | list | length"
+    when: "not rows('x_qos_cb', behavior=b.name)"
+    each: {l: "rows('x_qos_bplt', name=b.name) | sort(attribute='n') | map(attribute='line') | list"}
+    row: {table: platform_lines, key: {if_name: "", section: "traffic behavior {{ b.name }}", line: "{{ l }}"}}
+    set: {vendor: nec_qx, seq: "{{ rows('platform_lines') | length + 1 }}"}

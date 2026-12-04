@@ -316,6 +316,11 @@ route-map {{ p.name }} {{ p.action }} {{ p.seq }}
 {% endif %}
  continue{{ ' ' ~ p.continue_to if p.continue_to != 'next' else '' }}
 {% endif %}
+{% set plt_sec = 'route-map ' ~ p.name ~ ' ' ~ p.action ~ ' ' ~ p.seq %}
+{% set plt_ind = ' ' %}
+{% if t.platform_lines %}
+{% include 'plt_in.j2' %}
+{% endif %}
 !
 {% endfor %}
 {% if device.local_policy_route %}
