@@ -55,11 +55,20 @@ rules:
       - id: wg.counter
         match: '^probe-counter (?P<what>variance|restorer) (?P<n>\d+)$'
         set: {"{{ 'fail_count' if what == 'variance' else 'restore_count' }}": "{{ n }}"}
+      # With the share of the probes that must fail (or succeed) among them
+      # (CRM p.17-21; spec 14.43).
+      - id: wg.counter.percent
+        match: '^probe-counter (?P<what>variance|restorer) (?P<n>\d+) percent (?P<pc>\d+)$'
+        set: {"{{ 'fail_count' if what == 'variance' else 'restore_count' }}": "{{ n }}", "{{ 'fail_percent' if what == 'variance' else 'restore_percent' }}": "{{ pc }}"}
       # Seconds: "variance" while all is well, "restorer" while the event
       # lasts (CRM 17-23). The form in milliseconds stays unknown.
       - id: wg.timer
         match: '^probe-timer (?P<what>variance|restorer) (?P<s>\d+)$'
         set: {"{{ 'interval' if what == 'variance' else 'restore_interval' }}": "{{ s }}"}
+      # In milliseconds (CRM p.17-23; spec 14.43): columns of their own.
+      - id: wg.timer.msec
+        match: '^probe-timer (?P<what>variance|restorer) msec (?P<ms>\d+)$'
+        set: {"{{ 'interval_ms' if what == 'variance' else 'restore_interval_ms' }}": "{{ ms }}"}
       # How long an answer to a probe is waited for: seconds, or milliseconds
       # behind "msec" (CRM 17-23). The dataset has milliseconds.
       - id: wg.timer.wait
@@ -69,7 +78,7 @@ rules:
         match: '^action (?P<an>\d+) ip shutdown-route (?P<prefix>\d+\.\d+\.\d+\.\d+/\d+)(?: (?P<nh>\d+\.\d+\.\d+\.\d+))?$'
         emit:
           - table: x_wg_route
-            key: {wg: "{{ wg }}", prefix: "{{ prefix | network }}", next_hop: "{{ nh }}"}
+            key: {wg: "{{ wg }}", prefix: "{{ prefix | network }}", next_hop: "{{ nh }}", an: "{{ an }}"}
       # The interface is shut while the event lasts (CRM 17-12).
       - id: wg.action.shutdown
         match: '^action (?P<an>\d+) shutdown-interface (?P<ifn>[A-Za-z][A-Za-z-]*\d+(?::\d+)?\.\d+|BVI\d+)$'
@@ -83,8 +92,35 @@ rules:
         match: '^action (?P<an>\d+) ip decrement-vrrp-priority (?P<vrid>\d+) (?P<dec>\d+)$'
         emit:
           - table: x_wg_vrrp
-            key: {wg: "{{ wg }}", vrid: "{{ vrid }}"}
+            key: {wg: "{{ wg }}", vrid: "{{ vrid }}", an: "{{ an }}"}
             set: {dec: "{{ dec }}"}
+      # The other actions of CRM 17 (p.17-4 to 17-13), and the three above
+      # with options the columns do not hold ("suppress-restoration", a VRF,
+      # an interface as the next hop): lines of the platform (spec 14.41).
+      # The number of the action is not kept (the generation numbers the
+      # actions again): the line is "action <the rest>". It goes to
+      # platform_lines only when the group becomes a row of tracks
+      # ("track.platform" below).
+      - id: wg.action.more
+        match: '^action (?P<an>\d+) (?P<txt>command-action-list (?:restore \S+|variance \S+(?: interval \d+)?)|(?:invoke|revoke)-watch-group \S+(?: suppress-restoration)?|ip decrement-vrrp-priority \d+ \d+ suppress-restoration|ip(?:v6)? (?:resume|shutdown)-policy \S+(?: route-map-seq \d+)?(?: suppress-restoration)?|(?:vrf \S+ )?ip (?:resume|shutdown)-route \d+\.\d+\.\d+\.\d+/\d+(?: \S+)?(?: suppress-restoration)?|ip (?:resume|shutdown)-vrrp \d+(?: suppress-restoration)?|ipsec clear-sa \S+(?: policy \S+)?(?: mode (?:ipsec-ike|ipsec-only))?(?: interval \d+)?|ipv6 (?:resume|shutdown)-route [0-9A-Fa-f:]+/\d+(?: \S+)?(?: suppress-restoration)?|netmeister-alarm(?: severity (?:error|warn|notice|info))?(?: description \S+)?|netmeister-switch-mode(?: (?:primary|standby))?(?: suppress-resto?ration)?|reset-device \S+(?: interval \d+)?|resume-interface \S+(?: suppress-restoration)?|shutdown-device \S+(?: port \d+)?(?: suppress-restoration)?|shutdown-dot1x \S+|shutdown-interface \S+ suppress-restoration|turn-BAK-LED-on)$'
+        emit:
+          - table: x_wg_plt
+            key: {wg: "{{ wg }}", an: "{{ an }}", line: "action {{ txt }}"}
+      # The mode of the probe of an event (CRM p.17-22). The event is named by
+      # its number, which the generation numbers again: "track.probe_mode"
+      # below writes the number the generation gives it (spec 14.43).
+      - id: wg.probe_mode
+        match: '^probe-mode (?P<mode>passive|traffic) event (?P<en>\d+)(?: sub (?P<sub>\d+))?$'
+        emit:
+          - table: x_wg_pmode
+            key: {wg: "{{ wg }}", mode: "{{ mode }}", ord: "{{ en }}.{{ sub if sub else 0 }}"}
+      # How many pings a probe sends, their size, and the suppression of
+      # events that come and go (CRM p.17-22, 17-24).
+      - id: wg.more
+        match: '^(?P<txt>probe-counter watch \d+|probe-size \d+|suppress (?:variance|restoration) period \d+ count \d+ suppress-time (?:\d+|infinity))$'
+        emit:
+          - table: x_wg_plt
+            key: {wg: "{{ wg }}", an: "", line: "{{ txt }}"}
 
   - id: wg.enable
     match: '^network-monitor (?P<wg>\S+) enable$'
@@ -92,6 +128,14 @@ rules:
       - table: x_monitor
         key: {name: "{{ wg }}"}
         set: {enabled: "true"}
+  # The answer to a probe goes back by the interface it came in, and the wait
+  # before the watching starts (CRM p.17-20): lines of the platform, kept with
+  # the group (spec 14.41).
+  - id: wg.nm.more
+    match: '^(?P<txt>network-monitor (?P<wg>\S+) (?:directed-response|startup-delay(?: \d+)?))$'
+    emit:
+      - table: x_wg_plt
+        key: {wg: "{{ wg }}", an: "", line: "{{ txt }}"}
 
   # ---- PPPoE ----
   - id: ppp.profile
@@ -285,54 +329,106 @@ rules:
       - id: ikev2.p.self
         match: '^local-authentication psk(?: id (?P<kind>fqdn|keyid|ipv4|rfc822-addr) (?P<v>\S+))?$'
         set: {local_auth: psk, local_id: "{{ ((kind | replace('ipv4', 'address') | replace('rfc822-addr', 'email')) ~ ':' ~ v) if kind else '' }}"}
+        emit:
+          - table: x_ikev2_ptext
+            key: {prof: "{{ prof if prof else '(default)' }}", n: "{{ line.number }}", text: "{{ line.text | trim }}"}
       - id: ikev2.p.sa.enc
         match: '^sa-proposal enc (?P<enc>3des-cbc|aes-cbc-128|aes-cbc-192|aes-cbc-256|aes-gcm-128-16|aes-gcm-256-16)(?P<more>(?: (?:3des-cbc|aes-cbc-128|aes-cbc-192|aes-cbc-256|aes-gcm-128-16|aes-gcm-256-16))*)$'
         set: {ike_enc: "{{ enc | unlex('ikev2_encryption') }}", ike_enc_more: "{{ (more | trim | split(' ') | map('unlex', 'ikev2_encryption') | join(' ')) if (more | trim) else '' }}"}
+        emit:
+          - table: x_ikev2_ptext
+            key: {prof: "{{ prof if prof else '(default)' }}", n: "{{ line.number }}", text: "{{ line.text | trim }}"}
       - id: ikev2.p.sa.integrity
         match: '^sa-proposal integrity (?P<hash>md5|sha1|sha2-256|sha2-384|sha2-512)(?P<more>(?: (?:md5|sha1|sha2-256|sha2-384|sha2-512))*)$'
         set: {ike_hash: "{{ hash | unlex('ikev2_hash') }}", ike_hash_more: "{{ (more | trim | split(' ') | map('unlex', 'ikev2_hash') | join(' ')) if (more | trim) else '' }}"}
+        emit:
+          - table: x_ikev2_ptext
+            key: {prof: "{{ prof if prof else '(default)' }}", n: "{{ line.number }}", text: "{{ line.text | trim }}"}
       - id: ikev2.p.sa.prf
         match: '^sa-proposal prf (?P<hash>md5|sha1|sha2-256|sha2-384|sha2-512)(?P<more>(?: (?:md5|sha1|sha2-256|sha2-384|sha2-512))*)$'
         set: {ike_prf: "{{ hash | unlex('ikev2_hash') }}", ike_prf_more: "{{ (more | trim | split(' ') | map('unlex', 'ikev2_hash') | join(' ')) if (more | trim) else '' }}"}
+        emit:
+          - table: x_ikev2_ptext
+            key: {prof: "{{ prof if prof else '(default)' }}", n: "{{ line.number }}", text: "{{ line.text | trim }}"}
       - id: ikev2.p.sa.dh
         match: '^sa-proposal dh (?P<g>768-bit|1024-bit|1536-bit|2048-bit|3072-bit)(?P<more>(?: (?:768-bit|1024-bit|1536-bit|2048-bit|3072-bit))*)$'
         set: {ike_dh: "{{ g | unlex('ikev2_dh') }}", ike_dh_more: "{{ (more | trim | split(' ') | map('unlex', 'ikev2_dh') | join(' ')) if (more | trim) else '' }}"}
+        emit:
+          - table: x_ikev2_ptext
+            key: {prof: "{{ prof if prof else '(default)' }}", n: "{{ line.number }}", text: "{{ line.text | trim }}"}
       - id: ikev2.p.sa.lifetime
         match: '^sa-lifetime (?P<s>\d+)$'
         set: {ike_lifetime: "{{ s }}"}
+        emit:
+          - table: x_ikev2_ptext
+            key: {prof: "{{ prof if prof else '(default)' }}", n: "{{ line.number }}", text: "{{ line.text | trim }}"}
       - id: ikev2.p.child.enc
         match: '^child-proposal enc (?P<enc>3des-cbc|aes-cbc-128|aes-cbc-192|aes-cbc-256|aes-gcm-128-16|aes-gcm-256-16|null)(?P<more>(?: (?:3des-cbc|aes-cbc-128|aes-cbc-192|aes-cbc-256|aes-gcm-128-16|aes-gcm-256-16|null))*)$'
         set: {esp_enc: "{{ enc | unlex('ikev2_encryption') }}", esp_enc_more: "{{ (more | trim | split(' ') | map('unlex', 'ikev2_encryption') | join(' ')) if (more | trim) else '' }}"}
+        emit:
+          - table: x_ikev2_ptext
+            key: {prof: "{{ prof if prof else '(default)' }}", n: "{{ line.number }}", text: "{{ line.text | trim }}"}
       - id: ikev2.p.child.integrity
         match: '^child-proposal integrity (?P<hash>md5|sha1|sha2-256|sha2-384|sha2-512)(?P<more>(?: (?:md5|sha1|sha2-256|sha2-384|sha2-512))*)$'
         set: {esp_hash: "{{ hash | unlex('ikev2_hash') }}", esp_hash_more: "{{ (more | trim | split(' ') | map('unlex', 'ikev2_hash') | join(' ')) if (more | trim) else '' }}"}
+        emit:
+          - table: x_ikev2_ptext
+            key: {prof: "{{ prof if prof else '(default)' }}", n: "{{ line.number }}", text: "{{ line.text | trim }}"}
       # No ESP authentication at all (CRM p.13-56).
       - id: ikev2.p.child.integrity.off
         match: '^child-proposal integrity off$'
         set: {esp_hash: none}
+        emit:
+          - table: x_ikev2_ptext
+            key: {prof: "{{ prof if prof else '(default)' }}", n: "{{ line.number }}", text: "{{ line.text | trim }}"}
       - id: ikev2.p.child.pfs
         match: '^child-pfs (?P<g>off|768-bit|1024-bit|1536-bit|2048-bit|3072-bit)(?P<more>(?: (?:768-bit|1024-bit|1536-bit|2048-bit|3072-bit))*)$'
         when: "g != 'off' or not (more | trim)"
         set: {pfs: "{{ 'none' if g == 'off' else (g | unlex('ikev2_dh')) }}", pfs_more: "{{ (more | trim | split(' ') | map('unlex', 'ikev2_dh') | join(' ')) if (more | trim) else '' }}"}
+        emit:
+          - table: x_ikev2_ptext
+            key: {prof: "{{ prof if prof else '(default)' }}", n: "{{ line.number }}", text: "{{ line.text | trim }}"}
       - id: ikev2.p.child.lifetime
         match: '^child-lifetime (?P<s>\d+)$'
         set: {esp_lifetime: "{{ s }}"}
+        emit:
+          - table: x_ikev2_ptext
+            key: {prof: "{{ prof if prof else '(default)' }}", n: "{{ line.number }}", text: "{{ line.text | trim }}"}
       # Without the seconds the device asks every 10 seconds.
       - id: ikev2.p.dpd
         match: '^dpd(?: interval (?P<s>\d+)| (?P<off>off))?$'
         set: {dpd: "{{ 'off' if off else (s if s else '10') }}"}
+        emit:
+          - table: x_ikev2_ptext
+            key: {prof: "{{ prof if prof else '(default)' }}", n: "{{ line.number }}", text: "{{ line.text | trim }}"}
       # How often and how long apart a message is sent again. "backoff"
       # (longer each time) is what the device does by itself.
       - id: ikev2.p.retransmit
         match: '^retransmit count (?P<n>\d+) interval (?:(?P<s>\d+)|backoff)$'
         set: {retry: "{{ n }}", retry_interval: "{{ s }}"}
+        emit:
+          - table: x_ikev2_ptext
+            key: {prof: "{{ prof if prof else '(default)' }}", n: "{{ line.number }}", text: "{{ line.text | trim }}"}
+      # Which side starts IKE (CRM p.13-60): "both" is shown as well.
+      - id: ikev2.p.direction
+        match: '^negotiation-direction (?P<d>initiator|responder|both)$'
+        set: {direction: "{{ d }}"}
+        emit:
+          - table: x_ikev2_ptext
+            key: {prof: "{{ prof if prof else '(default)' }}", n: "{{ line.number }}", text: "{{ line.text | trim }}"}
       - id: ikev2.p.nat
         match: '^nat-traversal(?: (?P<f1>force))?(?: keepalive (?P<s>\d+))?(?: (?P<f2>force))?(?: (?P<off>off))?$'
         when: "not (f1 and f2) and not (off and (f1 or f2 or s))"
         set: {nat: "{{ 'off' if off else 'on' }}", nat_keepalive: "{{ s }}", nat_force: "{{ 'true' if (f1 or f2) else '' }}"}
+        emit:
+          - table: x_ikev2_ptext
+            key: {prof: "{{ prof if prof else '(default)' }}", n: "{{ line.number }}", text: "{{ line.text | trim }}"}
       - id: ikev2.p.mode
         match: '^ipsec-mode (?P<mode>tunnel|transport)$'
         set: {mode: "{{ mode }}"}
+        emit:
+          - table: x_ikev2_ptext
+            key: {prof: "{{ prof if prof else '(default)' }}", n: "{{ line.number }}", text: "{{ line.text | trim }}"}
       # The traffic the device proposes for the tunnel (CRM p.13-58, p.13-66):
       # IPv4, with a network, TCP or UDP, and one port (the same number
       # twice). A range of addresses or of ports, another protocol and IPv6
@@ -341,10 +437,86 @@ rules:
         match: '^local-ts ipv4(?: protocol (?P<proto>tcp|udp|6|17))?(?: address (?P<net>\d+\.\d+\.\d+\.\d+/\d+))?(?: port (?P<p1>\d+) (?P<p2>\d+))?$'
         when: "(proto or net) and (not p1 or (p1 == p2 and proto))"
         set: {lts: "{{ net if net else '0.0.0.0/0' }}", lts_proto: "{{ proto | replace('17', 'udp') | replace('6', 'tcp') }}", lts_port: "{{ p1 }}"}
+        emit:
+          - table: x_ikev2_ptext
+            key: {prof: "{{ prof if prof else '(default)' }}", n: "{{ line.number }}", text: "{{ line.text | trim }}"}
       - id: ikev2.p.remote_ts
         match: '^remote-ts ipv4(?: protocol (?P<proto>tcp|udp|6|17))?(?: address (?P<net>\d+\.\d+\.\d+\.\d+/\d+))?(?: port (?P<p1>\d+) (?P<p2>\d+))?$'
         when: "(proto or net) and (not p1 or (p1 == p2 and proto))"
         set: {rts: "{{ net if net else '0.0.0.0/0' }}", rts_proto: "{{ proto | replace('17', 'udp') | replace('6', 'tcp') }}", rts_port: "{{ p1 }}"}
+        emit:
+          - table: x_ikev2_ptext
+            key: {prof: "{{ prof if prof else '(default)' }}", n: "{{ line.number }}", text: "{{ line.text | trim }}"}
+      # The other lines of a profile (CRM p.13-53 to 13-66; spec 14.43): no
+      # other vendor has them. Each is kept in the form of an interface
+      # ("ikev2 ..."): the tunnels that take it get it as a line of the
+      # platform ("ipsec.v2.det.*").
+      - id: ikev2.p.det.anti_replay
+        match: '^(?P<txt>anti-replay(?: off)?)$'
+        set: {det_anti_replay: "ikev2 {{ txt }}"}
+        emit:
+          - table: x_ikev2_ptext
+            key: {prof: "{{ prof if prof else '(default)' }}", n: "{{ line.number }}", text: "{{ line.text | trim }}"}
+      - id: ikev2.p.det.cert_cacert
+        match: '^(?P<txt>cert cacert name \S+)$'
+        set: {det_cert_cacert: "ikev2 {{ txt }}"}
+        emit:
+          - table: x_ikev2_ptext
+            key: {prof: "{{ prof if prof else '(default)' }}", n: "{{ line.number }}", text: "{{ line.text | trim }}"}
+      - id: ikev2.p.det.cert_signature
+        match: '^(?P<txt>cert ignore signature(?: off)?)$'
+        set: {det_cert_signature: "ikev2 {{ txt }}"}
+        emit:
+          - table: x_ikev2_ptext
+            key: {prof: "{{ prof if prof else '(default)' }}", n: "{{ line.number }}", text: "{{ line.text | trim }}"}
+      - id: ikev2.p.det.cert_san
+        match: '^(?P<txt>cert ignore subject-alt-name(?: off)?)$'
+        set: {det_cert_san: "ikev2 {{ txt }}"}
+        emit:
+          - table: x_ikev2_ptext
+            key: {prof: "{{ prof if prof else '(default)' }}", n: "{{ line.number }}", text: "{{ line.text | trim }}"}
+      - id: ikev2.p.det.cert_validity
+        match: '^(?P<txt>cert ignore validity(?: off)?)$'
+        set: {det_cert_validity: "ikev2 {{ txt }}"}
+        emit:
+          - table: x_ikev2_ptext
+            key: {prof: "{{ prof if prof else '(default)' }}", n: "{{ line.number }}", text: "{{ line.text | trim }}"}
+      - id: ikev2.p.det.cert_mycert
+        match: '^(?P<txt>cert mycert name \S+)$'
+        set: {det_cert_mycert: "ikev2 {{ txt }}"}
+        emit:
+          - table: x_ikev2_ptext
+            key: {prof: "{{ prof if prof else '(default)' }}", n: "{{ line.number }}", text: "{{ line.text | trim }}"}
+      - id: ikev2.p.det.nonce
+        match: '^(?P<txt>nonce-size \d+)$'
+        set: {det_nonce: "ikev2 {{ txt }}"}
+        emit:
+          - table: x_ikev2_ptext
+            key: {prof: "{{ prof if prof else '(default)' }}", n: "{{ line.number }}", text: "{{ line.text | trim }}"}
+      - id: ikev2.p.det.outgoing
+        match: '^(?P<txt>outgoing-interface \S+(?: \S+)?)$'
+        set: {det_outgoing: "ikev2 {{ txt }}"}
+        emit:
+          - table: x_ikev2_ptext
+            key: {prof: "{{ prof if prof else '(default)' }}", n: "{{ line.number }}", text: "{{ line.text | trim }}"}
+      - id: ikev2.p.det.suppress_delete
+        match: '^(?P<txt>suppress send-delete)$'
+        set: {det_suppress_delete: "ikev2 {{ txt }}"}
+        emit:
+          - table: x_ikev2_ptext
+            key: {prof: "{{ prof if prof else '(default)' }}", n: "{{ line.number }}", text: "{{ line.text | trim }}"}
+      - id: ikev2.p.det.suppress_rekey
+        match: '^(?P<txt>suppress send-rekey)$'
+        set: {det_suppress_rekey: "ikev2 {{ txt }}"}
+        emit:
+          - table: x_ikev2_ptext
+            key: {prof: "{{ prof if prof else '(default)' }}", n: "{{ line.number }}", text: "{{ line.text | trim }}"}
+      - id: ikev2.p.det.initial_contact
+        match: '^(?P<txt>initial-contact(?: disable)?)$'
+        set: {det_initial_contact: "ikev2 {{ txt }}"}
+        emit:
+          - table: x_ikev2_ptext
+            key: {prof: "{{ prof if prof else '(default)' }}", n: "{{ line.number }}", text: "{{ line.text | trim }}"}
   - id: ikev2.default_profile
     match: '^ikev2 default-profile$'
     row: {table: x_ikev2_profile, key: {name: "(default)"}}
@@ -442,6 +614,10 @@ derive:
       timeout: "{{ w.timeout }}"
       fail_count: "{{ w.fail_count }}"
       restore_count: "{{ w.restore_count }}"
+      interval_ms: "{{ w.interval_ms }}"
+      restore_interval_ms: "{{ w.restore_interval_ms }}"
+      fail_percent: "{{ w.fail_percent }}"
+      restore_percent: "{{ w.restore_percent }}"
 
   # Several events (FD 2.28.3, "the events"): events with different numbers act when
   # one of them happens (the group is well while all are well: all_up);
@@ -473,6 +649,10 @@ derive:
       timeout: "{{ w.timeout }}"
       fail_count: "{{ w.fail_count }}"
       restore_count: "{{ w.restore_count }}"
+      interval_ms: "{{ w.interval_ms }}"
+      restore_interval_ms: "{{ w.restore_interval_ms }}"
+      fail_percent: "{{ w.fail_percent }}"
+      restore_percent: "{{ w.restore_percent }}"
   - id: track.group.list
     for: x_wg
     as: w
@@ -532,6 +712,54 @@ derive:
       table: static_routes
       key: {vrf: "", prefix: "{{ r.prefix }}", next_hop: "{{ r.next_hop }}", out_if: "{{ r.out_if }}"}
     set: {track: "{{ a.wg }}"}
+
+  # A route that is not a static route (one learnt by OSPF or BGP, or one of
+  # a VRF), and a virtual router that has no row: the action stays with its
+  # group as a line of the platform (spec 14.41). Its number (plus one, the
+  # numbers start at 0) is its order.
+  - id: track.route.platform
+    for: x_wg_route
+    as: a
+    let:
+      w: "lookup('tracks', id=a.wg)"
+      r: "lookup('static_routes', prefix=a.prefix, next_hop=a.next_hop) if a.next_hop else lookup('static_routes', prefix=a.prefix)"
+    when: "w.type and not (r.prefix and not r.vrf)"
+    row: {table: platform_lines, key: {if_name: "", section: "watch-group {{ a.wg }}", line: "action ip shutdown-route {{ a.prefix }}{{ ' ' ~ a.next_hop if a.next_hop else '' }}"}}
+    set: {vendor: nec_ix, seq: "{{ a.an | int + 1 }}"}
+  - id: track.vrrp.platform
+    for: x_wg_vrrp
+    as: a
+    let:
+      w: "lookup('tracks', id=a.wg)"
+      vrs: "rows('fhrp', group=a.vrid) | selectattr('protocol', 'equalto', 'vrrp') | list"
+    when: "w.type and not vrs"
+    row: {table: platform_lines, key: {if_name: "", section: "watch-group {{ a.wg }}", line: "action ip decrement-vrrp-priority {{ a.vrid }} {{ a.dec }}"}}
+    set: {vendor: nec_ix, seq: "{{ a.an | int + 1 }}"}
+  # "probe-mode": the place of the event it names among the events of the
+  # group (in the order of their numbers) gives the number the generation
+  # writes: "event 10" for a group of one event, "event <place x 10>" for a
+  # list of the rule all_up, "event 10 sub <place x 10>" for any_up.
+  - id: track.probe_mode
+    for: x_wg_pmode
+    as: a
+    let:
+      w: "lookup('tracks', id=a.wg)"
+      all: "',' ~ (rows('x_wg_event', wg=a.wg) | natural(attribute='ord') | map(attribute='ord') | join(',')) ~ ','"
+      k: "((all | split(',' ~ a.ord ~ ',') | first) | split(',') | length) if (',' ~ a.ord ~ ',') in all else 0"
+    when: "w.type and k"
+    row: {table: platform_lines, key: {if_name: "", section: "watch-group {{ a.wg }}", line: "probe-mode {{ a.mode }} event {{ ('10 sub ' ~ (k * 10)) if (w.type == 'list' and w.list_rule == 'any_up') else ((k * 10) if w.type == 'list' else 10) }}"}}
+    set: {vendor: nec_ix, seq: "{{ rows('platform_lines') | length + 1 }}"}
+  # The other lines of a group (wg.action.more, wg.more, wg.nm.more). The
+  # order of an action is its number plus one; the other lines are in the order they
+  # were read (tracking.j2 writes them before the actions).
+  - id: track.platform
+    for: x_wg_plt
+    as: a
+    let:
+      w: "lookup('tracks', id=a.wg)"
+    when: "w.type"
+    row: {table: platform_lines, key: {if_name: "", section: "watch-group {{ a.wg }}", line: "{{ a.line }}"}}
+    set: {vendor: nec_ix, seq: "{{ (a.an | int + 1) if a.an != '' else (rows('platform_lines') | length + 1) }}"}
 
   # ---- PPPoE ----
   # The sub-interface of a port is the PPPoE interface itself; the base
@@ -751,6 +979,10 @@ derive:
       dpd: "i.dpd or p.dpd or d.dpd"
       nat: "i.nat or p.nat or d.nat"
       em: "lookup('x_etherip_mode', if_name=t.if_name)"
+      # Every line of the profile and of the default profile counts as read,
+      # also one that a line of the interface or of the profile hides: it
+      # changes no tunnel (spec 14.43).
+      seen: "read_all(p, d) + (rows('x_ikev2_ptext', prof=p.name) | length) + (rows('x_ikev2_ptext', prof='(default)') | length)"
     when: "(tun.type == 'ipsec' or (em.sec == 'v2' and not tun.type)) and lk.psk and rk.psk and lk.form == rk.form and (not i.binding or p.name)"
     row: {table: ipsec_tunnels, key: {name: "{{ t.if_name }}"}}
     set:
@@ -775,8 +1007,12 @@ derive:
       ipsec_lifetime: "{{ i.esp_lifetime or p.esp_lifetime or d.esp_lifetime }}"
       always_on: "{{ i.always_on }}"
       dpd_interval: "{{ '' if dpd == 'off' else dpd }}"
-      dpd_retry: "{{ (i.retry or p.retry or d.retry) if (dpd and dpd != 'off') else '' }}"
-      dpd_retry_interval: "{{ (i.retry_interval if i.retry else (p.retry_interval if p.retry else d.retry_interval)) if (dpd and dpd != 'off') else '' }}"
+      # The retransmission of version 2 is that of every message of IKEv2
+      # (CRM p.13-62), not of the dead peer detection alone: it is read with
+      # or without "dpd" (spec 14.41).
+      dpd_retry: "{{ i.retry or p.retry or d.retry }}"
+      dpd_retry_interval: "{{ i.retry_interval if i.retry else (p.retry_interval if p.retry else d.retry_interval) }}"
+      ike_direction: "{{ i.direction or p.direction or d.direction }}"
       nat_traversal: "{{ 'true' if nat == 'on' else ('false' if nat == 'off' else '') }}"
       nat_keepalive: "{{ i.nat_keepalive if i.nat else (p.nat_keepalive if p.nat else d.nat_keepalive) }}"
       nat_force: "{{ i.nat_force if i.nat else (p.nat_force if p.nat else d.nat_force) }}"
@@ -788,6 +1024,167 @@ derive:
       esp_encryption_more: "{{ i.esp_enc_more if i.esp_enc else (p.esp_enc_more if p.esp_enc else d.esp_enc_more) }}"
       esp_hash_more: "{{ i.esp_hash_more if i.esp_hash else (p.esp_hash_more if p.esp_hash else d.esp_hash_more) }}"
       pfs_more: "{{ i.pfs_more if i.pfs else (p.pfs_more if p.pfs else d.pfs_more) }}"
+
+  # A profile that no tunnel of version 2 is bound to, and the default
+  # profile of a device without such a tunnel, change no tunnel: they are
+  # kept as they are, as lines of the platform (spec 14.43). Every line of
+  # them counts as read.
+  - id: ikev2.profile.keep
+    for: x_ikev2_profile
+    as: p
+    let:
+      v2: "rows('ipsec_tunnels') | selectattr('ike_version', 'equalto', '2') | map(attribute='name') | list"
+      bound: "rows('x_ikev2_if', binding=p.name) | map(attribute='if_name') | select('in', v2) | list"
+      seen: "read_all(p)"
+    when: "(p.name == '(default)' and not v2) or (p.name != '(default)' and not bound)"
+    row: {table: platform_lines, key: {if_name: "", section: "", line: "{{ 'ikev2 default-profile' if p.name == '(default)' else 'ikev2 profile ' ~ p.name }}"}}
+    set: {vendor: nec_ix, seq: "{{ rows('platform_lines') | length + 1 }}"}
+  - id: ikev2.profile.keep.lines
+    for: x_ikev2_profile
+    as: p
+    let:
+      v2: "rows('ipsec_tunnels') | selectattr('ike_version', 'equalto', '2') | map(attribute='name') | list"
+      bound: "rows('x_ikev2_if', binding=p.name) | map(attribute='if_name') | select('in', v2) | list"
+    each: {l: "rows('x_ikev2_ptext', prof=p.name) | natural(attribute='n')"}
+    when: "(p.name == '(default)' and not v2) or (p.name != '(default)' and not bound)"
+    row: {table: platform_lines, key: {if_name: "", section: "{{ 'ikev2 default-profile' if p.name == '(default)' else 'ikev2 profile ' ~ p.name }}", line: "{{ l.text }}"}}
+    set: {vendor: nec_ix, seq: "{{ rows('platform_lines') | length + 1 }}"}
+
+  # The other lines of IKEv2 (spec 14.43): for each tunnel of version 2, the
+  # line of the interface, or else of the profile it is bound to, or else of
+  # the default profile, as a line of the platform under the tunnel.
+  - id: ipsec.v2.det.anti_replay
+    for: x_ikev2_peer
+    as: t
+    let:
+      own: "lookup('ipsec_tunnels', name=t.if_name, style='tunnel_if')"
+      i: "lookup('x_ikev2_if', if_name=t.if_name)"
+      p: "lookup('x_ikev2_profile', name=i.binding) if i.binding else none"
+      d: "lookup('x_ikev2_profile', name='(default)')"
+      v: "i.det_anti_replay or (p.det_anti_replay if p else '') or d.det_anti_replay"
+    when: "own.name and (own.ike_version | string) == '2' and v"
+    row: {table: platform_lines, key: {if_name: "{{ t.if_name }}", section: "", line: "{{ v }}"}}
+    set: {vendor: nec_ix, seq: "{{ rows('platform_lines') | length + 1 }}"}
+  - id: ipsec.v2.det.cert_cacert
+    for: x_ikev2_peer
+    as: t
+    let:
+      own: "lookup('ipsec_tunnels', name=t.if_name, style='tunnel_if')"
+      i: "lookup('x_ikev2_if', if_name=t.if_name)"
+      p: "lookup('x_ikev2_profile', name=i.binding) if i.binding else none"
+      d: "lookup('x_ikev2_profile', name='(default)')"
+      v: "i.det_cert_cacert or (p.det_cert_cacert if p else '') or d.det_cert_cacert"
+    when: "own.name and (own.ike_version | string) == '2' and v"
+    row: {table: platform_lines, key: {if_name: "{{ t.if_name }}", section: "", line: "{{ v }}"}}
+    set: {vendor: nec_ix, seq: "{{ rows('platform_lines') | length + 1 }}"}
+  - id: ipsec.v2.det.cert_signature
+    for: x_ikev2_peer
+    as: t
+    let:
+      own: "lookup('ipsec_tunnels', name=t.if_name, style='tunnel_if')"
+      i: "lookup('x_ikev2_if', if_name=t.if_name)"
+      p: "lookup('x_ikev2_profile', name=i.binding) if i.binding else none"
+      d: "lookup('x_ikev2_profile', name='(default)')"
+      v: "i.det_cert_signature or (p.det_cert_signature if p else '') or d.det_cert_signature"
+    when: "own.name and (own.ike_version | string) == '2' and v"
+    row: {table: platform_lines, key: {if_name: "{{ t.if_name }}", section: "", line: "{{ v }}"}}
+    set: {vendor: nec_ix, seq: "{{ rows('platform_lines') | length + 1 }}"}
+  - id: ipsec.v2.det.cert_san
+    for: x_ikev2_peer
+    as: t
+    let:
+      own: "lookup('ipsec_tunnels', name=t.if_name, style='tunnel_if')"
+      i: "lookup('x_ikev2_if', if_name=t.if_name)"
+      p: "lookup('x_ikev2_profile', name=i.binding) if i.binding else none"
+      d: "lookup('x_ikev2_profile', name='(default)')"
+      v: "i.det_cert_san or (p.det_cert_san if p else '') or d.det_cert_san"
+    when: "own.name and (own.ike_version | string) == '2' and v"
+    row: {table: platform_lines, key: {if_name: "{{ t.if_name }}", section: "", line: "{{ v }}"}}
+    set: {vendor: nec_ix, seq: "{{ rows('platform_lines') | length + 1 }}"}
+  - id: ipsec.v2.det.cert_validity
+    for: x_ikev2_peer
+    as: t
+    let:
+      own: "lookup('ipsec_tunnels', name=t.if_name, style='tunnel_if')"
+      i: "lookup('x_ikev2_if', if_name=t.if_name)"
+      p: "lookup('x_ikev2_profile', name=i.binding) if i.binding else none"
+      d: "lookup('x_ikev2_profile', name='(default)')"
+      v: "i.det_cert_validity or (p.det_cert_validity if p else '') or d.det_cert_validity"
+    when: "own.name and (own.ike_version | string) == '2' and v"
+    row: {table: platform_lines, key: {if_name: "{{ t.if_name }}", section: "", line: "{{ v }}"}}
+    set: {vendor: nec_ix, seq: "{{ rows('platform_lines') | length + 1 }}"}
+  - id: ipsec.v2.det.cert_mycert
+    for: x_ikev2_peer
+    as: t
+    let:
+      own: "lookup('ipsec_tunnels', name=t.if_name, style='tunnel_if')"
+      i: "lookup('x_ikev2_if', if_name=t.if_name)"
+      p: "lookup('x_ikev2_profile', name=i.binding) if i.binding else none"
+      d: "lookup('x_ikev2_profile', name='(default)')"
+      v: "i.det_cert_mycert or (p.det_cert_mycert if p else '') or d.det_cert_mycert"
+    when: "own.name and (own.ike_version | string) == '2' and v"
+    row: {table: platform_lines, key: {if_name: "{{ t.if_name }}", section: "", line: "{{ v }}"}}
+    set: {vendor: nec_ix, seq: "{{ rows('platform_lines') | length + 1 }}"}
+  - id: ipsec.v2.det.nonce
+    for: x_ikev2_peer
+    as: t
+    let:
+      own: "lookup('ipsec_tunnels', name=t.if_name, style='tunnel_if')"
+      i: "lookup('x_ikev2_if', if_name=t.if_name)"
+      p: "lookup('x_ikev2_profile', name=i.binding) if i.binding else none"
+      d: "lookup('x_ikev2_profile', name='(default)')"
+      v: "i.det_nonce or (p.det_nonce if p else '') or d.det_nonce"
+    when: "own.name and (own.ike_version | string) == '2' and v"
+    row: {table: platform_lines, key: {if_name: "{{ t.if_name }}", section: "", line: "{{ v }}"}}
+    set: {vendor: nec_ix, seq: "{{ rows('platform_lines') | length + 1 }}"}
+  - id: ipsec.v2.det.outgoing
+    for: x_ikev2_peer
+    as: t
+    let:
+      own: "lookup('ipsec_tunnels', name=t.if_name, style='tunnel_if')"
+      i: "lookup('x_ikev2_if', if_name=t.if_name)"
+      p: "lookup('x_ikev2_profile', name=i.binding) if i.binding else none"
+      d: "lookup('x_ikev2_profile', name='(default)')"
+      v: "i.det_outgoing or (p.det_outgoing if p else '') or d.det_outgoing"
+    when: "own.name and (own.ike_version | string) == '2' and v"
+    row: {table: platform_lines, key: {if_name: "{{ t.if_name }}", section: "", line: "{{ v }}"}}
+    set: {vendor: nec_ix, seq: "{{ rows('platform_lines') | length + 1 }}"}
+  - id: ipsec.v2.det.suppress_delete
+    for: x_ikev2_peer
+    as: t
+    let:
+      own: "lookup('ipsec_tunnels', name=t.if_name, style='tunnel_if')"
+      i: "lookup('x_ikev2_if', if_name=t.if_name)"
+      p: "lookup('x_ikev2_profile', name=i.binding) if i.binding else none"
+      d: "lookup('x_ikev2_profile', name='(default)')"
+      v: "i.det_suppress_delete or (p.det_suppress_delete if p else '') or d.det_suppress_delete"
+    when: "own.name and (own.ike_version | string) == '2' and v"
+    row: {table: platform_lines, key: {if_name: "{{ t.if_name }}", section: "", line: "{{ v }}"}}
+    set: {vendor: nec_ix, seq: "{{ rows('platform_lines') | length + 1 }}"}
+  - id: ipsec.v2.det.suppress_rekey
+    for: x_ikev2_peer
+    as: t
+    let:
+      own: "lookup('ipsec_tunnels', name=t.if_name, style='tunnel_if')"
+      i: "lookup('x_ikev2_if', if_name=t.if_name)"
+      p: "lookup('x_ikev2_profile', name=i.binding) if i.binding else none"
+      d: "lookup('x_ikev2_profile', name='(default)')"
+      v: "i.det_suppress_rekey or (p.det_suppress_rekey if p else '') or d.det_suppress_rekey"
+    when: "own.name and (own.ike_version | string) == '2' and v"
+    row: {table: platform_lines, key: {if_name: "{{ t.if_name }}", section: "", line: "{{ v }}"}}
+    set: {vendor: nec_ix, seq: "{{ rows('platform_lines') | length + 1 }}"}
+  - id: ipsec.v2.det.initial_contact
+    for: x_ikev2_peer
+    as: t
+    let:
+      own: "lookup('ipsec_tunnels', name=t.if_name, style='tunnel_if')"
+      i: "lookup('x_ikev2_if', if_name=t.if_name)"
+      p: "lookup('x_ikev2_profile', name=i.binding) if i.binding else none"
+      d: "lookup('x_ikev2_profile', name='(default)')"
+      v: "i.det_initial_contact or (p.det_initial_contact if p else '') or d.det_initial_contact"
+    when: "own.name and (own.ike_version | string) == '2' and v"
+    row: {table: platform_lines, key: {if_name: "{{ t.if_name }}", section: "", line: "{{ v }}"}}
+    set: {vendor: nec_ix, seq: "{{ rows('platform_lines') | length + 1 }}"}
 
   # An EtherIP tunnel that IPsec protects: the row of the tunnel, once the
   # row of IPsec is there.

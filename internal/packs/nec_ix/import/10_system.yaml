@@ -140,22 +140,32 @@ rules:
     set: {idle_timeout: "{{ min }}"}
 
   # ---- NTP ----
-  # "retry", "version", "timeout" and "priority" have no column: a line with
-  # one of them stays unknown.
+  # "ntp [vrf V] server ADDRESS [retry R] [version V] [timeout T] [source IF]
+  # [priority P]" (CRM p.26-5), the options in this order (spec 14.41).
+  # "ntp server dhcpv6 ..." and "ntp retry" are lines of the platform
+  # (16_platform.yaml).
   - id: ntp.server
-    match: '^ntp(?: vrf (?P<vrf>\S+))? server (?P<server>\d+\.\d+\.\d+\.\d+)(?: source (?P<src>\S+))?$'
+    match: '^ntp(?: vrf (?P<vrf>\S+))? server (?P<server>\d+\.\d+\.\d+\.\d+)(?: retry (?P<retry>\d+))?(?: version (?P<ver>\d+))?(?: timeout (?P<to>\d+))?(?: source (?P<src>\S+))?(?: priority (?P<pri>\d+))?$'
     row: {table: ntp_servers, key: {server: "{{ server }}"}}
     set:
       vrf: "{{ vrf }}"
       source_if: "{{ src | ifname }}"
+      retry: "{{ retry }}"
+      version: "{{ ver }}"
+      timeout: "{{ to }}"
+      priority: "{{ pri }}"
 
-  # An IPv6 server: the same line without a VRF (CRM p.26-3: "an IPv6
+  # An IPv6 server: the same line without a VRF (CRM p.26-5: "an IPv6
   # address cannot be set with a VRF name").
   - id: ntp.server6
-    match: '^ntp server (?P<server>[0-9A-Fa-f]*:[0-9A-Fa-f:]+)(?: source (?P<src>\S+))?$'
+    match: '^ntp server (?P<server>[0-9A-Fa-f]*:[0-9A-Fa-f:]+)(?: retry (?P<retry>\d+))?(?: version (?P<ver>\d+))?(?: timeout (?P<to>\d+))?(?: source (?P<src>\S+))?(?: priority (?P<pri>\d+))?$'
     row: {table: ntp_servers, key: {server: "{{ server | lower }}"}}
     set:
       source_if: "{{ src | ifname }}"
+      retry: "{{ retry }}"
+      version: "{{ ver }}"
+      timeout: "{{ to }}"
+      priority: "{{ pri }}"
 
   # One line for the whole device: it is kept aside and put on each server.
   - id: ntp.source

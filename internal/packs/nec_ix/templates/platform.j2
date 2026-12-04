@@ -1,0 +1,50 @@
+{# The lines only this series has (spec 14.41; appendix A 3.35, 3.38): the
+   rows of platform_lines of the device as a whole whose syntax is that of
+   this pack (vendor nec_ix), as they are, in the order of "seq": a row at the
+   top, then the rows of its block, three levels deep. The rows of a watch
+   group (block "watch-group <name>") are written by tracking.j2, the rows
+   under an interface by if_platform.j2. A row whose block has no first line,
+   or whose interface is not in the table, cannot be placed: the generation
+   stops there and says which. The rows of another vendor were taken out
+   before (adapt.yaml, plt.adapt.drop). #}
+{% set plt = namespace(paths=[], line=false) %}
+{% set rows_p = t.platform_lines | natural(attribute='seq') %}
+{% for a in rows_p %}
+{% if a.vendor == 'nec_ix' and not a.if_name and not a.section %}
+{% set plt.line = true %}
+{% set plt.paths = plt.paths + [a.line] %}
+{{ a.line }}
+{% for b in rows_p %}
+{% if b.vendor == 'nec_ix' and not b.if_name and b.section == a.line %}
+{% set plt.paths = plt.paths + [a.line ~ ' / ' ~ b.line] %}
+  {{ b.line }}
+{% for c in rows_p %}
+{% if c.vendor == 'nec_ix' and not c.if_name and c.section == a.line ~ ' / ' ~ b.line %}
+{% set plt.paths = plt.paths + [c.section ~ ' / ' ~ c.line] %}
+   {{ c.line }}
+{% for d in rows_p %}
+{% if d.vendor == 'nec_ix' and not d.if_name and d.section == c.section ~ ' / ' ~ c.line %}
+    {{ d.line }}
+{% endif %}
+{% endfor %}
+{% endif %}
+{% endfor %}
+{% endif %}
+{% endfor %}
+{% endif %}
+{% endfor %}
+{% for a in rows_p %}
+{% if a.vendor == 'nec_ix' and not a.if_name and a.section and not (a.section is startingwith('watch-group ')) and a.section not in plt.paths %}
+{{ fail('機種固有の設定の行「' ~ a.line ~ '」: かたまり「' ~ a.section ~ '」の最初の行が表にありません（かたまりの最初の行を足すか、「かたまり」を直してください。かたまりは 3 段までです）') }}
+{% endif %}
+{% if a.vendor == 'nec_ix' and a.if_name %}
+{% if a.section %}
+{{ fail('機種固有の設定の行「' ~ a.line ~ '」: インタフェースの下の行に「かたまり」は書けません（NEC IX のパックは、インタフェースのすぐ下の行だけを書きます）') }}
+{% elif not (t.interfaces | selectattr('name', 'equalto', a.if_name) | list) or ':port' in a.if_name %}
+{{ fail('機種固有の設定の行「' ~ a.line ~ '」: インタフェース ' ~ a.if_name ~ ' が「インタフェース」の表にありません') }}
+{% endif %}
+{% endif %}
+{% endfor %}
+{% if plt.line %}
+!
+{% endif %}

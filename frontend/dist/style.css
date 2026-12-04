@@ -799,10 +799,28 @@ table.rz-on td.wide { min-width: 0; }
 table.cc-sig td.cc-s, table.cc-sig th.cc-s, .cc-cells td.cc-s, .cc-cells th.cc-s { text-align: center; white-space: nowrap; }
 table.cc-sig tr.cc-whole td { border-bottom: 2px solid #8c959f; }
 table.cc-sig tr.cc-grp th { position: sticky; top: 29px; z-index: 1; background: #e3e8ef; cursor: pointer; font-weight: 700; }
-.cc-pane > .findings-list { flex: 2; }
-.cc-pane > .cc-side { flex: 3; min-width: 360px; max-height: calc(100vh - 24px); overflow: auto; position: sticky; top: 8px; }
+/* The result in one row on top; the device opened over the whole width (spec 14.42). */
+.cc-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; }
+.cc-top .import-sum { margin: 0; }
+.cc-files { display: inline-flex; gap: 6px; margin-left: auto; }
+.cc-files button { padding: 2px 10px; font-size: 12px; }
+#cc-ctl { align-items: center; }
+#cc-ctl .cc-ctl-tip { margin-left: auto; }
+.cc-dev { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 8px 12px 10px; scroll-margin-top: 8px; }
+.cc-dev-bar { align-items: center; gap: 6px 12px; margin: 0 0 6px; }
+.cc-dev-bar h2 { margin: 0; font-size: 16px; }
+.cc-dev-bar .cc-steps button { margin-left: 0; margin-right: 4px; }
+.cc-dev .cc-cells { margin: 0; }
+.cc-dev-left td.cc-sign { text-align: center; padding-left: 4px; padding-right: 4px; }
+.cc-dev-left td, .cc-dev-left th { padding-left: 5px; padding-right: 5px; }
+.cc-dev-body { display: grid; grid-template-columns: minmax(340px, 5fr) 6fr; gap: 12px; height: calc(100vh - 150px); min-height: 420px; margin-top: 8px; }
+.cc-dev-left { overflow: auto; min-width: 0; padding-right: 4px; }
+.cc-dev-left > h3:first-child, .cc-dev-left > details:first-child { margin-top: 0; }
+.cc-dev-left .table-wrap { max-height: none; }
+.cc-dev-right { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.cc-dev-right > h3 { margin-top: 0; }
+.cc-dev-right .cc-text { flex: 1; min-height: 0; max-height: none; overflow: auto; position: relative; }
 /* A device is opened: the table keeps the device, the verdict and the signals in sight (spec 14.37.3). */
-.cc-pane:not(.no-side) table.cc-sig tr > :nth-child(2):not([colspan]), .cc-pane:not(.no-side) table.cc-sig tr > :nth-child(3):not([colspan]) { display: none; }
 .cc-steps { margin-right: 4px; }
 .cc-steps button { margin-left: 8px; }
 .cc-inf { font-size: 11px; opacity: .7; }
@@ -812,7 +830,6 @@ table.cc-sig tr.cc-grp th { position: sticky; top: 29px; z-index: 1; background:
 .cc-head .cc-fold-note { font-weight: normal; }
 .cc-part.folded { padding-top: 10px; padding-bottom: 10px; }
 .cc-part.folded .cc-head { margin: 0; }
-#cc-mode { margin-top: 12px; }
 .cc-kwrap { max-height: 70vh; }
 #cc-ktable td.num, #cc-ktable th.num { white-space: nowrap; }
 tr.cc-kdev > td { background: #f6f8fa; }
@@ -823,16 +840,28 @@ tr.cc-kdev > td { background: #f6f8fa; }
 #cc-f-head .cc-only { font-weight: normal; }
 .cc-side h2 { margin: 0 0 4px; font-size: 16px; }
 .cc-side h3 { font-size: 14px; margin: 12px 0 4px; }
-.cc-side .table-wrap { max-height: 30vh; }
 .cc-cells { overflow-x: auto; }
-.cc-text { max-height: none; overflow: visible; }
 .cc-line { border-left-width: 4px; }
 .cc-line .cc-why { flex: none; max-width: 38%; font-family: "Yu Gothic UI", "Meiryo UI", sans-serif; font-size: 12px; padding: 1px 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cc-findings tr.sel td, .cc-missing tr.sel td { box-shadow: inset 0 1px 0 var(--accent), inset 0 -1px 0 var(--accent); }
 #cc-many input[type="text"] { min-width: 12em; }
 #cc-many input.short { min-width: 6em; width: 8em; }
-/* A narrow window: the device goes under the table (spec 14.35.6). */
+/* A narrow window: the text goes under the findings (spec 14.42.1). */
 @media (max-width: 1150px) {
-  .cc-pane { flex-direction: column; align-items: stretch; }
-  .cc-pane > .cc-side { position: static; min-width: 0; max-height: none; }
+  .cc-dev-body { grid-template-columns: 1fr; height: auto; }
+  .cc-dev-left { max-height: 45vh; }
+  .cc-dev-right .cc-text { height: 70vh; flex: none; }
 }
+/* Beside the old configuration of the pair (spec 14.42.4). */
+.cc-ltabs { align-items: center; margin: 0 0 6px; position: sticky; top: 0; background: var(--panel); z-index: 2; padding-bottom: 4px; }
+.old-same { background: #eef7ee; color: #2e7d32; }
+.old-changed { background: var(--warn-bg); color: #8a5a00; font-weight: bold; }
+.old-missing { background: #ffd7d5; color: #a1271f; font-weight: bold; }
+.old-added { background: #e8f0fe; color: #1a4fa0; }
+#cc-old-table td { vertical-align: top; }
+#cc-old-table .old-v { background: #fff1f0; padding: 0 3px; border-radius: 3px; }
+#cc-old-table .new-v { background: #eaf3ff; padding: 0 3px; border-radius: 3px; }
+#cc-old-table .old-samev { color: #3d5a3d; }
+#cc-old-table .old-diffv { font-weight: 600; }
+.cc-line .cc-oldw { opacity: .85; }
+.cc-line .cc-oldw.old-same { background: transparent; color: #2e7d32; font-weight: normal; }

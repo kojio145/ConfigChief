@@ -49,6 +49,9 @@ type Column struct {
 	Values   []string // the choices of an enum
 	Also     []string // words allowed besides the type; a trailing * stands for any rest
 	OrIfname bool     // a value may be the name of an interface of the device
+	// IfWords marks a text that may hold names of interfaces among its words
+	// (platform_lines.line): the rewrite renames each word that is one.
+	IfWords bool
 	// AutoName marks a key the import makes up ("nat1", "nat2"): no line of a
 	// configuration holds it, and rows are matched by what else they hold.
 	AutoName bool
@@ -175,6 +178,7 @@ type columnY struct {
 	Values    []*string `yaml:"values"` // a pointer: a bare null must not vanish
 	Also      []*string `yaml:"also"`
 	OrIfname  bool      `yaml:"or_ifname"`
+	IfWords   bool      `yaml:"if_words"`
 	AutoName  bool      `yaml:"auto_name"`
 	OrderOnly bool      `yaml:"order_only"`
 	Min       *int      `yaml:"min"`
@@ -337,7 +341,7 @@ func Load(fsys fs.FS) (*Set, error) {
 
 func column(y *columnY) (*Column, error) {
 	c := &Column{Name: y.Name, Title: y.Title, Type: y.Type, Required: y.Required, Default: y.Default, Explicit: y.Explicit,
-		Min: y.Min, Max: y.Max, Ref: y.Ref, Note: y.Note, Secret: y.Secret, OrIfname: y.OrIfname, AutoName: y.AutoName, OrderOnly: y.OrderOnly}
+		Min: y.Min, Max: y.Max, Ref: y.Ref, Note: y.Note, Secret: y.Secret, OrIfname: y.OrIfname, IfWords: y.IfWords, AutoName: y.AutoName, OrderOnly: y.OrderOnly}
 	c.Generate = y.Generate == nil || *y.Generate
 	c.Compare = y.Compare == nil || *y.Compare
 	for _, v := range y.Values {

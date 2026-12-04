@@ -1,0 +1,77 @@
+hostname rt-a03
+!
+ikev2 authentication psk id ipv4 203.0.113.1 key char dummy-psk-a
+ikev2 authentication psk id ipv4 203.0.113.20 key char dummy-psk-a
+ikev2 authentication psk id ipv4 203.0.113.30 key char dummy-psk-a
+!
+ikev2 default-profile
+  dpd interval 30
+  retransmit count 4 interval backoff
+  nonce-size 64
+  anti-replay off
+!
+ikev2 profile prof-a
+  local-authentication psk
+  retransmit count 3 interval 5
+  initial-contact disable
+  suppress send-delete
+  suppress send-rekey
+  cert ignore validity
+!
+ikev2 profile prof-z
+  local-authentication psk
+  child-pfs 2048-bit
+  nonce-size 32
+  outgoing-interface GigaEthernet0.0 auto
+!
+watch-group wg-c 10
+  event 10 ip unreach-host 198.51.100.1 GigaEthernet0.0
+  event 20 ip unreach-host 198.51.100.2 GigaEthernet0.0
+  probe-counter variance 4 percent 50
+  probe-counter restorer 2 percent 100
+  probe-timer variance msec 1500
+  probe-timer restorer msec 500
+  probe-mode passive event 20
+  action 10 turn-BAK-LED-on
+!
+network-monitor wg-c enable
+!
+watch-group wg-d 10
+  event 30 sub 5 ip unreach-host 198.51.100.3 GigaEthernet0.0
+  event 30 sub 7 ip unreach-host 198.51.100.4 GigaEthernet0.0
+  probe-mode traffic event 30 sub 7
+  action 10 turn-BAK-LED-on
+!
+network-monitor wg-d enable
+!
+interface GigaEthernet0.0
+  ip address 203.0.113.1/29
+  ip ufs-cache hash 2048
+  ip ufs-cache timeout udp 45
+  ipv6 ufs-cache timeout tcp 60
+  no shutdown
+!
+interface Tunnel0.0
+  tunnel mode ipsec-ikev2
+  ip unnumbered GigaEthernet0.0
+  ikev2 binding prof-a
+  ikev2 peer 203.0.113.20 authentication psk
+  ikev2 source-address GigaEthernet0.0
+  ikev2 retransmit count 5 interval 10
+  ikev2 nonce-size 128
+  ikev2 cert ignore signature off
+  ikev2 cert cacert name ca-a
+  ikev2 cert mycert name my-a
+  ikev2 cert ignore subject-alt-name
+  ikev2 outgoing-interface GigaEthernet0.0 203.0.113.6
+  ikev2 ipsec mtu ignore
+  no shutdown
+!
+interface Tunnel1.0
+  tunnel mode ipsec-ikev2
+  ip unnumbered GigaEthernet0.0
+  ikev2 peer 203.0.113.30 authentication psk
+  ikev2 source-address GigaEthernet0.0
+  ikev2 anti-replay
+  no shutdown
+!

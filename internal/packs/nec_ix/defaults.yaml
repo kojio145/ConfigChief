@@ -25,7 +25,7 @@ defaults:
   - {table: ospf_ranges, column: advertise, value: true}
   - {table: fhrp, column: priority, value: 100, when: "row.protocol == 'vrrp'"}   # CRM p.16-4
   - {table: fhrp, column: preempt, value: true, when: "row.protocol == 'vrrp'"}   # CRM p.16-4
-  - {table: tracks, column: interval, value: 5, when: "row.type == 'icmp'"}       # CRM p.17-23
+  - {table: tracks, column: interval, value: 5, when: "row.type == 'icmp' and row.interval_ms | string == ''"}       # CRM p.17-23
   - {table: tracks, column: fail_count, value: 6, when: "row.type == 'icmp'"}     # CRM p.17-21
   - {table: tracks, column: restore_count, value: 1, when: "row.type == 'icmp'"}  # CRM p.17-22
   - {table: pppoe, column: auth, value: chap_pap}               # cmdref 4.12

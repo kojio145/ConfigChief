@@ -667,6 +667,33 @@ func (e *Env) configCheckDoc(v *ccView) *report.Doc {
 		unread.Paint = append(unread.Paint, []book.Paint{{}, {}, {}, {}, {}, tonePaint(tone, false)})
 	}
 
+	// The settings beside the old configurations (spec 14.42.4): a row a
+	// column of a setting. Only when a device was set beside an old one.
+	oldSheet := report.Sheet{Name: "旧との対応", Lead: "旧と組にした台の設定を、旧コンフィグの設定と並べた表です。＝ 旧と同じ・≠ 旧と値が違う・✕ 引き継げていない（旧にあって新に無い）・＋ 旧に無い（新しく足した）。",
+		Header: []string{"機器", "旧と比べて", "設定", "場所", "項目", "旧の値", "新の値", "新の行番号"}}
+	oldWords := map[string]string{OldSame: "＝ 旧と同じ", OldChanged: "≠ 旧と値が違う", OldMissing: "✕ 引き継げていない", OldAdded: "＋ 旧に無い（新しく足した）"}
+	oldTones := map[string]string{OldSame: TonePass, OldChanged: ToneCheck, OldMissing: ToneFail, OldAdded: ToneApproved}
+	for _, dev := range o.Devices {
+		for _, s := range dev.Old {
+			cells := s.Cells
+			if len(cells) == 0 {
+				cells = []OldValue{{}}
+			}
+			for _, c := range cells {
+				word, tone := oldWords[s.State], oldTones[s.State]
+				if s.State == OldChanged && c.Same {
+					word, tone = oldWords[OldSame], TonePass
+				}
+				line := ""
+				if s.Line > 0 {
+					line = num(s.Line)
+				}
+				oldSheet.Rows = append(oldSheet.Rows, []string{dev.Host, word, s.Table, s.Where, c.Column, c.Old, c.New, line})
+				oldSheet.Paint = append(oldSheet.Paint, []book.Paint{{}, tonePaint(tone, false), {}, {}, {}, {}, {}, {}})
+			}
+		}
+	}
+
 	// The checks.
 	items := report.Sheet{Name: "チェック項目", Lead: "このチェックで行える項目のすべてと、その後に案件のルール・基本ルールです。実施していないものは「未実施」と理由を書いています。",
 		Header: []string{"ID", "種類", "重大度", "内容", "状態", "単位", "対象", "OK", "指摘のある対象", "承認済み", "指摘の件数", "備考"}}
@@ -730,6 +757,9 @@ func (e *Env) configCheckDoc(v *ccView) *report.Doc {
 	}
 
 	d.Sheets = []report.Sheet{list, kinds, found, miss, unread, items, appr}
+	if len(oldSheet.Rows) > 0 {
+		d.Sheets = []report.Sheet{list, kinds, found, miss, unread, oldSheet, items, appr}
+	}
 	return d
 }
 

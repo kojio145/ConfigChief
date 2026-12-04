@@ -207,6 +207,25 @@ type CheckLineView struct {
 	State    string   `json:"state"`    // ops.LineRead and the like
 	Findings []string `json:"findings"` // the keys
 	Tone     string   `json:"tone"`     // fail, check, approved, unread, "" (the strongest of its findings)
+	Old      string   `json:"old"`      // beside the old configuration: same, changed, added, "" (spec 14.42.4)
+}
+
+// OldSettingView is a setting of the device set beside the old
+// configuration of its pair (spec 14.42.4).
+type OldSettingView struct {
+	Table string         `json:"table"`
+	Where string         `json:"where"`
+	State string         `json:"state"` // same, changed, missing, added
+	Cells []OldValueView `json:"cells"`
+	Line  int            `json:"line"`
+}
+
+// OldValueView is the old value and the new one of a column.
+type OldValueView struct {
+	Column string `json:"column"`
+	Old    string `json:"old"`
+	New    string `json:"new"`
+	Same   bool   `json:"same"`
 }
 
 // MissingView is a line a device ought to have and does not.
@@ -291,6 +310,8 @@ type ConfigDeviceView struct {
 	Missing  []MissingView      `json:"missing"`
 	Findings []CheckFindingView `json:"findings"`
 	Lines    []CheckLineView    `json:"lines"`
+	// Old is nil when the device was not set beside an old configuration.
+	Old []OldSettingView `json:"old,omitempty"`
 }
 
 // WholeHost is the name the screen gives the row of the findings of no one
@@ -459,7 +480,7 @@ func (s *Session) ConfigCheckDevice(host string) (*ConfigDeviceView, error) {
 		case fv.State == "info":
 		case fv.State == "approved":
 			tone[f.Key] = "approved"
-		case f.RuleID == "N-901":
+		case f.RuleID == "N-901", f.RuleID == "N-916":
 			tone[f.Key] = "unread"
 		case f.Severity == check.Error:
 			tone[f.Key] = "fail"
@@ -469,13 +490,23 @@ func (s *Session) ConfigCheckDevice(host string) (*ConfigDeviceView, error) {
 	}
 	rank := map[string]int{"": 0, "approved": 1, "unread": 2, "check": 3, "fail": 4}
 	for _, l := range lines {
-		lv := CheckLineView{No: l.No, Text: l.Text, State: l.State, Findings: append([]string{}, l.Findings...)}
+		lv := CheckLineView{No: l.No, Text: l.Text, State: l.State, Findings: append([]string{}, l.Findings...), Old: l.Old}
 		for _, k := range l.Findings {
 			if rank[tone[k]] > rank[lv.Tone] {
 				lv.Tone = tone[k]
 			}
 		}
 		v.Lines = append(v.Lines, lv)
+	}
+	if d.Old != nil {
+		v.Old = []OldSettingView{}
+		for _, s := range d.Old {
+			sv := OldSettingView{Table: s.Table, Where: s.Where, State: s.State, Line: s.Line, Cells: []OldValueView{}}
+			for _, c := range s.Cells {
+				sv.Cells = append(sv.Cells, OldValueView{Column: c.Column, Old: c.Old, New: c.New, Same: c.Same})
+			}
+			v.Old = append(v.Old, sv)
+		}
 	}
 	for _, m := range d.Missing {
 		v.Missing = append(v.Missing, MissingView{From: m.From, Parents: append([]string{}, m.Parents...), Text: m.Text, Key: m.Key})

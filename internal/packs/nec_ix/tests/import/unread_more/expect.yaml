@@ -1,0 +1,56 @@
+# The lines that were left unknown before (spec 14.41; made-up values): the
+# options of "ntp server" (into ntp_servers), the lines only this series has
+# (platform_lines: the cache of the forwarding, the size of the routing
+# table, "ntp server dhcpv6", "ntp retry", "no ipsec ike-passthru",
+# "ikev2 ipsec pre-fragment" under a tunnel), the actions of a watch group
+# that have no column and the other lines of the group (platform_lines of
+# the block "watch-group <name>", the number of the action plus one as the
+# order), "negotiation-direction" (ipsec_tunnels), and "retransmit" of the
+# default profile on a tunnel without "dpd" (it was left unknown).
+tables:
+  ntp_servers:
+    - {server: 192.0.2.123, retry: 3, version: 4, timeout: 32, priority: 10, source_if: "", vrf: ""}
+    - {server: 192.0.2.124, version: 3, source_if: GigaEthernet1.0, vrf: vrf-a, retry: "", timeout: "", priority: ""}
+    - {server: "2001:db8::123", timeout: 16, priority: 2, retry: "", version: ""}
+  ipsec_tunnels:
+    - {name: Tunnel0.0, ike_version: 2, dpd_interval: "", dpd_retry: 3, dpd_retry_interval: 5, ike_direction: both, pfs: dh14}
+    - {name: Tunnel1.0, ike_version: 2, dpd_interval: 30, dpd_retry: 5, dpd_retry_interval: 10, ike_direction: initiator}
+  static_routes:
+    - {prefix: 198.51.100.0/24, next_hop: 203.0.113.2, track: wg-a}
+  tracks:
+    - {id: wg-a, type: icmp, target: 198.51.100.1, fail_count: 3}
+    - {id: wg-b, type: interface, target: GigaEthernet0.0}
+  platform_lines:
+    - {if_name: "", section: "", line: "ip ufs-cache hash 4096", vendor: nec_ix, seq: 1}
+    - {if_name: "", section: "", line: "ip ufs-cache max-entries 16384", vendor: nec_ix, seq: 2}
+    - {if_name: "", section: "", line: "ip ufs-cache timeout tcp 120", vendor: nec_ix, seq: 3}
+    - {if_name: "", section: "", line: "ip ufs-cache timeout udp 60", vendor: nec_ix, seq: 4}
+    - {if_name: "", section: "", line: "ip ufs-cache timeout others 15", vendor: nec_ix, seq: 5}
+    - {if_name: "", section: "", line: "ipv6 ufs-cache max-entries 4096", vendor: nec_ix, seq: 6}
+    - {if_name: "", section: "", line: "ipv6 ufs-cache timeout tcp 90", vendor: nec_ix, seq: 7}
+    - {if_name: "", section: "", line: "ip max-route unlimited", vendor: nec_ix, seq: 8}
+    - {if_name: "", section: "", line: "ipv6 max-route 30000", vendor: nec_ix, seq: 9}
+    - {if_name: "", section: "", line: "ntp retry 2", vendor: nec_ix, seq: 10}
+    - {if_name: "", section: "", line: "ntp server dhcpv6 version 4", vendor: nec_ix, seq: 11}
+    - {if_name: "", section: "", line: "no ipsec ike-passthru", vendor: nec_ix, seq: 12}
+    - {if_name: Tunnel0.0, section: "", line: "ikev2 ipsec pre-fragment", vendor: nec_ix, seq: 13}
+    - {section: "watch-group wg-a", line: "action ip shutdown-route 192.0.2.128/25", vendor: nec_ix, seq: 21}
+    - {section: "watch-group wg-a", line: "action vrf vrf-a ip shutdown-route 192.0.2.192/26 Tunnel0.0 suppress-restoration", vendor: nec_ix, seq: 31}
+    - {section: "watch-group wg-a", line: "action ipsec clear-sa Tunnel0.0 interval 600", vendor: nec_ix, seq: 41}
+    - {section: "watch-group wg-a", line: "action shutdown-interface Tunnel1.0 suppress-restoration", vendor: nec_ix, seq: 51}
+    - {section: "watch-group wg-a", line: "action ip shutdown-policy local route-map-seq 10", vendor: nec_ix, seq: 61}
+    - {section: "watch-group wg-a", line: "action command-action-list variance cal-a interval 60", vendor: nec_ix, seq: 71}
+    - {section: "watch-group wg-a", line: "action invoke-watch-group wg-b", vendor: nec_ix, seq: 81}
+    - {section: "watch-group wg-a", line: "action ip shutdown-vrrp 5", vendor: nec_ix, seq: 91}
+    - {section: "watch-group wg-a", line: "action ip decrement-vrrp-priority 7 20", vendor: nec_ix, seq: 101}
+    - {section: "watch-group wg-a", line: "action netmeister-alarm severity notice", vendor: nec_ix, seq: 111}
+    - {section: "watch-group wg-a", line: "action reset-device USB0", vendor: nec_ix, seq: 121}
+    - {section: "watch-group wg-a", line: "action turn-BAK-LED-on", vendor: nec_ix, seq: 131}
+    - {section: "watch-group wg-a", line: "probe-counter watch 2", vendor: nec_ix}
+    - {section: "watch-group wg-a", line: "probe-size 64", vendor: nec_ix}
+    - {section: "watch-group wg-a", line: "suppress variance period 180 count 3 suppress-time 600", vendor: nec_ix}
+    - {section: "watch-group wg-a", line: "network-monitor wg-a directed-response", vendor: nec_ix}
+    - {section: "watch-group wg-a", line: "network-monitor wg-a startup-delay 300", vendor: nec_ix}
+    - {section: "watch-group wg-b", line: "action resume-interface GigaEthernet1.0", vendor: nec_ix, seq: 11}
+    - {section: "watch-group wg-b", line: "action ipv6 shutdown-route 2001:db8:1::/48 Tunnel0.0 suppress-restoration", vendor: nec_ix, seq: 21}
+unknown: []

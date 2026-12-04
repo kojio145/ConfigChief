@@ -1,0 +1,43 @@
+# The rest of the lines that were left unknown (spec 14.43; made-up values):
+# "probe-mode" (the number of the event as the generation writes it: the
+# second event of a list all_up is "event 20", of a list any_up "event 10
+# sub 20"), "percent" and "msec" (columns of tracks), the other lines of
+# IKEv2 (under each tunnel that takes them, from the interface, the profile
+# or the default profile), "ikev2 ipsec mtu ignore" and the cache of the
+# forwarding under an interface (platform_lines with the interface), a line
+# of a profile hidden by the interface (read, not kept), and a profile no
+# tunnel is bound to (kept as it is).
+tables:
+  tracks:
+    - {id: wg-c-1, fail_count: 4, fail_percent: 50, restore_count: 2, restore_percent: 100, interval_ms: 1500, restore_interval_ms: 500, interval: ""}
+    - {id: wg-c, type: list, list_rule: all_up}
+    - {id: wg-d, type: list, list_rule: any_up}
+  ipsec_tunnels:
+    - {name: Tunnel0.0, dpd_interval: 30, dpd_retry: 5, dpd_retry_interval: 10}
+    - {name: Tunnel1.0, dpd_interval: 30, dpd_retry: 4, dpd_retry_interval: ""}
+  platform_lines:
+    - {if_name: GigaEthernet0.0, section: "", line: "ip ufs-cache hash 2048", vendor: nec_ix}
+    - {if_name: GigaEthernet0.0, section: "", line: "ip ufs-cache timeout udp 45", vendor: nec_ix}
+    - {if_name: GigaEthernet0.0, section: "", line: "ipv6 ufs-cache timeout tcp 60", vendor: nec_ix}
+    - {if_name: Tunnel0.0, section: "", line: "ikev2 ipsec mtu ignore", vendor: nec_ix}
+    - {section: "watch-group wg-c", line: "probe-mode passive event 20", vendor: nec_ix}
+    - {section: "watch-group wg-d", line: "probe-mode traffic event 10 sub 20", vendor: nec_ix}
+    - {if_name: "", section: "", line: "ikev2 profile prof-z", vendor: nec_ix}
+    - {section: "ikev2 profile prof-z", line: "local-authentication psk", vendor: nec_ix}
+    - {section: "ikev2 profile prof-z", line: "child-pfs 2048-bit", vendor: nec_ix}
+    - {section: "ikev2 profile prof-z", line: "nonce-size 32", vendor: nec_ix}
+    - {section: "ikev2 profile prof-z", line: "outgoing-interface GigaEthernet0.0 auto", vendor: nec_ix}
+    - {if_name: Tunnel0.0, line: "ikev2 anti-replay off", vendor: nec_ix}
+    - {if_name: Tunnel1.0, line: "ikev2 anti-replay", vendor: nec_ix}
+    - {if_name: Tunnel0.0, line: "ikev2 cert cacert name ca-a", vendor: nec_ix}
+    - {if_name: Tunnel0.0, line: "ikev2 cert ignore signature off", vendor: nec_ix}
+    - {if_name: Tunnel0.0, line: "ikev2 cert ignore subject-alt-name", vendor: nec_ix}
+    - {if_name: Tunnel0.0, line: "ikev2 cert ignore validity", vendor: nec_ix}
+    - {if_name: Tunnel0.0, line: "ikev2 cert mycert name my-a", vendor: nec_ix}
+    - {if_name: Tunnel0.0, line: "ikev2 nonce-size 128", vendor: nec_ix}
+    - {if_name: Tunnel1.0, line: "ikev2 nonce-size 64", vendor: nec_ix}
+    - {if_name: Tunnel0.0, line: "ikev2 outgoing-interface GigaEthernet0.0 203.0.113.6", vendor: nec_ix}
+    - {if_name: Tunnel0.0, line: "ikev2 suppress send-delete", vendor: nec_ix}
+    - {if_name: Tunnel0.0, line: "ikev2 suppress send-rekey", vendor: nec_ix}
+    - {if_name: Tunnel0.0, line: "ikev2 initial-contact disable", vendor: nec_ix}
+unknown: []

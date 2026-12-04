@@ -1,0 +1,12 @@
+hostname rt-a02
+!
+interface GigaEthernet0.0
+  ip address 203.0.113.9/29
+  no shutdown
+!
+interface Tunnel0.0
+  ip unnumbered GigaEthernet0.0
+  tunnel mode ipsec
+  ipsec policy tunnel ipsec-0 out
+  no shutdown
+!

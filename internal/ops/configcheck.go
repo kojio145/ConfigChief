@@ -476,9 +476,10 @@ func (e *Env) configCheck(opt ConfigCheckOptions, now time.Time, write bool) (*C
 	if err != nil {
 		return nil, err
 	}
-	for _, d := range devs {
-		findings = append(findings, e.unreadLines(d, jd, out, tally)...)
-	}
+	// The lines that were not read are told after the bases: with the old
+	// base, they are set beside the old configuration (spec 14.42.3). They
+	// keep their place in the findings.
+	unreadAt := len(findings)
 
 	// The rules on the text that was written, and on the design data.
 	var packIDs []string
@@ -527,6 +528,19 @@ func (e *Env) configCheck(opt ConfigCheckOptions, now time.Time, write bool) (*C
 		}
 		findings = append(findings, fs...)
 	}
+	var unread []check.Finding
+	for _, d := range devs {
+		unread = append(unread, e.unreadLines(d, jd, out, tally)...)
+	}
+	if used[BaseOld] {
+		tally.Look("N-915", "", len(unread))
+		tally.Look("N-916", "", len(unread))
+		for _, h := range out.NewAlone {
+			tally.Skip("N-915", h, ccNoOld)
+			tally.Skip("N-916", h, ccNoOld)
+		}
+	}
+	findings = append(findings[:unreadAt], append(unread, findings[unreadAt:]...)...)
 	if used[BaseCustomer] {
 		co, err := x.Customer(false, now)
 		if err != nil {
@@ -651,7 +665,7 @@ func keepTally(to, from *check.Tally) {
 // The checks each base runs, for the list of checks when it is not used.
 var baseChecks = map[string][]string{
 	BaseBook:      {"N-911", "N-912", "N-913"},
-	BaseOld:       {"M-403", "M-404", "M-405", "M-406", "M-407", "M-408"},
+	BaseOld:       {"M-403", "M-404", "M-405", "M-406", "M-407", "M-408", "N-915", "N-916"},
 	BaseCustomer:  {"S-501", "S-502", "S-503", "S-504", "S-505"},
 	BaseGenerated: {"N-914"},
 	BaseSamples:   {"N-906", "N-907"},
@@ -706,10 +720,19 @@ func (e *Env) unreadLines(d *newConf, jd *Judging, out *ConfigCheckOutcome, tall
 		headOf[l.Line] = h
 	}
 	tally.Look("N-901", d.host, seen)
+	// The lines of the old configuration set beside this one (spec
+	// 14.42.3); nil: not set beside one.
+	old := out.oldShapes[d.host]
 	var findings []check.Finding
 	done := map[string]bool{}
 	for _, h := range heads {
 		l := r.Lines[h.line-1]
+		inOld := old != nil
+		for _, n := range append([]int{h.line}, h.below...) {
+			if inOld && !old[lineShape(r, n)] {
+				inOld = false
+			}
+		}
 		ev := []model.KV{{Name: "行", Value: strings.TrimSpace(d.shown(h.line))}}
 		if l.Parent > 0 {
 			ev = append(ev, model.KV{Name: "上の行", Value: strings.TrimSpace(d.shown(l.Parent))})
@@ -721,16 +744,73 @@ func (e *Env) unreadLines(d *newConf, jd *Judging, out *ConfigCheckOutcome, tall
 		if n := len(h.below); n > 0 {
 			msg += fmt.Sprintf("。下の %d 行も含みます", n)
 		}
-		f := migFinding("N-901", d.host, model.Ref{}, msg, ev...)
-		f.Line = h.line
-		d.mark(f.Key, append([]int{h.line}, h.below...)...)
-		if done[f.Key] {
-			continue // the same line below the same line: one finding
+		id := "N-901"
+		switch {
+		case inOld:
+			id = "N-915"
+			msg = "読めなかった行です。組にした旧コンフィグにも同じ形であります（旧と同じ。旧から引き継いだ行です）"
+			if n := len(h.below); n > 0 {
+				msg += fmt.Sprintf("。下の %d 行も含みます", n)
+			}
+		case old != nil:
+			msg += "。組にした旧コンフィグにはありません（旧に無い）"
 		}
-		done[f.Key] = true
-		findings = append(findings, f)
+		fs := []check.Finding{migFinding(id, d.host, model.Ref{}, msg, ev...)}
+		if id == "N-901" && old != nil {
+			m := "読めなかった行が、組にした旧コンフィグにありません（旧に無い設定です）"
+			if n := len(h.below); n > 0 {
+				m += fmt.Sprintf("。下の %d 行も含みます", n)
+			}
+			fs = append(fs, migFinding("N-916", d.host, model.Ref{}, m, ev...))
+		}
+		for _, f := range fs {
+			f.Line = h.line
+			d.mark(f.Key, append([]int{h.line}, h.below...)...)
+			if done[f.Key] {
+				continue // the same line below the same line: one finding
+			}
+			done[f.Key] = true
+			findings = append(findings, f)
+		}
 	}
 	return findings
+}
+
+// lineShape is a line of a configuration with the lines it hangs below,
+// the spaces made one: the shape the lines of a new configuration and an
+// old one are set beside each other by (spec 14.42.3).
+func lineShape(r *importer.Result, n int) string {
+	var parts []string
+	for ; n > 0 && n <= len(r.Lines); n = r.Lines[n-1].Parent {
+		parts = append([]string{strings.Join(strings.Fields(r.Lines[n-1].Text), " ")}, parts...)
+	}
+	return strings.Join(parts, "\x00")
+}
+
+// oldShapesOf gives, by new host name, the shapes of the lines of the old
+// configuration set beside it.
+func oldShapesOf(old *Source, pairs []OldPair) map[string]map[string]bool {
+	byHost := map[string]*importer.Result{}
+	for _, f := range old.Files {
+		if f.Result != nil && f.Left == "" {
+			byHost[f.Result.Device] = f.Result
+		}
+	}
+	out := map[string]map[string]bool{}
+	for _, p := range pairs {
+		r := byHost[p.Old]
+		if r == nil {
+			continue
+		}
+		set := map[string]bool{}
+		for _, l := range r.Lines {
+			if !l.Separator {
+				set[lineShape(r, l.Line)] = true
+			}
+		}
+		out[p.New] = set
+	}
+	return out
 }
 
 // parentTexts gives the lines a line hangs below, the outermost first.
@@ -953,6 +1033,7 @@ func (e *Env) oldBase(bk *book.Book, src *Source, newSet map[string]bool, out *C
 		return nil, err
 	}
 	devs, ifs, fromBook := e.ccPairs(bk, old.Data, src.Data, newSet, picks, out)
+	out.oldShapes = oldShapesOf(old, out.OldPairs)
 	a := convert.Apply(e.Schema, old.Data, devs, ifs, e.names)
 	// M-407 is no finding here: the old devices that are no pair are told
 	// (spec 14.36.3). M-406 is of the pairs of 新旧対照表 only.
@@ -991,6 +1072,7 @@ func (e *Env) oldBase(bk *book.Book, src *Source, newSet map[string]bool, out *C
 	}
 	newData, _ := e.onlyHosts(src.Data, inOld)
 	res := compare.Datasets(e.Schema, oldData, newData)
+	out.oldRows = keepOldRows(res, out.OldPairs)
 	findings = append(findings, e.diffFindings(res, true)...)
 	n := res.Rows + len(res.OnlyA) + len(res.OnlyB)
 	for _, id := range []string{"M-403", "M-404", "M-405"} {
@@ -1387,8 +1469,12 @@ func (e *Env) settleDevices(out *ConfigCheckOutcome, devs []*newConf, shown map[
 				cd.Missing = append(cd.Missing, m)
 			}
 		}
+		lineOld := map[int]string{}
+		if r := out.oldRows[d.host]; r != nil {
+			cd.Old = e.oldSettings(d, r, lineOld)
+		}
 		for _, l := range d.res.Lines {
-			cl := CheckedLine{No: l.Line, Text: d.plain(l.Line), Findings: onLine[l.Line]}
+			cl := CheckedLine{No: l.Line, Text: d.plain(l.Line), Findings: onLine[l.Line], Old: lineOld[l.Line]}
 			switch {
 			case l.Separator || l.State == importer.Ignored:
 				cl.State = LineIgnored

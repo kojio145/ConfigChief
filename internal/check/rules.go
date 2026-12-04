@@ -306,6 +306,8 @@ var newConfig = []Rule{
 	{ID: "N-912", Severity: Warning, Title: "新コンフィグにある行が、パラメータブックに無い"},
 	{ID: "N-913", Severity: Error, Title: "パラメータブックと値が違う"},
 	{ID: "N-914", Severity: Warning, Title: "今のブックから生成したコンフィグと違う（手で直した所）", PerDevice: true},
+	{ID: "N-915", Severity: Info, Title: "読めなかった行が、組にした旧コンフィグにも同じ形である（旧から引き継いだ行）"},
+	{ID: "N-916", Severity: Warning, Title: "読めなかった行が、組にした旧コンフィグに無い（旧に無い設定）"},
 }
 
 // NewConfig tells whether the check is one of new configurations checked at

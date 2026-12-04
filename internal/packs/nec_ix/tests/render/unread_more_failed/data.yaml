@@ -1,0 +1,21 @@
+# The lines only this series has that cannot be placed (spec 14.41; made-up
+# values): a line of a watch group the tables have no row of, a line whose
+# block has no first line, a line under an interface that is not in the
+# table, and the side that starts IKE on a row of version 1. The lines of
+# another vendor are left out and told (G-614).
+tables:
+  devices:
+    - {hostname: rt-a02, vendor: nec_ix}
+  interfaces:
+    - {name: GigaEthernet0.0, enabled: true, ipv4: 203.0.113.9/29}
+    - {name: Tunnel0.0, enabled: true, ipv4: "unnumbered:GigaEthernet0.0"}
+  tunnels:
+    - {if_name: Tunnel0.0, type: ipsec, destination: 203.0.113.10}
+  ipsec_tunnels:
+    - {name: Tunnel0.0, style: tunnel_if, tunnel_if: Tunnel0.0, peer_address: 203.0.113.10, psk: dummy-psk-c, ike_version: 1, ike_encryption: aes256, ike_hash: sha256, ike_dh: dh14, ike_lifetime: 28800, esp_encryption: aes256, esp_hash: sha256, pfs: dh14, ipsec_lifetime: 3600, ike_direction: responder}
+  platform_lines:
+    - {section: "watch-group wg-z", line: "action turn-BAK-LED-on", vendor: nec_ix, seq: 11}
+    - {section: "blk-z", line: "probe-size 64", vendor: nec_ix, seq: 2}
+    - {if_name: Tunnel9.0, line: "ikev2 ipsec pre-fragment", vendor: nec_ix, seq: 3}
+    - {line: "license boot level network-advantage", vendor: cisco_ios, seq: 4}
+findings: [G-601, G-614]

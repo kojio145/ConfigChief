@@ -453,6 +453,9 @@
 | 問い合わせの間隔の上限（2 の何乗秒） | maxpoll | 数（4〜17） |  |  |  |  |
 | 届くときはまとめて送る | burst | 有効・無効 |  |  |  |  |
 | 始めにまとめて送る | iburst | 有効・無効 |  |  |  | 始めの同期を速くする |
+| 問い合わせのやり直し回数 | retry | 数（1〜255） |  |  |  | 応答が無いときに、同じサーバへ問い合わせ直す回数。空 = 機器の既定 |
+| 応答を待つ時間（秒） | timeout | 数（1〜1024） |  |  |  | 応答が無いと決めるまでの時間。空 = 機器の既定 |
+| 優先度 | priority | 数（1〜255） |  |  |  | 同期を取るサーバの順位（NEC IX の priority）。空 = 機器の既定 |
 
 ## ログ転送先
 
@@ -938,6 +941,10 @@
 | 正常に戻すしきい値 | threshold_up | 数（0〜255） |  |  |  | まとめ方が percentage・weight の行。正常な監視の割合（%）か重みの合計が、これ以上で正常 |
 | 断とみなすしきい値 | threshold_down | 数（0〜255） |  |  |  | まとめ方が percentage・weight の行。これ以下で断。空 = 「正常に戻すしきい値」を下回ったら断 |
 | まとめる監視の重み | member_weights | 文字。複数可 |  |  |  | まとめ方が weight の行。「監視の番号:重み」を並べる（例 1:20）。書かない監視の重みは 10 |
+| 間隔（ミリ秒） | interval_ms | 数（1〜） |  |  |  | 「間隔（秒）」をミリ秒で持つ（NEC IX の probe-timer variance msec）。値があれば「間隔（秒）」は空 |
+| 断の間の監視間隔（ミリ秒） | restore_interval_ms | 数（1〜） |  |  |  | NEC IX の probe-timer restorer msec |
+| 断と判断する割合（%） | fail_percent | 数（10〜100） |  |  |  | 「断と判断する回数」の監視のうち、この割合で届かなければ断（NEC IX） |
+| 復旧と判断する割合（%） | restore_percent | 数（10〜100） |  |  |  | NEC IX |
 
 ## PPPoE
 
@@ -1015,6 +1022,7 @@
 | 内側の VRF | inner_vrf | 参照（vrfs.name） |  |  |  | 守る通信が属する VRF（Cisco の ivrf）。方式が policy の行だけに書く。空 = 外側の VRF と同じ。方式が tunnel_if の行では、トンネル IF の VRF（インタフェースのシート）が内側 |
 | 同じ NAT の後ろの端末を見分ける | nat_demux | 有効・無効 |  |  |  | L2TP/IPsec の受け口で、同じ NAT の後ろから複数の端末がつなぐとき（Cisco の set nat demux） |
 | つなぎ直しは最初の相手から | peer_default | 有効・無効 |  |  |  | 予備の相手があるとき、相手が応えなくなったら、次の相手の前に最初の相手（相手アドレス）をもう一度試す（Cisco の set peer … default） |
+| IKE を始める側 | ike_direction | 選択（initiator、responder、both） |  |  |  | initiator = 自分から始めるだけ、responder = 相手から受けるだけ、both = どちらも。空 = 機器の既定（どちらも）。版 2 のみ |
 
 ## IPsec 対象通信
 

@@ -118,8 +118,10 @@ var CheckCategories = []Category{
 // CategoryOf gives the column of the table of signals a check goes in.
 func CategoryOf(ruleID string) string {
 	switch ruleID {
-	case "N-901", "N-902":
+	case "N-901", "N-902", "N-915":
 		return CatUnread
+	case "N-916":
+		return CatOld
 	case "N-903", "N-904", "N-905":
 		return CatRule
 	case "N-906", "N-907":
@@ -223,6 +225,37 @@ type CheckedLine struct {
 	State string
 	// Findings are the keys of the findings about the line.
 	Findings []string
+	// Old tells how the setting the line gave stands beside the old
+	// configuration of the pair (spec 14.42.4): OldSame, OldChanged,
+	// OldAdded, or "" (not set beside one, or no setting).
+	Old string
+}
+
+// How a setting of a new configuration stands beside the old one (spec
+// 14.42.4).
+const (
+	OldSame    = "same"    // 引き継げた・値も同じ
+	OldChanged = "changed" // 引き継げた・値が違う
+	OldMissing = "missing" // 旧にあって新に無い（引き継げていない）
+	OldAdded   = "added"   // 新にあって旧に無い（新しく足した）
+)
+
+// OldSetting is a setting (a row of the design data) set beside the old
+// configuration of the pair: the old and the new values of its columns.
+type OldSetting struct {
+	Table string // the title of the table
+	Where string // the key, by the titles of the columns
+	State string // OldSame …
+	Cells []OldValue
+	Line  int // the line of the new configuration that gave it (0 = none)
+}
+
+// OldValue is a column of a setting: the old value and the new one, as a
+// report shows them (secrets sealed).
+type OldValue struct {
+	Column   string // the title
+	Old, New string
+	Same     bool
 }
 
 // MissingLine is a line a device ought to have and does not (spec 14.35.6
@@ -258,6 +291,9 @@ type CheckedDevice struct {
 	Missing []MissingLine
 	// Findings are those of the device, in the order of the result.
 	Findings []Judged
+	// Old is its settings set beside the old configuration of the pair, in
+	// the order of the tables (nil: not set beside one; spec 14.42.4).
+	Old []OldSetting
 }
 
 // ConfigCheckOutcome is what ConfigCheck did. The embedded outcome holds
@@ -266,6 +302,11 @@ type CheckedDevice struct {
 // results that are the same are made the same way.
 type ConfigCheckOutcome struct {
 	*GenerateOutcome
+	// oldShapes is the lines of the old configuration set beside each new
+	// one, by new host name (spec 14.42.3).
+	oldShapes map[string]map[string]bool
+	// oldRows is the comparison with the old side, by new host name.
+	oldRows map[string]*oldRows
 	Check   ConfigCheckOptions
 	Bases   []BaseState
 	Devices []CheckedDevice // fail, then check, then pass; by host name within

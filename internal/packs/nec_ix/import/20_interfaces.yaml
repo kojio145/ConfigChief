@@ -743,6 +743,108 @@ rules:
           - table: x_ikev2_if
             key: {if_name: "{{ parent.name | ifname }}"}
             set: {retry: "{{ n }}", retry_interval: "{{ s }}"}
+      # Which side starts IKE (CRM p.13-60). "both" is the default, and the
+      # device shows it all the same.
+      - id: if.ikev2.direction
+        match: '^ikev2 negotiation-direction (?P<d>initiator|responder|both)$'
+        emit:
+          - table: x_ikev2_if
+            key: {if_name: "{{ parent.name | ifname }}"}
+            set: {direction: "{{ d }}"}
+      # The packet is cut before it is encrypted (CRM p.13-67). A line only
+      # this series has: kept as it is in platform_lines (16_platform.yaml).
+      - id: plt.if.ikev2_prefrag
+        match: '^(?P<txt>ikev2 ipsec pre-fragment)$'
+        emit:
+          - table: platform_lines
+            key: {if_name: "{{ parent.name | ifname }}", section: "", line: "{{ txt }}"}
+            set: {vendor: nec_ix, seq: "{{ rows('platform_lines') | length + 1 }}"}
+      # The other lines of IKEv2 on the tunnel (CRM p.13-53 to 13-66; spec
+      # 14.43), kept as they are; "ipsec.v2.det.*" (50_services.yaml) puts
+      # them under the tunnel as lines of the platform.
+      - id: if.ikev2.det.anti_replay
+        match: '^(?P<txt>ikev2 anti-replay(?: off)?)$'
+        emit:
+          - table: x_ikev2_if
+            key: {if_name: "{{ parent.name | ifname }}"}
+            set: {det_anti_replay: "{{ txt }}"}
+      - id: if.ikev2.det.cert_cacert
+        match: '^(?P<txt>ikev2 cert cacert name \S+)$'
+        emit:
+          - table: x_ikev2_if
+            key: {if_name: "{{ parent.name | ifname }}"}
+            set: {det_cert_cacert: "{{ txt }}"}
+      - id: if.ikev2.det.cert_signature
+        match: '^(?P<txt>ikev2 cert ignore signature(?: off)?)$'
+        emit:
+          - table: x_ikev2_if
+            key: {if_name: "{{ parent.name | ifname }}"}
+            set: {det_cert_signature: "{{ txt }}"}
+      - id: if.ikev2.det.cert_san
+        match: '^(?P<txt>ikev2 cert ignore subject-alt-name(?: off)?)$'
+        emit:
+          - table: x_ikev2_if
+            key: {if_name: "{{ parent.name | ifname }}"}
+            set: {det_cert_san: "{{ txt }}"}
+      - id: if.ikev2.det.cert_validity
+        match: '^(?P<txt>ikev2 cert ignore validity(?: off)?)$'
+        emit:
+          - table: x_ikev2_if
+            key: {if_name: "{{ parent.name | ifname }}"}
+            set: {det_cert_validity: "{{ txt }}"}
+      - id: if.ikev2.det.cert_mycert
+        match: '^(?P<txt>ikev2 cert mycert name \S+)$'
+        emit:
+          - table: x_ikev2_if
+            key: {if_name: "{{ parent.name | ifname }}"}
+            set: {det_cert_mycert: "{{ txt }}"}
+      - id: if.ikev2.det.nonce
+        match: '^(?P<txt>ikev2 nonce-size \d+)$'
+        emit:
+          - table: x_ikev2_if
+            key: {if_name: "{{ parent.name | ifname }}"}
+            set: {det_nonce: "{{ txt }}"}
+      - id: if.ikev2.det.outgoing
+        match: '^(?P<txt>ikev2 outgoing-interface \S+(?: \S+)?)$'
+        emit:
+          - table: x_ikev2_if
+            key: {if_name: "{{ parent.name | ifname }}"}
+            set: {det_outgoing: "{{ txt }}"}
+      - id: if.ikev2.det.suppress_delete
+        match: '^(?P<txt>ikev2 suppress send-delete)$'
+        emit:
+          - table: x_ikev2_if
+            key: {if_name: "{{ parent.name | ifname }}"}
+            set: {det_suppress_delete: "{{ txt }}"}
+      - id: if.ikev2.det.suppress_rekey
+        match: '^(?P<txt>ikev2 suppress send-rekey)$'
+        emit:
+          - table: x_ikev2_if
+            key: {if_name: "{{ parent.name | ifname }}"}
+            set: {det_suppress_rekey: "{{ txt }}"}
+      - id: if.ikev2.det.initial_contact
+        match: '^(?P<txt>ikev2 initial-contact(?: disable)?)$'
+        emit:
+          - table: x_ikev2_if
+            key: {if_name: "{{ parent.name | ifname }}"}
+            set: {det_initial_contact: "{{ txt }}"}
+      # Packets over the MTU are cut even with the DF bit (CRM p.13-67): a
+      # line of the interface only.
+      - id: plt.if.ikev2_mtu
+        match: '^(?P<txt>ikev2 ipsec mtu ignore)$'
+        emit:
+          - table: platform_lines
+            key: {if_name: "{{ parent.name | ifname }}", section: "", line: "{{ txt }}"}
+            set: {vendor: nec_ix, seq: "{{ rows('platform_lines') | length + 1 }}"}
+      # The cache of the forwarding written under an interface (CRM p.8-16,
+      # 8-17, p.9-20 give the interface mode for "hash" and "timeout"; spec
+      # 14.43). The form of the whole device is in 16_platform.yaml.
+      - id: plt.if.ufs
+        match: '^(?P<txt>ip(?:v6)? ufs-cache (?:hash \d+|timeout (?:tcp|udp|others) \d+))$'
+        emit:
+          - table: platform_lines
+            key: {if_name: "{{ parent.name | ifname }}", section: "", line: "{{ txt }}"}
+            set: {vendor: nec_ix, seq: "{{ rows('platform_lines') | length + 1 }}"}
       - id: if.ikev2.nat
         match: '^ikev2 nat-traversal(?: (?P<f1>force))?(?: keepalive (?P<s>\d+))?(?: (?P<f2>force))?(?: (?P<off>off))?$'
         when: "not (f1 and f2) and not (off and (f1 or f2 or s))"

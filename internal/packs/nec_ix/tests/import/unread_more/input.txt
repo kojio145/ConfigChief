@@ -1,0 +1,96 @@
+hostname rt-a01
+timezone +09 00
+!
+ip ufs-cache enable
+ip ufs-cache hash 4096
+ip ufs-cache max-entries 16384
+ip ufs-cache timeout tcp 120
+ip ufs-cache timeout udp 60
+ip ufs-cache timeout others 15
+ipv6 ufs-cache enable
+ipv6 ufs-cache max-entries 4096
+ipv6 ufs-cache timeout tcp 90
+ip max-route unlimited
+ipv6 max-route 30000
+!
+ip route 198.51.100.0/24 203.0.113.2
+!
+ntp retry 2
+ntp server 192.0.2.123 retry 3 version 4 timeout 32 priority 10
+ntp vrf vrf-a server 192.0.2.124 version 3 source GigaEthernet1.0
+ntp server 2001:db8::123 timeout 16 priority 2
+ntp server dhcpv6 version 4
+!
+no ipsec ike-passthru
+!
+ikev2 authentication psk id ipv4 203.0.113.1 key char dummy-psk-a
+ikev2 authentication psk id ipv4 203.0.113.20 key char dummy-psk-a
+ikev2 authentication psk id ipv4 203.0.113.30 key char dummy-psk-b
+!
+ikev2 default-profile
+  negotiation-direction both
+  retransmit count 3 interval 5
+!
+ikev2 profile prof-a
+  local-authentication psk
+  child-pfs 2048-bit
+!
+watch-group wg-a 10
+  event 10 ip unreach-host 198.51.100.1 GigaEthernet0.0 source GigaEthernet1.0
+  probe-counter variance 3
+  probe-counter watch 2
+  probe-size 64
+  suppress variance period 180 count 3 suppress-time 600
+  action 10 ip shutdown-route 198.51.100.0/24 203.0.113.2
+  action 20 ip shutdown-route 192.0.2.128/25
+  action 30 vrf vrf-a ip shutdown-route 192.0.2.192/26 Tunnel0.0 suppress-restoration
+  action 40 ipsec clear-sa Tunnel0.0 interval 600
+  action 50 shutdown-interface Tunnel1.0 suppress-restoration
+  action 60 ip shutdown-policy local route-map-seq 10
+  action 70 command-action-list variance cal-a interval 60
+  action 80 invoke-watch-group wg-b
+  action 90 ip shutdown-vrrp 5
+  action 100 ip decrement-vrrp-priority 7 20
+  action 110 netmeister-alarm severity notice
+  action 120 reset-device USB0
+  action 130 turn-BAK-LED-on
+!
+network-monitor wg-a enable
+network-monitor wg-a directed-response
+network-monitor wg-a startup-delay 300
+!
+watch-group wg-b 10
+  event 10 interface-down GigaEthernet0.0
+  action 10 resume-interface GigaEthernet1.0
+  action 20 ipv6 shutdown-route 2001:db8:1::/48 Tunnel0.0 suppress-restoration
+!
+network-monitor wg-b enable
+!
+interface GigaEthernet0.0
+  ip address 203.0.113.1/29
+  no shutdown
+!
+interface GigaEthernet1.0
+  ip vrf forwarding vrf-a
+  ip address 192.0.2.1/26
+  no shutdown
+!
+interface Tunnel0.0
+  tunnel mode ipsec-ikev2
+  ip unnumbered GigaEthernet0.0
+  ikev2 binding prof-a
+  ikev2 peer 203.0.113.20 authentication psk
+  ikev2 source-address GigaEthernet0.0
+  ikev2 ipsec pre-fragment
+  no shutdown
+!
+interface Tunnel1.0
+  tunnel mode ipsec-ikev2
+  ip unnumbered GigaEthernet0.0
+  ikev2 peer 203.0.113.30 authentication psk
+  ikev2 source-address GigaEthernet0.0
+  ikev2 negotiation-direction initiator
+  ikev2 retransmit count 5 interval 10
+  ikev2 dpd interval 30
+  no shutdown
+!

@@ -237,3 +237,111 @@ func TestConfigCheckPairTable(t *testing.T) {
 		t.Errorf("like names = %v", got)
 	}
 }
+
+// The lines that were not read are set beside the old configuration of the
+// pair (spec 14.42.3): the same in the old one is information (N-915);
+// one the old one lacks stays N-901 and is told in the column of the old
+// side too (N-916). A device of no pair has N-901 alone.
+func TestConfigCheckUnreadBesideOld(t *testing.T) {
+	files := map[string]string{}
+	for k, v := range ccFiles(t, nil) {
+		if strings.Contains(k, "/rt-") {
+			files[k] = v
+		}
+	}
+	// rt-a01 has a block that is not read already (made-up-feature alpha):
+	// the old one has it as well.
+	add := func(text, lines string) string { return strings.Replace(text, "\nend", "\n"+lines+"!\nend", 1) }
+	base := files["input/new/rt-a01.txt"]
+	files["input/old/rt-a01.txt"] = add(base, "made-up-gamma 1\n")
+	files["input/new/rt-a01.txt"] = add(base, "made-up-gamma 1\nmade-up-delta 2\n")
+	files["input/new/rt-a02.txt"] = add(files["input/new/rt-a02.txt"], "made-up-gamma 1\n")
+	e := newCase(t, files)
+	e.Proj.Config.Checks.Disable = []string{"B-*"}
+	o, err := e.RecheckConfigs(ConfigCheckOptions{Bases: []string{"old"}, BasesGiven: true}, at)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d1 := checked(t, o, "rt-a01")
+	same, other, notOld := ccFindings(d1, "N-915"), ccFindings(d1, "N-901"), ccFindings(d1, "N-916")
+	if len(same) != 2 || !strings.Contains(same[0].Message, "旧と同じ") {
+		t.Errorf("N-915 = %+v", same)
+	}
+	if len(other) != 1 || !strings.Contains(other[0].Message, "旧に無い") || len(notOld) != 1 || notOld[0].Line != other[0].Line {
+		t.Errorf("N-901 = %+v N-916 = %+v", other, notOld)
+	}
+	if s := d1.Signals[CatOld]; s.Warnings < 1 {
+		t.Errorf("the column of the old side = %+v", s)
+	}
+	if s := d1.Signals[CatUnread]; s.Info != 2 || s.Warnings != 1 {
+		t.Errorf("the column of the unread lines = %+v", s)
+	}
+	d2 := checked(t, o, "rt-a02")
+	if len(ccFindings(d2, "N-901")) < 1 || len(ccFindings(d2, "N-915"))+len(ccFindings(d2, "N-916")) != 0 {
+		t.Errorf("rt-a02 = %+v", d2.Findings)
+	}
+	// Without the old base, N-901 as before.
+	o, err = e.RecheckConfigs(ConfigCheckOptions{BasesGiven: true}, at)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d := checked(t, o, "rt-a01"); len(ccFindings(d, "N-901")) != 3 || len(ccFindings(d, "N-915")) != 0 {
+		t.Errorf("without the old base = %+v", d.Findings)
+	}
+}
+
+// The settings beside the old configuration (spec 14.42.4): the same, a
+// value changed, one the new side lacks and one it added, each with the old
+// and the new values, and the lines marked.
+func TestConfigCheckOldSettings(t *testing.T) {
+	files := map[string]string{}
+	for k, v := range ccFiles(t, nil) {
+		if strings.Contains(k, "/rt-") {
+			files[k] = v
+		}
+	}
+	nw := files["input/new/rt-a01.txt"]
+	// The old one: another description, no loopback, and one more server of NTP.
+	old := strings.Replace(nw, " description to rt-a02", " description to rt-a02 before", 1)
+	old = strings.Replace(old, "interface Loopback0\n ip address 198.51.100.1 255.255.255.255\n!\n", "", 1)
+	old = strings.Replace(old, "ntp server 203.0.113.123\n", "ntp server 203.0.113.123\nntp server 203.0.113.124\n", 1)
+	files["input/old/rt-a01.txt"] = old
+	e := newCase(t, files)
+	e.Proj.Config.Checks.Disable = []string{"B-*"}
+	o, err := e.RecheckConfigs(ConfigCheckOptions{Bases: []string{"old"}, BasesGiven: true}, at)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := checked(t, o, "rt-a01")
+	states := map[string][]OldSetting{}
+	for _, s := range d.Old {
+		states[s.State] = append(states[s.State], s)
+	}
+	if len(states[OldSame]) == 0 || len(states[OldChanged]) != 1 || len(states[OldMissing]) != 1 || len(states[OldAdded]) < 1 {
+		t.Fatalf("states = %+v", d.Old)
+	}
+	ch := states[OldChanged][0]
+	var desc *OldValue
+	for i, c := range ch.Cells {
+		if !c.Same {
+			desc = &ch.Cells[i]
+		}
+	}
+	if desc == nil || desc.Old != "to rt-a02 before" || desc.New != "to rt-a02" || ch.Line == 0 {
+		t.Errorf("changed = %+v", ch)
+	}
+	if m := states[OldMissing][0]; !strings.Contains(m.Where, "203.0.113.124") || m.Line != 0 {
+		t.Errorf("missing = %+v", m)
+	}
+	marked := map[string]bool{}
+	for _, l := range d.Lines {
+		marked[l.Old] = true
+	}
+	if !marked[OldSame] || !marked[OldChanged] || !marked[OldAdded] {
+		t.Errorf("the lines are not marked: %v", marked)
+	}
+	// rt-a02 has no old one: nothing beside it.
+	if d2 := checked(t, o, "rt-a02"); d2.Old != nil {
+		t.Errorf("rt-a02 = %+v", d2.Old)
+	}
+}

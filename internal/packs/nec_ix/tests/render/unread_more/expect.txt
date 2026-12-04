@@ -1,0 +1,82 @@
+hostname rt-a01
+timezone +09 00
+!
+ip route 198.51.100.0/24 203.0.113.2
+!
+watch-group wg-a 10
+  event 10 ip unreach-host 198.51.100.1 GigaEthernet0.0 source GigaEthernet1.0
+  probe-counter variance 3
+  probe-timer variance 5
+  probe-size 64
+  action 10 ip shutdown-route 198.51.100.0/24 203.0.113.2
+  action 20 ip shutdown-route 192.0.2.128/25
+  action 30 ipsec clear-sa Tunnel0.0 interval 600
+  action 40 ip decrement-vrrp-priority 7 20
+!
+network-monitor wg-a enable
+network-monitor wg-a startup-delay 300
+!
+watch-group wg-b 10
+  event 10 interface-down GigaEthernet0.0
+  action 10 resume-interface GigaEthernet1.0
+!
+network-monitor wg-b enable
+!
+ikev2 authentication psk id ipv4 203.0.113.1 key char dummy-psk-a
+ikev2 authentication psk id ipv4 203.0.113.20 key char dummy-psk-a
+ikev2 authentication psk id ipv4 203.0.113.30 key char dummy-psk-b
+!
+ikev2 profile ikev2-0
+  child-lifetime 28800
+  child-pfs 2048-bit
+  local-authentication psk
+  negotiation-direction both
+  retransmit count 3 interval 5
+  sa-lifetime 86400
+!
+ikev2 profile ikev2-1
+  child-lifetime 28800
+  dpd interval 30
+  local-authentication psk
+  negotiation-direction initiator
+  retransmit count 5 interval 10
+  sa-lifetime 86400
+!
+ntp server 192.0.2.123 retry 3 version 4 timeout 32 priority 10
+ntp vrf vrf-a server 192.0.2.124 version 3 source GigaEthernet1.0
+ntp server 2001:db8::123 timeout 16 priority 2
+!
+ip ufs-cache hash 4096
+ip ufs-cache timeout others 15
+ipv6 ufs-cache max-entries 4096
+ip max-route unlimited
+ntp retry 2
+ntp server dhcpv6 version 4
+no ipsec ike-passthru
+!
+interface GigaEthernet0.0
+  ip address 203.0.113.1/29
+  no shutdown
+!
+interface GigaEthernet1.0
+  ip vrf forwarding vrf-a
+  ip address 192.0.2.1/26
+  no shutdown
+!
+interface Tunnel0.0
+  ip unnumbered GigaEthernet0.0
+  tunnel mode ipsec-ikev2
+  ikev2 binding ikev2-0
+  ikev2 peer 203.0.113.20 authentication psk
+  ikev2 source-address GigaEthernet0.0
+  ikev2 ipsec pre-fragment
+  no shutdown
+!
+interface Tunnel1.0
+  ip unnumbered GigaEthernet0.0
+  tunnel mode ipsec-ikev2
+  ikev2 binding ikev2-1
+  ikev2 peer 203.0.113.30 authentication psk
+  ikev2 source-address GigaEthernet0.0
+  no shutdown
+!

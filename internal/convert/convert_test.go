@@ -226,3 +226,42 @@ func TestApplySharedInterface(t *testing.T) {
 		t.Errorf("interfaces rows = %d", n)
 	}
 }
+
+// The names of interfaces among the words of a line of platform_lines
+// follow the port map (spec 14.43); other words, and a word whose interface
+// is not carried over, stay as they are.
+func TestApplyIfWords(t *testing.T) {
+	sc := defs(t)
+	old := model.NewDataset("old")
+	put(old, "devices", k("hostname", "rt-a01"), "vendor", "nec_ix")
+	put(old, "interfaces", k("device", "rt-a01", "name", "Tunnel0.0"), "enabled", "true")
+	put(old, "interfaces", k("device", "rt-a01", "name", "GigaEthernet0.0"), "enabled", "true")
+	put(old, "interfaces", k("device", "rt-a01", "name", "GigaEthernet1.0"), "enabled", "true")
+	put(old, "platform_lines", k("device", "rt-a01", "if_name", "", "section", "watch-group wg-a", "line", "action ipsec clear-sa Tunnel0.0 interval 600"), "vendor", "nec_ix")
+	put(old, "platform_lines", k("device", "rt-a01", "if_name", "", "section", "", "line", "ntp server dhcpv6 source GigaEthernet0.0"), "vendor", "nec_ix")
+	put(old, "platform_lines", k("device", "rt-a01", "if_name", "", "section", "watch-group wg-a", "line", "action ipv6 shutdown-route 2001:db8:1::/48 fe80::1%GigaEthernet0.0"), "vendor", "nec_ix")
+	put(old, "platform_lines", k("device", "rt-a01", "if_name", "", "section", "watch-group wg-a", "line", "action resume-interface GigaEthernet1.0"), "vendor", "nec_ix")
+	dev := []book.DeviceMap{{OldHost: "rt-a01", NewHost: "rt-b01", NewVendor: "nec_ix"}}
+	ifs := []book.IfMap{
+		{NewHost: "rt-b01", OldIf: "Tunnel0.0", NewIf: "Tunnel5.0"},
+		{NewHost: "rt-b01", OldIf: "GigaEthernet0.0", NewIf: "GigaEthernet2.0"},
+		{NewHost: "rt-b01", OldIf: "GigaEthernet1.0", NewIf: "-"},
+	}
+	a := Apply(sc, old, dev, ifs, nil)
+	var got []string
+	for _, r := range a.Data.Tables["platform_lines"].Rows {
+		got = append(got, r.Get("line"))
+	}
+	want := []string{
+		"action ipsec clear-sa Tunnel5.0 interval 600",
+		"ntp server dhcpv6 source GigaEthernet2.0",
+		"action ipv6 shutdown-route 2001:db8:1::/48 fe80::1%GigaEthernet2.0",
+		"action resume-interface GigaEthernet1.0",
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("lines = %q", got)
+	}
+	if r := a.Data.Tables["platform_lines"].Rows[0]; !strings.Contains(r.KeyText(), "Tunnel5.0") {
+		t.Errorf("key = %s", r.KeyText())
+	}
+}

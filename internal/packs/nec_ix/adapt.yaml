@@ -1377,19 +1377,21 @@ adapt:
   # ---- the lines of a platform (appendix A 3.35, spec 14.34.3) ----
   # The lines only the old platform has (the license, the redundancy, the
   # built-in policy of the control plane, the stack ...) are in the syntax
-  # of their vendor: they are left out and told, once a device.
+  # of their vendor: they are left out and told, once a device. The lines in
+  # the syntax of this series ("vendor" nec_ix; spec 14.41) are written as
+  # they are (templates/platform.j2).
   - id: plt.adapt.tell
     for: devices
     as: d
     let:
-      pls: "rows('platform_lines')"
-      tops: "rows('platform_lines') | natural(attribute='seq') | selectattr('section', 'equalto', '') | map(attribute='line') | unique | list"
+      pls: "rows('platform_lines') | rejectattr('vendor', 'equalto', 'nec_ix') | list"
+      tops: "rows('platform_lines') | natural(attribute='seq') | rejectattr('vendor', 'equalto', 'nec_ix') | selectattr('section', 'equalto', '') | map(attribute='line') | unique | list"
     when: "pls"
     note: "旧機種だけの設定（「機種固有の設定」の {{ pls | length }} 行）は、NEC IX に同じ行がないので書きません: {{ tops[:10] | join('、') }}{{ ' ほか' if tops | length > 10 }}。同じ働きが要るものは、NEC IX の設定を追加コンフィグに書いてください"
   - id: plt.adapt.drop
     for: platform_lines
     as: p
-    when: "p.line"
+    when: "p.vendor != 'nec_ix'"
     remove: true
     note: "{{ '' }}"
   # MOP (the maintenance protocol of DECnet on a Cisco interface): the

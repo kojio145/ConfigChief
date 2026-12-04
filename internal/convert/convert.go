@@ -276,6 +276,30 @@ func apply(sc *schema.Set, old *model.Dataset, dev []book.DeviceMap, ifs []book.
 				if cell == nil {
 					continue
 				}
+				if c.IfWords {
+					// A text with names of interfaces among its words (spec
+					// 14.43): each word, and the part after "%", that is an
+					// interface of the device or a name of the port map is
+					// renamed. A word whose interface is not carried over
+					// stays as it is.
+					for i, v := range cell.Values {
+						words := strings.Split(v, " ")
+						for j, w := range words {
+							head, name := "", w
+							if k := strings.LastIndex(w, "%"); k >= 0 {
+								head, name = w[:k+1], w[k+1:]
+							}
+							if _, mapped := maps[newHost][name]; name == "" || !(mapped || own[host][name]) {
+								continue
+							}
+							if out, drop := rename(c.Name, name); !drop {
+								words[j] = head + out
+							}
+						}
+						cell.Values[i] = strings.Join(words, " ")
+					}
+					continue
+				}
 				var vals []string
 				cleared := false
 				for _, v := range cell.Values {

@@ -23,6 +23,7 @@ sections:
   - {id: snmp3,      template: snmp3.j2}        # SNMPv3: views, groups, users, destinations (appendix A 3.34)
   - {id: remote,     template: remote.j2}
   - {id: mgmt,       template: mgmt.j2}         # AAA, RADIUS, ntp master, syslog id, the web console (appendix A 3.29)
+  - {id: platform,   template: platform.j2}     # the lines only this series has, as they are (appendix A 3.35, 3.38)
   - {id: pppoe,      template: pppoe.j2}
   - {id: l2tp,       template: l2tp.j2}         # the PPP profile of an LNS, the list of a LAC
   - {id: dhcp,       template: dhcp.j2}

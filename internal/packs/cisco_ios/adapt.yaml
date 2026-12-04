@@ -1125,6 +1125,15 @@ adapt:
     when: "(r.ike_bind | string | lower) in ['true', 'false']"
     clear: [ike_bind]
     note: "{{ ('IPsec ' ~ r.name ~ ': 「この IKE の相手だけに使う」は Cisco に書き方がないので、書きません（相手を絞るなら、相手の ID を書いてください）') if (r.ike_bind | string | lower) == 'true' else '' }}"
+  # Which side starts IKE (NEC IX, spec 14.41): "both" is what this device
+  # does anyway and is taken out silently; the other values have no line
+  # here and stay for G-602.
+  - id: ipsec.adapt.direction_both
+    for: ipsec_tunnels
+    as: r
+    when: "r.ike_direction == 'both'"
+    clear: [ike_direction]
+    note: "{{ '' }}"
   # GCM is encryption and proof in one: this device writes it without an
   # ESP hash, and another vendor may list one beside it.
   - id: ipsec.gcm.hash

@@ -16,3 +16,6 @@ columns:
   - {name: maxpoll, title: {ja: 問い合わせの間隔の上限（2 の何乗秒）, en: Maximum poll}, type: int, min: 4, max: 17}
   - {name: burst, title: {ja: 届くときはまとめて送る, en: Burst}, type: bool}
   - {name: iburst, title: {ja: 始めにまとめて送る, en: Initial burst}, type: bool, note: {ja: "始めの同期を速くする", en: "Speeds up the first synchronization"}}
+  - {name: retry, title: {ja: 問い合わせのやり直し回数, en: Retries}, type: int, min: 1, max: 255, note: {ja: "応答が無いときに、同じサーバへ問い合わせ直す回数。空 = 機器の既定", en: "How many times the server is asked again when it does not answer. Empty = the default of the device"}}
+  - {name: timeout, title: {ja: 応答を待つ時間（秒）, en: Timeout (s)}, type: int, min: 1, max: 1024, note: {ja: "応答が無いと決めるまでの時間。空 = 機器の既定", en: "How long to wait before the server counts as silent. Empty = the default of the device"}}
+  - {name: priority, title: {ja: 優先度, en: Priority}, type: int, min: 1, max: 255, note: {ja: "同期を取るサーバの順位（NEC IX の priority）。空 = 機器の既定", en: "The rank of the server to synchronize with (priority of NEC IX). Empty = the default of the device"}}

@@ -1,0 +1,9 @@
+{# The lines only this series has under an interface (spec 14.41; appendix A
+   3.35, 3.38). Included from interfaces.j2 with the row "i": the rows of
+   platform_lines of this interface whose syntax is that of this pack, as
+   they are, in their order. #}
+{% for a in t.platform_lines | natural(attribute='seq') %}
+{% if a.vendor == 'nec_ix' and a.if_name == i.name and not a.section %}
+  {{ a.line }}
+{% endif %}
+{% endfor %}

@@ -35,6 +35,10 @@ columns:
   - {name: threshold_up, title: {ja: "正常に戻すしきい値", en: "Threshold up"}, type: int, min: 0, max: 255, note: {ja: "まとめ方が percentage・weight の行。正常な監視の割合（%）か重みの合計が、これ以上で正常", en: "For the list rules percentage and weight: up at this share (%) or sum of weights"}}
   - {name: threshold_down, title: {ja: "断とみなすしきい値", en: "Threshold down"}, type: int, min: 0, max: 255, note: {ja: "まとめ方が percentage・weight の行。これ以下で断。空 = 「正常に戻すしきい値」を下回ったら断", en: "For percentage and weight: down at or below this. Empty = down below the threshold up"}}
   - {name: member_weights, title: {ja: "まとめる監視の重み", en: "Member weights"}, type: "list<string>", note: {ja: "まとめ方が weight の行。「監視の番号:重み」を並べる（例 1:20）。書かない監視の重みは 10", en: "For the list rule weight: member:weight (like 1:20). A member not named here weighs 10"}}
+  - {name: interval_ms, title: {ja: 間隔（ミリ秒）, en: Interval (ms)}, type: int, min: 1, note: {ja: "「間隔（秒）」をミリ秒で持つ（NEC IX の probe-timer variance msec）。値があれば「間隔（秒）」は空", en: "The interval in milliseconds (probe-timer variance msec of NEC IX). With a value the interval in seconds stays empty"}}
+  - {name: restore_interval_ms, title: {ja: 断の間の監視間隔（ミリ秒）, en: Interval while down (ms)}, type: int, min: 1, note: {ja: "NEC IX の probe-timer restorer msec", en: "probe-timer restorer msec of NEC IX"}}
+  - {name: fail_percent, title: {ja: 断と判断する割合（%）, en: Fail percent}, type: int, min: 10, max: 100, note: {ja: "「断と判断する回数」の監視のうち、この割合で届かなければ断（NEC IX）", en: "Down when this share of the probes of the fail count fails (NEC IX)"}}
+  - {name: restore_percent, title: {ja: 復旧と判断する割合（%）, en: Restore percent}, type: int, min: 10, max: 100, note: {ja: "NEC IX", en: "NEC IX"}}
 checks:
   - id: V-370
     when: "(row.list_rule in ['percentage', 'weight'] and row.threshold_up == '' and row.threshold_down == '') or (row.list_rule not in ['percentage', 'weight'] and (row.threshold_up != '' or row.threshold_down != '' or row.member_weights)) or (row.type in ['tcp', 'udp_echo', 'udp_jitter'] and row.port == '') or (row.type == 'dns' and not row.name_server)"

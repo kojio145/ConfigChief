@@ -1132,6 +1132,7 @@ interface {{ i.name }}
 {% elif i.loop_detect_restore != '' %}
 {{ fail(i.name ~ ': 「ループ検出からの復帰」は、「ループを見つけたときの動作」と一緒に書きます') }}
 {% endif %}
+{% include 'if_platform.j2' %}
 {# "shutdown" / "no shutdown" stand on Ethernet and tunnel interfaces, and on
    neither Loopback nor Null (cmdref, note 1). The examples of a BVI have
    "no shutdown" too (FD p.2-82). #}

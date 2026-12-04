@@ -185,6 +185,7 @@ func Import(p *pack.Pack, sc *schema.Set, file, text string) (*Result, error) {
 	x.eng.SetFunc("first", x.fnFirst)
 	x.eng.SetFunc("rows", x.fnRows)
 	x.eng.SetFunc("covering", x.fnCovering)
+	x.eng.SetFunc("read_all", x.fnReadAll)
 
 	for i := range tree.Lines {
 		l := LineState{File: file, Line: i + 1, Text: cut.Shown[i], State: Unknown}
@@ -998,6 +999,27 @@ func (x *run) fnRows(args []any, kwargs map[string]any) (any, error) {
 // has the address inside: covering('x_ospf_networks', 'prefix', i.ipv4).
 // Named arguments narrow the rows to those whose column has the value
 // (vrf=i.vrf); an empty value asks for an empty column.
+// fnReadAll counts every value of the work rows it is given as read, when the
+// step makes its row: read_all(p, d) (spec 14.43; a line of a block that
+// another line hides is read, though no value of it is taken). Anything else
+// it is given (an empty lookup) is passed over. It gives the number of the
+// values.
+func (x *run) fnReadAll(args []any, kwargs map[string]any) (any, error) {
+	n := 0
+	for _, a := range args {
+		w, ok := a.(workRec)
+		if !ok {
+			continue
+		}
+		x.touch(w.r, "")
+		for _, c := range w.r.Columns() {
+			x.touch(w.r, c)
+			n++
+		}
+	}
+	return n, nil
+}
+
 func (x *run) fnCovering(args []any, kwargs map[string]any) (any, error) {
 	if len(args) != 3 {
 		return nil, fmt.Errorf("covering には、表・列・アドレスの 3 つを書いてください")
@@ -1590,6 +1612,7 @@ func Adapt(p *pack.Pack, sc *schema.Set, ds *model.Dataset, device string) ([]No
 	x.eng.SetFunc("first", x.fnFirst)
 	x.eng.SetFunc("rows", x.fnRows)
 	x.eng.SetFunc("covering", x.fnCovering)
+	x.eng.SetFunc("read_all", x.fnReadAll)
 	// A step may include a template of the pack (in a template "each").
 	x.eng.SetLoader(func(name string) (string, bool) {
 		s, ok := p.Templates[name]

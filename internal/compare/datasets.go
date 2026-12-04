@@ -29,11 +29,22 @@ type CellDiff struct {
 	OrderOnly bool
 }
 
+// RowPair is a row both sides have, with the columns that were compared
+// and hold a value on one side at least (spec 14.42.4).
+type RowPair struct {
+	Table  string
+	Device string
+	A, B   *model.Row
+	Cols   []string
+}
+
 // Result is the outcome of comparing two sources (spec 12.3).
 type Result struct {
 	OnlyA []RowDiff
 	OnlyB []RowDiff
 	Cells []CellDiff
+	// Pairs is the rows both sides have, in the order of the result.
+	Pairs []RowPair
 	// Rows counts the rows both sides have, and Same those of them without a
 	// different cell.
 	Rows, Same int
@@ -145,11 +156,15 @@ func Datasets(sc *schema.Set, a, b *model.Dataset) *Result {
 			}
 			res.Rows++
 			same := true
+			pair := RowPair{Table: name, Device: ra.Get(devCol), A: ra, B: rb}
 			for _, col := range columns(t, ra, rb) {
 				if isKey(ra, col) || isKey(rb, col) {
 					continue
 				}
 				ca, cb := filled(ra.Cells[col]), filled(rb.Cells[col])
+				if ca != nil || cb != nil {
+					pair.Cols = append(pair.Cols, col)
+				}
 				if equal(filled(va.Cells[col]), cb) {
 					continue
 				}
@@ -168,6 +183,7 @@ func Datasets(sc *schema.Set, a, b *model.Dataset) *Result {
 			if same {
 				res.Same++
 			}
+			res.Pairs = append(res.Pairs, pair)
 		}
 		for i, rb := range bs {
 			if !taken[vbs[i]] {

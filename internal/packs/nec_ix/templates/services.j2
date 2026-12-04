@@ -105,7 +105,8 @@ ntp ip enable
 {% endif %}
 {% endfor %}
 {% for n in ntps %}
-ntp{{ ' vrf ' ~ n.vrf if n.vrf else '' }} server {{ n.server }}{{ ' source ' ~ n.source_if if n.source_if and not one.source else '' }}
+{# The options in the order of CRM p.26-5 (spec 14.41). #}
+ntp{{ ' vrf ' ~ n.vrf if n.vrf else '' }} server {{ n.server }}{{ ' retry ' ~ n.retry if n.retry != '' else '' }}{{ ' version ' ~ n.version if n.version != '' else '' }}{{ ' timeout ' ~ n.timeout if n.timeout != '' else '' }}{{ ' source ' ~ n.source_if if n.source_if and not one.source else '' }}{{ ' priority ' ~ n.priority if n.priority != '' else '' }}
 {% endfor %}
 {% if one.source and ntps[0].source_if %}
 ntp source {{ ntps[0].source_if }}

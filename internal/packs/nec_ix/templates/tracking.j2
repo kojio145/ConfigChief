@@ -8,7 +8,7 @@
    act when all of them happen (any_up). A member that nothing else names
    gets no group of its own. The threshold and the delays have no line
    here: those cells are not read. #}
-{% set named = namespace(ids=[], members=[]) %}
+{% set named = namespace(ids=[], members=[], groups=[]) %}
 {% for r in t.static_routes %}
 {% if r.track %}
 {% set named.ids = named.ids + [r.track] %}
@@ -71,7 +71,7 @@ watch-group {{ k.id }} 10
 {% else %}
 {% set ev = 'event ' ~ (g.n * 10) %}
 {% endif %}
-{% if g.n > 1 and (m.interval != g.rows[0].interval or m.restore_interval != g.rows[0].restore_interval or m.timeout != g.rows[0].timeout or m.fail_count != g.rows[0].fail_count or m.restore_count != g.rows[0].restore_count) %}
+{% if g.n > 1 and (m.interval != g.rows[0].interval or m.restore_interval != g.rows[0].restore_interval or m.timeout != g.rows[0].timeout or m.fail_count != g.rows[0].fail_count or m.restore_count != g.rows[0].restore_count or m.interval_ms != g.rows[0].interval_ms or m.restore_interval_ms != g.rows[0].restore_interval_ms or m.fail_percent != g.rows[0].fail_percent or m.restore_percent != g.rows[0].restore_percent) %}
 {{ fail(mw ~ ' の間隔・回数・待ち時間が、' ~ g.rows[0].id ~ ' と違います（NEC IX では、1 つの監視グループの event は同じ間隔・回数・待ち時間で動きます。値をそろえてください）') }}
 {% endif %}
 {% if m.up_when == 'within_threshold' %}
@@ -132,16 +132,34 @@ watch-group {{ k.id }} 10
 {% endif %}
 {% endfor %}
 {% set c = g.rows[0] if g.rows else k %}
+{# The share among the probes (CRM p.17-21) and the intervals in
+   milliseconds (p.17-23) have columns of their own (spec 14.43). #}
+{% if c.fail_percent != '' and c.fail_count == '' %}
+{{ fail(what ~ ' の「断と判断する割合」は、「断と判断する回数」と一緒に書きます') }}
+{% endif %}
+{% if c.restore_percent != '' and c.restore_count == '' %}
+{{ fail(what ~ ' の「復旧と判断する割合」は、「復旧と判断する回数」と一緒に書きます') }}
+{% endif %}
+{% if c.interval_ms != '' and c.interval != '' %}
+{{ fail(what ~ ' の「間隔（秒）」と「間隔（ミリ秒）」は、どちらか 1 つだけ書けます') }}
+{% endif %}
+{% if c.restore_interval_ms != '' and c.restore_interval != '' %}
+{{ fail(what ~ ' の「断の間の監視間隔」は、秒とミリ秒のどちらか 1 つだけ書けます') }}
+{% endif %}
 {% if c.fail_count != '' %}
-  probe-counter variance {{ c.fail_count }}
+  probe-counter variance {{ c.fail_count }}{{ ' percent ' ~ c.fail_percent if c.fail_percent != '' else '' }}
 {% endif %}
 {% if c.restore_count != '' %}
-  probe-counter restorer {{ c.restore_count }}
+  probe-counter restorer {{ c.restore_count }}{{ ' percent ' ~ c.restore_percent if c.restore_percent != '' else '' }}
 {% endif %}
-{% if c.interval != '' %}
+{% if c.interval_ms != '' %}
+  probe-timer variance msec {{ c.interval_ms }}
+{% elif c.interval != '' %}
   probe-timer variance {{ c.interval }}
 {% endif %}
-{% if c.restore_interval != '' %}
+{% if c.restore_interval_ms != '' %}
+  probe-timer restorer msec {{ c.restore_interval_ms }}
+{% elif c.restore_interval != '' %}
   probe-timer restorer {{ c.restore_interval }}
 {% endif %}
 {# The time an answer is waited for (CRM 17-23): 10 to 60000 milliseconds.
@@ -155,6 +173,11 @@ watch-group {{ k.id }} 10
   probe-timer wait msec {{ c.timeout }}
 {% endif %}
 {% endif %}
+{% for p in t.platform_lines | natural(attribute='seq') %}
+{% if p.vendor == 'nec_ix' and not p.if_name and p.section == 'watch-group ' ~ k.id and not (p.line is startingwith('action ')) and not (p.line is startingwith('network-monitor ')) %}
+  {{ p.line }}
+{% endif %}
+{% endfor %}
 {% set n = namespace(a=0, vr=[]) %}
 {% for r in t.static_routes %}
 {% if r.track == k.id %}
@@ -179,8 +202,30 @@ watch-group {{ k.id }} 10
 {% set n.a = n.a + 10 %}
   action {{ n.a }} shutdown-interface {{ i }}
 {% endfor %}
+{# The actions of the group only this series has (platform_lines, block
+   "watch-group <name>"; spec 14.41) go after those above, with the next
+   numbers; the other lines of the block stand before the actions,
+   "network-monitor <name> ..." after the line that switches the group on. #}
+{% set named.groups = named.groups + [k.id] %}
+{% set pg = t.platform_lines | natural(attribute='seq') %}
+{% for p in pg %}
+{% if p.vendor == 'nec_ix' and not p.if_name and p.section == 'watch-group ' ~ k.id and p.line is startingwith('action ') %}
+{% set n.a = n.a + 10 %}
+  action {{ n.a }} {{ p.line[7:] }}
+{% endif %}
+{% endfor %}
 !
 network-monitor {{ k.id }} enable
+{% for p in pg %}
+{% if p.vendor == 'nec_ix' and not p.if_name and p.section == 'watch-group ' ~ k.id and p.line is startingwith('network-monitor ') %}
+{{ p.line }}
+{% endif %}
+{% endfor %}
 !
+{% endif %}
+{% endfor %}
+{% for p in t.platform_lines %}
+{% if p.vendor == 'nec_ix' and not p.if_name and p.section is startingwith('watch-group ') and p.section[12:] not in named.groups %}
+{{ fail('機種固有の設定の行「' ~ p.line ~ '」: かたまり「' ~ p.section ~ '」の監視グループを書きません（回線監視の表に、番号・名前が「' ~ p.section[12:] ~ '」の行が要ります。list の中の 1 つだけの行は、自分の監視グループを持ちません）') }}
 {% endif %}
 {% endfor %}

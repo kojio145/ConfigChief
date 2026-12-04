@@ -1,0 +1,38 @@
+# The lines only this series has (spec 14.41; appendix A 3.35 and 3.38,
+# appendix B 12.5): no other vendor has the same setting, so the line is kept
+# as the device writes it, one row of platform_lines a line ("vendor"
+# nec_ix). The templates of this pack write them back as they are
+# (templates/platform.j2); another vendor's pack leaves them out and tells
+# (G-614).
+#
+# Syntax: the command reference (CRM) Ver.10.11, the pages beside each rule.
+# The lines under an interface are in 20_interfaces.yaml ("plt.if.*"), the
+# lines of a watch group in 50_services.yaml ("wg.action.more", "wg.more",
+# "wg.nm.more").
+rules:
+  # NTP (CRM p.26-4, 26-5): the servers the device learns by DHCPv6, and the
+  # retries of the whole device. The servers with an address are read into
+  # ntp_servers (10_system.yaml).
+  - id: plt.ntp
+    match: '^(?P<txt>ntp server dhcpv6(?: retry \d+)?(?: version \d+)?(?: timeout \d+)?(?: source \S+)?(?: priority \d+)?|ntp retry \d+)$'
+    row: {table: platform_lines, key: {if_name: "", section: "", line: "{{ txt }}"}}
+    set: {vendor: nec_ix, seq: "{{ rows('platform_lines') | length + 1 }}"}
+  # The cache of the forwarding (CRM p.8-16, 8-17; IPv6 p.9-20): the size of
+  # the hash table, the number of entries, and how long an entry of TCP, UDP
+  # or the rest is kept. "ip ufs-cache enable" is a column of devices
+  # (10_system.yaml).
+  - id: plt.ufs
+    match: '^(?P<txt>ip(?:v6)? ufs-cache (?:hash \d+|max-entries \d+|timeout (?:tcp|udp|others) \d+))$'
+    row: {table: platform_lines, key: {if_name: "", section: "", line: "{{ txt }}"}}
+    set: {vendor: nec_ix, seq: "{{ rows('platform_lines') | length + 1 }}"}
+  # The size of the routing table (CRM p.8-11; IPv6 p.9-7, 9-8).
+  - id: plt.max_route
+    match: '^(?P<txt>ip(?:v6)? max-route (?:\d+|unlimited))$'
+    row: {table: platform_lines, key: {if_name: "", section: "", line: "{{ txt }}"}}
+    set: {vendor: nec_ix, seq: "{{ rows('platform_lines') | length + 1 }}"}
+  # Whether IPsec is applied to the packets of IKE (port 500). On by default:
+  # the device writes "no ipsec ike-passthru" when it is off (CRM p.13-27).
+  - id: plt.ike_passthru
+    match: '^(?P<txt>(?:no )?ipsec ike-passthru)$'
+    row: {table: platform_lines, key: {if_name: "", section: "", line: "{{ txt }}"}}
+    set: {vendor: nec_ix, seq: "{{ rows('platform_lines') | length + 1 }}"}

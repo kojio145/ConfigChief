@@ -1,0 +1,47 @@
+# The lines that were left unknown before (spec 14.41; made-up values),
+# written back to this series: the options of "ntp server", the lines only
+# this series has (platform_lines) at the top, under a tunnel and in a watch
+# group (an action after those the pack makes, with the next number; the
+# other lines before the actions; "network-monitor <name> ..." after the
+# line that switches the group on), "negotiation-direction" and
+# "retransmit" without "dpd" (version 2).
+tables:
+  devices:
+    - {hostname: rt-a01, vendor: nec_ix, timezone: "+9"}
+  vrfs:
+    - {name: vrf-a}
+  interfaces:
+    - {name: GigaEthernet0.0, enabled: true, ipv4: 203.0.113.1/29}
+    - {name: GigaEthernet1.0, enabled: true, ipv4: 192.0.2.1/26, vrf: vrf-a}
+    - {name: Tunnel0.0, enabled: true, ipv4: "unnumbered:GigaEthernet0.0"}
+    - {name: Tunnel1.0, enabled: true, ipv4: "unnumbered:GigaEthernet0.0"}
+  tunnels:
+    - {if_name: Tunnel0.0, type: ipsec, source: GigaEthernet0.0, destination: 203.0.113.20}
+    - {if_name: Tunnel1.0, type: ipsec, source: GigaEthernet0.0, destination: 203.0.113.30}
+  static_routes:
+    - {prefix: 198.51.100.0/24, next_hop: 203.0.113.2, track: wg-a}
+  ntp_servers:
+    - {server: 192.0.2.123, retry: 3, version: 4, timeout: 32, priority: 10}
+    - {server: 192.0.2.124, version: 3, source_if: GigaEthernet1.0, vrf: vrf-a}
+    - {server: "2001:db8::123", timeout: 16, priority: 2}
+  tracks:
+    - {id: wg-a, type: icmp, target: 198.51.100.1, via_if: GigaEthernet0.0, source_if: GigaEthernet1.0, fail_count: 3, interval: 5}
+    - {id: wg-b, type: interface, target: GigaEthernet0.0}
+  ipsec_tunnels:
+    - {name: Tunnel0.0, style: tunnel_if, tunnel_if: Tunnel0.0, peer_address: 203.0.113.20, psk: dummy-psk-a, ike_version: 2, ike_lifetime: 86400, ipsec_lifetime: 28800, pfs: dh14, dpd_retry: 3, dpd_retry_interval: 5, ike_direction: both}
+    - {name: Tunnel1.0, style: tunnel_if, tunnel_if: Tunnel1.0, peer_address: 203.0.113.30, psk: dummy-psk-a, psk_remote: dummy-psk-b, ike_version: 2, ike_lifetime: 86400, ipsec_lifetime: 28800, dpd_interval: 30, dpd_retry: 5, dpd_retry_interval: 10, ike_direction: initiator}
+  platform_lines:
+    - {line: "ip ufs-cache hash 4096", vendor: nec_ix, seq: 1}
+    - {line: "ip ufs-cache timeout others 15", vendor: nec_ix, seq: 2}
+    - {line: "ipv6 ufs-cache max-entries 4096", vendor: nec_ix, seq: 3}
+    - {line: "ip max-route unlimited", vendor: nec_ix, seq: 4}
+    - {line: "ntp retry 2", vendor: nec_ix, seq: 5}
+    - {line: "ntp server dhcpv6 version 4", vendor: nec_ix, seq: 6}
+    - {line: "no ipsec ike-passthru", vendor: nec_ix, seq: 7}
+    - {if_name: Tunnel0.0, line: "ikev2 ipsec pre-fragment", vendor: nec_ix, seq: 8}
+    - {section: "watch-group wg-a", line: "probe-size 64", vendor: nec_ix, seq: 9}
+    - {section: "watch-group wg-a", line: "action ip shutdown-route 192.0.2.128/25", vendor: nec_ix, seq: 21}
+    - {section: "watch-group wg-a", line: "action ipsec clear-sa Tunnel0.0 interval 600", vendor: nec_ix, seq: 41}
+    - {section: "watch-group wg-a", line: "action ip decrement-vrrp-priority 7 20", vendor: nec_ix, seq: 101}
+    - {section: "watch-group wg-a", line: "network-monitor wg-a startup-delay 300", vendor: nec_ix, seq: 30}
+    - {section: "watch-group wg-b", line: "action resume-interface GigaEthernet1.0", vendor: nec_ix, seq: 11}

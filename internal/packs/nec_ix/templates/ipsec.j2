@@ -217,8 +217,13 @@
 {% endif %}
 {% if x.ok %}
 {% set num = x.tag %}
-{% if r.dpd_interval == '' and (r.dpd_retry != '' or r.dpd_retry_interval != '' or r.dpd_mode) %}
-{{ fail(what ~ ' の相手監視の再送回数・再送間隔・送り方は、間隔を書いたときだけ書けます') }}
+{# The retransmission of IKE version 2 is that of every message (CRM
+   p.13-62): it is written without the interval of the watch as well. #}
+{% if r.dpd_interval == '' and (((r.dpd_retry != '' or r.dpd_retry_interval != '') and not two) or r.dpd_mode) %}
+{{ fail(what ~ ' の相手監視の' ~ ('送り方' if two else '再送回数・再送間隔・送り方') ~ 'は、間隔を書いたときだけ書けます') }}
+{% endif %}
+{% if r.ike_direction and not two %}
+{{ fail(what ~ ' の「IKE を始める側」は、IKE の版 2 の行だけに書けます（NEC IX の negotiation-direction は IKEv2 の設定です）') }}
 {% endif %}
 {% if r.nat_traversal != true and (r.nat_keepalive != '' or r.nat_force == true) %}
 {{ fail(what ~ ' の NAT 越えの維持間隔・「必ず使う」は、NAT 越えを有効にしたときだけ書けます') }}
@@ -480,6 +485,9 @@ ikev2 profile ikev2-{{ num }}
   nat-traversal{{ ' keepalive ' ~ r.nat_keepalive if r.nat_keepalive != '' else '' }}{{ ' force' if r.nat_force == true else '' }}
 {% elif r.nat_traversal == false %}
   nat-traversal off
+{% endif %}
+{% if r.ike_direction %}
+  negotiation-direction {{ r.ike_direction }}
 {% endif %}
 {% if ts.r %}
   remote-ts {{ ts.r }}
