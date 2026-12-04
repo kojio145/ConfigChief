@@ -11,6 +11,3 @@ interface GigaEthernet1.0
   ip ospf hello-interval 10
   ip ospf dead-interval 40
   ip ospf authentication
-  ip ospf authentication-key 7 dummy7sample4C5D
-  no shutdown
-!

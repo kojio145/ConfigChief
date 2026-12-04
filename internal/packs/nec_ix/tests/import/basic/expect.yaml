@@ -138,6 +138,7 @@ tables:
     - id: wg-sample-a
       type: icmp
       target: 203.0.113.2
+      via_if: GigaEthernet0.0
       source_if: GigaEthernet2.0
       interval: 10
       restore_interval: 10

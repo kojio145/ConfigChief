@@ -31,7 +31,7 @@ interface GigaEthernet2.0
 !
 interface Tunnel1.0
   ip address 192.0.2.209/30
-  tunnel mode gre
+  tunnel mode gre ip
   tunnel source GigaEthernet0.0
   tunnel destination 203.0.113.61
   tunnel key 100

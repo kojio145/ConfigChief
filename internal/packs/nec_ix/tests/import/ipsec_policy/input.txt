@@ -19,7 +19,7 @@ ike keepalive ike-sample-b 30 3
 ipsec autokey-proposal ipsec-prop-sample-a esp-aes-256 esp-sha
 ipsec autokey-proposal ipsec-prop-sample-b esp-aes esp-sha
 ipsec dynamic-map ipsec-sample-ra sec-sample-ra ipsec-prop-sample-a,ipsec-prop-sample-b
-ipsec autokey-map ipsec-sample-b sec-sample-b peer 203.0.113.20 pfs 2048-bit ipsec-prop-sample-a
+ipsec autokey-map ipsec-sample-b sec-sample-b peer 203.0.113.20 ipsec-prop-sample-a pfs 2048-bit
 ipsec autokey-map ipsec-sample-c sec-sample-c peer 203.0.113.30 ipsec-prop-sample-a
 !
 ppp profile lns-sample

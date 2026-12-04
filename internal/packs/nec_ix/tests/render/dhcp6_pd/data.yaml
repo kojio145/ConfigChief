@@ -19,7 +19,7 @@ tables:
       dhcp_ntp: ["2001:db8::123", dhcp]
       dhcp_pd_pool: "2001:db8::/40"
       dhcp_pd_length: 56
-      dhcp_pd_valid: 1200
-      dhcp_pd_preferred: infinite
+      dhcp_pd_valid: infinite
+      dhcp_pd_preferred: 1200
     - {if_name: GigaEthernet2.0, enabled: true, dhcp_server: pd-sample-lan2, dhcp_pd_from: pd-sample, dhcp_pd_pool: "::/56", dhcp_pd_length: 60}
     - {if_name: GigaEthernet2.1, enabled: true, dhcp_server: pd-sample-lan3, dhcp_pd_pool: "2001:db8:4000::/48", dhcp_pd_length: 48}

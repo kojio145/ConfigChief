@@ -769,6 +769,27 @@ table.rz-on td.wide { min-width: 0; }
    tones (.tn-*) come from the tool (ops.ToneColors), as the reports have
    them; here is only the layout. */
 .cc-base { margin-right: 6px; white-space: nowrap; }
+/* The four parts of the check of new configurations (spec 14.36.1). */
+.cc-head { display: flex; align-items: center; gap: 10px; }
+.cc-head .step-no { font-size: 14px; }
+.cc-state { font-size: 12px; font-weight: normal; padding: 1px 8px; border-radius: 8px; background: #e3e8ef; color: var(--dim); }
+.cc-state.done { background: #eef7ee; color: #2e7d32; }
+.cc-state.todo { background: var(--warn-bg); color: #8a5a00; font-weight: bold; }
+.cc-state.bad { background: #ffd7d5; color: #a1271f; font-weight: bold; }
+.cc-brow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 8px 0; border-top: 1px solid var(--line); }
+.cc-brow:first-child { border-top: none; }
+.cc-brow.dim .cc-bhint { color: var(--dim); }
+.cc-bhint { flex: 1 1 18em; }
+.cc-bstate { font-size: 12px; }
+.cc-bstate.ok { color: #2e7d32; }
+.cc-bstate.no { color: #8a5a00; }
+.cc-old { flex: 1 1 100%; margin-left: 24px; }
+.cc-old .drop { margin: 4px 0; }
+.cc-legend p { margin: 6px 0; }
+.cc-legend-cols { display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: flex-start; }
+.cc-legend-cols table { margin: 4px 0; width: auto; flex: 0 1 auto; }
+.cc-legend-cols td, .cc-legend-cols th { padding: 2px 8px; }
+.cc-legend-cols thead th { position: static; }
 .cc-num { font-weight: 700; padding: 1px 6px; border-radius: 4px; text-decoration: none; }
 #cc-ctl input[type="search"] { width: 14em; }
 .cc-wrap { max-height: 64vh; }
@@ -776,7 +797,27 @@ table.cc-sig td.cc-s, table.cc-sig th.cc-s, .cc-cells td.cc-s, .cc-cells th.cc-s
 table.cc-sig tr.cc-whole td { border-bottom: 2px solid #8c959f; }
 table.cc-sig tr.cc-grp th { position: sticky; top: 29px; z-index: 1; background: #e3e8ef; cursor: pointer; font-weight: 700; }
 .cc-pane > .findings-list { flex: 2; }
-.cc-pane > .cc-side { flex: 3; min-width: 360px; max-height: 86vh; overflow: auto; }
+.cc-pane > .cc-side { flex: 3; min-width: 360px; max-height: calc(100vh - 24px); overflow: auto; position: sticky; top: 8px; }
+/* A device is opened: the table keeps the device, the verdict and the signals in sight (spec 14.37.3). */
+.cc-pane:not(.no-side) table.cc-sig tr > :nth-child(2):not([colspan]), .cc-pane:not(.no-side) table.cc-sig tr > :nth-child(3):not([colspan]) { display: none; }
+.cc-steps { margin-right: 4px; }
+.cc-steps button { margin-left: 8px; }
+.cc-inf { font-size: 11px; opacity: .7; }
+.cc-what { font-size: 12px; color: var(--dim); margin-top: 2px; word-break: break-all; }
+.cc-head.folds { cursor: pointer; user-select: none; }
+.cc-head .cc-fold { margin-left: auto; font-size: 12px; font-weight: normal; color: var(--accent); }
+.cc-head .cc-fold-note { font-weight: normal; }
+.cc-part.folded { padding-top: 10px; padding-bottom: 10px; }
+.cc-part.folded .cc-head { margin: 0; }
+#cc-mode { margin-top: 12px; }
+.cc-kwrap { max-height: 70vh; }
+#cc-ktable td.num, #cc-ktable th.num { white-space: nowrap; }
+tr.cc-kdev > td { background: #f6f8fa; }
+.cc-kdevs { display: flex; flex-wrap: wrap; gap: 2px 14px; margin-bottom: 4px; }
+#cc-kmany input[type="text"] { min-width: 12em; }
+#cc-kmany input.short { min-width: 6em; width: 8em; }
+#cc-f-head { justify-content: space-between; }
+#cc-f-head .cc-only { font-weight: normal; }
 .cc-side h2 { margin: 0 0 4px; font-size: 16px; }
 .cc-side h3 { font-size: 14px; margin: 12px 0 4px; }
 .cc-side .table-wrap { max-height: 30vh; }

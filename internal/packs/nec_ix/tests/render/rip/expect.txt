@@ -14,7 +14,7 @@ ip router rip
   originate-default 2
   redistribute bgp 64496 metric 5
   redistribute ospf 1
-  redistribute static metric 2 tag 10 route-map rm-sample-rip
+  redistribute static metric 2 route-map rm-sample-rip tag 10
   timers 10 60 20
 !
 ipv6 router rip

@@ -43,3 +43,17 @@ func (a *App) WriteRulesTemplate() (r0 string, err error) {
 	defer a.guard("WriteRulesTemplate", &err)
 	return a.s.WriteRulesTemplate()
 }
+
+// WriteRulesDraft makes a draft of the table of rules from the new
+// configurations that are there (spec 14.38).
+func (a *App) WriteRulesDraft(share, head int, devices []string) (r0 *ui.RulesDraftView, err error) {
+	defer a.guard("WriteRulesDraft", &err)
+	return a.s.WriteRulesDraft(share, head, devices)
+}
+
+// SetConfigCheckPair keeps the old device chosen for a new one ("" = take
+// the choice away) and tells what was done.
+func (a *App) SetConfigCheckPair(newHost, oldHost string) (r0 string, err error) {
+	defer a.guard("SetConfigCheckPair", &err)
+	return a.s.SetConfigCheckPair(newHost, oldHost)
+}

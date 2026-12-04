@@ -85,14 +85,17 @@ var helps = []help{
 	{"check-configs", "input/new の新規コンフィグを、パラメータブックを作らずにまとめてチェックします", []string{
 		"--project <案件フォルダ> [--base book,old,customer,generated,samples|none] [--device <ホスト名>[,<ホスト名>…]]",
 		"--project <案件フォルダ> --rules-template",
+		"--project <案件フォルダ> --rules-draft [--share <割合>] [--head <文字数>] [--device <ホスト名>[,<ホスト名>…]]",
 	}, []string{
 		"--base は突き合わせる基準です（book = パラメータブック、old = 旧コンフィグ、customer = 外部一覧、generated = 生成元、samples = 見本コンフィグ）。省くと置いてあるもの全部、none は使いません",
 		"--device は、結果に出す機器です（対向と、機器の間のルールは全台を見ます）",
 		"--rules-template は、ルールの表のひな形 rules/rules.xlsx を書きます（あれば書きません）",
+		"--rules-draft は、input/new のコンフィグの大半（--share。既定 80% 以上の台）に共通する行から、ルールの表の下書き rules/draft.xlsx を書きます（あれば書きません）。--head 2 のように書くと、メーカーに加えてホスト名の頭の文字ごと（rt…・sw…）にまとめて数え、ルールの対象もその名前（rt*）にします。--device で元にする台を絞れます",
 		"パラメータブックは書きません。結果は out/<日時>/reports/config_check.xlsx と .html です",
 	}, []string{
 		"check-configs --project " + exCase,
 		"check-configs --project " + exCase + " --base book --device rt-a01,rt-a02",
+		"check-configs --project " + exCase + " --rules-draft --share 90 --head 2",
 	}},
 	{"approve", "指摘を承認します。承認を取り消します", []string{
 		"--project <案件フォルダ> --finding <指摘 ID> --reason <理由> --by <名前>",

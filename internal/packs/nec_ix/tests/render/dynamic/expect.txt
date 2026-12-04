@@ -4,16 +4,16 @@ ip prefix-list pl-sample-d-in 10 permit 0.0.0.0/0
 !
 ip router ospf 1
   router-id 192.0.2.201
-  area 1 stub no-summary
-  area 0 range 192.0.2.192/26 not-advertise
-  area 1 range 198.51.100.0/24 advertise
-  redistribute bgp route-map rm-sample-d
-  redistribute static metric 100 metric-type 1
-  originate-default always metric 50
-  passive-interface Loopback0.0
   network GigaEthernet0.0 area 0
   network GigaEthernet1.0 area 1
   network Loopback0.0 area 0
+  area 1 stub no-summary
+  area 0 range 192.0.2.192/26 not-advertise
+  area 1 range 198.51.100.0/24 advertise
+  redistribute bgp 64500 route-map rm-sample-d
+  redistribute static metric 100 metric-type 1
+  originate-default always metric 50
+  passive-interface Loopback0.0
 !
 router bgp 64500
   router-id 192.0.2.201
@@ -27,7 +27,7 @@ router bgp 64500
   neighbor 203.0.113.50 timers 10 30
   address-family ipv4 unicast
     network 198.51.100.0/24
-    redistribute ospf metric 10
+    redistribute ospf 1 metric 10
     redistribute static route-map rm-sample-d
     neighbor 192.0.2.202 next-hop-self
     neighbor 203.0.113.50 distribute-list pl-sample-d-in in
@@ -52,12 +52,12 @@ interface GigaEthernet1.0
   ip ospf hello-interval 10
   ip ospf dead-interval 40
   ip ospf authentication
-  ip ospf authentication-key dummy-ospf-pw
+  ip ospf authentication-key dummy-o1
   vrrp 1 ip 198.51.100.1
   vrrp 1 priority 110
   vrrp 1 preempt
   vrrp 1 timers advertisement 3
-  vrrp 1 authentication dummy-vrrp-d
+  vrrp 1 authentication dummy-v1
   no shutdown
 !
 interface GigaEthernet2.0

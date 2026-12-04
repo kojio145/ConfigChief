@@ -232,7 +232,7 @@ ipv6 router ospf {{ p.process_id }}
 {% set opt = namespace(v='') %}
 {% for o in t.ospfv3_redistribute %}
 {% if o.process_id == p.process_id and o.source == s %}
-{% set opt.v = (' metric ' ~ o.metric if o.metric != '' else '') ~ (' metric-type ' ~ o.metric_type if o.metric_type else '') ~ (' tag ' ~ o.tag if o.tag != '' else '') ~ (' route-map ' ~ o.filter if o.filter else '') %}
+{% set opt.v = (' metric ' ~ o.metric if o.metric != '' else '') ~ (' metric-type ' ~ o.metric_type if o.metric_type else '') ~ (' route-map ' ~ o.filter if o.filter else '') ~ (' tag ' ~ o.tag if o.tag != '' else '') %}
 {% endif %}
 {% endfor %}
   redistribute {{ s }}{{ opt.v }}
@@ -395,7 +395,10 @@ ipv6 dhcp server-profile {{ v.dhcp_server }}
 {% if v.dhcp_pd_from %}
   ia-pd redistribute-prefix pool {{ v.dhcp_server }}
 {% elif pd.nla >= 0 and pd.nla <= 32 %}
-{% if (v.dhcp_pd_valid or v.dhcp_pd_valid == 0) and (v.dhcp_pd_preferred or v.dhcp_pd_preferred == 0) %}
+{# "life-time infinity infinity" is the default: the device leaves it out of what it saves (seen on a device, 2026-12-04), and so does this #}
+{% if v.dhcp_pd_valid == 'infinite' and v.dhcp_pd_preferred == 'infinite' %}
+  ia-pd prefix {{ v.dhcp_pd_pool | ip }}/{{ v.dhcp_pd_length }} nla-length {{ pd.nla }}
+{% elif (v.dhcp_pd_valid or v.dhcp_pd_valid == 0) and (v.dhcp_pd_preferred or v.dhcp_pd_preferred == 0) %}
   ia-pd prefix {{ v.dhcp_pd_pool | ip }}/{{ v.dhcp_pd_length }} nla-length {{ pd.nla }} life-time {{ 'infinity' if v.dhcp_pd_valid == 'infinite' else v.dhcp_pd_valid }} {{ 'infinity' if v.dhcp_pd_preferred == 'infinite' else v.dhcp_pd_preferred }}
 {% elif v.dhcp_pd_valid or v.dhcp_pd_valid == 0 or v.dhcp_pd_preferred or v.dhcp_pd_preferred == 0 %}
 {{ fail(what ~ ': 「配るプレフィックスの有効時間」と「推奨時間」は、組で書きます') }}

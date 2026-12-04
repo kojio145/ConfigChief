@@ -23,8 +23,8 @@ ip route 192.0.2.64/26 203.0.113.2
 ip route 198.18.20.0/24 203.0.113.6
 !
 watch-group wg-f-and 10
-  event 10 sub 10 ip unreach-host 203.0.113.9
-  event 10 sub 20 ip unreach-host 203.0.113.10
+  event 10 sub 10 ip unreach-host 203.0.113.9 GigaEthernet0.0
+  event 10 sub 20 ip unreach-host 203.0.113.10 GigaEthernet0.0
   probe-counter variance 6
   probe-timer variance 5
   action 10 shutdown-interface GigaEthernet2.0
@@ -43,7 +43,7 @@ watch-group wg-f-host 10
 network-monitor wg-f-host enable
 !
 watch-group wg-f-or 10
-  event 10 ip unreach-host 203.0.113.6
+  event 10 ip unreach-host 203.0.113.6 GigaEthernet0.0
   event 20 ip unreach-route 198.18.10.0/24 203.0.113.6
   event 30 interface-down GigaEthernet2.0
   probe-counter variance 2

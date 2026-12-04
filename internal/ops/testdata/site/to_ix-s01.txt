@@ -7,12 +7,12 @@ ip route default 203.0.113.50
 !
 ip router ospf 1
   router-id 192.0.2.201
-  area 1 stub
-  redistribute static
-  passive-interface GigaEthernet1.0
   network GigaEthernet0.0 area 0
   network GigaEthernet1.0 area 1
   network Loopback0.0 area 0
+  area 1 stub
+  redistribute static
+  passive-interface GigaEthernet1.0
 !
 router bgp 64500
   router-id 192.0.2.201
@@ -24,7 +24,7 @@ router bgp 64500
     neighbor 203.0.113.50 distribute-list pl-s-in in
 !
 watch-group 1 10
-  event 10 ip unreach-host 203.0.113.50 source GigaEthernet0.0
+  event 10 ip unreach-host 203.0.113.50 GigaEthernet0.0 source GigaEthernet0.0
   probe-counter variance 6
   probe-timer variance 5
   action 10 ip shutdown-route 0.0.0.0/0 203.0.113.50

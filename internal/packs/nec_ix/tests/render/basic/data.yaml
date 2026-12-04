@@ -9,7 +9,7 @@ tables:
       site: sample-site-c
       name_servers: [192.0.2.53, 192.0.2.54]
       timezone: "+9"
-      snmp_location: sample-site-c rack 2
+      snmp_location: sample-site-c-rack-2
       snmp_contact: netops@example.net
   interfaces:
     - {name: Loopback0.0, description: sample loopback, enabled: true, ipv4: 192.0.2.9/32}

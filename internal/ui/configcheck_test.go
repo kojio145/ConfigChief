@@ -52,6 +52,25 @@ func TestConfigCheckScreen(t *testing.T) {
 		t.Errorf("the cell of the book = %+v", c)
 	}
 
+	// The same finding of many devices as one row (spec 14.37.2): the
+	// kinds hold every finding, and the keys to approve them by.
+	total, keyed := 0, false
+	for _, k := range v.Kinds {
+		total += k.Count
+		if k.Rule == "V-114" {
+			t.Errorf("a device is told to have no model: %+v", k)
+		}
+		if k.Rule == "N-901" {
+			keyed = keyed || (len(k.Keys) == 1 && k.Tone == "check" && k.Sign == "▲" && len(k.Devices) == 1 && k.Devices[0] == "rt-a01" && k.Fix != "")
+		}
+	}
+	if len(v.Kinds) == 0 || !keyed || v.Kinds[0].Tone != "fail" {
+		t.Errorf("kinds = %+v", v.Kinds)
+	}
+	if total == 0 {
+		t.Error("the kinds hold no finding")
+	}
+
 	d, err := s.ConfigCheckDevice("rt-a01")
 	if err != nil {
 		t.Fatal(err)
@@ -77,6 +96,16 @@ func TestConfigCheckScreen(t *testing.T) {
 	d, _ = s.ConfigCheckDevice("rt-a01")
 	if d.Lines[5].Tone != "approved" {
 		t.Errorf("the approved line = %+v", d.Lines[5])
+	}
+
+	// A draft of the table of rules from the configurations (spec 14.38).
+	dr, err := s.WriteRulesDraft(0, 0, nil)
+	if err != nil || dr.Path != "rules/draft.xlsx" || dr.Rules == 0 || dr.Devices != 3 {
+		t.Fatalf("draft = %+v, %v", dr, err)
+	}
+	noNull(t, "the draft", dr)
+	if err := os.Remove(filepath.Join(dir, "rules", "draft.xlsx")); err != nil {
+		t.Fatal(err)
 	}
 
 	// One device, no base.

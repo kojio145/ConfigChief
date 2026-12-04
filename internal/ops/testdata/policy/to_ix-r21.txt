@@ -34,8 +34,8 @@ ip route 192.0.2.128/26 198.51.100.253
 !
 ip router ospf 1
   router-id 192.0.2.1
-  redistribute static metric 20 metric-type 1 tag 100 route-map RM-R-STATIC
   network GigaEthernet1.0 area 0
+  redistribute static metric 20 metric-type 1 route-map RM-R-STATIC tag 100
 !
 router bgp 64496
   router-id 192.0.2.1

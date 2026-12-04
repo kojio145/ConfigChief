@@ -12,6 +12,13 @@
 # The patterns are matched against a line without its indentation (appendix
 # C 4.2). The device leaves out a setting that is at its default, so a
 # default that is not safe is asked for with require_line ("no ..." lines).
+#
+# The weights (spec 14.37.1): a setting that is dangerous as it is written (a
+# password that can be read, Telnet, a line that never times out, an old
+# service) is an error or a warning; advice to harden a device that works
+# without it (B-106, B-109, B-115 to B-119) is information, so that a
+# configuration with no mistake is not told to be looked at. A case makes
+# them heavier with checks.severity.
 rules:
   - id: B-101
     title: enable password を使っている（enable secret を使う）
@@ -51,7 +58,7 @@ rules:
 
   - id: B-106
     title: service password-encryption がない
-    severity: warning
+    severity: info
     devices: "vendor:cisco_ios"
     require_line: '^service password-encryption$'
     note: 'Harden IOS Devices, "Password Management": service password-encryption keeps passwords out of the sight of casual observers (the guide adds that it is weak and the file must still be kept like a list of passwords).'
@@ -74,7 +81,7 @@ rules:
 
   - id: B-109
     title: SSH の版 2 を指定していない（ip ssh version 2）
-    severity: warning
+    severity: info
     devices: "vendor:cisco_ios"
     require_line: '^ip ssh version 2$'
     note: 'Harden IOS Devices, "Encrypt Management Sessions": SSHv1 "is insecure and not standardized"; it is recommended to disable SSHv1 with ip ssh version 2.'
@@ -117,35 +124,35 @@ rules:
 
   - id: B-115
     title: IP のソースルーティングを止めていない（no ip source-route）
-    severity: warning
+    severity: info
     devices: "vendor:cisco_ios"
     require_line: '^no ip source-route$'
     note: 'Harden IOS Devices, "Disable IP Source Routing": source routing is enabled by default and can be used to bypass security controls; disable it with no ip source-route.'
 
   - id: B-116
     title: 受けた TCP の接続のキープアライブがない（service tcp-keepalives-in）
-    severity: warning
+    severity: info
     devices: "vendor:cisco_ios"
     require_line: '^service tcp-keepalives-in$'
     note: 'Harden IOS Devices, "Keepalives for TCP Sessions": "The service tcp-keepalives-in command must also be used" to remove orphaned sessions.'
 
   - id: B-117
     title: 機器内にログを溜めていない（logging buffered）
-    severity: warning
+    severity: info
     devices: "vendor:cisco_ios"
     require_line: '^logging buffered( .*)?$'
     note: 'Harden IOS Devices, "Logging" (Management Plane): "The use of buffered logs is highly recommended versus logs to either the console or monitor sessions."'
 
   - id: B-118
     title: ログの時刻に日時を付けていない（service timestamps log datetime）
-    severity: warning
+    severity: info
     devices: "vendor:cisco_ios"
     require_line: '^service timestamps log datetime( .*)?$'
     note: 'Harden IOS Devices, "Logging" (Management Plane): configure log timestamps to include the date and time (service timestamps log datetime msec show-timezone).'
 
   - id: B-119
     title: SNMP のコミュニティに接続元のアクセスリストがない
-    severity: warning
+    severity: info
     devices: "vendor:cisco_ios"
     forbid_line: '^snmp-server community \S+( view \S+)? (RO|RW|ro|rw)$'
     note: 'Harden IOS Devices, "SNMP" (Management Plane): "In addition to the community string, apply an ACL that further restricts SNMP access" (snmp-server community READONLY RO 98).'

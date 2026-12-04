@@ -115,7 +115,7 @@ watch-group {{ k.id }} 10
 {% if m.via_next_hop and not m.via_if %}
 {{ fail(mw ~ ' の「監視の出口のネクストホップ」は、「監視の出口の IF」と組で書きます') }}
 {% endif %}
-  {{ ev }}{{ ' vrf ' ~ m.vrf if m.vrf else '' }} ip unreach-host {{ target }}{{ ' ' ~ m.via_if if m.via_if else '' }}{{ ' ' ~ m.via_next_hop if m.via_next_hop else '' }}{{ ' source ' ~ m.source_if if m.source_if else '' }}
+  {{ ev }}{{ ' vrf ' ~ m.vrf if m.vrf else '' }} ip unreach-host {{ target }} {{ m.via_if | required(mw ~ ' の「監視の出口の IF」（NEC IX の監視には出力 IF が要ります）') }}{{ ' ' ~ m.via_next_hop if m.via_next_hop else '' }}{{ ' source ' ~ m.source_if if m.source_if else '' }}
 {% elif m.type == 'route' %}
 {% set target = m.target | required(mw ~ ' の監視先') %}
 {% if target and not (target is cidr) %}

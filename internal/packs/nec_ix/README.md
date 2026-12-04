@@ -6,6 +6,7 @@ NEC UNIVERGE IX2000 / IX3000 シリーズの running-config を読み取り、�
 - 読む行と書く行は、下の「対応一覧」のとおりです。対応一覧にある表は、どれも取り込みと生成の両方ができます。生成した文面は、同じパックで取り込み直して設計データと比べます（往復の確認）
 - この機種に機能がなくて書けないもの（L2TPv3、BGP の IPv6、AS パスのリスト、スパニングツリー、LACP など）は、理由を付けて止まるか、外して知らせます（分野ごとの節と「読まない行」）
 - **実機の出力では確かめていません**。構文はすべて下の公開資料で確かめたものです。画面に出る順番や字下げの桁数は、資料に決まりが書かれていないため、どの形でも読めるように書いてあります
+- **一部を実機で確かめました**（2026-12-03。NEC IX シリーズの 1 機種。資料より古い版のソフトウェア）: 生成の試験の見本（`tests/render/`）を設定モードに流し、機器が弾く行と、機器が保存した文面（`show running-config`）を取り込めるかを調べました。分かったことは下の「実機で確かめたこと」です。ユーザ・SSH・AAA などの管理の行と、この機種に無いポートを使う設定は、まだ確かめていません
 
 この文書の並び: 参照した資料 → 対応一覧（読める行と入る表）→ 取り込みと生成の共通の決まり → 分野ごとの節（読み方の決まり・生成・別メーカーのデータの置き換え）→ 読まない行 → 確かめていないこと → 検証機のログの読み方。
 
@@ -43,7 +44,7 @@ NEC の公開ページから 2026-11-14 に入手し、2026-11-20〜21 に同じ
 
 ## 確かめた機種と版
 
-- 実機: なし
+- 実機: NEC IX シリーズの 1 機種（資料より古い版。2026-12-03 に、生成の見本が受け付けられるかだけを確かめた）
 - 資料: ソフトウェア ver.10.11 のマニュアル。これより古い版で書き方が違うコマンドは、確かめていません
 
 ## 別メーカーと組むとき・書き換えるときに効く、この機種の動き
@@ -115,7 +116,7 @@ NEC の公開ページから 2026-11-14 に入手し、2026-11-20〜21 に同じ
 | 動的フィルタ | `ip access-list dynamic <名前> access <ACL>`（IF の `ip filter` が指す名前）、`ip access-list dynamic timer tcp-syn-timeout\|tcp-fin-timeout\|tcp-idle-time\|udp-idle-time\|dns-timeout\|icmp-timeout <秒>`（1 以上） | acls（種類 stateful・状態を見る通信の ACL）、fw_parameters（種類 device の 6 つの時間） |
 | プレフィックスリスト | `ip prefix-list <名前> <番号> permit\|deny <アドレス>/<長さ> [min <数>] [max <数>]`、`ip prefix-list <名前> <番号> permit\|deny any` | prefix_lists |
 | NAT | インタフェースの下の `ip napt enable`、`ip napt inside list <リスト>`、`ip napt inside list <リスト> outside <アドレス>`、`ip napt address <アドレス>`、`ip napt static <内側アドレス> <プロトコル> <ポート>`、`ip napt service <名前> <サーバ> <変換後のポート\|none> tcp\|udp <ポート>`、予約されたサービス名だけの形（`ip napt service dns\|http\|https\|snmp\|ssh\|telnet <サーバ>`）、`ip nat enable`、`ip nat static <内側アドレス> <外側アドレス>`、`ip nat static network <内側>/<長さ> <外側>/<長さ>`、`ip nat dynamic list <リスト> pool <名前>` と `ip nat pool <名前> <先頭> <末尾>` | nat_rules（種類 pat_interface・pat_pool・static_port・static・static_network・dynamic_pool） |
-| 回線監視 | `watch-group <名前>` の下の `event <番号> [vrf <VRF>] ip unreach-host <宛先> [<IF> [<ネクストホップ>]] [source <IF>]`、`event <番号> [vrf <VRF>] ip unreach-route <宛先>/<長さ> [<ネクストホップ>\|<IF>]`、`event <番号> interface-down <IF>`、1 つの監視グループに複数の `event`（番号が違うもの、同じ番号で `sub` が違うもの）、`probe-counter variance\|restorer <回数>`、`probe-timer variance\|restorer <秒>`、`probe-timer wait <秒>`・`probe-timer wait msec <ミリ秒>`（応答を待つ時間。CRM p.17-23）、`action <番号> ip shutdown-route <宛先>/<長さ> [<次ホップ>]`、`action <番号> shutdown-interface <IF>`、`action <番号> ip decrement-vrrp-priority <VR 番号> <減らす値>`。`network-monitor <名前> enable` | tracks（via_if・via_next_hop・vrf、type が icmp・interface・route・list、members・list_rule、restore_interval、timeout、shutdown_ifs）、static_routes の track 列、fhrp（track・track_decrement） |
+| 回線監視 | `watch-group <名前>` の下の `event <番号> [vrf <VRF>] ip unreach-host <宛先> <IF> [<ネクストホップ>] [source <IF>]`（出口の IF は要ります。実機で確かめました。取り込みは、IF の無い行も読みます）、`event <番号> [vrf <VRF>] ip unreach-route <宛先>/<長さ> [<ネクストホップ>\|<IF>]`、`event <番号> interface-down <IF>`、1 つの監視グループに複数の `event`（番号が違うもの、同じ番号で `sub` が違うもの）、`probe-counter variance\|restorer <回数>`、`probe-timer variance\|restorer <秒>`、`probe-timer wait <秒>`・`probe-timer wait msec <ミリ秒>`（応答を待つ時間。CRM p.17-23）、`action <番号> ip shutdown-route <宛先>/<長さ> [<次ホップ>]`、`action <番号> shutdown-interface <IF>`、`action <番号> ip decrement-vrrp-priority <VR 番号> <減らす値>`。`network-monitor <名前> enable` | tracks（via_if・via_next_hop・vrf、type が icmp・interface・route・list、members・list_rule、restore_interval、timeout、shutdown_ifs）、static_routes の track 列、fhrp（track・track_decrement） |
 | 回線監視（IPv6） | `watch-group <名前>` の下の `event <番号> [sub <番号>] ipv6 unreach-host <宛先> <IF> [<ネクストホップ>] [source <アドレス>]`、`event <番号> [sub <番号>] ipv6 unreach-route <宛先>/<長さ> [<ネクストホップ>\|<IF>]` | tracks |
 
 ### DHCP・PPPoE・QoS
@@ -1433,3 +1434,43 @@ NEC IX は、OS の版で使える機能が違います。このパックが書�
 
 - 行のルールは、ほかの行があるかどうかを条件にできません。そのため B-202 は、アクセスリストで絞っていても、トンネル IF の下に書いた形（SEC の L2TP/IPsec の例）でも指摘します。確かめたうえで承認してください。B-203 は、SSH を使わない機器にも出ます（情報）
 - 入れなかったもの: コマンドリファレンスの「パスワード長は 8 文字以上に設定することを推奨」（2 章 `username`・`password`）は、コンフィグにはハッシュしか出ないため、行では確かめられません。`service password-encryption` は、資料に推奨の記述が見つからなかったため入れていません
+
+## 実機で確かめたこと（2026-12-03）
+
+生成の試験の見本（架空の値）を、NEC IX シリーズの検証機 1 機種の設定モードに流しました（保存はせず、確かめた後に再起動で元に戻しています）。
+
+**誤りと分かり、直したもの**
+
+| 設定 | 今まで書いていた形 | 機器が受け付ける形 |
+|---|---|---|
+| OSPF のエリアの種類・集約・仮想リンク | `network … area <n>` より前に `area <n> …` | `network … area <n>` を先に書く（エリアは、IF を入れて初めてできます） |
+| GRE のトンネル | `tunnel mode gre` | `tunnel mode gre ip`（相手が IPv6 なら `tunnel mode gre ipv6`）。取り込みはどちらも読みます |
+| OSPF への BGP の再配布 | `redistribute bgp …` | `redistribute bgp <AS 番号> …`（BGP の表の AS 番号を書きます。無ければ G-601） |
+| BGP への OSPF の再配布 | `redistribute ospf …`（プロセス番号なし） | `redistribute ospf <プロセス番号> …`。空のときは、OSPF のプロセスが 1 つならその番号を入れて G-614 で知らせます。決められなければ G-601 |
+| QoS の優先のクラス | `priority` だけ | `priority <kbps>`・`priority percent <%>`。帯域が無ければ G-601 で知らせます |
+| 回線監視（IPv4 の到達性） | `event <n> ip unreach-host <宛先>` | `event <n> ip unreach-host <宛先> <出口の IF> …`。「監視の出口の IF」が空のときは、監視先と同じネットワークの IF、無ければ送信元の IF を出口にして書き、G-614 で知らせます（別メーカーのコンフィグには出口の IF が無いため）。どちらも無ければ G-606 で知らせます |
+| OSPF の簡易認証の鍵・VRRP の認証の鍵 | 長さを見ていなかった | 8 文字まで。9 文字以上は G-601 で知らせます |
+
+**機器が保存する書き方に合わせたもの**（見本を 1 件ずつ流し、機器が保存した文面を読み戻して、送った行と比べました。生成する文面と取り込みの規則の両方を、機器の書き方にしています）
+
+| 設定 | 今までの形 | 機器が保存する形 |
+|---|---|---|
+| 再配布（OSPF・OSPFv3・RIP） | `… tag <n> route-map <名前>` | `… route-map <名前> tag <n>` |
+| OSPF の仮想リンク | `… dead-interval <n> hello-interval <n>` | `… hello-interval <n> dead-interval <n>` |
+| IPsec の `autokey-map` | `… peer <相手> pfs <群> <提案>` | `… peer <相手> <提案> pfs <群>` |
+| IPsec の動的なマップ | `ipsec dynamic-map <名前> <ACL> ike <方針> <提案>` | `ipsec dynamic-map <名前> <ACL> <提案> ike <方針>`（`ike-binding` も同じ。取り込みはどちらも読みます） |
+| 静的経路 | `… metric <n> distance <n>` | `… distance <n> metric <n>` |
+| BGP の集約 | `aggregate-address <宛先> as-set summary-only` | `aggregate-address <宛先> summary-only as-set` |
+| 動的フィルタのタイマ | `tcp-idle-time`・`udp-idle-time` | `tcp-idle-timeout`・`udp-idle-timeout`（取り込みはどちらも読みます） |
+| トンネルの監視（既定の 10 秒・3 回） | `tunnel keepalive period 10 retries 3` | `tunnel keepalive` だけ（取り込みは 10 秒・3 回と読みます） |
+| OSPF・OSPFv3 のエリアの集約（広告する） | `area <n> range <宛先> advertise` | OSPFv3 は `advertise` を省いて保存します（取り込みは、無ければ広告すると読みます） |
+| SNMP の設置場所・連絡先 | 空白入りもそのまま書いていた | 1 語だけ。空白から後ろは機器が黙って落とします。空白は `-` に置き換えて書き、G-614 で知らせます |
+| DHCPv6-PD で配るプレフィックスの時間（有効・推奨とも無期限） | `ia-pd prefix … life-time infinity infinity` | `life-time` を省いて保存します（無期限が既定値）。生成も省きます。ほかの値（`infinity 1200`・`600 600`・`1200 600`）は書いたまま保存されました（2026-12-04） |
+
+機器は、ほかにも既定値を省いたり足したりして保存します（アクセスリストの `sport any`・`dport any`、`encapsulation dot1q <n> tpid 8100`、`match … normal`、`ike keepalive <名前> <n> 3` など）。これらは取り込みが読めることを確かめました。IPsec の動的なマップ・スケジュールなどの名前は、大文字で入れても**小文字で保存**されます。
+
+**検証機の版（資料より古い）が受け付けなかったもの**（資料の版にはあるため、そのままにしています。古い版の機器へ流すときは気を付けてください）
+
+SNMPv3（`snmpv3 …`）、PIM の BSR・RP 候補（`ip pim bsr-candidate`・`rp-candidate`・`rp-override`）、IKE の鍵の形の指定（`key-type hex`・`secret`）、IKEv2 の AES-GCM、BGP の `neighbor … passive`、`system subinterfaces`、`loop-detection`、ポートの `description` と `speed 2500`、`tunnel mode v6pv …`。
+
+**機器の決まりとして分かったこと**: OSPF のプロセスは 1 台に 1 つ。DHCPv6-PD の `life-time` は 有効 → 推奨 の順で、推奨を有効より長くは書けません。

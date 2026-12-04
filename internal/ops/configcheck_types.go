@@ -41,6 +41,23 @@ func BaseTitle(base string) string {
 	return base
 }
 
+// BaseHint tells in a line what a base is set beside (spec 14.36.3).
+func BaseHint(base string) string {
+	switch base {
+	case BaseBook:
+		return "パラメータブックの値と比べます"
+	case BaseOld:
+		return "旧機器のコンフィグと比べます（旧と組にした台だけ）"
+	case BaseCustomer:
+		return "外部一覧（mappings/ の割り当て）の値と比べます"
+	case BaseGenerated:
+		return "今のパラメータブックから生成したものと比べ、手で直した所を出します"
+	case BaseSamples:
+		return "見本コンフィグ（samples/）の行が抜けていないかを見ます"
+	}
+	return ""
+}
+
 // ConfigCheckOptions says what ConfigCheck does.
 type ConfigCheckOptions struct {
 	// Bases is the bases to use. With BasesGiven false, every base that can
@@ -66,6 +83,10 @@ type Category struct {
 	ID, Title string
 	// Base is the base the column needs ("" = none: it is always looked at).
 	Base string
+	// Hint tells in a line what the column looked at (spec 14.36.4): the
+	// tip of the heading on the screen and in the report, and the table of
+	// how to read the result.
+	Hint string
 }
 
 // The columns of the table of signals, in their order.
@@ -83,15 +104,15 @@ const (
 
 // CheckCategories lists the columns of the table of signals.
 var CheckCategories = []Category{
-	{ID: CatUnread, Title: "読めない行"},
-	{ID: CatValue, Title: "値"},
-	{ID: CatPeer, Title: "対向"},
-	{ID: CatRule, Title: "ルール"},
-	{ID: CatSample, Title: "見本", Base: BaseSamples},
-	{ID: CatBook, Title: "ブック", Base: BaseBook},
-	{ID: CatOld, Title: "旧", Base: BaseOld},
-	{ID: CatList, Title: "一覧", Base: BaseCustomer},
-	{ID: CatGenerated, Title: "生成元", Base: BaseGenerated},
+	{ID: CatUnread, Title: "読めない行", Hint: "ツールが読めなかった行（打ち間違い・未対応のコマンドの疑い）と、取り込めなかったファイル"},
+	{ID: CatValue, Title: "値", Hint: "値の誤り（必須の値が無い・形式・範囲・重複・サブネットの重なり・参照先が無い など）"},
+	{ID: CatPeer, Title: "対向", Hint: "相手の台と値が合っているか（BGP・OSPF・IPsec・VRRP/HSRP・トンネル など）"},
+	{ID: CatRule, Title: "ルール", Hint: "案件のルール（rules/）と、同梱の基本ルール"},
+	{ID: CatSample, Title: "見本", Base: BaseSamples, Hint: "見本コンフィグ（samples/）の行が抜けていないか"},
+	{ID: CatBook, Title: "ブック", Base: BaseBook, Hint: "パラメータブックの値との違い"},
+	{ID: CatOld, Title: "旧", Base: BaseOld, Hint: "旧コンフィグとの違い（旧と組にした台だけ）"},
+	{ID: CatList, Title: "一覧", Base: BaseCustomer, Hint: "外部一覧の値との違い"},
+	{ID: CatGenerated, Title: "生成元", Base: BaseGenerated, Hint: "今のパラメータブックから生成したものとの違い（手で直した所）"},
 }
 
 // CategoryOf gives the column of the table of signals a check goes in.
@@ -253,6 +274,37 @@ type ConfigCheckOutcome struct {
 	Unread []UnreadLine
 	// Files is the files of input/new and what became of them.
 	Files []*File
+	// OldPairs is how the new devices were set beside the old ones (spec
+	// 14.36.3), by new host name; NewAlone and OldAlone are the new and old
+	// devices that were not (nil when the old base was not used).
+	OldPairs []OldPair
+	NewAlone []string
+	OldAlone []string
+}
+
+// How a new device was set beside an old one (spec 14.36.3).
+const (
+	PairMapping = "mapping" // 新旧対照表（機器）
+	PairPicked  = "picked"  // chosen on the screen (state/cc_pairs.yaml)
+	PairSame    = "same"    // the same host name
+)
+
+// PairTitle names how a pair was made, for a person.
+func PairTitle(how string) string {
+	switch how {
+	case PairMapping:
+		return "新旧対照表"
+	case PairPicked:
+		return "選んだ組"
+	case PairSame:
+		return "同じホスト名"
+	}
+	return how
+}
+
+// OldPair is a new device and the old device it was set beside.
+type OldPair struct {
+	New, Old, How string
 }
 
 // Verdicts counts the devices by verdict.

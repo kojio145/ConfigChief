@@ -11,7 +11,7 @@ ip router ospf 1
   router-id 192.0.2.1
 !
 watch-group 1 10
-  event 10 ip unreach-host 203.0.113.2 source GigaEthernet1.0
+  event 10 ip unreach-host 203.0.113.2 GigaEthernet0.0 source GigaEthernet1.0
   probe-counter variance 3
   probe-timer variance 10
   action 10 ip shutdown-route 0.0.0.0/0 203.0.113.2

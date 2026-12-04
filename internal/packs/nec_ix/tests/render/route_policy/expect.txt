@@ -47,13 +47,13 @@ ip local policy route-map rm-r-pbr
 !
 ip route default 203.0.113.2 tag 200
 ip route 192.0.2.32/27 Tunnel0.0 connected
-ip route 192.0.2.64/26 198.51.100.254 metric 5 distance 20 tag 100
+ip route 192.0.2.64/26 198.51.100.254 distance 20 metric 5 tag 100
 ip route vrf vrf-r 192.0.2.192/26 192.0.2.130
 !
 ip router ospf 1
   router-id 192.0.2.1
-  redistribute static metric 20 metric-type 1 tag 100 route-map rm-r-static
   network GigaEthernet1.0 area 0
+  redistribute static metric 20 metric-type 1 route-map rm-r-static tag 100
 !
 router bgp 64496
   router-id 192.0.2.1
@@ -90,7 +90,7 @@ interface GigaEthernet2.0
 !
 interface Tunnel0.0
   ip unnumbered GigaEthernet1.0
-  tunnel mode gre
+  tunnel mode gre ip
   tunnel source GigaEthernet0.0
   tunnel destination 203.0.113.6
   no shutdown

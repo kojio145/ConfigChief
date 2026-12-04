@@ -67,7 +67,7 @@ const ConfigFile = "project.yaml"
 // state and out only; the rest is for the user to fill.
 var Folders = []string{
 	"input/old", "input/new", "input/customer", "input/logs",
-	"extra", "mappings", "fill", "vars", "rules", "templates", "packs",
+	"extra", "mappings", "fill", "vars", "rules", "samples", "templates", "packs",
 	"state/snapshots", "state/backup", "out",
 }
 

@@ -1,5 +1,7 @@
 hostname ix-d02
 !
 ip router ospf 1
+  network GigaEthernet0.0 area 0
+  network GigaEthernet1.0 area 0
 router bgp 64500
   neighbor 203.0.113.54 remote-as 64501

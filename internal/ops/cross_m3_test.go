@@ -62,8 +62,9 @@ func TestCrossVendorSite(t *testing.T) {
 			ifs: map[string]string{"GigabitEthernet0/0": "GigaEthernet0.0", "GigabitEthernet0/1": "GigaEthernet1.0", "Loopback0": "Loopback0.0"},
 			// The new vendor has no direction of NAT on an interface: the pack
 			// leaves it out and tells.
-			first: 1,
-			notes: []string{"GigaEthernet0.0: 「NAT の向き」は書きません"},
+			first: 2,
+			// The probe names the interface it leaves by (spec 14.39).
+			notes: []string{"GigaEthernet0.0: 「NAT の向き」は書きません", "監視の出口の IF を、監視先 203.0.113.50 と同じネットワークの IF GigaEthernet0.0 にして書きます"},
 		},
 		{
 			old: "ix-s01.txt", oldHost: "ix-s01", newHost: "rt-s01", pack: "cisco_ios",

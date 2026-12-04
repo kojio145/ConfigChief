@@ -371,9 +371,9 @@ ipsec autokey-proposal ipsec-prop-{{ num }}-{{ more.s }}{{ ' ' ~ (x2.encryption 
    device may then start the second phase itself), and where the row says
    that no peer of another policy is let in ("ike-binding"). #}
 {% if isany %}
-ipsec dynamic-map {{ x.map }} sec-{{ num }}{{ pfs }}{{ (' ike-binding ike-' ~ num) if r.ike_bind == true else ((' ike ike-' ~ num) if r.style == 'tunnel_if' else '') }} ipsec-prop-{{ num }}{{ more.sec }}
+ipsec dynamic-map {{ x.map }} sec-{{ num }}{{ pfs }} ipsec-prop-{{ num }}{{ more.sec }}{{ (' ike-binding ike-' ~ num) if r.ike_bind == true else ((' ike ike-' ~ num) if r.style == 'tunnel_if' else '') }}
 {% else %}
-ipsec autokey-map {{ x.map }} sec-{{ num }} {{ peer }}{{ pfs }} ipsec-prop-{{ num }}{{ more.sec }}
+ipsec autokey-map {{ x.map }} sec-{{ num }} {{ peer }} ipsec-prop-{{ num }}{{ more.sec }}{{ pfs }}
 {% endif %}
 {% if sid.l %}
 ipsec local-id {{ x.map }} {{ sid.l }}

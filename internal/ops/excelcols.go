@@ -10,6 +10,7 @@ import (
 
 	"github.com/kojio145/configchief/internal/fsx"
 	"github.com/kojio145/configchief/internal/listimport"
+	"github.com/kojio145/configchief/internal/project"
 	"github.com/kojio145/configchief/internal/sheet"
 )
 
@@ -255,6 +256,9 @@ func (e *Env) AddExcelColumns(source, path, sheetName string, header int, cols [
 	}
 	sort.Strings(out.Copied)
 	if len(out.Copied) > 0 {
+		if err := e.markExcel(path, letters); err != nil {
+			return nil, err
+		}
 		e.Proj.Log(now, "add: %s のシート「%s」（%s）の列 %s から、%s に %d ファイルを作りました（上書き %d）",
 			filepath.Base(path), s.Name, headWord, strings.Join(letters, ","), rel, len(out.Copied), len(out.Backups))
 	}
@@ -266,4 +270,100 @@ func mkdirInput(e *Env, rel string) error {
 		return fmt.Errorf("%s を作れません（%s）", rel, fsx.Why(err))
 	}
 	return nil
+}
+
+// excelMarks gives the Excel files of the case whose columns were read
+// (state/excel_read.yaml), by their path in the case. A file that cannot
+// be read as a list is as no mark (the files are told as not read).
+func (e *Env) excelMarks() map[string]project.ExcelRead {
+	out := map[string]project.ExcelRead{}
+	list, err := e.Proj.ExcelReads()
+	if err != nil {
+		return out
+	}
+	for _, x := range list {
+		out[x.File] = x
+	}
+	return out
+}
+
+// ExcelDone tells whether the columns of an Excel file of the case (its
+// path in the case) were read and the file is as it was then, and which
+// columns (spec 14.36.2).
+func (e *Env) ExcelDone(rel string, marks map[string]project.ExcelRead) (string, bool) {
+	if marks == nil {
+		marks = e.excelMarks()
+	}
+	m, ok := marks[rel]
+	if !ok {
+		return "", false
+	}
+	data, err := os.ReadFile(e.Proj.Path(rel))
+	if err != nil || sha(data) != m.SHA256 {
+		return "", false
+	}
+	return m.Columns, true
+}
+
+// ExcelDoneText tells a person that an Excel file of the case was read.
+func ExcelDoneText(cols string) string {
+	return fmt.Sprintf("列を読み込み済みの Excel です（%s 列。Excel のまま取り込みません）", cols)
+}
+
+// markExcel keeps that the columns of an Excel file inside the case were
+// read (spec 14.36.2); a file outside the case is not kept (it is not in
+// input/). The letters add to those read before while the file is the same.
+func (e *Env) markExcel(path string, letters []string) error {
+	abs, err := filepath.Abs(path)
+	if err != nil {
+		return nil
+	}
+	root, err := filepath.Abs(e.Proj.Path("input"))
+	if err != nil {
+		return nil
+	}
+	rel, err := filepath.Rel(root, abs)
+	if err != nil || strings.HasPrefix(rel, "..") || filepath.IsAbs(rel) {
+		return nil
+	}
+	rel = "input/" + filepath.ToSlash(rel)
+	data, err := os.ReadFile(abs)
+	if err != nil {
+		return nil
+	}
+	list, err := e.Proj.ExcelReads()
+	if err != nil {
+		list = nil // a broken list is written anew
+	}
+	sum := sha(data)
+	var next []project.ExcelRead
+	have := map[string]bool{}
+	for _, x := range list {
+		if x.File != rel {
+			next = append(next, x)
+			continue
+		}
+		if x.SHA256 == sum {
+			for _, l := range strings.Split(x.Columns, ",") {
+				if l != "" {
+					have[l] = true
+				}
+			}
+		}
+	}
+	for _, l := range letters {
+		have[l] = true
+	}
+	var all []string
+	for l := range have {
+		all = append(all, l)
+	}
+	sort.Slice(all, func(i, j int) bool {
+		if len(all[i]) != len(all[j]) {
+			return len(all[i]) < len(all[j])
+		}
+		return all[i] < all[j]
+	})
+	next = append(next, project.ExcelRead{File: rel, SHA256: sum, Columns: strings.Join(all, ",")})
+	return e.Proj.SaveExcelReads(next)
 }

@@ -223,7 +223,7 @@ rules:
   # Up to eight proposals (CRM p.13-24): the second and the later ones
   # become rows of ipsec_proposals.
   - id: ipsec.map
-    match: '^ipsec autokey-map (?P<map>\S+) (?P<acl>\S+) (?:peer (?P<peer>\d+\.\d+\.\d+\.\d+)|peer-fqdn-ipv4 (?P<host>[A-Za-z][\w.\-]*))(?: pfs (?P<pfs>off|768-bit|1024-bit|1536-bit|2048-bit))?(?: (?P<prop>[^\s,]+)(?:,(?P<more>[^\s,]+(?:,[^\s,]+){0,6}))?)?$'
+    match: '^ipsec autokey-map (?P<map>\S+) (?P<acl>\S+) (?:peer (?P<peer>\d+\.\d+\.\d+\.\d+)|peer-fqdn-ipv4 (?P<host>[A-Za-z][\w.\-]*))(?: (?P<prop>[^\s,]+)(?:,(?P<more>[^\s,]+(?:,[^\s,]+){0,6}))?)?(?: pfs (?P<pfs>off|768-bit|1024-bit|1536-bit|2048-bit))?$'
     row: {table: x_ipsec_map, key: {name: "{{ map }}"}}
     set:
       acl: "{{ acl }}"

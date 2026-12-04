@@ -136,7 +136,7 @@ func TestConfigCheckWithoutBook(t *testing.T) {
 	if len(forb) != 1 || forb[0].CaseRule != "P-002" || forb[0].Line != 4 || !has(lineOf(a01, 4).Findings, forb[0].Key) {
 		t.Errorf("N-904 = %+v", forb)
 	}
-	if len(a01.Missing) != 1 || a01.Missing[0].From != "ルール P-001" || a01.Missing[0].Text != "^ip ssh version 2$" {
+	if len(a01.Missing) != 1 || a01.Missing[0].From != "ルール P-001" || a01.Missing[0].Text != "ip ssh version 2" {
 		t.Errorf("the missing lines = %+v", a01.Missing)
 	}
 	// The values and the pairs, on the lines they came from.

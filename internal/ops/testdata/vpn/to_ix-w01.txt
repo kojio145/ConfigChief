@@ -10,7 +10,7 @@ ike proposal ike-prop-0 encryption aes-256 hash sha2-256 group 2048-bit lifetime
 ike policy ike-0 peer 203.0.113.20 key dummy-psk-site-w ike-prop-0
 ike keepalive ike-0 30
 ipsec autokey-proposal ipsec-prop-0 esp-aes-256 esp-sha lifetime time 3600
-ipsec autokey-map ipsec-0 sec-0 peer 203.0.113.20 pfs 2048-bit ipsec-prop-0
+ipsec autokey-map ipsec-0 sec-0 peer 203.0.113.20 ipsec-prop-0 pfs 2048-bit
 !
 ike nat-traversal
 !

@@ -18,7 +18,7 @@ ike policy ike-sample-c peer 203.0.113.40 key dummy-psk-sample-c ike-prop-sample
 !
 ipsec autokey-proposal ipsec-prop-sample-1 esp-aes-256 esp-sha
 ipsec autokey-proposal ipsec-prop-sample-2 esp-aes esp-sha
-ipsec autokey-map ipsec-sample-a sec-sample-a peer 203.0.113.20 pfs 2048-bit ipsec-prop-sample-1,ipsec-prop-sample-2
+ipsec autokey-map ipsec-sample-a sec-sample-a peer 203.0.113.20 ipsec-prop-sample-1,ipsec-prop-sample-2 pfs 2048-bit
 ipsec autokey-map ipsec-sample-c sec-sample-any peer 203.0.113.40 ipsec-prop-sample-1
 ipsec local-id ipsec-sample-c 192.0.2.0/25
 ipsec remote-id ipsec-sample-c 203.0.113.128/25

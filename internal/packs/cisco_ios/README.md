@@ -1707,20 +1707,20 @@ NEC IX のデータから来た ACL の種類 stateful（NEC IX の動的フィ�
 | B-103 | ローカルユーザのパスワードを平文で持っている | エラー | `username … password 0 <値>` と、種類の数の無い `username … password <値>` | Password Management、Enhanced Password Security（`username <name> secret <password>`） |
 | B-104 | ローカルユーザのパスワードを元に戻せる形（password 7）で持っている | 警告 | `username … password 7 …` | Password Management（「Avoid the use of Type 7 passwords」）、Enhanced Password Security |
 | B-105 | 回線（con・vty・aux）のパスワードを平文で持っている | エラー | `line …` の下の `password 0 <値>`・`password <値>` | Password Management（回線の `password` の形は「must be eliminated」） |
-| B-106 | service password-encryption がない | 警告 | `service password-encryption` が無ければ | Password Management（資料は、弱い暗号で、肩越しに見られるのを防ぐためのものとしています） |
+| B-106 | service password-encryption がない | 情報 | `service password-encryption` が無ければ | Password Management（資料は、弱い暗号で、肩越しに見られるのを防ぐためのものとしています） |
 | B-107 | vty で SSH だけを受ける設定がない | 警告 | `line vty …` の下に `transport input ssh`（使わない線は `none`）が無ければ | Encrypt Management Sessions、Control vty and tty Lines |
 | B-108 | vty で Telnet だけを受けている | エラー | `line vty …` の下の `transport input telnet` | Encrypt Management Sessions、Control vty and tty Lines |
-| B-109 | SSH の版 2 を指定していない | 警告 | `ip ssh version 2` が無ければ | Encrypt Management Sessions（SSHv1 は「insecure and not standardized」） |
+| B-109 | SSH の版 2 を指定していない | 情報 | `ip ssh version 2` が無ければ | Encrypt Management Sessions（SSHv1 は「insecure and not standardized」） |
 | B-110 | 無操作で切断しない回線がある | 警告 | `line …` の下の `exec-timeout 0` / `exec-timeout 0 0` | EXEC Timeout |
 | B-111 | HTTP のサーバが動いている | 警告 | `ip http server` | Disable Unused Services（Web で管理するなら `ip http secure-server`。Encrypt Management Sessions） |
 | B-112 | TCP・UDP の小さなサービスが動いている | 警告 | `service tcp-small-servers`・`service udp-small-servers` | Disable Unused Services |
 | B-113 | finger のサービスが動いている | 警告 | `ip finger`・`service finger` | Disable Unused Services |
 | B-114 | 起動時にネットワークから設定を取りに行く | 警告 | `service config` | Disable Unused Services |
-| B-115 | IP のソースルーティングを止めていない | 警告 | `no ip source-route` が無ければ | Disable IP Source Routing |
-| B-116 | 受けた TCP の接続のキープアライブがない | 警告 | `service tcp-keepalives-in` が無ければ | Keepalives for TCP Sessions |
-| B-117 | 機器内にログを溜めていない | 警告 | `logging buffered …` が無ければ | 管理プレーンのログの節（「The use of buffered logs is highly recommended」） |
-| B-118 | ログの時刻に日時を付けていない | 警告 | `service timestamps log datetime …` が無ければ | 管理プレーンのログの節 |
-| B-119 | SNMP のコミュニティに接続元のアクセスリストがない | 警告 | 末尾にリストの無い `snmp-server community <名前> [view <名前>] RO\|RW` | 管理プレーンの SNMP の節（「apply an ACL that further restricts SNMP access」） |
+| B-115 | IP のソースルーティングを止めていない | 情報 | `no ip source-route` が無ければ | Disable IP Source Routing |
+| B-116 | 受けた TCP の接続のキープアライブがない | 情報 | `service tcp-keepalives-in` が無ければ | Keepalives for TCP Sessions |
+| B-117 | 機器内にログを溜めていない | 情報 | `logging buffered …` が無ければ | 管理プレーンのログの節（「The use of buffered logs is highly recommended」） |
+| B-118 | ログの時刻に日時を付けていない | 情報 | `service timestamps log datetime …` が無ければ | 管理プレーンのログの節 |
+| B-119 | SNMP のコミュニティに接続元のアクセスリストがない | 情報 | 末尾にリストの無い `snmp-server community <名前> [view <名前>] RO\|RW` | 管理プレーンの SNMP の節（「apply an ACL that further restricts SNMP access」） |
 | B-120 | BOOTP のサーバを止めていない | 情報 | `no ip bootp server`・`ip dhcp bootp ignore` のどちらも無ければ | Disable Unused Services |
 | B-121 | PAD のサービスを止めていない | 情報 | `no service pad` が無ければ | Disable Unused Services |
 | B-122 | 回線のパスワードを元に戻せる形（password 7）で持っている | 警告 | `line …` の下の `password 7 …` | Password Management |

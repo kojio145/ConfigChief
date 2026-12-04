@@ -57,9 +57,9 @@ License: [MIT](LICENSE). Third-party notices: [THIRD-PARTY-NOTICES.md](THIRD-PAR
 - 読めなかった行は「読めなかった」として必ず一覧に出します
 - 本体はメーカーを知りません。メーカーの知識は、テキストのメーカーパックにあります
 
-## ⚠️ 実機では確かめていません
+## ⚠️ 実機ではほとんど確かめていません
 
-同梱のパックは、メーカーが公開しているコマンドリファレンスを読んで作りました。実機の出力では確かめていません。**生成したコンフィグは、必ず検証機に流して確かめてから使ってください。** 何を確かめていないかは、各パックの README にあります（[Cisco IOS](internal/packs/cisco_ios/README.md)・[NEC IX](internal/packs/nec_ix/README.md)・[NEC QX](internal/packs/nec_qx/README.md)）。
+同梱のパックは、メーカーが公開しているコマンドリファレンスを読んで作りました。実機で確かめたのは、NEC IX シリーズの 1 機種（資料より古い版のソフトウェア）に生成の見本を流した分だけです。Cisco IOS・NEC QX は実機で確かめていません。**生成したコンフィグは、必ず検証機に流して確かめてから使ってください。** 何を確かめていないかは、各パックの README にあります（[Cisco IOS](internal/packs/cisco_ios/README.md)・[NEC IX](internal/packs/nec_ix/README.md)・[NEC QX](internal/packs/nec_qx/README.md)）。
 
 ## 使い方
 

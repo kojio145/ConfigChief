@@ -162,6 +162,11 @@ type ccView struct {
 	// finding is about (by key), as the lines of the result tell it.
 	byKey  map[string]Judged
 	lineOf map[string]int
+	// what is where a finding is and what differs, by key (FindingWhat);
+	// kinds the same finding of many devices as one row (spec 14.37).
+	what  map[string]string
+	short map[string]string
+	kinds []FindingKind
 	// whole is the signals of the row （案件全体）; nil if no finding is of
 	// no one device.
 	whole        map[string]Signal
@@ -245,6 +250,39 @@ func approvalText(f Judged) string {
 	return "未承認"
 }
 
+// kindMark is the mark of a kind of findings, as a finding has it.
+func kindMark(k *FindingKind) string {
+	switch k.Tone() {
+	case ToneFail:
+		return "✕"
+	case ToneCheck:
+		return "▲"
+	case ToneApproved:
+		return "✓"
+	}
+	return "ⓘ"
+}
+
+// KindMark gives the mark of a kind of findings: ✕ ▲ ✓ ⓘ.
+func KindMark(k *FindingKind) string { return kindMark(k) }
+
+// kindHosts names the devices of a kind, the first max of them (0 = all);
+// the case as a whole is named （案件全体）.
+func kindHosts(k *FindingKind, max int) []string {
+	var out []string
+	for i, h := range k.Devices {
+		if max > 0 && i >= max {
+			out = append(out, fmt.Sprintf("ほか %d 台", len(k.Devices)-max))
+			break
+		}
+		if h == "" {
+			h = wholeHost
+		}
+		out = append(out, h)
+	}
+	return out
+}
+
 func evidenceText(f Judged) string {
 	var ev []string
 	for _, kv := range f.Evidence {
@@ -272,7 +310,7 @@ func signalOf(fs []Judged) Signal {
 }
 
 func (e *Env) configCheckView(o *ConfigCheckOutcome, now time.Time) *ccView {
-	v := &ccView{o: o, used: map[string]bool{}, byKey: map[string]Judged{}, lineOf: map[string]int{}}
+	v := &ccView{o: o, used: map[string]bool{}, byKey: map[string]Judged{}, lineOf: map[string]int{}, what: map[string]string{}, short: map[string]string{}}
 	if o.GenerateOutcome == nil {
 		o.GenerateOutcome = &GenerateOutcome{}
 	}
@@ -294,6 +332,15 @@ func (e *Env) configCheckView(o *ConfigCheckOutcome, now time.Time) *ccView {
 	for _, f := range o.Whole {
 		v.byKey[f.Key] = f
 	}
+	v.kinds = e.FindingKinds(o)
+	defer func() {
+		for k, f := range v.byKey {
+			if w := e.FindingWhat(f.Finding); w != "" {
+				v.what[k] = w
+				v.short[k] = e.FindingShort(f.Finding)
+			}
+		}
+	}()
 	for _, d := range o.Devices {
 		for _, f := range d.Findings {
 			if _, ok := v.byKey[f.Key]; !ok {
@@ -550,6 +597,16 @@ func (e *Env) configCheckDoc(v *ccView) *report.Doc {
 		files[dev.Host] = dev.File
 		lines[dev.Host] = dev.Lines
 	}
+	// The same finding of many devices on one row (spec 14.37.2).
+	kinds := report.Sheet{Name: "指摘ごと", Lead: "同じ指摘を 1 行にまとめた表です。並びは 未承認のエラー → 未承認の警告 → 承認済みだけ → 情報、同じ中は台数の多い順です。1 件ずつは「指摘」にあります。",
+		Header: []string{"重大度", "ID", "ルール", "内容", "台数", "未承認", "承認済み", "情報", "機器"}}
+	for i := range v.kinds {
+		k := &v.kinds[i]
+		kinds.Rows = append(kinds.Rows, []string{kindMark(k) + " " + check.SeverityTitle(k.Severity), k.RuleID, k.CaseRule, k.Title,
+			num(len(k.Devices)), num(k.Open), num(k.Approved), num(k.Info), strings.Join(kindHosts(k, 0), "、")})
+		kinds.Paint = append(kinds.Paint, []book.Paint{tonePaint(k.Tone(), false)})
+	}
+
 	found := report.Sheet{Name: "指摘", Lead: "指摘の一覧です。承認は、指摘 ID に結び付きます。",
 		Header: []string{"重大度", "ID", "ルール", "機器", "内容", "直し方", "承認", "ファイル", "コンフィグの行", "文面", "表", "表の行", "列", "根拠", "指摘 ID"}, Code: []int{9}}
 	for _, f := range o.Items {
@@ -574,7 +631,7 @@ func (e *Env) configCheckDoc(v *ccView) *report.Doc {
 			col = e.columnTitle(f.Ref.Table, f.Ref.Column)
 		}
 		found.Rows = append(found.Rows, []string{FindingMark(f) + " " + check.SeverityTitle(f.Severity), f.RuleID, f.CaseRule, dev, f.Message,
-			check.Fix(f.RuleID), approvalText(f), files[f.Device], line, text, table, e.keyLabel(f.Ref.Table, f.Ref.Key), col, evidenceText(f), f.Key})
+			ConfigFix(f.RuleID), approvalText(f), files[f.Device], line, text, table, e.keyLabel(f.Ref.Table, f.Ref.Key), col, evidenceText(f), f.Key})
 		found.Paint = append(found.Paint, []book.Paint{tonePaint(FindingTone(f), false)})
 	}
 
@@ -672,7 +729,7 @@ func (e *Env) configCheckDoc(v *ccView) *report.Doc {
 		appr.Paint = append(appr.Paint, paint)
 	}
 
-	d.Sheets = []report.Sheet{list, found, miss, unread, items, appr}
+	d.Sheets = []report.Sheet{list, kinds, found, miss, unread, items, appr}
 	return d
 }
 
@@ -698,6 +755,8 @@ type ccFinding struct {
 	Tone     string `json:"t"`
 	Mark     string `json:"k"`
 	Message  string `json:"m"`
+	What     string `json:"w,omitempty"` // where it is and what differs (spec 14.37.1)
+	Short    string `json:"h,omitempty"` // the same for the right of a line
 	Evidence string `json:"e,omitempty"`
 	Approval string `json:"a"`
 	Fix      string `json:"x,omitempty"`
@@ -737,7 +796,7 @@ type ccDevice struct {
 
 func (v *ccView) findingData(f Judged, line int) ccFinding {
 	return ccFinding{ID: f.RuleID, Severity: check.SeverityTitle(f.Severity), Tone: FindingTone(f), Mark: FindingMark(f),
-		Message: f.Message, Evidence: evidenceText(f), Approval: approvalText(f), Fix: check.Fix(f.RuleID), Line: line, Rule: f.CaseRule}
+		Message: f.Message, What: v.what[f.Key], Short: v.short[f.Key], Evidence: evidenceText(f), Approval: approvalText(f), Fix: ConfigFix(f.RuleID), Line: line, Rule: f.CaseRule}
 }
 
 func (e *Env) deviceData(v *ccView, dev CheckedDevice) ccDevice {
@@ -855,7 +914,7 @@ func (e *Env) configCheckHTML(v *ccView, sb *bytes.Buffer) error {
 	sb.WriteString("</div>\n")
 	sb.WriteString("<table class=\"cols\"><tr><th>項目</th>")
 	for _, c := range CheckCategories {
-		sb.WriteString("<th>" + esc(c.Title) + "</th>")
+		sb.WriteString("<th title=\"" + esc(c.Hint) + "\">" + esc(c.Title) + "</th>")
 	}
 	sb.WriteString("</tr>\n")
 	for _, r := range []struct{ label, tone, mark string }{{"不合格の台数", ToneFail, "✕"}, {"要確認の台数", ToneCheck, "▲"}} {
@@ -893,9 +952,44 @@ func (e *Env) configCheckHTML(v *ccView, sb *bytes.Buffer) error {
 		sb.WriteString("<p class=\"note\">" + esc(n) + "</p>\n")
 	}
 
+	// The same finding of many devices on one row (spec 14.37.2), folded.
+	if len(v.kinds) > 0 {
+		host := map[string]int{}
+		for i, d := range o.Devices {
+			host[d.Host] = i
+		}
+		fmt.Fprintf(sb, "<details class=\"facts kinds\"><summary>指摘ごとのまとめ（%d 種類。同じ指摘を 1 行に）</summary>\n", len(v.kinds))
+		sb.WriteString("<table class=\"kinds\"><tr><th>重大度</th><th>ID</th><th>内容</th><th>台数</th><th>未承認</th><th>承認済み</th><th>機器</th></tr>\n")
+		for i := range v.kinds {
+			k := &v.kinds[i]
+			id := k.RuleID
+			if k.CaseRule != "" {
+				id += "<br>" + esc(k.CaseRule)
+			}
+			var names []string
+			for j, h := range k.Devices {
+				if j >= 30 {
+					names = append(names, fmt.Sprintf("ほか %d 台", len(k.Devices)-j))
+					break
+				}
+				switch n, ok := host[h]; {
+				case h == "":
+					names = append(names, "<a href=\"#dw\">"+wholeHost+"</a>")
+				case ok:
+					names = append(names, fmt.Sprintf("<a href=\"#d%d\">%s</a>", n, esc(h)))
+				default:
+					names = append(names, esc(h))
+				}
+			}
+			fmt.Fprintf(sb, "<tr><td class=\"nw t-%s\">%s %s</td><td class=\"nw\">%s</td><td>%s</td><td class=\"num\">%d</td><td class=\"num\">%d</td><td class=\"num\">%d</td><td>%s</td></tr>\n",
+				k.Tone(), kindMark(k), check.SeverityTitle(k.Severity), id, esc(k.Title), len(k.Devices), k.Open, k.Approved, strings.Join(names, "、"))
+		}
+		sb.WriteString("</table>\n</details>\n")
+	}
+
 	// The table of signals.
 	sb.WriteString("<h2>信号の表</h2>\n<p class=\"legend\">● 指摘なし　✕ 未承認のエラー　▲ 未承認の警告　✓ 承認済み　― 見ていない（未実施・対象なし・基準を使わない）。機器名を押すと、その機器のコンフィグと指摘を開きます。</p>\n")
-	sb.WriteString("<div class=\"ctl\"><label>表示 <select id=\"flt\"><option value=\"all\">全部</option><option value=\"check\">要確認以上</option><option value=\"fail\">不合格だけ</option></select></label>\n")
+	sb.WriteString("<div class=\"ctl\"><label>表示 <select id=\"flt\"><option value=\"all\">全部</option><option value=\"check\">要確認以上</option><option value=\"fail\">不合格だけ</option><option value=\"pass\">合格だけ</option></select></label>\n")
 	sb.WriteString("<label>ホスト名 <input id=\"q\" type=\"search\" placeholder=\"一部で検索\"></label>\n")
 	sb.WriteString("<label>まとめ方 <select id=\"by\"><option value=\"\">なし</option><option value=\"pack\">メーカー</option><option value=\"model\">機種</option>")
 	if v.groups {
@@ -912,9 +1006,9 @@ func (e *Env) configCheckHTML(v *ccView, sb *bytes.Buffer) error {
 	sb.WriteString("</select> 文字</label> <span id=\"cnt\"></span></div>\n")
 	sb.WriteString("<noscript><p class=\"note\">スクリプトが止められているため、絞り込みと機器ごとの節は使えません。</p></noscript>\n")
 	width := 4 + len(CheckCategories)
-	fmt.Fprintf(sb, "<table id=\"sig\" data-w=\"%d\"><thead><tr><th>機器</th><th>メーカー</th><th>機種</th><th>判定</th>", width)
+	fmt.Fprintf(sb, "<table id=\"sig\" data-w=\"%d\"><thead><tr><th>機器</th><th>メーカー</th><th>機種</th><th title=\"その台の結論（未承認のエラーがあれば不合格、警告だけなら要確認）\">判定</th>", width)
 	for _, c := range CheckCategories {
-		sb.WriteString("<th>" + esc(c.Title) + "</th>")
+		sb.WriteString("<th title=\"" + esc(c.Hint) + "\">" + esc(c.Title) + "</th>")
 	}
 	sb.WriteString("</tr></thead>\n<tbody>\n")
 	if v.whole != nil {
@@ -976,6 +1070,7 @@ h3 { font-size: 15px; margin: 20px 0 6px; }
 p { margin: 4px 0 8px; }
 p.note { color: #7d4e00; }
 p.legend, p.sub { color: #57606a; font-size: 13px; }
+span.what { color: #57606a; font-size: 12px; }
 table { border-collapse: collapse; font-size: 13px; }
 th, td { border: 1px solid #d0d7de; padding: 3px 8px; text-align: left; vertical-align: top; }
 th { background: #d9e1f2; }
@@ -1043,6 +1138,7 @@ const ccScript = `
     var v = r.dataset.v, f = flt.value;
     if (f === 'fail' && v !== 'fail') return false;
     if (f === 'check' && v === 'pass') return false;
+    if (f === 'pass' && v !== 'pass') return false;
     var s = q.value.trim().toLowerCase();
     return !s || r.dataset.h.toLowerCase().indexOf(s) >= 0;
   }
@@ -1096,7 +1192,7 @@ const ccScript = `
   [].forEach.call(document.querySelectorAll('.tile'), function (t) {
     t.addEventListener('click', function () {
       var f = t.getAttribute('data-f');
-      flt.value = f === 'pass' ? 'all' : f;
+      flt.value = f;
       draw();
       document.getElementById('sig').scrollIntoView();
     });
@@ -1114,7 +1210,7 @@ const ccScript = `
   function finding(f, id) {
     var at = f.n ? '<a href="#d' + id + '-' + f.n + '">' + f.n + '</a>' : '';
     return '<tr><td class="nw t-' + f.t + '">' + h(f.k + ' ' + f.s) + '</td><td class="nw">' + h(f.i) + (f.c ? '<br>' + h(f.c) : '') +
-      '</td><td>' + at + '</td><td>' + h(f.m) + '</td><td>' + h(f.e || '') + '</td><td>' + h(f.a) + '</td><td>' + h(f.x || '') + '</td></tr>';
+      '</td><td>' + at + '</td><td>' + h(f.m) + (f.w ? '<br><span class="what">' + h(f.w) + '</span>' : '') + '</td><td>' + h(f.e || '') + '</td><td>' + h(f.a) + '</td><td>' + h(f.x || '') + '</td></tr>';
   }
   var worst = { fail: 5, check: 4, approved: 3, info: 2 };
   function build(d, id) {
@@ -1173,7 +1269,7 @@ const ccScript = `
         if (l[1] === 'ignored') cls += ' ign';
         var why = '';
         if (top) {
-          why = h(top.k + ' ' + top.i + ' ' + top.m);
+          why = h(top.k + ' ' + top.i + ' ' + (top.h || top.m));
           if (fs.length > 1) why += '（ほか ' + (fs.length - 1) + ' 件）';
           cls += ' hit';
         } else if (l[1] === 'unknown') {
@@ -1197,7 +1293,7 @@ const ccScript = `
     ids.split(',').forEach(function (k) {
       var f = F[+k];
       if (!f) return;
-      s += '<li><span class="t-' + f.t + '">' + h(f.k + ' ' + f.s) + '</span> ' + h(f.i) + (f.c ? '（' + h(f.c) + '）' : '') + ' ' + h(f.m) +
+      s += '<li><span class="t-' + f.t + '">' + h(f.k + ' ' + f.s) + '</span> ' + h(f.i) + (f.c ? '（' + h(f.c) + '）' : '') + ' ' + h(f.m) + (f.w ? '<br>' + h(f.w) : '') +
         (f.e ? '<br>根拠: ' + h(f.e) : '') + '<br>承認: ' + h(f.a) + (f.x ? '<br>直し方: ' + h(f.x) : '') + '</li>';
     });
     var row = document.createElement('tr');

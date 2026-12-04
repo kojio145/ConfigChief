@@ -17,8 +17,8 @@ ike remote-id ike-sample-b keyid sample-site-b
 ipsec autokey-proposal ipsec-prop-sample-a esp-aes-256 esp-sha2-512 ah-sha2-256 lifetime both 3600 100000
 ipsec autokey-proposal ipsec-prop-sample-b esp-aes esp-sha lifetime time 7200
 !
-ipsec autokey-map ipsec-sample-a sec-sample peer-fqdn-ipv4 ix-c02.example.com pfs 2048-bit ipsec-prop-sample-a
-ipsec dynamic-map ipsec-sample-b sec-sample ike ike-sample-b ipsec-prop-sample-b
+ipsec autokey-map ipsec-sample-a sec-sample peer-fqdn-ipv4 ix-c02.example.com ipsec-prop-sample-a pfs 2048-bit
+ipsec dynamic-map ipsec-sample-b sec-sample ipsec-prop-sample-b ike ike-sample-b
 !
 ikev2 authentication psk id keyid sample-site-a key char dummy-psk-v2-a
 ikev2 authentication psk id keyid sample-site-c key char dummy-psk-v2-c

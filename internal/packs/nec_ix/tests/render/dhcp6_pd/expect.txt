@@ -10,7 +10,7 @@ ipv6 dhcp server-profile pd-sample-lan1
   dns-server 2001:db8::53
   ntp-server 2001:db8::123
   ntp-server dhcp
-  ia-pd prefix 2001:db8::/56 nla-length 16 life-time 1200 infinity
+  ia-pd prefix 2001:db8::/56 nla-length 16 life-time infinity 1200
 !
 ipv6 dhcp server-profile pd-sample-lan2
   ia-pd redistribute-prefix pool pd-sample-lan2

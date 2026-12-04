@@ -11,7 +11,7 @@ class-map match-any cm-q-voice
 !
 policy-map pm-q-out
   class cm-q-voice
-    priority
+    priority 1000
   class cm-q-video
     bandwidth percent 60
   class class-local

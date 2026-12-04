@@ -112,7 +112,7 @@ rules:
         row: {table: ospfv3_areas, key: {process_id: "{{ pid }}", area: "{{ area }}"}}
         set: {default_cost: "{{ n }}"}
       - id: ospf3.area.range
-        match: '^area (?P<area>\S+) range (?P<p>[0-9A-Fa-f:]+/\d+) (?P<adv>advertise|not-advertise)$'
+        match: '^area (?P<area>\S+) range (?P<p>[0-9A-Fa-f:]+/\d+)(?: (?P<adv>advertise|not-advertise))?$'
         row: {table: ospfv3_areas, key: {process_id: "{{ pid }}", area: "{{ area }}"}}
         append: {"{{ 'ranges_hidden' if adv == 'not-advertise' else 'ranges' }}": "{{ p | network }}"}
       # An area with nothing set on it: the same as no row.
@@ -135,7 +135,7 @@ rules:
         match: '^redistribute (?P<src>connected|static|bgp|rip)$'
         append: {redistribute: "{{ src }}"}
       - id: ospf3.redistribute.options
-        match: '^redistribute (?P<src>connected|static|bgp|rip)(?: metric (?P<metric>\d+))?(?: metric-type (?P<mtype>1|2))?(?: tag (?P<tag>\d+))?(?: route-map (?P<map>\S+))?$'
+        match: '^redistribute (?P<src>connected|static|bgp|rip)(?: metric (?P<metric>\d+))?(?: metric-type (?P<mtype>1|2))?(?: route-map (?P<map>\S+))?(?: tag (?P<tag>\d+))?$'
         append: {redistribute: "{{ src }}"}
         emit:
           - table: ospfv3_redistribute

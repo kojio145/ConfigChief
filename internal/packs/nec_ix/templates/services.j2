@@ -67,6 +67,11 @@ snmp-agent ipv6 trap-source {{ traps[0].source_if }}
 {% endif %}
 {% endif %}
 {% if device.snmp_location %}
+{# One word: the device keeps the first word only and drops the rest without
+   a word (seen on a device, 2026-12-03). #}
+{% if ' ' in device.snmp_location %}
+{{ fail('SNMP の設置場所に空白があります（NEC IX の設置場所は空白なしの 1 語です。空白から後ろは機器が黙って落とします）') }}
+{% endif %}
 snmp-agent location {{ device.snmp_location }}
 {% endif %}
 {% if device.snmp_contact %}

@@ -3,6 +3,7 @@ package ops
 import (
 	"fmt"
 	"os"
+	"path"
 	"sort"
 	"strings"
 	"time"
@@ -39,6 +40,7 @@ func (e *Env) RecheckConfigs(opt ConfigCheckOptions, now time.Time) (*ConfigChec
 // The reasons a column of the table of signals or a check was not run.
 const (
 	ccNoGenerate = "新規コンフィグのチェックでは生成しないため、行っていません"
+	ccNoModel    = "このチェックには、機種を書く所がありません"
 	ccNoRules    = "当たるルールがありません（rules/ の案件のルールと、パックの基本ルール）"
 	ccNoBook     = "パラメータブックに、この機器がありません"
 	ccNoSample   = "この機器に当たる見本がありません"
@@ -63,6 +65,7 @@ type newConf struct {
 }
 
 type rowLines struct {
+	row   *model.Row // the row itself, for the values of its cells
 	byCol map[string][]int
 	open  []int // the lines that opened the row
 	all   []int
@@ -98,8 +101,26 @@ func (d *newConf) linesOf(f check.Finding) []int {
 	if r == nil {
 		return nil
 	}
-	if f.Ref.Column != "" && len(r.byCol[f.Ref.Column]) > 0 {
-		return r.byCol[f.Ref.Column]
+	if ls := r.byCol[f.Ref.Column]; f.Ref.Column != "" && len(ls) > 0 {
+		// A cell a rule put together from many lines (an OSPF interface
+		// from the interface and the network statements) names them all:
+		// the lines that hold the value of the cell are the ones a person
+		// looks for (spec 14.37.1). None holds it as it is written (a mask
+		// in another form): all of them, as before.
+		if len(ls) > 1 && r.row != nil {
+			if v := r.row.Get(f.Ref.Column); v != "" {
+				var with []int
+				for _, l := range ls {
+					if l >= 1 && l <= len(d.res.Lines) && hasToken(d.res.Lines[l-1].Text, v) {
+						with = append(with, l)
+					}
+				}
+				if len(with) > 0 {
+					return with
+				}
+			}
+		}
+		return ls
 	}
 	// The row as a whole, or a column no line gave (a default): the line
 	// that opened the row.
@@ -145,7 +166,7 @@ func (e *Env) newDevice(f *File, text string) *newConf {
 			k := ref.Table + "\x00" + check.RefOf(t, row, "").Key
 			rl := d.rows[k]
 			if rl == nil {
-				rl = &rowLines{byCol: map[string][]int{}}
+				rl = &rowLines{row: row, byCol: map[string][]int{}}
 				d.rows[k] = rl
 			}
 			if ref.Column == "" {
@@ -157,6 +178,26 @@ func (e *Env) newDevice(f *File, text string) *newConf {
 		}
 	}
 	return d
+}
+
+// hasToken tells whether a line holds a value as a word of its own: not
+// within a longer word, a number or an address.
+func hasToken(text, v string) bool {
+	inWord := func(c byte) bool {
+		return c == '.' || c == '_' || c == ':' || c == '/' || (c >= '0' && c <= '9') || (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
+	}
+	for from := 0; ; {
+		i := strings.Index(text[from:], v)
+		if i < 0 {
+			return false
+		}
+		i += from
+		end := i + len(v)
+		if (i == 0 || !inWord(text[i-1])) && (end == len(text) || !inWord(text[end])) {
+			return true
+		}
+		from = i + 1
+	}
 }
 
 func appendLine(list []int, n int) []int {
@@ -196,11 +237,7 @@ func (e *Env) baseStates(bk *book.Book, bookErr string, opt ConfigCheckOptions) 
 			case err != nil:
 				s.Why = err.Error()
 			case len(paths) == 0:
-				s.Why = "input/old にファイルがありません"
-			case bk == nil:
-				s.Why = noBook + "（新旧対照表が要ります）"
-			case len(bk.Devices) == 0:
-				s.Why = "パラメータブックの「新旧対照表（機器）」に行がありません"
+				s.Why = "input/old にファイルがありません（この画面の「旧コンフィグ」の枠に置けます）"
 			default:
 				s.Usable = true
 			}
@@ -399,7 +436,9 @@ func (e *Env) configCheck(opt ConfigCheckOptions, now time.Time, write bool) (*C
 		}
 		keepTally(tally, mt)
 		for _, f := range vs {
-			if check.Kind(f.RuleID) == "G" {
+			// V-114 (no model): this check has no place to write a model
+			// into (spec 14.37.1).
+			if check.Kind(f.RuleID) == "G" || f.RuleID == "V-114" {
 				continue
 			}
 			f.At = ""
@@ -410,17 +449,28 @@ func (e *Env) configCheck(opt ConfigCheckOptions, now time.Time, write bool) (*C
 		out.BookNotes = nil
 	}
 	tally.Skip("V-113", "", ccNoGenerate)
+	tally.Skip("V-114", "", ccNoModel)
 
 	// The files that were not imported (N-902), and the lines that were not
 	// read (N-901).
 	tally.Look("N-902", "", len(src.Files))
+	var excels []string
 	for _, f := range src.Files {
 		if f.Result != nil || f.Left != "" || f.Err == "" {
+			continue
+		}
+		// An Excel file whose columns were not picked yet is no file that
+		// could not be read: it is told (spec 14.36.2).
+		if IsExcel(f.Path) {
+			excels = append(excels, path.Base(f.Path))
 			continue
 		}
 		nf := migFinding("N-902", "", model.Ref{}, "ファイルを取り込めませんでした: "+f.Err, model.KV{Name: "ファイル", Value: f.Path})
 		nf.At = f.Path
 		findings = append(findings, nf)
+	}
+	if len(excels) > 0 {
+		out.Notes = append(out.Notes, fmt.Sprintf("Excel のファイル（%s）は、チェックでは読みません。列を選んでコンフィグにするときは、この画面の「列を選んで読む」を押してください", strings.Join(excels, "、")))
 	}
 	jd, err := e.judging(src, e.sideView(src))
 	if err != nil {
@@ -878,11 +928,12 @@ func (e *Env) bookBase(bk *book.Book, src *Source, newSet map[string]bool, out *
 	return findings, nil
 }
 
-// oldBase sets the old configurations, with the mapping of the book put on,
-// beside the new ones, as the comparison of the old side with the new one
-// does (spec 12.3): M-403 to M-408, approved as that comparison is.
+// oldBase sets the old configurations beside the new ones, as the
+// comparison of the old side with the new one does (spec 12.3): M-403 to
+// M-406 and M-408, approved as that comparison is. Which old device a new
+// one is set beside is told by pairs (spec 14.36.3); no book is needed.
 // ccNoOld tells why a new device is not set beside the old side.
-const ccNoOld = "旧コンフィグに、この機器に当たる旧機器がありません（新旧対照表で、この新ホスト名を書いた旧機器が無い）"
+const ccNoOld = "旧コンフィグに、この機器と組になる旧機器がありません（新旧対照表・この画面で選んだ組・同じホスト名のどれにも当たらない）"
 
 func (e *Env) oldBase(bk *book.Book, src *Source, newSet map[string]bool, out *ConfigCheckOutcome, tally *check.Tally, absent func(host string)) ([]check.Finding, error) {
 	old, err := e.importSide("old", "")
@@ -894,11 +945,29 @@ func (e *Env) oldBase(bk *book.Book, src *Source, newSet map[string]bool, out *C
 			out.Inputs = append(out.Inputs, InputFile{Path: f.Path, SHA256: sha(data)})
 		}
 	}
-	a := convert.Apply(e.Schema, old.Data, bk.Devices, bk.Ifs, e.names)
+	if raw, err := os.ReadFile(e.Proj.Path(project.CcPairsFile)); err == nil {
+		out.Inputs = append(out.Inputs, InputFile{Path: project.CcPairsFile, SHA256: sha(raw)})
+	}
+	picks, err := e.Proj.CcPairs()
+	if err != nil {
+		return nil, err
+	}
+	devs, ifs, fromBook := e.ccPairs(bk, old.Data, src.Data, newSet, picks, out)
+	a := convert.Apply(e.Schema, old.Data, devs, ifs, e.names)
+	// M-407 is no finding here: the old devices that are no pair are told
+	// (spec 14.36.3). M-406 is of the pairs of 新旧対照表 only.
+	a.NoReason = nil
+	var undecided []convert.Note
+	for _, n := range a.Undecided {
+		if fromBook[a.Hosts[n.Device]] {
+			undecided = append(undecided, n)
+		}
+	}
+	a.Undecided = undecided
 	findings := mappingFindings(a)
-	oldData, left := e.onlyHosts(a.Data, newSet)
-	if len(left) > 0 {
-		out.Notes = append(out.Notes, fmt.Sprintf("旧コンフィグの機器のうち、新ホスト名（%s）が input/new に無いものは、突き合わせていません", strings.Join(left, "、")))
+	oldData, _ := e.onlyHosts(a.Data, newSet)
+	if len(out.OldAlone) > 0 {
+		out.Notes = append(out.Notes, fmt.Sprintf("新コンフィグと組にならなかった旧機器（%s）は、突き合わせていません", strings.Join(out.OldAlone, "、")))
 	}
 	for _, f := range old.Files {
 		if f.Err != "" && f.Left == "" {
@@ -908,22 +977,17 @@ func (e *Env) oldBase(bk *book.Book, src *Source, newSet map[string]bool, out *C
 	// A new device no old device maps to is a device of its own: every line
 	// of it would be "new, not old" (M-404). It is left out and told of.
 	inOld := map[string]bool{}
-	for _, h := range book.Hosts(oldData) {
-		inOld[h] = true
+	for _, p := range out.OldPairs {
+		inOld[p.New] = true
 	}
-	var alone []string
-	for h := range newSet {
-		if !inOld[h] {
-			alone = append(alone, h)
-			absent(h)
-			for _, id := range []string{"M-403", "M-404", "M-405"} {
-				tally.Skip(id, h, ccNoOld)
-			}
+	for _, h := range out.NewAlone {
+		absent(h)
+		for _, id := range []string{"M-403", "M-404", "M-405"} {
+			tally.Skip(id, h, ccNoOld)
 		}
 	}
-	if len(alone) > 0 {
-		sort.Slice(alone, func(i, j int) bool { return tmpl.NaturalLess(alone[i], alone[j]) })
-		out.Notes = append(out.Notes, fmt.Sprintf("旧に当たる機器の無い新コンフィグ（%s）は、旧と突き合わせていません", strings.Join(alone, "、")))
+	if len(out.NewAlone) > 0 {
+		out.Notes = append(out.Notes, fmt.Sprintf("旧と組にならなかった新コンフィグ（%s）は、旧と突き合わせていません", strings.Join(out.NewAlone, "、")))
 	}
 	newData, _ := e.onlyHosts(src.Data, inOld)
 	res := compare.Datasets(e.Schema, oldData, newData)
@@ -932,10 +996,120 @@ func (e *Env) oldBase(bk *book.Book, src *Source, newSet map[string]bool, out *C
 	for _, id := range []string{"M-403", "M-404", "M-405"} {
 		tally.Look(id, "", n)
 	}
-	for _, id := range []string{"M-406", "M-407", "M-408"} {
+	for _, id := range []string{"M-406", "M-408"} {
 		tally.Look(id, "", 0)
 	}
+	tally.Skip("M-407", "", "このチェックでは、組にならなかった旧機器をお知らせにします")
 	return findings, nil
+}
+
+// ccPairs sets each new device beside an old one (spec 14.36.3): by
+// 新旧対照表（機器）, then by the pairs chosen on the screen, then by the
+// same host name. It gives the rows of the two mappings Apply takes, the new
+// hosts paired by 新旧対照表, and puts the pairs and the devices that are
+// no pair into out.
+func (e *Env) ccPairs(bk *book.Book, old, nw *model.Dataset, newSet map[string]bool, picks []project.CcPair, out *ConfigCheckOutcome) ([]book.DeviceMap, []book.IfMap, map[string]bool) {
+	oldHosts := book.Hosts(old)
+	oldSet := map[string]bool{}
+	for _, h := range oldHosts {
+		oldSet[h] = true
+	}
+	newRow := map[string]*model.Row{}
+	if t := nw.Tables["devices"]; t != nil {
+		for _, r := range t.Rows {
+			newRow[r.Get("hostname")] = r
+		}
+	}
+	var have []book.DeviceMap
+	how := map[string]string{}    // new host → how
+	taken := map[string]bool{}    // old hosts set already
+	fromBook := map[string]bool{} // new hosts paired by 新旧対照表
+	var bookIfs []book.IfMap
+	if bk != nil {
+		for _, d := range bk.Devices {
+			if !oldSet[d.OldHost] || taken[d.OldHost] {
+				continue
+			}
+			switch {
+			case d.Out:
+				// Not carried over: no pair, and no other pair either.
+				taken[d.OldHost] = true
+				have = append(have, d)
+			case d.NewHost != "":
+				// 新旧対照表 says where the old device goes: it is no pair
+				// of another device, also when that one is not in input/new.
+				taken[d.OldHost] = true
+				if newSet[d.NewHost] && how[d.NewHost] == "" {
+					how[d.NewHost] = PairMapping
+					fromBook[d.NewHost] = true
+					have = append(have, d)
+				}
+			}
+		}
+		for _, m := range bk.Ifs {
+			if fromBook[m.NewHost] {
+				bookIfs = append(bookIfs, m)
+			}
+		}
+	}
+	mapped := func(newHost, oldHost, kind string) {
+		taken[oldHost] = true
+		how[newHost] = kind
+		d := book.DeviceMap{OldHost: oldHost, NewHost: newHost}
+		if r := newRow[newHost]; r != nil {
+			d.NewVendor, d.NewModel = r.Get("vendor"), r.Get("model")
+		}
+		have = append(have, d)
+	}
+	for _, p := range picks {
+		if newSet[p.New] && oldSet[p.Old] && how[p.New] == "" && !taken[p.Old] {
+			mapped(p.New, p.Old, PairPicked)
+		}
+	}
+	for _, h := range oldHosts {
+		if !taken[h] && newSet[h] && how[h] == "" {
+			mapped(h, h, PairSame)
+		}
+	}
+	// The interfaces of the pairs not of 新旧対照表: the proposal of the
+	// models, then the same name; what is still open keeps its name.
+	_, proposed := convert.ProposeWith(old, nw, have, e.shapes, e.names)
+	ifs := append([]book.IfMap{}, bookIfs...)
+	for _, m := range proposed {
+		if fromBook[m.NewHost] || how[m.NewHost] == "" {
+			continue
+		}
+		if m.NewIf == "" {
+			m.NewIf = m.OldIf
+		}
+		ifs = append(ifs, m)
+	}
+	var news []string
+	for h := range newSet {
+		news = append(news, h)
+	}
+	sort.Slice(news, func(i, j int) bool { return tmpl.NaturalLess(news[i], news[j]) })
+	byNew := map[string]string{}
+	for _, d := range have {
+		if d.NewHost != "" {
+			byNew[d.NewHost] = d.OldHost
+		}
+	}
+	out.OldPairs, out.NewAlone, out.OldAlone = nil, nil, nil
+	for _, h := range news {
+		if how[h] == "" {
+			out.NewAlone = append(out.NewAlone, h)
+			continue
+		}
+		out.OldPairs = append(out.OldPairs, OldPair{New: h, Old: byNew[h], How: how[h]})
+	}
+	for _, h := range oldHosts {
+		if !taken[h] {
+			out.OldAlone = append(out.OldAlone, h)
+		}
+	}
+	sort.Slice(out.OldAlone, func(i, j int) bool { return tmpl.NaturalLess(out.OldAlone[i], out.OldAlone[j]) })
+	return have, ifs, fromBook
 }
 
 // generatedBase sets each new configuration beside the one the book of the
@@ -1172,7 +1346,7 @@ func (e *Env) settleDevices(out *ConfigCheckOutcome, devs []*newConf, shown map[
 				for _, kv := range f.Evidence {
 					switch kv.Name {
 					case "正規表現":
-						m.Text = kv.Value
+						m.Text = plainLine(kv.Value)
 					case "上の行":
 						m.Parents = []string{kv.Value}
 					}

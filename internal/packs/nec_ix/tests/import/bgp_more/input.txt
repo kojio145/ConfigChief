@@ -32,7 +32,7 @@ router bgp 64496
   address-family ipv4 unicast
     network 198.51.100.0/24
     aggregate-address 198.51.100.0/23 summary-only
-    aggregate-address 192.0.2.0/24 as-set summary-only
+    aggregate-address 192.0.2.0/24 summary-only as-set
     distance ebgp 30 ibgp 190
     originate-default
 !

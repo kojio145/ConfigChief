@@ -14,7 +14,7 @@ tables:
     - {class: cm-q-voice, seq: 10, dscp: [46]}
     - {class: cm-q-video, seq: 10, dscp: [34, 36]}
   qos_policies:
-    - {policy: pm-q-out, class: cm-q-voice, seq: 10, priority: true, priority_level: 1}
+    - {policy: pm-q-out, class: cm-q-voice, seq: 10, priority: true, bandwidth_kbps: 1000, priority_level: 1}
     - {policy: pm-q-out, class: cm-q-video, seq: 20, bandwidth_remaining: 60}
     - {policy: pm-q-out, class: default, seq: 30, bandwidth_remaining: 35}
   qos_bindings:

@@ -28,7 +28,7 @@ rules:
         set: {timer_update: "{{ u }}", timer_invalid: "{{ e }}", timer_flush: "{{ (e | int) + (g | int) }}"}
       # The AS number of BGP is not kept.
       - id: rip.redistribute
-        match: '^redistribute (?P<src>connected|static|ospf|bgp)(?: (?P<n>\d+))?(?: metric (?P<metric>\d+))?(?: tag (?P<tag>\d+))?(?: route-map (?P<map>\S+))?$'
+        match: '^redistribute (?P<src>connected|static|ospf|bgp)(?: (?P<n>\d+))?(?: metric (?P<metric>\d+))?(?: route-map (?P<map>\S+))?(?: tag (?P<tag>\d+))?$'
         when: "not n or src in ['ospf', 'bgp']"
         row: {table: rip_redistribute, key: {family: ipv4, source: "{{ src }}"}}
         set: {process_id: "{{ n if src == 'ospf' else '' }}", metric: "{{ metric }}", tag: "{{ tag }}", filter: "{{ map }}"}

@@ -16,7 +16,7 @@ tables:
     # An interface inside a VRF.
     - {process_id: 1, if_name: GigaEthernet1.0, area: "0"}
     # A key without the kind of authentication.
-    - {process_id: 1, if_name: GigaEthernet0.0, area: "0", auth_key: dummy-ospf-pw}
+    - {process_id: 1, if_name: GigaEthernet0.0, area: "0", auth_key: dummy-o1}
   bgp_processes:
     - {asn: 64500}
     # BGP inside a VRF.
@@ -28,5 +28,5 @@ tables:
   fhrp:
     # No HSRP on this device.
     - {if_name: GigaEthernet0.0, protocol: hsrp, group: 1, virtual_ip: 203.0.113.55}
-    - {if_name: GigaEthernet1.0, protocol: vrrp, group: 2, virtual_ip: 198.51.100.65, auth_type: md5, auth_key: dummy-vrrp-d}
+    - {if_name: GigaEthernet1.0, protocol: vrrp, group: 2, virtual_ip: 198.51.100.65, auth_type: md5, auth_key: dummy-v1}
 findings: [G-601, G-606, V-113]

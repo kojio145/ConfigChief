@@ -16,14 +16,14 @@ ike remote-id ike-0 user-fqdn netops@example.com
 ike keepalive ike-0 30 5
 ike nat-traversal policy ike-0 keepalive 30 force
 ipsec autokey-proposal ipsec-prop-0 esp-aes-256 esp-sha2-512 ah-sha2-256 lifetime both 3600 100000
-ipsec autokey-map ipsec-0 sec-0 peer-fqdn-ipv4 ix-c02.example.com pfs 2048-bit ipsec-prop-0
+ipsec autokey-map ipsec-0 sec-0 peer-fqdn-ipv4 ix-c02.example.com ipsec-prop-0 pfs 2048-bit
 !
 ip access-list sec-1 permit ip src any dest any
 ike proposal ike-prop-1 encryption aes-256 hash sha2-256 group 2048-bit lifetime 28800
 ike policy ike-1 peer any key dummy-psk-v1-b mode aggressive ike-prop-1
 ike remote-id ike-1 keyid sample-site-b
 ipsec autokey-proposal ipsec-prop-1 esp-aes esp-sha lifetime time 7200
-ipsec dynamic-map ipsec-1 sec-1 ike ike-1 ipsec-prop-1
+ipsec dynamic-map ipsec-1 sec-1 ipsec-prop-1 ike ike-1
 !
 ikev2 profile ikev2-2
   child-lifetime 28800

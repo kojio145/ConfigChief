@@ -112,7 +112,7 @@ router bgp {{ g.asn }}
 {{ pad }}address-family ipv4 unicast
 {% set af.open = true %}
 {% endif %}
-{{ pad }}  aggregate-address {{ a.prefix }}{{ ' as-set' if a.as_set == true else '' }}{{ ' summary-only' if a.summary_only == true else '' }}
+{{ pad }}  aggregate-address {{ a.prefix }}{{ ' summary-only' if a.summary_only == true else '' }}{{ ' as-set' if a.as_set == true else '' }}
 {% endif %}
 {% endfor %}
 {% if b.distance_ebgp != '' or b.distance_ibgp != '' %}
@@ -130,6 +130,12 @@ router bgp {{ g.asn }}
 {% endif %}
 {% if r.process_id != '' and r.source != 'ospf' %}
 {{ fail('BGP 再配布 ' ~ r.source ~ in_vrf ~ ': 「OSPF のプロセス番号」は、再配布の元が ospf の行にだけ書けます') }}
+{% endif %}
+{# "redistribute ospf" names the process (seen on a device, 2026-12-03:
+   "redistribute ospf metric 10" is no command). A row that names none is
+   given the process of the device by adapt.yaml when there is one only. #}
+{% if r.source == 'ospf' and r.process_id == '' %}
+{{ fail('BGP 再配布 ospf' ~ in_vrf ~ ': 「OSPF のプロセス番号」を書きます（NEC IX は redistribute ospf にプロセス番号が要ります）') }}
 {% endif %}
 {{ pad }}  redistribute {{ r.source }}{{ ' ' ~ r.process_id if r.process_id != '' else '' }}{{ ' metric ' ~ r.metric if r.metric != '' else '' }}{{ ' route-map ' ~ r.filter if r.filter else '' }}
 {% endif %}

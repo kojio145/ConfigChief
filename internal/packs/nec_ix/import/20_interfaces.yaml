@@ -557,7 +557,7 @@ rules:
       # ---- tunnels ----
       # Only the two modes whose meaning was confirmed.
       - id: if.tunnel.mode
-        match: '^tunnel mode (?P<mode>gre|ipsec|ipsec-ikev2)$'
+        match: '^tunnel mode (?P<mode>gre|ipsec|ipsec-ikev2)(?: (?:ip|ipv6))?$'
         row: {table: tunnels, key: {if_name: "{{ parent.name | ifname }}"}}
         set: {type: "{{ mode | unlex('tunnel_mode') }}"}
       # Tunnels that carry IPv4 over IPv6 and the like (appendix A 3.23; CRM
@@ -620,11 +620,14 @@ rules:
         match: '^tunnel key (?P<key>\d+)$'
         row: {table: tunnels, key: {if_name: "{{ parent.name | ifname }}"}}
         set: {key: "{{ key }}"}
-      # Without the numbers, or with "recoveries", the line stays unknown.
+      # With "recoveries" the line stays unknown. Without the numbers it is the
+      # device's own way to write its defaults, 10 seconds and 3 retries (seen
+      # on a device, 2026-12-03: "period 10 retries 3" is saved as the bare
+      # line).
       - id: if.tunnel.keepalive
-        match: '^tunnel keepalive period (?P<period>\d+) retries (?P<retries>\d+)$'
+        match: '^tunnel keepalive(?: period (?P<period>\d+) retries (?P<retries>\d+))?$'
         row: {table: tunnels, key: {if_name: "{{ parent.name | ifname }}"}}
-        set: {keepalive_interval: "{{ period }}", keepalive_retry: "{{ retries }}"}
+        set: {keepalive_interval: "{{ period or 10 }}", keepalive_retry: "{{ retries or 3 }}"}
       # ---- IPsec with IKE version 2: the tunnel names its peer ----
       # The peer: an address, "any" or a name; how it proves itself (a
       # pre-shared key only) and what it calls itself. The address of the

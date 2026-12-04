@@ -122,6 +122,8 @@ var stateWords = []struct{ file, what string }{
 	{draftFile, "表の編集の下書き"},
 	{sourcesFile, "取り込みで選んだメーカーパックとファイル"},
 	{listsFile, "外部一覧を読んだときの印"},
+	{CcPairsFile, "コンフィグチェックで選んだ旧と新の組"},
+	{ExcelReadFile, "列を読み込んだ Excel のファイル"},
 }
 
 // EmptyState gives a note for each state file that is there and holds
@@ -353,4 +355,79 @@ func (p *Project) BookWritable() error {
 		return nil
 	}
 	return p.bookError(err)
+}
+
+// CcPair is one entry of state/cc_pairs.yaml: an old device a person set
+// beside a new configuration on the screen of the check of new
+// configurations (spec 14.36.3).
+type CcPair struct {
+	New string `yaml:"new"`
+	Old string `yaml:"old"`
+}
+
+type ccPairsY struct {
+	Pairs []CcPair `yaml:"pairs"`
+}
+
+// CcPairsFile is where the pairs chosen on the screen are kept.
+const CcPairsFile = "state/cc_pairs.yaml"
+
+// CcPairs reads state/cc_pairs.yaml (none if the file is not there).
+func (p *Project) CcPairs() ([]CcPair, error) {
+	var y ccPairsY
+	if err := p.readState(CcPairsFile, &y); err != nil {
+		return nil, err
+	}
+	var out []CcPair
+	for _, c := range y.Pairs {
+		if c.New == "" || c.Old == "" {
+			return nil, fmt.Errorf("%s: new と old が要ります", CcPairsFile)
+		}
+		out = append(out, c)
+	}
+	return out, nil
+}
+
+// SaveCcPairs writes state/cc_pairs.yaml, by the new host name.
+func (p *Project) SaveCcPairs(list []CcPair) error {
+	out := append([]CcPair{}, list...)
+	sort.SliceStable(out, func(i, j int) bool { return out[i].New < out[j].New })
+	return p.writeState(CcPairsFile, ccPairsY{Pairs: out})
+}
+
+// ExcelRead is one entry of state/excel_read.yaml: an Excel file of
+// input/<old|new> whose columns were made into configurations (spec
+// 14.36.2). It is told as read while its content is the same.
+type ExcelRead struct {
+	File    string `yaml:"file"`    // from the case folder, with "/"
+	SHA256  string `yaml:"sha256"`  // of the file when its columns were read
+	Columns string `yaml:"columns"` // the letters of the columns read, "A,C"
+}
+
+type excelReadsY struct {
+	Files []ExcelRead `yaml:"files"`
+}
+
+// ExcelReadFile is where the Excel files whose columns were read are kept.
+const ExcelReadFile = "state/excel_read.yaml"
+
+// ExcelReads reads state/excel_read.yaml (none if the file is not there).
+func (p *Project) ExcelReads() ([]ExcelRead, error) {
+	var y excelReadsY
+	if err := p.readState(ExcelReadFile, &y); err != nil {
+		return nil, err
+	}
+	for _, x := range y.Files {
+		if x.File == "" || x.SHA256 == "" {
+			return nil, fmt.Errorf("%s: file と sha256 が要ります", ExcelReadFile)
+		}
+	}
+	return y.Files, nil
+}
+
+// SaveExcelReads writes state/excel_read.yaml, by file name.
+func (p *Project) SaveExcelReads(list []ExcelRead) error {
+	y := excelReadsY{Files: append([]ExcelRead{}, list...)}
+	sort.Slice(y.Files, func(i, j int) bool { return y.Files[i].File < y.Files[j].File })
+	return p.writeState(ExcelReadFile, &y)
 }

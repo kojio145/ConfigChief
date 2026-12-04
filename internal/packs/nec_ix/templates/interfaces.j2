@@ -664,6 +664,11 @@ interface {{ i.name }}
   ip ospf message-digest-key {{ o.auth_key_id | required(what ~ ' の認証の鍵番号') }} {{ o.auth_key | required(what ~ ' の認証の鍵') }}
 {% elif o.auth_type == 'simple' %}
   ip ospf authentication
+{# The key of the simple authentication is 8 characters at most (seen on a
+   device, 2026-12-03: a longer word is no command). #}
+{% if o.auth_key and (o.auth_key | length) > 8 %}
+{{ fail(what ~ ' の認証の鍵は 8 文字までです（NEC IX の ip ospf authentication-key。今は ' ~ (o.auth_key | length) ~ ' 文字）') }}
+{% endif %}
   ip ospf authentication-key {{ o.auth_key | required(what ~ ' の認証の鍵') }}
 {% elif o.auth_type == 'none' %}
   ip ospf authentication null
@@ -705,6 +710,10 @@ interface {{ i.name }}
 {% if f.auth_type == 'md5' %}
 {{ fail(what ~ ' の認証 md5 は書けません（NEC IX の VRRP の認証は、パスワード（simple）です）') }}
 {% elif f.auth_type == 'simple' or (f.auth_type == '' and f.auth_key) %}
+{# 8 characters at most, as the key of OSPF (seen on a device, 2026-12-03). #}
+{% if f.auth_key and (f.auth_key | length) > 8 %}
+{{ fail(what ~ ' の認証の鍵は 8 文字までです（NEC IX の vrrp authentication。今は ' ~ (f.auth_key | length) ~ ' 文字）') }}
+{% endif %}
   {{ g }} authentication {{ f.auth_key | required(what ~ ' の認証の鍵') }}
 {% elif f.auth_key %}
 {{ fail(what ~ ' に鍵がありますが、認証が simple ではありません') }}
@@ -783,6 +792,10 @@ interface {{ i.name }}
 {% if u.type == 'etherip' and esec.seen %}
 {% elif u.type == 'etherip' and u.destination_v6 %}
   tunnel mode ether-ip ipv6
+{% elif u.type == 'gre' %}
+{# GRE names what carries it: "tunnel mode gre" alone is not complete
+   (seen on a device, 2026-12-03). #}
+  tunnel mode gre {{ 'ipv6' if u.destination_v6 else 'ip' }}
 {% elif u.type != 'ipsec' %}
   tunnel mode {{ u.type | lex('tunnel_mode') }}
 {% endif %}

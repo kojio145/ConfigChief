@@ -9,9 +9,9 @@ ip router ospf 1
   router-id 192.0.2.1
   distance external 115 inter-area 115 intra-area 115
   distribute-list prefix pl-u-ospf
-  area 1 virtual-link 192.0.2.9 dead-interval 20 hello-interval 5
-  originate-default always metric 50 metric-type 1
   network GigaEthernet1.0 area 0
+  area 1 virtual-link 192.0.2.9 hello-interval 5 dead-interval 20
+  originate-default always metric 50 metric-type 1
 !
 router bgp 64496
   router-id 192.0.2.1

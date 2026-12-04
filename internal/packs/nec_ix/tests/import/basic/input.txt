@@ -52,7 +52,7 @@ ike nat-traversal
 !
 ipsec autokey-proposal ipsec-sample-prop esp-aes-256 esp-sha lifetime time 3600
 !
-ipsec autokey-map ipsec-sample-map acl-sample-vpn peer 203.0.113.20 pfs 2048-bit ipsec-sample-prop
+ipsec autokey-map ipsec-sample-map acl-sample-vpn peer 203.0.113.20 ipsec-sample-prop pfs 2048-bit
 !
 snmp-agent ip enable
 snmp-agent ip community dummy-ro-comm acl-sample-mgmt
@@ -79,7 +79,7 @@ terminal timeout 10
 vrrp enable
 !
 watch-group wg-sample-a 10
-  event 10 ip unreach-host 203.0.113.2 source GigaEthernet2.0
+  event 10 ip unreach-host 203.0.113.2 GigaEthernet0.0 source GigaEthernet2.0
   action 10 ip shutdown-route 192.0.2.64/26 203.0.113.2
   action 20 ip decrement-vrrp-priority 1 20
   probe-counter variance 3

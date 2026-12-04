@@ -488,7 +488,7 @@
       // The lists that offer the files to choose from are read anew.
       if (st.fil.view) st.fil.view = await api().Fill();
       if (source === "customer" && st.cus.maps) st.cus.maps = await api().Mappings();
-      if (st.page === "ccheck") st.cc.start = await api().ConfigCheckStart();
+      if (st.page === "ccheck") ccStart(await api().ConfigCheckStart());
       st.dlt.view = null;
     } catch (e) {
       // the screens are drawn again the next time
@@ -527,8 +527,9 @@
     x.queue.shift();
     if (!x.queue.length) {
       st.xl = null;
-      // Files put before the Excel ones are imported now.
-      if (x.wrote > 0) {
+      // Files put before the Excel ones are imported now; on the screen of
+      // the check of new configurations they stay there (spec 14.35.6).
+      if (x.wrote > 0 && st.page !== "ccheck") {
         st.imp.source = x.source;
         goTo("import");
         return;
@@ -1775,6 +1776,7 @@
     // what was saved is told once (spec 14.31.1).
     const save = () => run("チェックの設定を保存しています", async () => {
       const msg = await api().SaveCheckSettings(k.set);
+      if (k.saved) k.saved(); // the screen that opened the box is told (spec 14.37.2)
       if (st.cks === k) st.cks = null;
       toast(screenText(msg));
     });
@@ -3502,8 +3504,10 @@ async function readCase() {
     extra: "追加コンフィグ", fill: "ひな形から作る", delta: "差分の投入", customer: "外部一覧", ccheck: "コンフィグチェック", compare: "比較", search: "検索", outputs: "出力", cases: "案件一覧",
   };
 
-  // The screens that show no line of the next step.
-  const NO_NEXT_LINE = new Set(["cases", "about"]);
+  // The screens that show no line of the next step. The check of new
+  // configurations is a tool of its own with its own main button: the band
+  // of the steps of the case would pull a person away from it (spec 14.36.1).
+  const NO_NEXT_LINE = new Set(["cases", "about", "ccheck"]);
 
   // nextLine is the band of the next step at the top of a screen (spec
   // 14.25.4): what it is, the sentence, and the button under it on the left.
@@ -5840,21 +5844,65 @@ async function readCase() {
   // the table of signals, the device opened on the right and the findings
   // picked in it to approve together.
   function newCc() {
-    return { start: null, bases: {}, view: null, flt: "all", q: "", by: "", n: 4, shut: {}, shown: ROWS, scroll: 0,
-      host: "", one: null, picked: {}, reason: "", who: null, line: 0, key: "", lines: LINES };
+    return { start: null, bases: {}, usable: {}, view: null, flt: "all", q: "", by: "", n: 4, shut: {}, shown: ROWS, scroll: 0,
+      host: "", one: null, picked: {}, reason: "", who: null, line: 0, key: "", lines: LINES, ran: "", pairsChanged: false,
+      // spec 14.37: the parts folded by a person (by number), the way the
+      // result is shown (dev = a row a device, kind = a row a kind of
+      // finding), the kinds opened and picked, the kind the table is
+      // narrowed to, and whether the findings of a device show only those
+      // not approved.
+      draft: null, fold: {}, foldBy: {}, mode: "dev", kopen: {}, kpick: {}, kflt: "", kreason: "", onlyOpen: false };
   }
 
-  // loadCc counts the files of input/new and tells which bases can be used,
-  // each time the screen is come to (files may have been put there since).
-  function loadCc() {
-    run("新コンフィグを数えています", async () => {
-      const c = st.cc;
-      c.start = await api().ConfigCheckStart();
-      // The boxes ticked at first are the bases that can be used (spec
-      // 14.35.1); a box a person changed keeps its state.
-      for (const b of c.start.bases) if (!(b.name in c.bases)) c.bases[b.name] = b.used || b.usable;
+  // ccFolded tells whether a part (1 or 2) is folded (spec 14.37.3). The
+  // parts are folded when a result comes, so that the result comes first,
+  // and stay as they are in between (a part does not shut while a person
+  // works in it); one a person folded or opened stays as it was left
+  // (foldBy). The part where the columns of an Excel file are picked is open.
+  function ccFolded(no) {
+    const c = st.cc;
+    return !!c.fold[no] && !(st.xl && st.xl.source === (no === 1 ? "new" : "old"));
+  }
+
+  // ccFoldNow folds the parts 1 and 2 as a result comes, but for those a
+  // person set, and keeps part 1 open while it has something to do.
+  function ccFoldNow() {
+    const c = st.cc, s = c.start;
+    for (const no of [1, 2]) if (!c.foldBy[no]) c.fold[no] = true;
+    if (s && (!s.newFiles || (s.excel || []).length)) c.fold[1] = false;
+  }
+
+  // loadCc counts the files of input/new and input/old and tells which
+  // bases can be used, each time the screen is come to and by 「読み直す」
+  // (files may have been put there since; spec 14.36.5).
+  function loadCc(said) {
+    run("ファイルを数えています", async () => {
+      ccStart(await api().ConfigCheckStart());
       st.page = "ccheck";
+      if (said) toast(said);
     });
+  }
+
+  // ccStart takes what the tool counted. The boxes are ticked at first for
+  // the bases that can be used (spec 14.35.1), and a base that has just
+  // become usable is ticked; a box a person changed keeps its state.
+  function ccStart(start) {
+    const c = st.cc;
+    c.start = start;
+    // Something to do in part 1 (no file, an Excel file not read): open.
+    if (!start.newFiles || (start.excel || []).length) c.fold[1] = false;
+    for (const b of start.bases) {
+      if (!(b.name in c.bases) || (b.usable && !c.usable[b.name])) c.bases[b.name] = b.used || b.usable;
+      c.usable[b.name] = b.usable;
+    }
+  }
+
+  // ccNow is what a check would be run with now: the files and the bases.
+  function ccNow() {
+    const c = st.cc, s = c.start;
+    if (!s) return "";
+    const bases = s.bases.filter((b) => b.usable && c.bases[b.name]).map((b) => b.name);
+    return JSON.stringify([s.newFiles, s.oldFiles, bases]);
   }
 
   // ccTones puts the colours of the tones into the page as classes tn-*:
@@ -5885,7 +5933,15 @@ async function readCase() {
       c.picked = {};
       c.shown = ROWS;
       c.scroll = 0;
-      try { c.start = await api().ConfigCheckStart(); } catch (e) { /* the counts stay as they were */ }
+      c.pairsChanged = false;
+      c.kpick = {};
+      c.kopen = {};
+      c.kflt = "";
+      try { ccStart(await api().ConfigCheckStart()); } catch (e) { /* the counts stay as they were */ }
+      c.ran = ccNow();
+      ccFoldNow();
+      // The result is brought to the top of the window (spec 14.37.3).
+      st.jump = "cc-part4";
     }, false, "台");
   }
 
@@ -5899,41 +5955,275 @@ async function readCase() {
     });
   }
 
+  // The screen of the check of new configurations, in four numbered parts
+  // (spec 14.36.1): put the files, choose the bases, check, read the result.
   function ccheckPage() {
     const c = st.cc, s = c.start, v = c.view;
     ccTones((v && v.tones) || (s && s.tones));
     const out = [
       h("h1", null, "コンフィグチェック"),
-      lead("新コンフィグ（input/new）を、パラメータブックを作らずにまとめて調べ、台ごとの判定と信号の表にします。読めない行・値・対向・ルールのほか、チェックを付けた基準と突き合わせます。パラメータブック・新旧対照表・取り込みの判定は書き換えません。書くのは出力フォルダのレポートと、承認したときの承認だけです。", "dim"),
+      lead("新コンフィグを、パラメータブックを作らずにまとめて調べ、1 行 1 台の表で合否を出します。上から 1 → 4 の順に進めます。パラメータブック・新旧対照表・取り込みの判定は書き換えません。書くのは出力フォルダのレポートと、承認したときの承認、この画面で選んだ旧と新の組だけです。", "dim"),
     ];
     if (!s) return out;
-    out.push(
-      h("p", { id: "cc-files" }, h("b", null, `新コンフィグ（input/new）: ${s.newFiles} ファイル`), s.newFiles ? "" : "。ファイルを足すと、ここで調べられます"),
-      dropZone("new"),
-      h("div", { class: "row", id: "cc-bases" },
-        h("span", null, "突き合わせる基準:"),
-        s.bases.map((b) => h("label", { class: cls("cc-base", !b.usable && "dim"), "data-base": b.name },
-          h("input", { type: "checkbox", id: "cc-base-" + b.name, checked: b.usable && !!c.bases[b.name], disabled: !b.usable,
-            onchange: (e) => { c.bases[b.name] = e.target.checked; } }),
-          " " + b.title, b.usable ? null : tip(b.why))),
-        tip("置いてある基準だけを選べます（押せない基準は、ⓘ に理由があります）。使わなかった基準の列は、信号の表で「―」になります。")),
+    out.push(ccPart1(s), ccPart2(s, v), ccPart3(s, v));
+    // The settings of the checks, opened from the kinds of findings: a
+    // rule is stopped or made heavier here (spec 14.37.2).
+    if (st.cks) out.push(checksPart());
+    if (v) out.push(ccPart4(v));
+    return out;
+  }
+
+  // ccHead is the title of a part with its number and its state. The title
+  // of a part that folds (1 and 2) is pressed to fold and open it; extra
+  // is told beside the state while it is folded.
+  function ccHead(no, title, state, tone, folds, extra) {
+    const folded = folds && ccFolded(no);
+    const el = h("h2", { class: cls("cc-head", folds && "folds"), id: "cc-head" + no, title: folds ? (folded ? "押すと開きます" : "押すと畳みます") : null },
+      h("span", { class: "step-no" }, String(no)), h("span", null, title),
+      state ? h("span", { class: "cc-state " + (tone || "") }, state) : null,
+      folded ? extra : null,
+      folds ? h("span", { class: "cc-fold" }, folded ? "▶ 開く" : "▼ 畳む") : null);
+    if (folds) el.addEventListener("click", () => { st.cc.fold[no] = !folded; st.cc.foldBy[no] = true; render(); });
+    return el;
+  }
+
+  // ccExcel opens the box that picks the columns of Excel files that are in
+  // input/new already (spec 14.36.2).
+  function ccExcel(paths) {
+    st.xl = { source: "new", queue: paths.slice(), book: null, picked: {}, err: "", wrote: 0, seq: 0 };
+    xlLoad("", 0);
+  }
+
+  function ccPart1(s) {
+    const n = s.newFiles, xl = s.excel || [];
+    const xlName = (p) => p.split(/[\\/]/).pop();
+    const head = ccHead(1, "新コンフィグを置く", n ? `${n} ファイル` : "まだありません", n ? "done" : "todo", true);
+    if (ccFolded(1)) return h("div", { class: "card cc-part folded", id: "cc-part1" }, head);
+    return h("div", { class: "card cc-part", id: "cc-part1" },
+      head,
+      lead("1 台 1 ファイルで置きます（input/new）。テキストのコンフィグ（端末ログでも可）のほか、1 列 1 台の Excel も置けます。この画面で置いたファイルは、取り込みの画面へ送らず、ここで調べます。メーカーの判定と、同じホスト名のファイルの選び方は、取り込みと同じです。", "dim"),
+      h("p", { id: "cc-files" }, h("b", null, `新コンフィグ（input/new）: ${n} ファイル`), n ? "" : "。下の枠に落とすか、「ファイルを足す」で選んでください"),
+      dropZone("new", true),
+      st.xl && st.xl.source === "new" ? excelCard() : null,
+      xl.length && !(st.xl && st.xl.source === "new") ? h("div", { class: "box info", id: "cc-excel" },
+        h("div", null, `Excel のファイルが ${xl.length} 個あります（${xl.map(xlName).join("、")}）。チェックでは Excel のまま読みません。列を選ぶと、1 列 1 台のコンフィグ（テキスト）を作ります。`),
+        h("div", { class: "row" }, button("列を選んで読む", () => ccExcel(xl), { id: "cc-excel-pick" }))) : null,
+      // Read already, and as they were then: told quietly (spec 14.36.2).
+      (s.excelDone || []).length ? h("div", { class: "dim small", id: "cc-excel-done" },
+        "列を読み込み済みの Excel: ", (s.excelDone || []).map((x, i) => [i ? "、" : "", `${x.name}（${x.columns} 列）`]),
+        "。チェックでは Excel のまま読みません。", button("もう一度列を選ぶ", () => ccExcel(s.excelDone.map((x) => x.path)), { class: "link", id: "cc-excel-again" })) : null,
+      h("div", { class: "row" }, button("新コンフィグのフォルダを開く", () => show("input/new"))));
+  }
+
+  // ccOpenBase is what makes a base usable, done from its row (spec 14.36.3).
+  function ccBaseAct(b, s) {
+    const bookWay = () => s.migration
+      ? button("1. 取り込みへ", () => go("import"), { title: "旧コンフィグを取り込むと、パラメータブックができます" })
+      : button("1. 表の編集へ", () => go("edit"), { title: "表の編集で、空のブックを作れます" });
+    switch (b.name) {
+      case "book":
+      case "generated":
+        return b.usable ? null : bookWay();
+      case "customer":
+        return b.usable ? null : button("外部一覧へ", () => go("customer"));
+      case "samples":
+        return h("span", null, button("見本のフォルダを開く", () => show("samples"), { id: "cc-samples" }),
+          tip("1 台分の見本のコンフィグを samples/ に置きます（メーカー・機種・グループごとに分けられます）。見本の行が無い台に指摘が出ます。書き方は説明書 6 章の「見本コンフィグ」にあります。"));
+    }
+    return null;
+  }
+
+  function ccPart2(s, v) {
+    const c = st.cc;
+    const used = s.bases.filter((b) => b.usable && c.bases[b.name]).length;
+    const row = (b) => {
+      const box = h("input", { type: "checkbox", id: "cc-base-" + b.name, checked: b.usable && !!c.bases[b.name], disabled: !b.usable,
+        onchange: (e) => { c.bases[b.name] = e.target.checked; render(); } });
+      return h("div", { class: cls("cc-brow", !b.usable && "dim"), "data-base": b.name },
+        h("label", { class: "cc-base" }, box, " ", h("b", null, b.title)),
+        h("span", { class: "cc-bhint" }, b.hint),
+        h("span", { class: cls("cc-bstate", b.usable ? "ok" : "no") }, b.usable ? "使えます" : b.why),
+        ccBaseAct(b, s),
+        b.name === "old" ? ccOld(s, v) : null);
+    };
+    // Folded, the part tells which bases are ticked, and that new devices
+    // wait for an old one to be chosen (something to do in it).
+    const names = s.bases.filter((b) => b.usable && c.bases[b.name]).map((b) => b.title).join("・");
+    const wait = v && v.old && v.newAlone.length && v.oldAlone.length ? v.newAlone.length : 0;
+    const head = ccHead(2, "突き合わせる基準を選ぶ（しなくてよい）", used ? `${used} 個を使う` : "使わない", used ? "done" : "", true,
+      [names ? h("span", { class: "dim small cc-fold-note" }, names) : null,
+        wait ? h("span", { class: "cc-state todo", id: "cc-alone-n" }, `旧機器を選べる台 ${wait}`) : null]);
+    if (ccFolded(2)) return h("div", { class: "card cc-part folded", id: "cc-part2" }, head);
+    return h("div", { class: "card cc-part", id: "cc-part2" },
+      head,
+      lead("選ばなくても、読めない行・値・対向・ルールはいつも見ます。チェックを付けた基準とは、違う所を指摘します。押せない基準は、その行に理由と、使えるようにする操作があります。", "dim"),
+      h("div", { id: "cc-bases" }, s.bases.map(row)));
+  }
+
+  // ccOld is the old configurations under their base: put them here, and
+  // which old device each new one was set beside (spec 14.36.3).
+  function ccOld(s, v) {
+    const c = st.cc;
+    const parts = [
+      h("div", { class: "row" }, h("span", { id: "cc-old-files" }, `旧コンフィグ（input/old）: ${s.oldFiles} ファイル`),
+        tip("旧と新の組は、新旧対照表（機器）の新ホスト名 → この画面で選んだ組 → 同じホスト名 の順に決めます。パラメータブックが無くても使えます。"),
+        button("旧コンフィグのフォルダを開く", () => show("input/old"))),
+      dropZone("old", true),
+      st.xl && st.xl.source === "old" ? excelCard() : null,
+    ];
+    if (v && v.old) {
+      const by = {};
+      for (const p of v.pairs) by[p.howWord] = (by[p.howWord] || 0) + 1;
+      const words = Object.keys(by).map((k) => `${k} ${by[k]}`).join("・");
+      parts.push(h("p", { id: "cc-pairs-sum" }, h("b", null, `旧と組にした台: ${v.pairs.length} 台`), words ? `（${words}）` : ""));
+      if (v.pairs.length) {
+        parts.push(h("details", { class: "fold-menu", id: "cc-pairs" }, h("summary", null, "組の一覧"),
+          h("div", { class: "table-wrap" }, h("table", { class: "plain" },
+            h("thead", null, h("tr", null, h("th", null, "新コンフィグ"), h("th", null, "旧機器"), h("th", null, "決め方"), h("th", null, ""))),
+            h("tbody", null, v.pairs.map((p) => h("tr", { "data-new": p.new },
+              h("td", null, p.new), h("td", null, p.old), h("td", null, p.howWord),
+              h("td", null, p.how === "picked" && !s.readOnly ? button("外す", () => ccPair(p.new, ""), { class: "link" }) : null))))))));
+      }
+      if (v.newAlone.length && !v.oldAlone.length) {
+        // No old device is left to choose: the names in a line, no table
+        // of boxes with nothing in them (spec 14.37.3).
+        const few = v.newAlone.slice(0, 10).join("、") + (v.newAlone.length > 10 ? ` ほか ${v.newAlone.length - 10} 台` : "");
+        parts.push(h("div", { class: "box info one", id: "cc-alone" },
+          `旧と組にならなかった新コンフィグ ${v.newAlone.length} 台（${few}）は、旧と比べていません（「旧」の列は「―」）。新しく足す台なら、このままでかまいません。旧機器があるなら、上の枠に旧コンフィグを足してください。`));
+      } else if (v.newAlone.length) {
+        const opts = (host) => {
+          const list = v.oldAlone.slice();
+          const was = v.picked[host];
+          if (was && !list.includes(was)) list.unshift(was);
+          return [["", "選ばない"]].concat(list.map((x) => [x, x]));
+        };
+        parts.push(h("div", { class: "box warn", id: "cc-alone" },
+          h("div", null, `旧と組にならなかった新コンフィグが ${v.newAlone.length} 台あります。この台の「旧」の列は「―」です。旧機器を選ぶと、次の「チェックする」から突き合わせます。`,
+            s.migration && s.hasBook ? " 新旧対照表（機器）に書くと、ほかの画面にも効きます。" : ""),
+          v.oldAlone.length ? null : h("div", { class: "dim small" }, "組にしていない旧機器がありません（旧コンフィグを置くと選べます）。"),
+          h("div", { class: "table-wrap" }, h("table", { class: "plain" },
+            h("thead", null, h("tr", null, h("th", null, "新コンフィグ"), h("th", null, "旧機器"))),
+            h("tbody", null, v.newAlone.map((host) => {
+              const sel = select(opts(host), v.picked[host] || "", (x) => ccPair(host, x));
+              sel.disabled = s.readOnly;
+              sel.dataset.new = host;
+              return h("tr", null, h("td", null, host), h("td", null, sel));
+            })))),
+          s.migration && s.hasBook ? h("div", { class: "row" }, button("新旧対照表（機器）で書く", () => go("mapping"), { id: "cc-to-mapping" })) : null));
+      }
+    }
+    return h("div", { class: "cc-old", id: "cc-old" }, parts);
+  }
+
+  function ccPair(host, old) {
+    run("旧と新の組を書いています", async () => {
+      const said = await api().SetConfigCheckPair(host, old);
+      const v = st.cc.view;
+      if (v) {
+        if (old) v.picked[host] = old;
+        else delete v.picked[host];
+      }
+      st.cc.pairsChanged = true;
+      toast(said);
+    });
+  }
+
+  function ccPart3(s, v) {
+    const c = st.cc;
+    const stale = v && (c.ran !== ccNow() || c.pairsChanged);
+    return h("div", { class: "card cc-part", id: "cc-part3" },
+      ccHead(3, "チェックする", v ? (stale ? "やり直すと新しくなります" : "済み") : "まだ", v ? (stale ? "todo" : "done") : ""),
       h("div", { class: "row" },
         button("チェックする", ccRun, { class: "primary", id: "cc-run" }),
+        button("読み直す", () => loadCc("ファイルと基準を数え直しました"), { id: "cc-reload", title: "エクスプローラでファイルを置いた・消した後や、ほかの画面でブック・新旧対照表を変えた後に押します" }),
         button("ルールの表のひな形", ccTemplate, { id: "cc-template", disabled: s.readOnly }),
-        tip("社内の決まりを Excel の表に書くためのひな形を、案件の rules/rules.xlsx に書きます。書いた表は、次のチェックから使います。既にあれば上書きしません。")));
-    if (!v) {
-      out.push(h("p", { class: "dim", id: "cc-none" }, "まだ結果がありません。「チェックする」を押すと、ここに出ます。"));
-      return out;
-    }
+        button("コンフィグからルールの下書きを作る", () => { c.draft = c.draft ? null : { share: "80", head: "0", devices: "", done: null }; render(); },
+          { id: "cc-draft-open", disabled: s.readOnly || !s.newFiles, title: "置いた新コンフィグの大半に共通する行を拾って、ルールの表の下書き（rules/draft.xlsx）を作ります" }),
+        tip("「ルールの表のひな形」は、社内の決まりを Excel の表に書くためのひな形を、案件の rules/rules.xlsx に書きます。書いた表は、次のチェックから使います。既にあれば上書きしません。\n「コンフィグからルールの下書きを作る」は、置いた新コンフィグの大半に共通する行から、同じ形の表の下書き（rules/draft.xlsx）を作ります。")),
+      c.draft ? ccDraft() : null,
+      stale ? h("div", { class: "box warn one", id: "cc-stale" }, "結果の後に、ファイル・基準・旧と新の組・チェックの設定のどれかを変えました。もう一度「チェックする」を押すと、結果が新しくなります。") : null,
+      v ? null : h("p", { class: "dim", id: "cc-none" }, "まだ結果がありません。「チェックする」を押すと、下に出ます。"));
+  }
+
+  // ccDraft is the box that makes a draft of the table of rules from the
+  // new configurations that are there (spec 14.38): the lines most devices
+  // of a vendor share become rules, which a person then changes in Excel.
+  function ccDraft() {
+    const c = st.cc, d = c.draft;
+    const make = () => run("コンフィグからルールの下書きを作っています", async () => {
+      const hosts = d.devices.split(/[,、\s]+/).map((x) => x.trim()).filter(Boolean);
+      d.done = await api().WriteRulesDraft(+d.share, +d.head, hosts);
+      c.pairsChanged = true; // the next check uses the rules
+    }, false, "台");
+    const shareSel = select(["100", "90", "80", "70", "60", "50"].map((x) => [x, x + "% 以上の台にある行"]), d.share, (x) => { d.share = x; });
+    shareSel.id = "cc-draft-share";
+    // Routers and switches of one vendor share few lines: the devices can
+    // be put together by the head of their host names too.
+    const headSel = select([["0", "メーカーごと"]].concat([1, 2, 3, 4, 5, 6].map((n) => [String(n), `メーカーと、ホスト名の頭 ${n} 文字ごと`])), d.head, (x) => { d.head = x; });
+    headSel.id = "cc-draft-head";
+    return h("div", { class: "box info", id: "cc-draft" },
+      h("div", null, h("b", null, "コンフィグからルールの下書きを作る"), " ",
+        tip("メーカーごとに、置いた新コンフィグの行を数え、選んだ割合以上の台にある行を「含むべき行」のルールにして、rules/draft.xlsx に書きます。\n全台にある行は、後から足す台を見張ります。大半にあって一部に無い行は、次のチェックでその台に指摘が出ます（台の間の食い違いが見つかります）。\nパスワードなどの秘密の値を含む行は拾いません。1 台だけのメーカーは、全部の行を「止めた形」（ID が # で始まる）で書きます。\n既に rules/draft.xlsx があれば上書きしません（名前を変えるか消してから、もう一度押します）。")),
+      h("div", { class: "dim small" }, "置いた新コンフィグの大半に共通する行を、社内の決まりの下書きにします。作った表は Excel で開いて、要らない行を消す・重さを変える・行を足す、と自由に直せます。"),
+      d.done ? null : h("div", { class: "row" },
+        h("label", null, "拾う行 ", shareSel),
+        h("label", null, "台のまとまり ", headSel, tip("ルータとスイッチのように、同じメーカーでも役割で設定が違うときは、ホスト名の頭の文字（rt… と sw… など）でまとめると、まとまりごとに共通の行を拾えます。そのルールの対象の機器は「rt*」のようになります。")),
+        h("label", null, "元にする台 ", h("input", { type: "text", id: "cc-draft-devices", placeholder: "空なら全台。ホスト名をコンマで", value: d.devices, oninput: (e) => { d.devices = e.target.value; } })),
+        button("下書きを作る", make, { id: "cc-draft-make" }),
+        button("閉じる", () => { c.draft = null; render(); }, { class: "link" })),
+      d.done ? h("div", { id: "cc-draft-done" },
+        h("p", null, h("b", null, `${d.done.path} に ${d.done.rules} 行のルールを書きました（${d.done.devices} 台から）。`),
+          d.done.stopped ? ` うち ${d.done.stopped} 行は止めた形です。` : "",
+          " Excel で開いて直してから、もう一度「チェックする」を押してください（直さなくても、次のチェックから使います）。"),
+        (d.done.notes || []).map((x) => h("div", { class: "dim small" }, x)),
+        h("div", { class: "row" },
+          button("下書きを Excel で開く", () => show(d.done.path), { id: "cc-draft-show" }),
+          button("ルールのフォルダを開く", () => show("rules")),
+          button("閉じる", () => { c.draft = null; render(); }, { class: "link" }))) : null);
+  }
+
+  // ccLegend tells how to read the table of signals (spec 14.36.4). It is
+  // open until a person closes it; this PC remembers that.
+  function ccLegend(v) {
+    let shut = false;
+    try { shut = localStorage.getItem("cc-legend") === "shut"; } catch (e) { /* no storage: open */ }
+    const d = h("details", { class: "fold-menu cc-legend", id: "cc-legend", open: !shut },
+      h("summary", null, "表の見方"),
+      h("p", null, "1 行が 1 台です。左の「判定」がその台の結論、右の列はチェックの種類ごとの結果です。並びは 不合格 → 要確認 → 合格 です。機器を押すと、右にその台の指摘と、色の付いたコンフィグの全文が出ます。"),
+      h("div", { class: "cc-legend-cols" },
+        h("table", { class: "plain" },
+          h("thead", null, h("tr", null, h("th", null, "判定"), h("th", null, "条件"))),
+          h("tbody", null,
+            h("tr", null, h("td", { class: "tn-fail" }, "✕ 不合格"), h("td", null, "未承認のエラーが 1 件以上、またはファイルを取り込めなかった")),
+            h("tr", null, h("td", { class: "tn-check" }, "▲ 要確認"), h("td", null, "エラーは無いが、未承認の警告がある")),
+            h("tr", null, h("td", { class: "tn-pass" }, "● 合格"), h("td", null, "未承認のエラー・警告が無い（情報・承認済みはあってよい）")))),
+        h("table", { class: "plain" },
+          h("thead", null, h("tr", null, h("th", null, "セル"), h("th", null, "意味"))),
+          h("tbody", null,
+            h("tr", null, h("td", { class: "tn-pass cc-s" }, "●"), h("td", null, "見て、指摘なし")),
+            h("tr", null, h("td", { class: "tn-fail cc-s" }, "✕2"), h("td", null, "未承認のエラーが 2 件")),
+            h("tr", null, h("td", { class: "tn-check cc-s" }, "▲3"), h("td", null, "未承認の警告が 3 件")),
+            h("tr", null, h("td", { class: "tn-approved cc-s" }, "✓1"), h("td", null, "指摘はすべて承認済み")),
+            h("tr", null, h("td", { class: "tn-none cc-s" }, "―"), h("td", null, "見ていない（基準を選んでいない・対象が無い。セルにマウスを置くと理由）")))),
+        h("table", { class: "plain" },
+          h("thead", null, h("tr", null, h("th", null, "列"), h("th", null, "見たこと"))),
+          h("tbody", null, v.categories.map((k) => h("tr", null, h("td", null, k.title), h("td", null, k.hint)))))));
+    d.addEventListener("toggle", () => { try { localStorage.setItem("cc-legend", d.open ? "open" : "shut"); } catch (e) { /* not kept */ } });
+    return d;
+  }
+
+  function ccPart4(v) {
+    const c = st.cc;
     tell(v, "message");
     if (c.who == null || !c.who.trim()) c.who = v.by;
     const pick = (f) => () => { c.flt = f; c.shown = ROWS; render(); };
-    const part = (tone, mark, word, n, f) => button(`${mark} ${word} ${n} 台`, pick(f), { class: "link cc-num tn-" + tone, "data-f": f, title: f === "all" ? "全部を出します" : `${word}${f === "check" ? "以上" : ""}の台だけを出します` });
+    const part = (tone, mark, word, n, f) => button(`${mark} ${word} ${n} 台`, pick(f), { class: "link cc-num tn-" + tone, "data-f": f, title: `${word}の台だけを出します` });
     const notes = (v.notes || []).map(screenText).filter(Boolean);
-    out.push(
+    return h("div", { class: "card cc-part", id: "cc-part4" },
+      ccHead(4, "結果を見る", `✕ ${v.fail}・▲ ${v.check}・● ${v.pass}`, v.fail || v.notRead ? "bad" : v.check ? "todo" : "done"),
       h("div", { class: cls("gen-sum", v.fail || v.notRead ? "bad" : v.check ? "todo" : "good"), id: "cc-sum-box" },
         h("p", { class: "import-sum", id: "cc-sum" },
-          part("fail", "✕", "不合格", v.fail, "fail"), "・", part("check", "▲", "要確認", v.check, "check"), "・", part("pass", "●", "合格", v.pass, "all"),
+          part("fail", "✕", "不合格", v.fail, "fail"), "・", part("check", "▲", "要確認", v.check, "check"), "・", part("pass", "●", "合格", v.pass, "pass"),
           v.notRead ? h("b", { class: "warn-n bad" }, `（取り込めなかったファイル ${v.notRead}）`) : null)),
       notes.slice(0, 3).map((x) => h("div", { class: "box warn one" }, x)),
       notes.length > 3 ? h("details", { class: "fold-menu", id: "cc-notes" }, h("summary", null, `ほかのお知らせ（${notes.length - 3}）`),
@@ -5942,8 +6232,102 @@ async function readCase() {
         button("HTML を開く", () => show(v.report.html), { id: "cc-html", disabled: !v.report.html }),
         button("Excel を開く", () => show(v.report.xlsx), { id: "cc-xlsx", disabled: !v.report.xlsx }),
         button("出力フォルダを開く", () => show(v.dir), { id: "cc-dir", disabled: !v.dir })),
-      ccTable(v));
-    return out;
+      // A row a device, or a row a kind of finding (spec 14.37.2).
+      h("div", { class: "row", id: "cc-mode" },
+        seg([["dev", `台ごと（${v.devices.length} 台）`], ["kind", `指摘ごと（${(v.kinds || []).length} 種類）`]], c.mode, (m) => { c.mode = m; render(); }),
+        h("span", { class: "dim small" }, c.mode === "kind"
+          ? "同じ指摘を 1 行にまとめています。全台に出る指摘を、ここでまとめて承認できます。"
+          : "同じ指摘が多くの台に出ているときは、「指摘ごと」でまとめて見られます。")),
+      c.mode === "kind" ? ccKinds(v) : ccTable(v),
+      // How to read the table, under it: the table comes first (spec 14.37.3).
+      ccLegend(v));
+  }
+
+  // ccKinds is the same finding of many devices as one row (spec 14.37.2):
+  // a row is pressed to see its devices, and the kinds picked are approved
+  // together, on every device they are on.
+  function ccKinds(v) {
+    const c = st.cc, K = v.kinds || [];
+    const can = (k) => !v.readOnly && k.keys.length > 0;
+    for (const key of Object.keys(c.kpick)) if (!K.some((k) => k.key === key && can(k))) delete c.kpick[key];
+    const bar = h("div", { class: "row", id: "cc-kmany" });
+    const drawBar = () => {
+      const picked = K.filter((k) => c.kpick[k.key]);
+      const n = picked.reduce((a, k) => a + k.keys.length, 0);
+      bar.textContent = "";
+      if (!picked.length) {
+        add(bar, [h("span", { class: "dim small" }, v.readOnly ? "読むだけの案件では承認できません。" : "左の箱で指摘を選ぶと、その指摘のある全部の台で、理由を書いてまとめて承認できます。")]);
+        return;
+      }
+      add(bar, [
+        h("b", null, `${picked.length} 種類（${n} 件）を選んでいます`),
+        h("input", { type: "text", id: "cc-kreason", placeholder: "理由（書かなくてもよい）", value: c.kreason, oninput: (e) => { c.kreason = e.target.value; } }),
+        h("input", { type: "text", id: "cc-kwho", class: "short", placeholder: "承認者", value: c.who || "", oninput: (e) => { c.who = e.target.value; } }),
+        button(`選んだ ${picked.length} 種類（${n} 件）をまとめて承認する`, ccApproveKinds, { class: "primary", id: "cc-kapprove" }),
+        button("選択を外す", () => { c.kpick = {}; render(); }, { class: "link" })]);
+    };
+    drawBar();
+    const rows = [];
+    for (const k of K) {
+      const box = h("input", { type: "checkbox", class: "pick-one", checked: !!c.kpick[k.key], disabled: !can(k) });
+      const flip = () => { if (box.checked) c.kpick[k.key] = true; else delete c.kpick[k.key]; drawBar(); };
+      box.addEventListener("click", (e) => { e.stopPropagation(); flip(); });
+      const td = h("td", { class: "pickbox", "data-tip": box.disabled ? (v.readOnly ? "読むだけの案件では承認できません" : k.open ? "承認できない指摘です。ファイルを直します" : k.approved ? "すべて承認済みです" : "情報です。承認は要りません") : null }, box);
+      td.addEventListener("click", (e) => { e.stopPropagation(); if (!box.disabled) { box.checked = !box.checked; flip(); } });
+      const open = !!c.kopen[k.key];
+      rows.push(h("tr", { class: cls("cc-k", "pick", open && "sel"), "data-key": k.key, "data-rule": k.caseRule || k.rule, onclick: () => { c.kopen[k.key] = !open; render(); } },
+        td,
+        h("td", { class: "whole tn-" + k.tone }, `${k.sign} ${k.word}`),
+        h("td", { class: "whole" }, k.caseRule ? [k.caseRule, h("div", { class: "dim small" }, k.rule)] : k.rule),
+        h("td", { "data-tip": k.fix ? "直し方: " + k.fix : null }, (open ? "▼ " : "▶ ") + k.title),
+        h("td", { class: "num" }, `${k.devices.length} 台`),
+        h("td", { class: "num" }, k.open ? String(k.open) : ""),
+        h("td", { class: "num" }, k.approved ? String(k.approved) : "")));
+      if (!open) continue;
+      // Its devices: one is pressed to open it in the table of devices.
+      const few = k.devices.slice(0, 60);
+      rows.push(h("tr", { class: "cc-kdev" }, h("td"), h("td", { colspan: "6" },
+        h("div", { class: "cc-kdevs" },
+          few.map((host) => button(host, () => { c.mode = "dev"; ccOpen(host); }, { class: "link", "data-host": host, title: "この台を開きます" })),
+          k.devices.length > few.length ? h("span", { class: "dim small" }, `ほか ${k.devices.length - few.length} 台`) : null),
+        h("div", { class: "row" },
+          button("この台だけ表で見る", () => { c.kflt = k.key; c.mode = "dev"; c.flt = "all"; c.q = ""; c.shown = ROWS; render(); }, { class: "cc-konly", title: "「台ごと」の表を、この指摘のある台だけに絞ります" }),
+          k.fix ? h("span", { class: "dim small" }, "直し方: " + k.fix) : null))));
+    }
+    return h("div", { id: "cc-kinds" },
+      bar,
+      K.length ? h("div", { class: "table-wrap cc-kwrap" }, h("table", { id: "cc-ktable" },
+        h("thead", null, h("tr", null, h("th", { class: "pickbox" }), h("th", null, "重大度"), h("th", null, "ID"), h("th", null, "内容"),
+          h("th", { class: "num" }, "台数"), h("th", { class: "num", "data-tip": "未承認のエラー・警告の件数" }, "未承認"), h("th", { class: "num" }, "承認済み"))),
+        h("tbody", null, rows))) : h("p", { class: "dim" }, "指摘はありませんでした"),
+      h("p", { class: "dim small" }, "まとめて承認すると、今ある台の指摘を 1 件ずつ承認します（後から足した台には効きません）。ルールそのものを止める・重さを変えるときは ",
+        st.cks ? "上の「チェックの設定」" : button("チェックの設定", ccChecks, { class: "link", id: "cc-checks" }), " を使います。"));
+  }
+
+  // ccChecks opens the settings of the checks on this screen; saved, the
+  // result is told to be older than the settings.
+  function ccChecks() {
+    openChecks();
+    const wait = () => {
+      if (st.cks) st.cks.saved = () => { st.cc.pairsChanged = true; };
+      else if (busy) setTimeout(wait, 100);
+    };
+    setTimeout(wait, 100);
+  }
+
+  async function ccApproveKinds() {
+    const c = st.cc, v = c.view;
+    const picked = (v.kinds || []).filter((k) => c.kpick[k.key]);
+    const keys = [].concat(...picked.map((k) => k.keys));
+    if (!keys.length) return;
+    const errors = picked.reduce((a, k) => a + k.errors, 0);
+    const hosts = new Set([].concat(...picked.map((k) => k.devices)));
+    if (!(await ask("まとめて承認する", `選んだ ${picked.length} 種類の指摘を、${hosts.size} 台で ${keys.length} 件承認します。` + (errors ? `エラーが ${errors} 件あります。エラーも承認しますか。` : "よろしいですか。"), "承認する"))) return;
+    run("承認して、チェックをやり直しています", async () => {
+      await ccAgain(await api().ApproveConfigCheck(keys, c.kreason, c.who || ""));
+      c.kreason = "";
+      c.kpick = {};
+    }, false, "台");
   }
 
   // ccTable is the table of signals (spec 14.35.6), with the device opened
@@ -5959,15 +6343,22 @@ async function readCase() {
     const more = button("さらに表示", () => { c.shown += ROWS; fill(); }, { class: "link", id: "cc-more" });
     const nSel = select(Array.from({ length: 16 }, (_, i) => [String(i + 1), String(i + 1)]), String(c.n), (x) => { c.n = +x; fill(); });
     nSel.id = "cc-n";
-    const fltSel = select([["all", "全部"], ["check", "要確認以上"], ["fail", "不合格だけ"]], c.flt, (x) => { c.flt = x; c.shown = ROWS; fill(); });
+    const fltSel = select([["all", "全部"], ["check", "要確認以上"], ["fail", "不合格だけ"], ["pass", "合格だけ"]], c.flt, (x) => { c.flt = x; c.shown = ROWS; fill(); });
     fltSel.id = "cc-flt";
     const bySel = select([["", "なし"], ["pack", "メーカー"], ["model", "機種"]].concat(groups ? [["group", "グループ"]] : []).concat([["head", "ホスト名の頭"]]), c.by,
       (x) => { c.by = x; c.shown = ROWS; fill(); });
     bySel.id = "cc-by";
     const q = h("input", { type: "search", id: "cc-q", value: c.q, placeholder: "ホスト名の一部", oninput: (e) => { c.q = e.target.value; c.shown = ROWS; fill(); } });
+    // The kind of finding the table is narrowed to (spec 14.37.2); a kind
+    // the result has no more is let go.
+    const kind = c.kflt ? (v.kinds || []).find((k) => k.key === c.kflt) : null;
+    if (!kind) c.kflt = "";
+    const kindHosts = kind ? new Set(kind.devices) : null;
     const shown = (r) => {
+      if (kindHosts && !kindHosts.has(r.host)) return false;
       if (c.flt === "fail" && r.verdict !== "fail") return false;
       if (c.flt === "check" && r.verdict === "pass") return false;
+      if (c.flt === "pass" && r.verdict !== "pass") return false;
       const s = c.q.trim().toLowerCase();
       return !s || r.host.toLowerCase().includes(s);
     };
@@ -6022,8 +6413,9 @@ async function readCase() {
     }
     fill();
     const table = h("table", { class: "cc-sig", id: "cc-sig" },
-      h("thead", null, h("tr", null, h("th", null, "機器"), h("th", null, "メーカー"), h("th", null, "機種"), h("th", null, "判定"),
-        cats.map((k) => h("th", { class: "cc-s", "data-tip": k.base ? `基準「${(v.bases.find((b) => b.name === k.base) || {}).title || k.base}」と突き合わせます` : null }, k.title)))),
+      h("thead", null, h("tr", null, h("th", null, "機器"), h("th", null, "メーカー"), h("th", null, "機種"),
+        h("th", { "data-tip": "その台の結論（未承認のエラーがあれば不合格、警告だけなら要確認）" }, "判定"),
+        cats.map((k) => h("th", { class: "cc-s", "data-tip": k.hint + (k.base ? `（基準「${(v.bases.find((b) => b.name === k.base) || {}).title || k.base}」を選んだときだけ）` : "") }, k.title)))),
       body);
     const wrap = h("div", { class: "table-wrap cc-wrap", id: "cc-wrap" }, table);
     wrap.addEventListener("scroll", () => { c.scroll = wrap.scrollTop; });
@@ -6031,10 +6423,13 @@ async function readCase() {
     const side = h("div", { class: "lines-side cc-side", id: "cc-side" }, ccSide(v));
     return h("div", { class: cls("lines", "cc-pane", !c.one && "no-side"), id: "cc-pane" },
       h("div", { class: "findings-list" },
-        h("p", { class: "dim small" }, "● 指摘なし　✕ 未承認のエラー　▲ 未承認の警告　✓ 承認済み　― 見ていない。機器を押すと、右にコンフィグの全文と指摘を出します。"),
+        h("p", { class: "dim small" }, "● 指摘なし　✕ 未承認のエラー　▲ 未承認の警告　✓ 承認済み　― 見ていない。機器を押すと、右にコンフィグの全文と指摘を出します。 ",
+          button("表の見方", () => { const el = $("cc-legend"); if (el) { el.open = true; el.scrollIntoView({ block: "start" }); } }, { class: "link", id: "cc-legend-go", title: "表の下の「表の見方」（判定・記号・列の説明）へ" })),
         h("div", { class: "row list-tools", id: "cc-ctl" },
           h("label", null, "表示 ", fltSel), q,
           h("label", null, "まとめ方 ", bySel), h("label", null, nSel, " 文字"), cnt, more),
+        kind ? h("div", { class: "box info one", id: "cc-kflt" }, `絞り込み中: ${kind.caseRule || kind.rule} ${kind.title}（${kind.devices.length} 台） `,
+          button("外す", () => { c.kflt = ""; c.shown = ROWS; render(); }, { class: "link" })) : null,
         wrap),
       side);
   }
@@ -6047,12 +6442,31 @@ async function readCase() {
       h("td", { class: "whole" }, r.packTitle || ""),
       h("td", { class: "whole" }, r.model || ""),
       h("td", { class: "whole tn-" + r.verdictTone }, `${r.verdictMark} ${r.verdictWord}`),
-      cats.map((k) => {
-        const s = r.signals[k.id];
-        return s ? h("td", { class: "cc-s tn-" + s.tone, "data-tip": s.title }, s.text) : h("td", { class: "cc-s" });
-      }));
+      cats.map((k) => ccCell(r.signals[k.id])));
     tr.addEventListener("click", () => ccOpen(r.host));
     return tr;
+  }
+
+  // ccCell is a cell of the table of signals. The number of the pieces of
+  // information beside a ● is small and pale: the mark is seen first
+  // (spec 14.37.3).
+  function ccCell(s) {
+    if (!s) return h("td", { class: "cc-s" });
+    const at = s.text.indexOf(" 情報");
+    return h("td", { class: "cc-s tn-" + s.tone, "data-tip": s.title },
+      at < 0 ? s.text : [s.text.slice(0, at), h("span", { class: "cc-inf" }, s.text.slice(at))]);
+  }
+
+  // ccStep opens the device before or after the one opened, in the order
+  // the table shows them (spec 14.37.3).
+  function ccStep(by) {
+    const hosts = [...document.querySelectorAll("#cc-sig tbody tr[data-host]")].map((r) => r.dataset.host);
+    const to = hosts[hosts.indexOf(st.cc.host) + by];
+    if (hosts.indexOf(st.cc.host) < 0 || !to) {
+      toast(by < 0 ? "表のいちばん上の台です" : "表のいちばん下の台です（「さらに表示」があれば、押すと続きが出ます）");
+      return;
+    }
+    ccOpen(to);
   }
 
   // ccOpen opens a device on the right of the table.
@@ -6136,14 +6550,14 @@ async function readCase() {
     const facts = [r.packTitle && `メーカー ${r.packTitle}`, r.model && `機種 ${r.model}`, r.group && `グループ ${r.group}`, r.file && `ファイル ${r.file}`].filter(Boolean);
     const out = [
       button("閉じる", () => { c.host = ""; c.one = null; c.picked = {}; render(); }, { class: "link close side-close", title: "機器を閉じて、表を広げます" }),
+      h("span", { class: "side-close cc-steps" },
+        button("↑ 前の台", () => ccStep(-1), { class: "link", id: "cc-prev", title: "表で 1 つ上の台を開きます" }),
+        button("↓ 次の台", () => ccStep(1), { class: "link", id: "cc-next", title: "表で 1 つ下の台を開きます" })),
       h("h2", { id: "cc-dev-name" }, r.host, " ", r.verdictTone ? h("span", { class: "tag tn-" + r.verdictTone }, `${r.verdictMark} ${r.verdictWord}`) : null),
       facts.length ? h("p", { class: "dim small" }, facts.join("　")) : null,
       h("div", { class: "table-wrap cc-cells" }, h("table", null,
         h("thead", null, h("tr", null, v.categories.map((k) => h("th", { class: "cc-s" }, k.title)))),
-        h("tbody", null, h("tr", null, v.categories.map((k) => {
-          const s = r.signals[k.id];
-          return s ? h("td", { class: "cc-s tn-" + s.tone, "data-tip": s.title }, s.text) : h("td", { class: "cc-s" });
-        }))))),
+        h("tbody", null, h("tr", null, v.categories.map((k) => ccCell(r.signals[k.id])))))),
     ];
     if (d.missing.length) {
       // The lines it lacks are folded: the findings tell them too (spec
@@ -6181,8 +6595,12 @@ async function readCase() {
         button("選択を外す", () => { c.picked = {}; render(); }, { class: "link" })]);
     };
     drawBar();
-    const ids = F.filter(can).map((f) => f.key);
-    const rows = F.map((f) => {
+    // Only those not approved (and those to put right): information and
+    // what was approved are hidden (spec 14.37.3).
+    const left = F.filter((f) => f.state === "open" || f.state === "fix");
+    const list = c.onlyOpen ? left : F;
+    const ids = list.filter(can).map((f) => f.key);
+    const rows = list.map((f) => {
       const box = h("input", { type: "checkbox", class: "pick-one", checked: !!c.picked[f.key], disabled: !can(f) });
       const pickTo = (e) => {
         const n = rangePick(e, "cc-findings", ids, f.key, box.checked, (k, on) => { if (on) c.picked[k] = true; else delete c.picked[k]; });
@@ -6202,13 +6620,17 @@ async function readCase() {
         h("td", { class: "whole tn-" + f.tone }, `${f.sign} ${f.word}`),
         h("td", { class: "whole", "data-tip": f.title || null }, f.rule),
         h("td", { class: "num" }, f.line ? String(f.line) : ""),
-        h("td", { "data-tip": [f.fix && "直し方: " + f.fix, ev && "根拠:\n" + ev].filter(Boolean).join("\n") || null }, f.message),
+        h("td", { "data-tip": [f.fix && "直し方: " + f.fix, ev && "根拠:\n" + ev].filter(Boolean).join("\n") || null }, f.message,
+          f.what ? h("div", { class: "cc-what" }, f.what) : null),
         h("td", { class: "whole small" }, state));
     });
-    out.push(h("h3", null, `指摘（${F.length} 件）`), bar,
-      F.length ? h("div", { class: "table-wrap cc-findings" }, h("table", { id: "cc-findings" },
+    out.push(h("h3", { class: "row", id: "cc-f-head" }, h("span", null, `指摘（${F.length} 件。未承認 ${left.length}）`),
+      h("label", { class: "small cc-only" }, h("input", { type: "checkbox", id: "cc-only-open", checked: c.onlyOpen, onchange: (e) => { c.onlyOpen = e.target.checked; render(); } }), " 未承認だけ")), bar,
+      !F.length ? h("p", { class: "dim small" }, "ありませんでした")
+      : !list.length ? h("p", { class: "dim small", id: "cc-none-open" }, "未承認の指摘はありません（情報と承認済みだけです）")
+      : h("div", { class: "table-wrap cc-findings" }, h("table", { id: "cc-findings" },
         h("thead", null, h("tr", null, h("th", { class: "pickbox" }), h("th", null, "重大度"), h("th", null, "ID"), h("th", { class: "num" }, "行"), h("th", null, "内容"), h("th", null, "承認"))),
-        h("tbody", null, rows))) : h("p", { class: "dim small" }, "ありませんでした"));
+        h("tbody", null, rows))));
     if (d.lines.length) {
       const list = h("div", { class: "lines-list cc-text", id: "cc-text" });
       for (const l of d.lines.slice(0, c.lines)) {
@@ -6219,7 +6641,7 @@ async function readCase() {
         }
         const tone = l.tone || (l.state === "unknown" ? "unread" : l.state === "judged" ? "judged" : "");
         let why = "";
-        if (top) why = `${top.sign} ${top.rule} ${top.message}` + (l.findings.length > 1 ? `（ほか ${l.findings.length - 1} 件）` : "");
+        if (top) why = `${top.sign} ${top.rule} ${top.short || top.message}` + (l.findings.length > 1 ? `（ほか ${l.findings.length - 1} 件）` : "");
         else if (l.state === "unknown") why = "読めなかった行";
         else if (l.state === "judged") why = "判定済み";
         list.appendChild(h("div", { class: cls("line", "cc-line", tone && "tn-" + tone, l.state === "ignored" && "ignored", c.line === l.no && "sel"),

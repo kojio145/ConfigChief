@@ -15,10 +15,12 @@ func TestCrossVendorAclNat(t *testing.T) {
 			ifs: map[string]string{"GigabitEthernet0/0": "GigaEthernet0.0", "GigabitEthernet0/1": "GigaEthernet1.0"},
 			// The new vendor has no direction of NAT on an interface: the pack
 			// leaves it out and tells. Nothing is left for a person to mend.
-			first: 2,
-			// The probe takes its source as an interface.
+			first: 3,
+			// The probe takes its source as an interface, and names the
+			// interface it leaves by (spec 14.39: seen on a device).
 			notes: []string{
 				"送信元アドレス 203.0.113.1 を、そのアドレスを持つ IF GigaEthernet0.0 にして書きます",
+				"監視の出口の IF を、監視先 203.0.113.2 と同じネットワークの IF GigaEthernet0.0 にして書きます",
 				"GigaEthernet0.0: 「NAT の向き」は書きません",
 			},
 		},

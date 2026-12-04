@@ -135,11 +135,17 @@ func (e *Env) Import(source, choose string) (*Source, error) {
 		res   *importer.Result
 	}
 	reads := make([]read, len(paths))
+	marks := e.excelMarks()
 	work := newSpread(len(paths), func(_, i int) {
 		path := paths[i]
 		f := &File{Path: path}
 		reads[i].f = f
 		if IsExcel(path) {
+			// An Excel file whose columns were read is no fault (spec 14.36.2).
+			if cols, ok := e.ExcelDone(path, marks); ok {
+				f.Left = ExcelDoneText(cols)
+				return
+			}
 			f.Err = "Excel のファイルです。「ファイルを足す」でこのファイルを選ぶと、列を選んでコンフィグにできます"
 			return
 		}

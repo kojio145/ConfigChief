@@ -3,10 +3,13 @@ package ui
 import (
 	"errors"
 	"fmt"
+	"os"
+	"path"
 	"strings"
 
 	"github.com/kojio145/configchief/internal/check"
 	"github.com/kojio145/configchief/internal/ops"
+	"github.com/kojio145/configchief/internal/project"
 )
 
 // The screen of the check of new configurations (spec 14.35): which bases
@@ -29,6 +32,7 @@ var errNoConfigCheck = errors.New("先に「チェックする」を押してく
 type BaseView struct {
 	Name   string `json:"name"` // ops.BaseBook and the like
 	Title  string `json:"title"`
+	Hint   string `json:"hint"` // what it is set beside, in a line
 	Usable bool   `json:"usable"`
 	Used   bool   `json:"used"`
 	Why    string `json:"why"` // why it cannot be used or was not used ("" = used)
@@ -39,6 +43,7 @@ type CategoryView struct {
 	ID    string `json:"id"`
 	Title string `json:"title"`
 	Base  string `json:"base"` // the base the column needs ("" = none)
+	Hint  string `json:"hint"` // what the column looked at, in a line
 }
 
 // ToneView is the colour of a tone of the table of signals as "RRGGBB"
@@ -58,8 +63,17 @@ func toneViews() map[string]ToneView {
 
 // ConfigCheckStartView is what the screen shows before the check runs.
 type ConfigCheckStartView struct {
-	NewFiles   int                 `json:"newFiles"` // the files of input/new
-	Bases      []BaseView          `json:"bases"`    // Used = the box is ticked at first
+	NewFiles int `json:"newFiles"` // the files of input/new
+	OldFiles int `json:"oldFiles"` // the files of input/old
+	// Excel is the Excel files of input/new whose columns were not picked
+	// (spec 14.36.2): the full path, to pick their columns.
+	Excel []string `json:"excel"`
+	// ExcelDone is the Excel files of input/new whose columns were read and
+	// that are as they were then: told quietly (spec 14.36.2).
+	ExcelDone  []ExcelDoneView     `json:"excelDone"`
+	HasBook    bool                `json:"hasBook"`
+	Migration  bool                `json:"migration"` // a case of 更改 (the book is made by the import)
+	Bases      []BaseView          `json:"bases"`     // Used = the box is ticked at first
 	Categories []CategoryView      `json:"categories"`
 	Tones      map[string]ToneView `json:"tones"`
 	ReadOnly   bool                `json:"readOnly"` // nothing can be approved
@@ -106,6 +120,8 @@ type ConfigCheckView struct {
 	Bases      []BaseView     `json:"bases"`
 	Categories []CategoryView `json:"categories"`
 	Devices    []CheckRowView `json:"devices"` // fail, check, pass; by host name within
+	// Kinds is the same finding of many devices as one row (spec 14.37.2).
+	Kinds []KindView `json:"kinds"`
 	// Whole is the findings of the case as a whole (（案件全体）), and
 	// WholeRow their row of the table of signals (Host "" = none).
 	Whole    []CheckFindingView  `json:"whole"`
@@ -120,6 +136,30 @@ type ConfigCheckView struct {
 	Dir      string              `json:"dir"`
 	By       string              `json:"by"`
 	ReadOnly bool                `json:"readOnly"`
+	// The pairs of the old base (spec 14.36.3); Old false = the old base
+	// was not used.
+	Old      bool       `json:"old"`
+	Pairs    []PairView `json:"pairs"`
+	NewAlone []string   `json:"newAlone"`
+	OldAlone []string   `json:"oldAlone"`
+	// Picked is the pairs chosen on the screen, by new host name, as
+	// state/cc_pairs.yaml has them now.
+	Picked map[string]string `json:"picked"`
+}
+
+// ExcelDoneView is an Excel file of input/new whose columns were read.
+type ExcelDoneView struct {
+	Name    string `json:"name"`
+	Columns string `json:"columns"` // "A,C"
+	Path    string `json:"path"`    // to read its columns again
+}
+
+// PairView is a new device and the old device it was set beside.
+type PairView struct {
+	New     string `json:"new"`
+	Old     string `json:"old"`
+	How     string `json:"how"` // ops.PairMapping, PairPicked, PairSame
+	HowWord string `json:"howWord"`
 }
 
 // CheckLineView is one line of a new configuration with its findings.
@@ -146,10 +186,64 @@ type CheckFindingView struct {
 	FindingView
 	Tone string `json:"tone"`
 	Sign string `json:"sign"`
+	// What is where the finding is and what differs, in a line ("" = the
+	// message tells it; spec 14.37.1).
+	What string `json:"what"`
+	// Short is What without the table and the row, for the right of a line.
+	Short string `json:"short"`
 }
 
 func checkFinding(e *ops.Env, o *ops.GenerateOutcome, f ops.Judged) CheckFindingView {
-	return CheckFindingView{FindingView: findingView(e, o, f), Tone: ops.FindingTone(f), Sign: ops.FindingMark(f)}
+	v := CheckFindingView{FindingView: findingView(e, o, f), Tone: ops.FindingTone(f), Sign: ops.FindingMark(f), What: e.FindingWhat(f.Finding), Short: e.FindingShort(f.Finding)}
+	// How it is put right in this check, which writes no book.
+	v.Fix = ops.ConfigFix(f.RuleID)
+	return v
+}
+
+// KindView is the same finding of many devices as one row (spec 14.37.2).
+type KindView struct {
+	Key      string   `json:"key"`
+	Rule     string   `json:"rule"`     // N-903
+	CaseRule string   `json:"caseRule"` // B-115 ("" = a check of the tool)
+	Tone     string   `json:"tone"`
+	Sign     string   `json:"sign"` // ✕ ▲ ✓ ⓘ
+	Word     string   `json:"word"` // エラー, 警告, 情報
+	Title    string   `json:"title"`
+	Fix      string   `json:"fix"`
+	Devices  []string `json:"devices"` // （案件全体） for the case as a whole
+	Count    int      `json:"count"`   // its findings
+	Open     int      `json:"open"`    // errors and warnings not approved
+	Approved int      `json:"approved"`
+	Info     int      `json:"info"`
+	// Keys is the findings of the kind that can be approved now; Errors
+	// how many of them are errors.
+	Keys   []string `json:"keys"`
+	Errors int      `json:"errors"`
+}
+
+func kindViews(e *ops.Env, o *ops.ConfigCheckOutcome) []KindView {
+	out := []KindView{}
+	for _, k := range e.FindingKinds(o) {
+		v := KindView{Key: k.Key, Rule: k.RuleID, CaseRule: k.CaseRule, Tone: k.Tone(), Sign: ops.KindMark(&k), Word: check.SeverityTitle(k.Severity),
+			Title: k.Title, Fix: ops.ConfigFix(k.RuleID), Devices: []string{}, Count: len(k.Findings), Open: k.Open, Approved: k.Approved, Info: k.Info, Keys: []string{}}
+		for _, h := range k.Devices {
+			if h == "" {
+				h = WholeHost
+			}
+			v.Devices = append(v.Devices, h)
+		}
+		for _, f := range k.Findings {
+			if f.Approval != nil || f.Severity == check.Info || !check.Approvable(f.RuleID) {
+				continue
+			}
+			v.Keys = append(v.Keys, f.Key)
+			if f.Severity == check.Error {
+				v.Errors++
+			}
+		}
+		out = append(out, v)
+	}
+	return out
 }
 
 // ConfigDeviceView is one device of the result: the cells, the lines it
@@ -168,7 +262,7 @@ const WholeHost = "（案件全体）"
 func baseViews(list []ops.BaseState) []BaseView {
 	out := []BaseView{}
 	for _, b := range list {
-		out = append(out, BaseView{Name: b.Name, Title: ops.BaseTitle(b.Name), Usable: b.Usable, Used: b.Used, Why: b.Why})
+		out = append(out, BaseView{Name: b.Name, Title: ops.BaseTitle(b.Name), Hint: ops.BaseHint(b.Name), Usable: b.Usable, Used: b.Used, Why: b.Why})
 	}
 	return out
 }
@@ -176,7 +270,7 @@ func baseViews(list []ops.BaseState) []BaseView {
 func categoryViews() []CategoryView {
 	out := []CategoryView{}
 	for _, c := range ops.CheckCategories {
-		out = append(out, CategoryView{ID: c.ID, Title: c.Title, Base: c.Base})
+		out = append(out, CategoryView{ID: c.ID, Title: c.Title, Base: c.Base, Hint: c.Hint})
 	}
 	return out
 }
@@ -194,8 +288,64 @@ func (s *Session) ConfigCheckStart() (*ConfigCheckStartView, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &ConfigCheckStartView{NewFiles: len(paths), Bases: baseViews(e.ConfigCheckBases()), Categories: categoryViews(),
-		Tones: toneViews(), ReadOnly: s.readOnly(), By: s.name}, nil
+	olds, err := e.Proj.Inputs("old")
+	if err != nil {
+		return nil, err
+	}
+	v := &ConfigCheckStartView{NewFiles: len(paths), OldFiles: len(olds), Excel: []string{}, Bases: baseViews(e.ConfigCheckBases()), Categories: categoryViews(),
+		Tones: toneViews(), ReadOnly: s.readOnly(), By: s.name, Migration: e.Proj.Config.Kind != "new"}
+	v.ExcelDone = []ExcelDoneView{}
+	for _, p := range paths {
+		if !ops.IsExcel(p) {
+			continue
+		}
+		if cols, ok := e.ExcelDone(p, nil); ok {
+			v.ExcelDone = append(v.ExcelDone, ExcelDoneView{Name: path.Base(p), Columns: cols, Path: e.Proj.Path(p)})
+			continue
+		}
+		v.Excel = append(v.Excel, e.Proj.Path(p))
+	}
+	if _, err := os.Stat(e.Proj.BookPath()); err == nil {
+		v.HasBook = true
+	}
+	return v, nil
+}
+
+// SetConfigCheckPair keeps the old device a person chose for a new one on
+// the screen (state/cc_pairs.yaml; spec 14.36.3); old "" takes the choice
+// away. It is used from the next check.
+func (s *Session) SetConfigCheckPair(newHost, oldHost string) (string, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	newHost, oldHost = strings.TrimSpace(newHost), strings.TrimSpace(oldHost)
+	if newHost == "" {
+		return "", errors.New("新コンフィグの機器を選んでください")
+	}
+	e, err := s.beginWrite()
+	if err != nil {
+		return "", err
+	}
+	list, err := e.Proj.CcPairs()
+	if err != nil {
+		return "", err
+	}
+	var next []project.CcPair
+	for _, p := range list {
+		// One old device for a new one, and an old device once.
+		if p.New != newHost && (oldHost == "" || p.Old != oldHost) {
+			next = append(next, p)
+		}
+	}
+	if oldHost != "" {
+		next = append(next, project.CcPair{New: newHost, Old: oldHost})
+	}
+	if err := e.Proj.SaveCcPairs(next); err != nil {
+		return "", err
+	}
+	if oldHost == "" {
+		return fmt.Sprintf("%s の旧機器の選択を外しました。次の「チェックする」から使います", newHost), nil
+	}
+	return fmt.Sprintf("%s を旧機器 %s と組にしました。次の「チェックする」から使います", newHost, oldHost), nil
 }
 
 // RunConfigCheck checks the new configurations with the bases ticked (none
@@ -396,13 +546,28 @@ func (s *Session) configCheckView(e *ops.Env, msg string) *ConfigCheckView {
 		Report: s.cc.report, Dir: s.cc.dir, By: s.name, ReadOnly: s.readOnly(),
 	}
 	for _, f := range o.Files {
-		if f.Result == nil && f.Left == "" {
+		if f.Result == nil && f.Left == "" && !ops.IsExcel(f.Path) {
 			v.NotRead++
+		}
+	}
+	v.Pairs, v.NewAlone, v.OldAlone, v.Picked = []PairView{}, append([]string{}, o.NewAlone...), append([]string{}, o.OldAlone...), map[string]string{}
+	for _, b := range o.Bases {
+		if b.Name == ops.BaseOld && b.Used {
+			v.Old = true
+		}
+	}
+	for _, p := range o.OldPairs {
+		v.Pairs = append(v.Pairs, PairView{New: p.New, Old: p.Old, How: p.How, HowWord: ops.PairTitle(p.How)})
+	}
+	if list, err := e.Proj.CcPairs(); err == nil {
+		for _, p := range list {
+			v.Picked[p.New] = p.Old
 		}
 	}
 	for i := range o.Devices {
 		v.Devices = append(v.Devices, checkRow(e, &o.Devices[i]))
 	}
+	v.Kinds = kindViews(e, o)
 	if r := wholeRow(o); r != nil {
 		v.WholeRow = *r
 	}
@@ -410,6 +575,35 @@ func (s *Session) configCheckView(e *ops.Env, msg string) *ConfigCheckView {
 		v.Whole = append(v.Whole, checkFinding(e, o.GenerateOutcome, f))
 	}
 	return v
+}
+
+// RulesDraftView is what making a draft of the table of rules did.
+type RulesDraftView struct {
+	Path    string   `json:"path"`
+	Rules   int      `json:"rules"`
+	Stopped int      `json:"stopped"`
+	Devices int      `json:"devices"`
+	Notes   []string `json:"notes"`
+}
+
+// WriteRulesDraft makes a draft of the table of rules (rules/draft.xlsx)
+// from the new configurations: the lines on share percent of the devices of
+// a vendor or more (0 = the default), of the devices named (none = all),
+// the devices put together by the first head letters of their host names
+// too (0 = by vendor alone)
+// (spec 14.38).
+func (s *Session) WriteRulesDraft(share, head int, devices []string) (*RulesDraftView, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	e, err := s.beginWrite()
+	if err != nil {
+		return nil, err
+	}
+	o, err := e.WriteRulesDraft(ops.RulesDraftOptions{Share: share, Head: head, Devices: devices}, s.now())
+	if err != nil {
+		return nil, err
+	}
+	return &RulesDraftView{Path: o.Path, Rules: o.Rules, Stopped: o.Stopped, Devices: o.Devices, Notes: append([]string{}, o.Notes...)}, nil
 }
 
 // WriteRulesTemplate writes the template of the table of rules

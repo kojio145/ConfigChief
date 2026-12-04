@@ -20,7 +20,7 @@ tables:
     - {acl: acl-f-num, seq: 5, action: permit, protocol: tcp, src: any, dst: any, dst_port: "80"}
     - {acl: acl-f-num, seq: 15, action: deny, protocol: ip, src: any, dst: any}
   tracks:
-    - {id: "1", type: icmp, target: 203.0.113.2, source_ip: 198.51.100.1, interval: 10, fail_count: 3}
+    - {id: "1", type: icmp, target: 203.0.113.2, via_if: GigaEthernet0.0, source_ip: 198.51.100.1, interval: 10, fail_count: 3}
   dhcp_pools:
     - {name: dhcp-f-a, network: 198.51.100.0/24, default_router: 198.51.100.1, default_routers_more: [198.51.100.2], lease: 1d}
 findings: [G-602, G-614]

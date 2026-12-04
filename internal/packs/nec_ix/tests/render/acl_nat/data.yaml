@@ -53,12 +53,12 @@ tables:
   tracks:
     - {id: wg-f-host, type: icmp, target: 203.0.113.2, via_if: GigaEthernet0.0, via_next_hop: 203.0.113.1, source_if: GigaEthernet1.0, interval: 10, restore_interval: 30, fail_count: 3, shutdown_ifs: [GigaEthernet2.0]}
     - {id: wg-f-or, type: list, list_rule: all_up, members: [wg-f-or-1, wg-f-or-2, wg-f-or-3]}
-    - {id: wg-f-or-1, type: icmp, target: 203.0.113.6, interval: 5, fail_count: 2}
+    - {id: wg-f-or-1, type: icmp, target: 203.0.113.6, via_if: GigaEthernet0.0, interval: 5, fail_count: 2}
     - {id: wg-f-or-2, type: route, target: 198.18.10.0/24, via_next_hop: 203.0.113.6, interval: 5, fail_count: 2}
     - {id: wg-f-or-3, type: interface, target: GigaEthernet2.0, interval: 5, fail_count: 2}
     - {id: wg-f-and, type: list, list_rule: any_up, members: [wg-f-and-1, wg-f-and-2], shutdown_ifs: [GigaEthernet2.0]}
-    - {id: wg-f-and-1, type: icmp, target: 203.0.113.9, interval: 5, fail_count: 6}
-    - {id: wg-f-and-2, type: icmp, target: 203.0.113.10, interval: 5, fail_count: 6}
+    - {id: wg-f-and-1, type: icmp, target: 203.0.113.9, via_if: GigaEthernet0.0, interval: 5, fail_count: 6}
+    - {id: wg-f-and-2, type: icmp, target: 203.0.113.10, via_if: GigaEthernet0.0, interval: 5, fail_count: 6}
   dhcp_pools:
     - {name: dhcp-f-a, network: 198.51.100.0/24, range_start: 198.51.100.100, range_end: 198.51.100.199, default_router: 198.51.100.1, lease: 90m}
     - {name: dhcp-f-b, network: 192.0.2.128/25, lease: infinite}

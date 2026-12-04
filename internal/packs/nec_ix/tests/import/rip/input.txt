@@ -9,7 +9,7 @@ ip router rip
   distance 130
   distribute-list prefix pl-sample-in in
   originate-default 2
-  redistribute static metric 2 tag 10 route-map rm-sample-rip
+  redistribute static metric 2 route-map rm-sample-rip tag 10
   redistribute ospf 1
   redistribute bgp 64496 metric 5
   timers 10 60 20

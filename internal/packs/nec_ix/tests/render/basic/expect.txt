@@ -19,7 +19,7 @@ snmp-agent ip community dummy-ro-comm acl-sample-mgmt ro
 snmp-agent ip community dummy-rw-comm rw
 snmp-agent ip host 192.0.2.60 dummy-ro-comm version 2
 snmp-agent ip trap-source Loopback0.0
-snmp-agent location sample-site-c rack 2
+snmp-agent location sample-site-c-rack-2
 snmp-agent contact netops@example.net
 !
 ntp server 192.0.2.123

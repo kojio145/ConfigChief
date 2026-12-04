@@ -9,7 +9,7 @@ tables:
     - {name: GigaEthernet1.0, enabled: true, ipv4: 192.0.2.1/25}
     - {name: GigaEthernet2.0, enabled: true, ipv4: 198.51.100.1/28}
   tracks:
-    - {id: wg-sample-wan, type: icmp, target: 203.0.113.42, source_if: GigaEthernet0.0, interval: 3, fail_count: 4, restore_count: 2}
+    - {id: wg-sample-wan, type: icmp, target: 203.0.113.42, via_if: GigaEthernet0.0, source_if: GigaEthernet0.0, interval: 3, fail_count: 4, restore_count: 2}
     - {id: wg-sample-port, type: interface, target: GigaEthernet2.0}
   static_routes:
     - {prefix: 0.0.0.0/0, next_hop: 203.0.113.42, track: wg-sample-wan}

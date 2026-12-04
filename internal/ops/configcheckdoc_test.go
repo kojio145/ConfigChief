@@ -193,7 +193,7 @@ func TestConfigCheckReport(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer f.Close()
-	want := []string{"表紙", "一覧", "指摘", "無い行", "読めなかった行", "チェック項目", "承認"}
+	want := []string{"表紙", "一覧", "指摘ごと", "指摘", "無い行", "読めなかった行", "チェック項目", "承認"}
 	if got := f.GetSheetList(); strings.Join(got, ",") != strings.Join(want, ",") {
 		t.Fatalf("sheets = %v, want %v", got, want)
 	}

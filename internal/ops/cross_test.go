@@ -197,7 +197,13 @@ func TestCrossVendor(t *testing.T) {
 			items = append(items, f)
 		}
 	}
-	if o.Devices[0].State != GenWritten || len(items) != 1 || items[0].RuleID != "G-614" || !strings.Contains(items[0].Message, "ログに残す重要度") || o.Unverified == "" || len(items) == len(o.Items) {
+	// The place of SNMP is one word on the new vendor: its spaces became
+	// "-" (spec 14.39: seen on a device), told the same way.
+	told := ""
+	for _, f := range items {
+		told += f.RuleID + " " + f.Message + "\n"
+	}
+	if o.Devices[0].State != GenWritten || len(items) != 2 || strings.Count(told, "G-614 ") != 2 || !strings.Contains(told, "ログに残す重要度") || !strings.Contains(told, "SNMP の設置場所") || o.Unverified == "" || len(items) == len(o.Items) {
 		t.Errorf("after the cells were emptied: %+v, %d findings, mark %q", o.Devices[0], len(o.Items), o.Unverified)
 		for _, f := range o.Items {
 			t.Logf("  %s %s: %s", f.RuleID, f.Severity, f.Message)

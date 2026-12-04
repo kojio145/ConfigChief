@@ -120,10 +120,9 @@ policy-map {{ first.policy }}
 {% elif r.bandwidth_percent != '' %}
     priority percent {{ r.bandwidth_percent }}{{ burst }}
 {% else %}
-{% if burst %}
-{{ fail(what ~ ': 優先のバーストは、帯域（上限）を書いたときだけ書けます') }}
-{% endif %}
-    priority
+{# "priority" alone is not complete on this device: it asks for the rate
+   (seen on a device, 2026-12-03). #}
+{{ fail(what ~ ': 優先のクラスには、帯域（kbps か %。優先して送る上限）を書きます（NEC IX の priority は帯域が要ります）') }}
 {% endif %}
 {% elif r.bandwidth_kbps != '' %}
     bandwidth {{ r.bandwidth_kbps }}

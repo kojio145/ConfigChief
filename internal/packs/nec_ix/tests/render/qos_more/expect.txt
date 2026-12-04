@@ -25,7 +25,7 @@ policy-map pm-m-in
   class class-default
 policy-map pm-m-out
   class cm-m-voice
-    priority
+    priority 1000
     queue-limit 10 20 30 40 50 60 70 80
   class cm-m-ctl
     bandwidth percent 20

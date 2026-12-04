@@ -22,7 +22,7 @@ rules:
   # inspection of the whole device: the kind "device" of the sheet of the
   # inspect settings, as Cisco's inspect-global.
   - id: zfw.dynamic.timer
-    match: '^ip access-list dynamic timer (?P<t>tcp-syn-timeout|tcp-fin-timeout|tcp-idle-time|udp-idle-time|dns-timeout|icmp-timeout) (?P<n>[1-9]\d*)$'
+    match: '^ip access-list dynamic timer (?P<t>tcp-syn-timeout|tcp-fin-timeout|tcp-idle-time|udp-idle-time|dns-timeout|icmp-timeout)(?:out)? (?P<n>[1-9]\d*)$'
     row: {table: fw_parameters, key: {kind: device, name: ""}}
     set:
       tcp_synwait: "{{ n if t == 'tcp-syn-timeout' else '' }}"

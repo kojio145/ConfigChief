@@ -5,7 +5,7 @@ rules:
   # "metric", "distance" and "tag" follow in the order of the syntax line
   # (CRM 8-14). "dhcp" after the interface is the gateway learned by DHCP.
   - id: route.static
-    match: '^ip route(?: vrf (?P<vrf>\S+))? (?P<dst>default|\d+\.\d+\.\d+\.\d+/\d+)(?: (?P<nh>\d+\.\d+\.\d+\.\d+))?(?: (?P<ifn>[A-Za-z][A-Za-z-]*\d+(?::\d+)?\.\d+|BVI\d+))?(?: (?P<nh2>\d+\.\d+\.\d+\.\d+)| (?P<nh3>dhcp))?(?P<conn> connected)?(?: metric (?P<metric>\d+))?(?: distance (?P<dist>\d+))?(?: tag (?P<tag>\d+))?$'
+    match: '^ip route(?: vrf (?P<vrf>\S+))? (?P<dst>default|\d+\.\d+\.\d+\.\d+/\d+)(?: (?P<nh>\d+\.\d+\.\d+\.\d+))?(?: (?P<ifn>[A-Za-z][A-Za-z-]*\d+(?::\d+)?\.\d+|BVI\d+))?(?: (?P<nh2>\d+\.\d+\.\d+\.\d+)| (?P<nh3>dhcp))?(?P<conn> connected)?(?: distance (?P<dist>\d+))?(?: metric (?P<metric>\d+))?(?: tag (?P<tag>\d+))?$'
     when: "(nh or ifn) and not (nh and (nh2 or nh3))"
     row:
       table: static_routes
@@ -39,11 +39,11 @@ rules:
         row: {table: ospf_areas, key: {process_id: "{{ pid }}", area: "{{ area }}"}}
         set: {type: "{{ ('totally_' if nosum else '') ~ kind }}"}
       - id: ospf.area.range
-        match: '^area (?P<area>\S+) range (?P<prefix>\d+\.\d+\.\d+\.\d+/\d+) (?P<adv>advertise|not-advertise)$'
+        match: '^area (?P<area>\S+) range (?P<prefix>\d+\.\d+\.\d+\.\d+/\d+)(?: (?P<adv>advertise|not-advertise))?$'
         row:
           table: ospf_ranges
           key: {process_id: "{{ pid }}", area: "{{ area }}", prefix: "{{ prefix | network }}"}
-        set: {advertise: "{{ 'true' if adv == 'advertise' else 'false' }}"}
+        set: {advertise: "{{ 'false' if adv == 'not-advertise' else 'true' }}"}
       # An area with nothing set on it (CRM 10-25, "area AID"): the same as
       # no row. A "network" line registers its area by itself (CRM 10-33), so
       # the templates do not write the line.
@@ -51,7 +51,7 @@ rules:
         match: '^area (?P<area>\S+)$'
       # The AS number after "bgp" is read and not kept.
       - id: ospf.redistribute
-        match: '^redistribute (?P<src>connected|static|rip|bgp(?: \d+)?)(?: metric (?P<metric>\d+))?(?: metric-type (?P<mtype>1|2))?(?: tag (?P<tag>\d+))?(?: route-map (?P<map>\S+))?$'
+        match: '^redistribute (?P<src>connected|static|rip|bgp(?: \d+)?)(?: metric (?P<metric>\d+))?(?: metric-type (?P<mtype>1|2))?(?: route-map (?P<map>\S+))?(?: tag (?P<tag>\d+))?$'
         row:
           table: ospf_redistribute
           key: {process_id: "{{ pid }}", source: "{{ 'bgp' if src is startingwith('bgp') else src }}"}
@@ -74,7 +74,7 @@ rules:
       # A virtual link, plain or with its two timers (CRM 10-27);
       # authentication and the other timers have no column.
       - id: ospf.virtual_link
-        match: '^area (?P<area>\S+) virtual-link (?P<rid>\d+\.\d+\.\d+\.\d+)(?: dead-interval (?P<dead>\d+))?(?: hello-interval (?P<hello>\d+))?$'
+        match: '^area (?P<area>\S+) virtual-link (?P<rid>\d+\.\d+\.\d+\.\d+)(?: hello-interval (?P<hello>\d+))?(?: dead-interval (?P<dead>\d+))?$'
         row: {table: ospf_virtual_links, key: {process_id: "{{ pid }}", area: "{{ area }}", router_id: "{{ rid }}"}}
         set: {hello: "{{ hello }}", dead: "{{ dead }}"}
       - id: ospf.passive
@@ -276,7 +276,7 @@ rules:
             children:
               # Address family mode (CRM 10-55, 10-56).
               - id: bgp.af.aggregate
-                match: '^aggregate-address (?P<prefix>\d+\.\d+\.\d+\.\d+/\d+)(?P<as> as-set)?(?P<only> summary-only)?$'
+                match: '^aggregate-address (?P<prefix>\d+\.\d+\.\d+\.\d+/\d+)(?P<only> summary-only)?(?P<as> as-set)?$'
                 row: {table: bgp_aggregates, key: {vrf: "{{ vrf }}", prefix: "{{ prefix | network }}"}}
                 set: {as_set: "{{ 'true' if as else '' }}", summary_only: "{{ 'true' if only else '' }}"}
               - id: bgp.af.distance

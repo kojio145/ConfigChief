@@ -13,7 +13,7 @@ ike policy ike-pol-w peer 203.0.113.20 key dummy-psk-site-w ike-prop-w
 ike keepalive ike-pol-w 30 3
 !
 ipsec autokey-proposal sec-prop-w esp-aes-256 esp-sha lifetime time 3600
-ipsec autokey-map sec-map-w sec-list-w peer 203.0.113.20 pfs 2048-bit sec-prop-w
+ipsec autokey-map sec-map-w sec-list-w peer 203.0.113.20 sec-prop-w pfs 2048-bit
 !
 ppp profile ppp-w
   authentication myname sample-w@example.com

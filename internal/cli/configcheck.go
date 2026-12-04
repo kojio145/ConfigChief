@@ -3,6 +3,7 @@ package cli
 import (
 	"fmt"
 	"io"
+	"strconv"
 	"strings"
 
 	"github.com/kojio145/configchief/internal/check"
@@ -13,12 +14,18 @@ import (
 // without a book (spec 14.35), or writes the template of the table of rules
 // (appendix C 4.5).
 func cmdCheckConfigs(args []string, out, errOut io.Writer) int {
-	pos, val, on, err := options(args, []string{"--project", "--base", "--device"}, []string{"--rules-template"})
+	pos, val, on, err := options(args, []string{"--project", "--base", "--device", "--share", "--head"}, []string{"--rules-template", "--rules-draft"})
 	if why := argsWhy(err, pos, 0, val["--project"] == ""); why != "" {
 		return wrong(errOut, why)
 	}
 	if on["--rules-template"] && (val["--base"] != "" || val["--device"] != "") {
 		return wrong(errOut, "--rules-template は、--base・--device と一緒には使えません")
+	}
+	if on["--rules-draft"] && (val["--base"] != "" || on["--rules-template"]) {
+		return wrong(errOut, "--rules-draft は、--base・--rules-template と一緒には使えません")
+	}
+	if (val["--share"] != "" || val["--head"] != "") && !on["--rules-draft"] {
+		return wrong(errOut, "--share・--head は、--rules-draft と一緒に使います")
 	}
 	opt := ops.ConfigCheckOptions{}
 	if b := strings.TrimSpace(val["--base"]); b != "" {
@@ -59,6 +66,35 @@ func cmdCheckConfigs(args []string, out, errOut io.Writer) int {
 			return 2
 		}
 		fmt.Fprintf(out, "ルールの表のひな形を書きました: %s\n", path)
+		return 0
+	}
+	if on["--rules-draft"] {
+		share := 0
+		if v := strings.TrimSpace(val["--share"]); v != "" {
+			n, err := strconv.Atoi(strings.TrimSuffix(v, "%"))
+			if err != nil || n < 1 || n > 100 {
+				return wrong(errOut, "--share は 1〜100 の数で書いてください（"+v+"）")
+			}
+			share = n
+		}
+		head := 0
+		if v := strings.TrimSpace(val["--head"]); v != "" {
+			n, err := strconv.Atoi(v)
+			if err != nil || n < 1 || n > 16 {
+				return wrong(errOut, "--head は 1〜16 の数で書いてください（"+v+"）")
+			}
+			head = n
+		}
+		d, err := e.WriteRulesDraft(ops.RulesDraftOptions{Share: share, Head: head, Devices: opt.Devices}, now())
+		if err != nil {
+			fmt.Fprintln(errOut, err)
+			return 2
+		}
+		fmt.Fprintf(out, "ルールの表の下書きを書きました: %s（%d 行。%d 台から）\n", d.Path, d.Rules, d.Devices)
+		for _, n := range d.Notes {
+			fmt.Fprintf(out, "  お知らせ: %s\n", n)
+		}
+		fmt.Fprintln(out, "Excel で開いて、要らない行を消す・重さを変える・行を足す、と直せます。次の check-configs から使います")
 		return 0
 	}
 	o, err := e.ConfigCheck(opt, now())

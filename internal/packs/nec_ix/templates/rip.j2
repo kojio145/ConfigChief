@@ -95,7 +95,7 @@
 {% if v6 %}
   redistribute {{ src }}{{ ' metric ' ~ d.metric if d.metric else '' }}{{ ' route-map ' ~ d.filter if d.filter else '' }}{{ ' tag ' ~ d.tag if d.tag != '' else '' }}
 {% else %}
-  redistribute {{ src }}{{ ' metric ' ~ d.metric if d.metric else '' }}{{ ' tag ' ~ d.tag if d.tag != '' else '' }}{{ ' route-map ' ~ d.filter if d.filter else '' }}
+  redistribute {{ src }}{{ ' metric ' ~ d.metric if d.metric else '' }}{{ ' route-map ' ~ d.filter if d.filter else '' }}{{ ' tag ' ~ d.tag if d.tag != '' else '' }}
 {% endif %}
 {% endif %}
 {% endfor %}

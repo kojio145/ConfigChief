@@ -13,7 +13,7 @@ watch-group wg-sample-port 10
 network-monitor wg-sample-port enable
 !
 watch-group wg-sample-wan 10
-  event 10 ip unreach-host 203.0.113.42 source GigaEthernet0.0
+  event 10 ip unreach-host 203.0.113.42 GigaEthernet0.0 source GigaEthernet0.0
   probe-counter variance 4
   probe-counter restorer 2
   probe-timer variance 3

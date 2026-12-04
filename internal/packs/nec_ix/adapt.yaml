@@ -568,6 +568,41 @@ adapt:
     clear: [source_ip]
     note: "回線監視 {{ k.id }}: 送信元アドレス {{ k.source_ip }} を、そのアドレスを持つ IF {{ i.name }} にして書きます（NEC IX は、送信元を IF 名で書きます）"
 
+  # "redistribute ospf" under BGP names the process (seen on a device,
+  # 2026-12-03). Another vendor may leave it out: the one process of the
+  # device is meant then.
+  - id: bgp.redist.ospf_pid
+    for: bgp_redistribute
+    as: r
+    let:
+      ps: "rows('ospf_processes')"
+    when: "r.source == 'ospf' and r.process_id == '' and ps | length == 1"
+    row: {table: bgp_redistribute, key: {vrf: "{{ r.vrf }}", source: "{{ r.source }}"}}
+    set: {process_id: "{{ ps[0].process_id }}"}
+    note: "BGP 再配布 ospf: OSPF のプロセス番号を {{ ps[0].process_id }} にして書きます（NEC IX は redistribute ospf にプロセス番号が要ります）"
+
+  # An IPv4 probe names the interface it leaves by (seen on a device,
+  # 2026-12-03: "event <n> ip unreach-host <address>" alone is not complete).
+  # Another vendor has no such word. The interface in whose network the
+  # target is; else the interface the probe takes its source from (the line
+  # watched leaves by the interface whose address it sends from). A person
+  # who means another one writes the column.
+  - id: track.via_if.net
+    for: tracks
+    as: k
+    each: {i: "rows('interfaces')"}
+    when: "k.type == 'icmp' and k.target and ':' not in k.target and not k.via_if and i.ipv4 is cidr and (k.target | in_net(i.ipv4 | network))"
+    row: {table: tracks, key: {id: "{{ k.id }}"}}
+    set: {via_if: "{{ i.name }}"}
+    note: "回線監視 {{ k.id }}: 監視の出口の IF を、監視先 {{ k.target }} と同じネットワークの IF {{ i.name }} にして書きます（NEC IX の監視には出口の IF が要ります）"
+  - id: track.via_if.source
+    for: tracks
+    as: k
+    when: "k.type == 'icmp' and k.target and ':' not in k.target and not k.via_if and k.source_if"
+    row: {table: tracks, key: {id: "{{ k.id }}"}}
+    set: {via_if: "{{ k.source_if }}"}
+    note: "回線監視 {{ k.id }}: 監視の出口の IF を、送信元の IF {{ k.source_if }} にして書きます（NEC IX の監視には出口の IF が要ります。別の IF から出すときは「監視の出口の IF」を書いてください）"
+
   # An IPv6 probe takes its source as an address (CRM p.17-18): the first
   # fixed IPv6 address of the source interface (appendix A 3.23, 2026-11-21).
   - id: track.source_if6
@@ -679,6 +714,24 @@ adapt:
     when: "d.log_timestamp_options"
     clear: [log_timestamp_options]
     note: "「ログの時刻に足すもの」（{{ d.log_timestamp_options | join('・') }}）は NEC IX にありません。時刻の付け方だけを書きます"
+  # The place and the contact of SNMP are one word each: the device keeps the
+  # first word and drops the rest without a word (seen on a device,
+  # 2026-12-03). Another vendor writes them with spaces: a "-" stands for
+  # each space, so that nothing is lost.
+  - id: snmp.location.word
+    for: devices
+    as: d
+    when: "d.snmp_location and ' ' in d.snmp_location"
+    row: {table: devices, key: {hostname: "{{ d.hostname }}"}}
+    set: {snmp_location: "{{ d.snmp_location | replace(' ', '-') }}"}
+    note: "SNMP の設置場所「{{ d.snmp_location }}」の空白を - にして書きます（NEC IX の設置場所は空白なしの 1 語です）"
+  - id: snmp.contact.word
+    for: devices
+    as: d
+    when: "d.snmp_contact and ' ' in d.snmp_contact"
+    row: {table: devices, key: {hostname: "{{ d.hostname }}"}}
+    set: {snmp_contact: "{{ d.snmp_contact | replace(' ', '-') }}"}
+    note: "SNMP の連絡先「{{ d.snmp_contact }}」の空白を - にして書きます（NEC IX の連絡先は空白なしの 1 語です）"
   - id: sys.adapt.timestamp.debug
     for: devices
     as: d
