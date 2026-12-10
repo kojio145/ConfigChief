@@ -42,7 +42,7 @@ command-action list {{ n }}
 {{ fail(what ~ ': 「動かすユーザ」は書けません（NEC IX のスケジューラにユーザの指定はありません）') }}
 {% endif %}
 {% if o.repeat != 'recurring' %}
-{{ fail(what ~ ': 繰り返し ' ~ o.repeat ~ ' は書けません（NEC IX のスケジューラで 1 回だけ動かすには年まで書きますが、表に年がありません。起動のときに動かす指定もありません）') }}
+{{ fail(what ~ ': 繰り返し ' ~ o.repeat ~ ' は書けません（NEC IX のスケジューラで 1 回だけ動かすには年まで書きますが、シートに年の列がありません。起動のときに動かす指定もありません）') }}
 {% endif %}
 {% set line = namespace(v='') %}
 {% if w[0] == 'at' %}

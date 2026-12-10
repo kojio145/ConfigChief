@@ -25,9 +25,14 @@ tables:
       acl_in_more: [acl-sample-seq]
       acl_out: acl-sample-out
       proxy_arp: true
-      speed: 1000
-      duplex: full
-    - {name: GigaEthernet2.0, ipv4: 203.0.113.1/30, ip_mtu: 1454, speed: "", duplex: "", port_description: sample-uplink-port}
+      speed: ""
+      duplex: ""
+    - {name: GigaEthernet2.0, ipv4: 203.0.113.1/30, ip_mtu: 1454, speed: "", duplex: "", port_description: ""}
+    # The ports ("device"): rows of their own (spec 14.46). A port that has
+    # a subinterface or a base interface has one too, without a block.
+    - {name: GigaEthernet0, kind: physical, enabled: true, speed: "", port_description: ""}
+    - {name: GigaEthernet1, kind: physical, enabled: true, speed: 1000, duplex: full, ipv4: ""}
+    - {name: GigaEthernet2, kind: physical, enabled: true, port_description: sample-uplink-port, description: ""}
     - {name: GigaEthernet2.1, kind: subif, encap_vlan: 10, ipv4: 192.0.2.130/25, dhcp_relay: [192.0.2.67]}
     - {name: GigaEthernet2.2, kind: subif, encap_vlan: 20, vrf: vrf-sample-a, ipv4: 192.0.2.193/26, enabled: false}
     - {name: GigaEthernet0.1, kind: subif, ipv4: negotiated, tcp_mss: auto}
@@ -147,7 +152,7 @@ tables:
     - {id: wg-sample-b, type: interface, target: GigaEthernet2.0}
   pppoe:
     - name: ppp-sample-a
-      physical_if: GigaEthernet0.0
+      physical_if: GigaEthernet0
       logical_if: GigaEthernet0.1
       username: example-user@example.net
       password: dummy-ppp-password

@@ -81,7 +81,7 @@ adapt:
     let:
       have: "rows('static_routes', prefix='0.0.0.0/0') | length"
     when: "g.default_gateway"
-    row: {table: static_routes, key: {vrf: "", prefix: "0.0.0.0/0", next_hop: "{{ g.default_gateway if have == 0 else fail('「デフォルトゲートウェイ」' ~ g.default_gateway ~ ' をデフォルト経路として書きますが、スタティック経路の表に、すでに 0.0.0.0/0 の行があります（どちらかを消してください）') }}", out_if: ""}}
+    row: {table: static_routes, key: {vrf: "", prefix: "0.0.0.0/0", next_hop: "{{ g.default_gateway if have == 0 else fail('「デフォルトゲートウェイ」' ~ g.default_gateway ~ ' をデフォルト経路として書きますが、シート「スタティック経路」に、すでに 0.0.0.0/0 の行があります（どちらかを消してください）') }}", out_if: ""}}
     clear: [default_gateway]
     note: "「デフォルトゲートウェイ」{{ g.default_gateway }} を、デフォルト経路として書きます（ip route-static 0.0.0.0 0 {{ g.default_gateway }}。QX に ip default-gateway の行はありません）"
   # ---- switch ports ----
@@ -500,7 +500,7 @@ adapt:
     when: "used > 0 and not (n > 0 and whole)"
     row: {table: acl_entries, key: {acl: "{{ a.name }}", seq: "{{ (top + 5) if n > 0 else 0 }}"}}
     set: {action: deny, protocol: "{{ 'ip' if a.type == 'extended' else '' }}", src: any, dst: "{{ 'any' if a.type == 'extended' else '' }}"}
-    note: "ACL {{ a.name }}: IF に当てていますが、最後の行が「すべての通信」の行ではありません。QX のパケットフィルタは、どの行にも当たらない通信を通すので、最後に「残りをすべて止める」行（rule {{ (top + 5) if n > 0 else 0 }} deny）を足して書きます（表の決まり＝どの行にも当たらない通信は捨てる、と同じ動きになります）"
+    note: "ACL {{ a.name }}: IF に当てていますが、最後の行が「すべての通信」の行ではありません。QX のパケットフィルタは、どの行にも当たらない通信を通すので、最後に「残りをすべて止める」行（rule {{ (top + 5) if n > 0 else 0 }} deny）を足して書きます（パラメータブックの決まり＝どの行にも当たらない通信は捨てる、と同じ動きになります）"
 
   # ---- secrets in the form a device saved (appendix A 3.26) ----
   # A secret with a space is "<kind> <value>" as a device saved it. This
@@ -738,7 +738,7 @@ adapt:
     for: devices
     as: d
     when: "rows('aaa_servers', protocol='tacacs') or rows('aaa_server_groups', protocol='tacacs') or rows('aaa_methods', methods='tacacs') or d.tacacs_key or d.tacacs_source_if"
-    note: "{{ fail('TACACS+（サーバ・サーバグループ・方式の tacacs・全体の共有鍵・送信元 IF）は、NEC QX では書けません（コマンドマニュアルの AAA の章にあるサーバは RADIUS だけで、TACACS+ の行がありません）。RADIUS かローカルの確かめ方に設計し直して、TACACS+ の行と列を空にしてください') }}"
+    note: "{{ fail('TACACS+（サーバ・サーバグループ・方式の tacacs・全体の共有鍵・送信元 IF）は、NEC QX では書けません（コマンドマニュアルの AAA の説明にあるサーバは RADIUS だけで、TACACS+ の行がありません）。RADIUS かローカルの確かめ方に設計し直して、TACACS+ の行と列を空にしてください') }}"
   - id: mgmt.adapt.aaa.off
     for: devices
     as: d
@@ -776,7 +776,7 @@ adapt:
     each: {v: "g.arp_inspection_vlans | ranges('「ARP 検査の VLAN」')"}
     when: "not rows('vlans', vlan_id=v)"
     row: {table: vlans, key: {vlan_id: "{{ v }}"}}
-    note: "ARP 検査の VLAN {{ v }} が VLAN の表にないので、VLAN {{ v }} の行を足して書きます（QX は、VLAN の中に arp detection enable と書きます）"
+    note: "ARP 検査の VLAN {{ v }} が シート「VLAN」にないので、VLAN {{ v }} の行を足して書きます（QX は、VLAN の中に arp detection enable と書きます）"
   - id: m32.arp.burst
     for: switchports
     as: p
@@ -829,7 +829,7 @@ adapt:
     for: switchports
     as: p
     when: "p.dot1x_pae == 'supplicant'"
-    note: "{{ fail(p.if_name ~ ': 802.1X の役 supplicant（認証を受ける側）は、NEC QX では書けません（コマンドマニュアルの 802.1X の章は、認証する側の設定だけです）') }}"
+    note: "{{ fail(p.if_name ~ ': 802.1X の役 supplicant（認証を受ける側）は、NEC QX では書けません（コマンドマニュアルの 802.1X の説明は、認証する側の設定だけです）') }}"
   - id: m32.dot1x.pae
     for: switchports
     as: p
@@ -946,7 +946,7 @@ adapt:
     for: fhrp
     as: f
     when: "f.enabled in [false, 'false']"
-    note: "{{ fail(f.if_name ~ ' のグループ ' ~ f.group ~ ': 「有効」の「無効」（グループを止める）は、NEC QX では書けません（コマンドマニュアルの VRRP の章に、グループを止める行がありません。外すと、止めてあったグループが動きます）。使わないグループなら、行を消してください') }}"
+    note: "{{ fail(f.if_name ~ ' のグループ ' ~ f.group ~ ': 「有効」の「無効」（グループを止める）は、NEC QX では書けません（コマンドマニュアルの VRRP の説明に、グループを止める行がありません。外すと、止めてあったグループが動きます）。使わないグループなら、行を消してください') }}"
   - id: m32.vrrp.enabled
     for: fhrp
     as: f
@@ -1026,7 +1026,7 @@ adapt:
       names: "rows('aaa_servers', protocol='radius') | rejectattr('group_only', 'equalto', true) | map(attribute='name') | list"
     when: "rows('aaa_methods', methods='radius')"
     row: {table: aaa_server_groups, key: {protocol: radius, name: RADIUS-ALL}}
-    append: {servers: "{{ (names | join(' ')) if names else fail('AAA の方式に radius（全部の RADIUS サーバ）がありますが、AAA のサーバの表に、グループの外の RADIUS サーバがありません') }}"}
+    append: {servers: "{{ (names | join(' ')) if names else fail('AAA の方式に radius（全部の RADIUS サーバ）がありますが、シート「AAA のサーバ」に、グループの外の RADIUS サーバがありません') }}"}
     note: "AAA の方式の radius（全部の RADIUS サーバ）を、サーバグループ RADIUS-ALL（{{ names | join('・') }}）にして書きます（QX は、サーバを radius scheme にまとめて指します）"
   - id: m32.aaa.radius_all
     for: aaa_methods
@@ -1247,7 +1247,7 @@ adapt:
     as: p
     when: "p.poe_police | string != '' or p.poe_police_log | string != '' or p.poe_ha | string != '' or p.poe_four_pair | string != '' or p.poe_consumption | string != ''"
     clear: [poe_police, poe_police_log, poe_ha, poe_four_pair, poe_consumption]
-    note: "{% set ns = namespace(s=[]) %}{% for c in [['poe_police', 'PoE の使いすぎを記録する' if p.poe_police_log in [true, 'true'] else 'PoE の使いすぎを止める'], ['poe_ha', '電源が戻ったらすぐ給電する（Fast PoE）'], ['poe_four_pair', '4 対で給電する']] %}{% if p[c[0]] in [true, 'true'] %}{% set ns.s = ns.s + [c[1]] %}{% endif %}{% endfor %}{% if p.poe_consumption | string != '' %}{% set ns.s = ns.s + ['PoE の見込みの電力（' ~ p.poe_consumption ~ ' mW）'] %}{% endif %}{{ (p.if_name ~ ': 次の PoE の設定は書きません（NEC QX の PoE の章に当たる行がありません。QX は、上限より多くの電力を求める機器には給電しません）: ' ~ (ns.s | join('・'))) if ns.s else '' }}"
+    note: "{% set ns = namespace(s=[]) %}{% for c in [['poe_police', 'PoE の使いすぎを記録する' if p.poe_police_log in [true, 'true'] else 'PoE の使いすぎを止める'], ['poe_ha', '電源が戻ったらすぐ給電する（Fast PoE）'], ['poe_four_pair', '4 対で給電する']] %}{% if p[c[0]] in [true, 'true'] %}{% set ns.s = ns.s + [c[1]] %}{% endif %}{% endfor %}{% if p.poe_consumption | string != '' %}{% set ns.s = ns.s + ['PoE の見込みの電力（' ~ p.poe_consumption ~ ' mW）'] %}{% endif %}{{ (p.if_name ~ ': 次の PoE の設定は書きません（NEC QX のコマンドマニュアルの PoE の説明に当たる行がありません。QX は、上限より多くの電力を求める機器には給電しません）: ' ~ (ns.s | join('・'))) if ns.s else '' }}"
   - id: m32.poe.perpetual
     for: devices
     as: d
@@ -1266,7 +1266,7 @@ adapt:
     as: g
     when: "g.poe_consumption_default | string != ''"
     clear: [poe_consumption_default]
-    note: "「PoE の見込みの電力（既定）」（{{ g.poe_consumption_default }} mW）は書きません（NEC QX の PoE の章に当たる行がありません）"
+    note: "「PoE の見込みの電力（既定）」（{{ g.poe_consumption_default }} mW）は書きません（NEC QX のコマンドマニュアルの PoE の説明に当たる行がありません）"
   # static keeps power aside: QX does that with the priority critical
   # (templates/switchport.j2; data read from this device has static so),
   # and the priority of the port has no place of its own.
@@ -1346,7 +1346,7 @@ adapt:
       pq: "p.priority_queue | string | lower == 'true'"
       any: "p.limit_percent | string != '' or [p.shape2, p.shape3, p.shape4] | map('string') | reject('in', ['', '0']) | list or (p.shape1 | string not in ['', '0'] and not pq)"
     when: "any and not how"
-    note: "{{ p.if_name }}: 出力の上限（%）・帯域の上限（1/値）は、ポートの速さが分からないので書きません（QX は kbps で書きます。「速度」を決めるか、bps を「QoS の適用」の出力の「IF 全体を絞る速さ（bps）」と、この表の「帯域の上限（待ち行列 1〜4。bps）」に書いてください）"
+    note: "{{ p.if_name }}: 出力の上限（%）・帯域の上限（1/値）は、ポートの速さが分からないので書きません（QX は kbps で書きます。「速度」を決めるか、bps を「QoS の適用」の出力の「IF 全体を絞る速さ（bps）」と、シート「スイッチの QoS（ポート）」の「帯域の上限（待ち行列 1〜4。bps）」に書いてください）"
   - id: cq2.adapt.small
     for: switch_qos_ports
     as: p
@@ -1365,7 +1365,7 @@ adapt:
       k4: "(base * 1000 // (p.shape4 | int)) // 8 * 8 if how and p.shape4 | string not in ['', '0'] else 0"
       low: "[kl, k1, k2, k3, k4] | select('gt', 0) | select('lt', 1000) | list"
     when: "low"
-    note: "{{ fail(p.if_name ~ ': 上限をポートの速さ ' ~ base ~ ' Mbps で kbps にすると ' ~ (low | join('・')) ~ ' kbps になり、QX（QX-S5600G・QX-S5300G）の下限 1000 kbps より小さいので書けません（1000 にすると元の機器より多く通ります。8 kbps から書ける機種なら、bps を「QoS の適用」の出力の「IF 全体を絞る速さ（bps）」かこの表の「帯域の上限（待ち行列 1〜4。bps）」に書き、元の % ・1/値のセルを空にしてください）') }}"
+    note: "{{ fail(p.if_name ~ ': 上限をポートの速さ ' ~ base ~ ' Mbps で kbps にすると ' ~ (low | join('・')) ~ ' kbps になり、QX（QX-S5600G・QX-S5300G）の下限 1000 kbps より小さいので書けません（1000 にすると元の機器より多く通ります。8 kbps から書ける機種なら、bps を「QoS の適用」の出力の「IF 全体を絞る速さ（bps）」かシート「スイッチの QoS（ポート）」の「帯域の上限（待ち行列 1〜4。bps）」に書き、元の % ・1/値のセルを空にしてください）') }}"
   - id: cq2.adapt.note
     for: switch_qos_ports
     as: p
@@ -1525,7 +1525,7 @@ adapt:
       have: "rows('switch_qos_maps', kind='out_cos_queue') | map(attribute='from_value') | map('int') | list"
       miss: "[0, 1, 2, 3, 4, 5, 6, 7] | reject('in', have) | list"
     when: "have and miss"
-    note: "CoS {{ miss | join('・') }} の出力の待ち行列が表にないので、NEC QX の既定（802.1p-ローカル優先度の表の既定）のままになります（元の機器の既定とは違うことがあります。8 つそろえて書くと確かです）"
+    note: "CoS {{ miss | join('・') }} の出力の待ち行列がシート「スイッチの QoS の対応表」にないので、NEC QX の既定（802.1p-ローカル優先度の表の既定）のままになります（元の機器の既定とは違うことがあります。8 つそろえて書くと確かです）"
   - id: cq.adapt.queues
     for: devices
     as: d

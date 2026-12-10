@@ -12,6 +12,7 @@ import (
 
 	"github.com/kojio145/configchief/internal/fsx"
 	"github.com/kojio145/configchief/internal/project"
+	"github.com/kojio145/configchief/internal/yamlmsg"
 	"go.yaml.in/yaml/v3"
 )
 
@@ -71,13 +72,13 @@ var CaseParts = []struct {
 }{
 	{PartTemplates, "納品用シートのひな形（templates）", true},
 	{PartRules, "案件のルール（rules）", true},
-	{PartChecks, "チェックの設定（project.yaml の checks）", true},
+	{PartChecks, "チェックの設定（止めたチェック・重大度の変更・仮の値とみなす語）", true},
 	{PartExtra, "追加コンフィグの全機器・グループの分（extra の _all.j2・@グループ名.j2）", true},
 	{PartExtraHosts, "追加コンフィグの機器ごとの分（extra の ホスト名.j2）", false},
 	{PartMappings, "外部一覧の列の割り当て（mappings）", true},
 	{PartFill, "ひな形と変数ルール（fill・vars）", true},
 	{PartPacks, "案件のパック（packs）", true},
-	{PartKeepWords, "持ち出し用レポートで残す語（project.yaml の export.keep_words）", true},
+	{PartKeepWords, "持ち出し用レポートで伏せずに残す語", true},
 }
 
 // CaseCopied is what was taken from the case before.
@@ -198,7 +199,7 @@ func copyProjectParts(from, to string, checks, keep bool) ([]string, error) {
 		}
 		var doc yaml.Node
 		if err := yaml.Unmarshal(data, &doc); err != nil {
-			return nil, fmt.Errorf("%s: %v", path, err)
+			return nil, fmt.Errorf("%s: %s", path, yamlmsg.Why(err))
 		}
 		if doc.Kind != yaml.DocumentNode || len(doc.Content) == 0 || doc.Content[0].Kind != yaml.MappingNode {
 			return nil, fmt.Errorf("%s: 先頭が設定の並びではありません", path)

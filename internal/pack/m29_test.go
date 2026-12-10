@@ -169,10 +169,10 @@ derive:
 // step, where the lines are read by this package itself.
 func TestUnknownKeys(t *testing.T) {
 	for _, c := range []struct{ text, want string }{
-		{"rules:\n  - id: host\n    match: '^hostname (?P<name>\\S+)$'\n    row: {table: devices, key: {}}\n    childern: []\n", "line 5: field childern not found"},
-		{"rules:\n  - id: host\n    match: '^hostname (?P<name>\\S+)$'\n    row: {table: devices, keys: {}}\n", "line 4: field keys not found"},
-		{"rules:\n  - id: host\n    match: '^hostname (?P<name>\\S+)$'\n    emit:\n      - {table: x_host, key: {}, sets: {}}\n", "field sets not found"},
-		{"derive:\n  - id: step\n    for: interfaces\n    as: i\n    rows: {table: interfaces, key: {}}\n", "line 5: field rows not found"},
+		{"rules:\n  - id: host\n    match: '^hostname (?P<name>\\S+)$'\n    row: {table: devices, key: {}}\n    childern: []\n", "5 行目: 「childern」という名前の設定はありません"},
+		{"rules:\n  - id: host\n    match: '^hostname (?P<name>\\S+)$'\n    row: {table: devices, keys: {}}\n", "4 行目: 「keys」という名前の設定はありません"},
+		{"rules:\n  - id: host\n    match: '^hostname (?P<name>\\S+)$'\n    emit:\n      - {table: x_host, key: {}, sets: {}}\n", "「sets」という名前の設定はありません"},
+		{"derive:\n  - id: step\n    for: interfaces\n    as: i\n    rows: {table: interfaces, key: {}}\n", "5 行目: 「rows」という名前の設定はありません"},
 	} {
 		if got := loadErr(t, map[string]string{"import/10_rules.yaml": c.text}); !strings.Contains(got, c.want) {
 			t.Errorf("no %q in %q", c.want, got)

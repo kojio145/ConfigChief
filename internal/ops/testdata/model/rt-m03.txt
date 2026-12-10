@@ -1,0 +1,33 @@
+version 15.9
+hostname rt-m03
+!
+interface Loopback0
+ ip address 198.51.100.253 255.255.255.255
+!
+interface GigabitEthernet0
+!
+interface GigabitEthernet1
+!
+interface GigabitEthernet2
+!
+interface GigabitEthernet3
+!
+interface GigabitEthernet8
+ no ip address
+ pppoe enable group global
+ pppoe-client dial-pool-number 1
+!
+interface Vlan1
+ ip address 192.0.2.1 255.255.255.0
+!
+interface Dialer1
+ ip address negotiated
+ encapsulation ppp
+ dialer pool 1
+ ppp authentication chap callin
+ ppp chap hostname sample-user@example.com
+ ppp chap password Sample-Secret-3
+!
+ip route 0.0.0.0 0.0.0.0 Dialer1
+!
+end

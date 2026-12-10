@@ -168,7 +168,7 @@ func Values(in Input, tally *Tally) []Finding {
 	x.mgmt2()
 
 	x.models()
-	tally.Skip("V-112", "", "列と語の対応表の結び付きが、パックの定義にまだありません。書けない語は、生成のときに G-603 で確かめます")
+	tally.Skip("V-112", "", "列と語の対応表の結び付きが、パックの定義にまだありません。書けない語は、生成のときに確かめます")
 	tally.Skip("V-209", "", "ハッシュがどのメーカーのものかを、パラメータブックからは決められません。書けないハッシュは、生成のときにパックが誤りにします（G-601）")
 	return x.out
 }
@@ -277,7 +277,7 @@ func (x *values) cells(t *schema.Table, r *model.Row) {
 		v, err := x.eng.Eval(ck.When, map[string]any{"row": rowRec{t, r}})
 		switch {
 		case err != nil:
-			x.add(ck.ID, t, r, "", fmt.Sprintf("表「%s」のチェックの式を調べられません: %v", t.Title.JA, err))
+			x.add(ck.ID, t, r, "", fmt.Sprintf("シート「%s」のチェックの式を調べられません: %v", t.Title.JA, err))
 		case tmpl.Truth(v):
 			x.add(ck.ID, t, r, "", ck.Message.JA)
 		}
@@ -373,9 +373,9 @@ func (x *values) refs(t *schema.Table, r *model.Row) {
 		switch {
 		case c.Type == "ref" && c.Ref != "":
 			table, column, _ = strings.Cut(c.Ref, ".")
-			what = "表「" + x.title(table) + "」"
+			what = "シート「" + x.title(table) + "」"
 		case c.Type == "ifname" && !(t.Name == "interfaces" && c.Name == "name"):
-			table, column, what = "interfaces", "name", "インタフェースの表"
+			table, column, what = "interfaces", "name", "シート「インタフェース」"
 		default:
 			continue
 		}
@@ -397,7 +397,7 @@ func (x *values) refs(t *schema.Table, r *model.Row) {
 			}
 			if vendor := x.vendor(dev); x.in.Reads != nil && vendor != "" && !x.in.Reads(vendor, table) {
 				x.tally.Look("V-115", dev, 1)
-				x.add("V-115", t, r, c.Name, fmt.Sprintf("「%s」の「%s」は、%sにありません。メーカーパック %s は、この表をまだ読みません。定義が追加コンフィグにあるか確かめてください",
+				x.add("V-115", t, r, c.Name, fmt.Sprintf("「%s」の「%s」は、%sにありません。メーカーパック %s は、このシートをまだ読みません。定義が追加コンフィグにあるか確かめてください",
 					c.Title.JA, v, what, vendor), model.KV{Name: "値", Value: v})
 				continue
 			}

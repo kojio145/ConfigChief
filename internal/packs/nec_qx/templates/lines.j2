@@ -98,5 +98,5 @@ line vty {{ ends[0] }}{{ ' ' ~ ends[1] if ends | length == 2 and ends[1] != ends
 {% endfor %}
 {% endfor %}
 {% if not t.remote_access and (t.platform_lines | selectattr('vendor', 'equalto', 'nec_qx') | selectattr('section', 'equalto', 'line vty') | rejectattr('if_name') | list) %}
-{{ fail('機種固有の設定の行（かたまり「line vty」）がありますが、「遠隔ログイン」の表に行がありません（line vty のかたまりを書けません）') }}
+{{ fail('機種固有の設定の行（かたまり「line vty」）がありますが、シート「遠隔ログイン」に行がありません（line vty のかたまりを書けません）') }}
 {% endif %}

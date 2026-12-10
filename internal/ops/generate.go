@@ -256,9 +256,9 @@ const (
 	notThisTime = "今回は、ほかの機器だけを生成しました"
 	// failedWhy tells why a configuration is in configs/_failed (spec
 	// 14.30.6).
-	failedWhy = "コンフィグを最後まで作れませんでした（パックのテンプレートの誤り。G-601 の指摘を見てください）"
+	failedWhy = "コンフィグを最後まで作れませんでした（パックが書けない値・設定があります。この機器のエラーの指摘に、理由と直し方があります）"
 	// unfitWhy: a step of adapt.yaml failed, and no template did.
-	unfitWhy = "コンフィグを最後まで作れませんでした（このメーカーの書き方に置き換えられない設定があります。G-601 の指摘を見てください）"
+	unfitWhy = "コンフィグを最後まで作れませんでした（このメーカーの書き方に置き換えられない設定があります。この機器のエラーの指摘に、理由と直し方があります）"
 )
 
 // Generate reads the parameter book, checks the values, generates the

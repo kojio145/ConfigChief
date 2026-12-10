@@ -21,7 +21,7 @@ columns:
   - {name: peer_if, title: {ja: 対向 IF, en: Peer interface}, type: string, generate: false, compare: false, note: {ja: "対向機器の側の IF 名", en: "The interface at the other end"}}
   - {name: encap_inner_vlans, title: {ja: 内側の VLAN（二重タグ）, en: Inner VLANs (Q-in-Q)}, type: "list<string>", note: {ja: "サブ IF が受ける二重タグの内側の VLAN。例 200、100-199,201-600。any = ほかのサブ IF にないものすべて。「VLAN 番号（サブ IF）」が外側", en: "The inner VLANs of a double tag this subinterface takes, e.g. 200 or 100-199,201-600. any = all that no other subinterface takes. The VLAN ID of the subinterface is the outer one"}}
   - {name: dot1q_min_frame, title: {ja: タグ付きフレームの最小の長さ, en: Minimum tagged frame size}, type: int, min: 64, max: 1522, note: {ja: "タグ付きで送るフレームの最小の長さ（オクテット）", en: "The least length of a tagged frame sent (octets)"}}
-  - {name: max_subinterfaces, title: {ja: サブ IF の数の上限, en: Maximum subinterfaces}, type: int, min: 1, note: {ja: "このポートに作れるサブ IF の数を増やす（対応する機種だけ。ポートの基本 IF の行に書く）", en: "Raises the number of subinterfaces of the port (only where the model has it; on the row of the base interface)"}}
+  - {name: max_subinterfaces, title: {ja: サブ IF の数の上限, en: Maximum subinterfaces}, type: int, min: 1, note: {ja: "このポートに作れるサブ IF の数を増やす（対応する機種だけ。ポートの行に書く）", en: "Raises the number of subinterfaces of the port (only where the model has it; on the row of the port)"}}
   - {name: bridge_protected, title: {ja: ブリッジの保護ポート, en: Protected bridge port}, type: bool, note: {ja: "同じブリッジグループの保護ポートどうしは通信させない", en: "Protected ports of one bridge group do not talk to each other"}}
   - {name: bridge_table_size, title: {ja: このポートで覚える MAC の数, en: MAC addresses learnt on the port}, type: int, min: 1, note: {ja: "ブリッジグループの中で、このポートが覚える MAC アドレスの数の上限", en: "The most MAC addresses the bridge learns on this port"}}
   - {name: cdp, title: {ja: CDP, en: CDP}, type: bool, note: {ja: "この IF で CDP を送受信する。空 = 機器の既定", en: "Runs CDP on this interface. Empty = the default of the device"}}
@@ -31,8 +31,8 @@ columns:
   - {name: loop_detect_action, title: {ja: ループを見つけたときの動作, en: Loop detection action}, type: enum, values: [shutdown, "none"], note: {ja: "shutdown = ポートを止める。none = 知らせるだけ", en: "shutdown = stops the port. none = only tells"}}
   - {name: loop_detect_restore, title: {ja: ループ検出からの復帰（秒）, en: Loop detection restore (s)}, type: int, min: 0, max: 86400, note: {ja: "止めたポートを自動で戻すまでの秒。0 = 戻さない", en: "Seconds until a stopped port comes back by itself. 0 = never"}}
   - {name: qos_default_priority, title: {ja: タグなしフレームの既定の優先度, en: Default priority of untagged frames}, type: int, min: 0, max: 7, note: {ja: "内蔵スイッチのポートが、優先度のないフレームに付ける優先度（0〜7）", en: "The priority a port of the built-in switch gives a frame without one (0 to 7)"}}
-  - {name: switch_qos_scheduler, title: {ja: 内蔵スイッチの送信の順序, en: Scheduler of the built-in switch}, type: enum, values: [strict, wfq], note: {ja: "strict = 優先度の高い順。wfq = 重み付き。内蔵スイッチの基本 IF の行に書く", en: "strict = by priority. wfq = weighted. On the row of the base interface of the built-in switch"}}
-  - {name: switch_router_priority, title: {ja: ルータ側ポートの既定の優先度, en: Default priority of the router port}, type: int, min: 0, max: 7, note: {ja: "内蔵スイッチとルータの間のポートの、既定の優先度（0〜7）。内蔵スイッチの基本 IF の行に書く", en: "The default priority of the port between the built-in switch and the router (0 to 7). On the row of the base interface of the built-in switch"}}
+  - {name: switch_qos_scheduler, title: {ja: 内蔵スイッチの送信の順序, en: Scheduler of the built-in switch}, type: enum, values: [strict, wfq], note: {ja: "strict = 優先度の高い順。wfq = 重み付き。内蔵スイッチのデバイスの行に書く", en: "strict = by priority. wfq = weighted. On the row of the device of the built-in switch"}}
+  - {name: switch_router_priority, title: {ja: ルータ側ポートの既定の優先度, en: Default priority of the router port}, type: int, min: 0, max: 7, note: {ja: "内蔵スイッチとルータの間のポートの、既定の優先度（0〜7）。内蔵スイッチのデバイスの行に書く", en: "The default priority of the port between the built-in switch and the router (0 to 7). On the row of the device of the built-in switch"}}
   - {name: mtu, title: {ja: MTU, en: MTU}, type: int}
   - {name: ip_mtu, title: {ja: IP MTU, en: IP MTU}, type: int}
   - {name: tcp_mss, title: {ja: TCP MSS 調整, en: TCP MSS adjust}, type: int, also: [auto], note: {ja: "数か auto（MTU から機器が決める）", en: "A number, or auto (the device takes it from the MTU)"}}
@@ -50,7 +50,7 @@ columns:
   - {name: dhcp_relay, title: {ja: DHCP 中継先, en: DHCP relay}, type: "list<ip4>"}
   - {name: proxy_arp, title: {ja: 代理 ARP, en: Proxy ARP}, type: bool}
   - {name: policy_route, title: {ja: ポリシールーティング, en: Policy routing}, type: string, note: {ja: "この IF に入ってくる通信に当てる、経路制御の方針の名前", en: "The name of the route policy for the packets that come in on the interface"}}
-  - {name: port_description, title: {ja: ポートの説明, en: Port description}, type: string, note: {ja: "ポートと IF が別のメーカーの、ポートの側の説明。「ポート名.0」の行に書く", en: "The description of the port, for a vendor that keeps ports apart from interfaces. On the row of <port>.0"}}
+  - {name: port_description, title: {ja: ポートの説明, en: Port description}, type: string, note: {ja: "ポートと IF が別のメーカーの、ポートの側の説明。ポートの行に書く", en: "The description of the port, for a vendor that keeps ports apart from interfaces. On the row of the port"}}
   # ---- the rest of the settings of an interface (appendix A 3.30, M31) ----
   - {name: delay, title: {ja: 遅延（経路計算用。10 マイクロ秒）, en: Delay (tens of microseconds)}, type: int, min: 1, note: {ja: "経路の計算（EIGRP など）に使う値。実際の遅れは変わらない", en: "The value used by route metrics (EIGRP and the like); the real delay does not change"}}
   - {name: load_interval, title: {ja: 負荷の集計間隔（秒）, en: Load interval (s)}, type: int, min: 5, max: 600, note: {ja: "IF の使用率などを平均する時間。空 = 機器の既定（300 秒）", en: "The time the load of the interface is averaged over. Empty = the default of the device (300 s)"}}

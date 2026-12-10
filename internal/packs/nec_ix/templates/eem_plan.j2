@@ -175,7 +175,7 @@ x
 {% elif w | length >= 2 and w[1] == 'tag' %}
 {% set p.why = what ~ ': 出来事を 2 つ以上組み合わせる手順（event tag・trigger）は置き換えられません（' ~ target ~ ' に当たる仕組みがありません）' %}
 {% else %}
-{% set p.why = what ~ ': 「' ~ s ~ '」の出来事でコマンドを打つ仕組みは、' ~ target ~ ' に確かめていません（' ~ target ~ ' へは、時刻で動く手順〈event timer cron・watchdog・countdown〉と、手で動かす手順〈event none〉だけを置き換えます。この手順は表から消すか、' ~ target ~ ' の別の仕組みで作り直してください）' %}
+{% set p.why = what ~ ': 「' ~ s ~ '」の出来事でコマンドを打つ仕組みは、' ~ target ~ ' に確かめていません（' ~ target ~ ' へは、時刻で動く手順〈event timer cron・watchdog・countdown〉と、手で動かす手順〈event none〉だけを置き換えます。この手順はシートから消すか、' ~ target ~ ' の別の仕組みで作り直してください）' %}
 {% endif %}
 {% elif w[0] == 'action' and w | length >= 4 and w[2] == 'cli' and w[3] == 'command' %}
 {% set body = (s | split(' command ', 1))[1] | trim %}
@@ -210,7 +210,7 @@ x
 {# The variables taken away by a step before (mode "rows") were put
    in already. #}
 {% if '$' in q.cmd and mode == 'check' %}
-{% set p.why = what ~ ': 「' ~ s ~ '」の変数の値が、表「手順が使う変数」にありません（EEM が動くときに作る値は、' ~ target ~ ' に当たるものがありません）' %}
+{% set p.why = what ~ ': 「' ~ s ~ '」の変数の値が、シート「手順が使う変数」にありません（EEM が動くときに作る値は、' ~ target ~ ' に当たるものがありません）' %}
 {% elif (q.cmd | lower | split | join(' ')) == 'enable' %}
 {% if 'enable' not in p.left %}
 {% set p.left = p.left + ['enable'] %}
@@ -314,7 +314,7 @@ x
 {% endif %}
 {% endfor %}
 {% if clash.v %}
-{% set fails.v = fails.v + [(what) ~ ': 置き換えでできる「決まった時刻に打つコマンド」・「コマンドを打つ予定」の名前 ' ~ (a) ~ ' が、もう表にあります（どちらかの名前を変えてください）'] %}
+{% set fails.v = fails.v + [(what) ~ ': 置き換えでできる「決まった時刻に打つコマンド」・「コマンドを打つ予定」の名前 ' ~ (a) ~ ' が、もうシートにあります（どちらかの名前を変えてください）'] %}
 {% else %}
 {% set left = p.left + (['名前の後ろの指定 ' ~ p.opts] if p.opts else []) + (['変数 ' ~ (p.used | join('・'))] if p.used else []) %}
 note|{{ what }} を、決まった時刻に打つコマンド {{ a }}（{{ p.cmds | length }} 行）{{ ('と、その予定（' ~ (sc.v | length) ~ ' 件: ' ~ (sc.v | first) ~ ' ' ~ sc.rep ~ (' ほか' if sc.v | length > 1 else '') ~ '）') if sc.v else ('（予定なし。command-action execute ' ~ a ~ ' で手で動かします）') }}に置き換えて書きます{{ ('。外すもの: ' ~ (left | join('・')) ~ (' 〈変数は値をコマンドに入れます〉' if p.used else '')) if left else '' }}

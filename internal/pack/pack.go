@@ -18,6 +18,7 @@ import (
 	"github.com/kojio145/configchief/internal/logscan"
 	"github.com/kojio145/configchief/internal/model"
 	"github.com/kojio145/configchief/internal/termlog"
+	"github.com/kojio145/configchief/internal/yamlmsg"
 )
 
 // Pack is one vendor pack, read and checked. M0 form: the parts that the
@@ -470,7 +471,7 @@ func (l *loader) read(name string, into any, must bool) bool {
 	dec := yaml.NewDecoder(bytes.NewReader(data))
 	dec.KnownFields(true)
 	if err := dec.Decode(into); err != nil && !errors.Is(err, io.EOF) {
-		l.errf("%s: %v", name, err)
+		l.errf("%s: %s", name, yamlmsg.Why(err))
 		return false
 	}
 	return true
@@ -1025,7 +1026,7 @@ func (l *loader) lexicon() {
 	}
 	var doc yaml.Node
 	if err := yaml.Unmarshal(data, &doc); err != nil {
-		l.errf("lexicon.yaml: %v", err)
+		l.errf("lexicon.yaml: %s", yamlmsg.Why(err))
 		return
 	}
 	if len(doc.Content) == 0 {
@@ -1061,7 +1062,7 @@ func (l *loader) lexicon() {
 					Aliases []string `yaml:"aliases"`
 				}
 				if err := v.Decode(&full); err != nil {
-					l.errf("lexicon.yaml %s.%s: %v", kind, w.Neutral, err)
+					l.errf("lexicon.yaml %s.%s: %s", kind, w.Neutral, yamlmsg.Why(err))
 					continue
 				}
 				w.Out, w.Aliases = full.Out, full.Aliases
@@ -1208,7 +1209,7 @@ func splitIf(s string) (head, rest string) {
 func (p *Pack) Lex(kind, word string) (string, error) {
 	words, ok := p.Lexicon[kind]
 	if !ok {
-		return "", fmt.Errorf("語の種類「%s」が lexicon.yaml にありません", kind)
+		return "", fmt.Errorf("語の種類「%s」が、パックの語の対応表にありません", kind)
 	}
 	for _, w := range words {
 		if w.Neutral == word {
@@ -1222,7 +1223,7 @@ func (p *Pack) Lex(kind, word string) (string, error) {
 func (p *Pack) Unlex(kind, word string) (string, error) {
 	words, ok := p.Lexicon[kind]
 	if !ok {
-		return "", fmt.Errorf("語の種類「%s」が lexicon.yaml にありません", kind)
+		return "", fmt.Errorf("語の種類「%s」が、パックの語の対応表にありません", kind)
 	}
 	for _, w := range words {
 		if w.Out == word {

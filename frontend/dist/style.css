@@ -719,12 +719,15 @@ table.rz-on td.wide { min-width: 0; }
 .box.stop { background: #eef0f3; border: 1px solid #d0d5dc; color: #4d535c; white-space: normal; padding: 4px 10px; }
 /* The table over the book: the band and the title are thin, the table
    starts in the upper half of the window (spec 14.30.5). */
+/* The thin band (.next.slim) is the one of every screen that is no step of
+   the flow: one line, the sentence and the button side by side (spec
+   14.48.4 item 6). */
 #main[data-page="edit"] { padding-top: 10px; padding-bottom: 8px; }
-#main[data-page="edit"] .next { display: flex; align-items: center; gap: 12px; padding: 4px 12px; margin: 0 0 6px; border-width: 1px 1px 1px 6px; }
-#main[data-page="edit"] .next .next-head { flex: none; }
-#main[data-page="edit"] .next .next-text { flex: 1; min-width: 0; margin: 0; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#main[data-page="edit"] .next .next-act { flex: none; margin: 0; }
-#main[data-page="edit"] .next button.big { font-size: 13px; padding: 3px 10px; }
+.next.slim { display: flex; align-items: center; gap: 12px; padding: 4px 12px; margin: 0 0 6px; border-width: 1px 1px 1px 6px; }
+.next.slim .next-head { flex: none; }
+.next.slim .next-text { flex: 1; min-width: 0; margin: 0; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.next.slim .next-act { flex: none; margin: 0; }
+.next.slim button.big { font-size: 13px; padding: 3px 10px; }
 #main[data-page="edit"] .page-step { display: none; }
 #main[data-page="edit"] h1 { font-size: 16px; margin: 0 0 4px; }
 #main[data-page="edit"] .row { margin: 4px 0; }
@@ -759,8 +762,8 @@ table.rz-on td.wide { min-width: 0; }
 .tab-group-name { font-size: 12px; color: var(--dim); }
 .tab-guide { margin: 8px 0 10px; padding: 6px 10px; border-left: 4px solid var(--ignored); background: var(--bg); border-radius: 4px; }
 .tab-guide.act { border-left-color: var(--accent); }
-.tab-guide p { margin: 2px 0; }
-.tab-guide .tab-fix { margin-top: 2px; gap: 4px; }
+.tab-guide { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; }
+.tab-guide .tab-fix { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-left: 6px; }
 .tag.tab-look { background: #d5d9df; color: #4d535c; }
 .tag.tab-act { background: var(--accent); color: #fff; }
 #rewrite-kinds button.on { background: #35507a; border-color: #35507a; color: #fff; }
@@ -889,3 +892,8 @@ tr.cc-kdev > td { background: #f6f8fa; }
 #cc-old-table .old-diffv { font-weight: 600; }
 .cc-line .cc-oldw { opacity: .85; }
 .cc-line .cc-oldw.old-same { background: transparent; color: #2e7d32; font-weight: normal; }
+/* The cell a finding names, on the table opened for it (spec 14.46.4). */
+table.grid td.g-target { box-shadow: inset 0 0 0 2px var(--accent); background: var(--warn-bg); }
+#edit-finding dl.finding-over { display: grid; grid-template-columns: max-content 1fr; gap: 2px 10px; margin: 6px 0; }
+#edit-finding dl.finding-over dt { color: var(--dim, #666); }
+#edit-finding dl.finding-over dd { margin: 0; white-space: pre-wrap; }

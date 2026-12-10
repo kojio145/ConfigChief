@@ -67,7 +67,7 @@ ip router ospf {{ p.process_id }}
 {% for r in t.ospf_redistribute %}
 {% if r.process_id == p.process_id %}
 {% if r.source == 'bgp' and bgp_as.v == '' %}
-{{ fail(what ~ ': BGP の経路の再配布には、BGP の表の AS 番号が要ります（NEC IX は redistribute bgp に AS 番号を書きます）') }}
+{{ fail(what ~ ': BGP の経路の再配布には、シート「BGP」の AS 番号が要ります（NEC IX は redistribute bgp に AS 番号を書きます）') }}
 {% endif %}
   redistribute {{ r.source }}{{ ' ' ~ bgp_as.v if r.source == 'bgp' else '' }}{{ ' metric ' ~ r.metric if r.metric != '' else '' }}{{ ' metric-type ' ~ r.metric_type if r.metric_type else '' }}{{ ' route-map ' ~ r.filter if r.filter else '' }}{{ ' tag ' ~ r.tag if r.tag != '' else '' }}
 {% endif %}
@@ -104,7 +104,7 @@ ip router ospf {{ p.process_id }}
 {% endif %}
 {% endfor %}
 {% if not n.proc %}
-{{ fail('OSPF インタフェース ' ~ o.if_name ~ ' のプロセス番号 ' ~ o.process_id ~ ' が、OSPF の表にありません') }}
+{{ fail('OSPF インタフェース ' ~ o.if_name ~ ' のプロセス番号 ' ~ o.process_id ~ ' が、シート「OSPF」にありません') }}
 {% endif %}
 {% for i in t.interfaces %}
 {% if i.name == o.if_name %}
@@ -115,7 +115,7 @@ ip router ospf {{ p.process_id }}
 {% endif %}
 {% endfor %}
 {% if not n.seen %}
-{{ fail('OSPF インタフェース ' ~ o.if_name ~ ' が、インタフェースの表にありません') }}
+{{ fail('OSPF インタフェース ' ~ o.if_name ~ ' が、シート「インタフェース」にありません') }}
 {% endif %}
 {% endfor %}
 {% for v in t.ospf_virtual_links %}
@@ -126,6 +126,6 @@ ip router ospf {{ p.process_id }}
 {% endif %}
 {% endfor %}
 {% if not known.v %}
-{{ fail('OSPF バーチャルリンク ' ~ v.router_id ~ ' のプロセス番号 ' ~ v.process_id ~ ' が、OSPF の表にありません') }}
+{{ fail('OSPF バーチャルリンク ' ~ v.router_id ~ ' のプロセス番号 ' ~ v.process_id ~ ' が、シート「OSPF」にありません') }}
 {% endif %}
 {% endfor %}

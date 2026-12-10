@@ -239,4 +239,8 @@ func TestOpenUnknownSetting(t *testing.T) {
 	if msg := err.Error(); !strings.Contains(msg, " 行目: ") || strings.Contains(msg, "yaml: ") || strings.Contains(msg, "line ") {
 		t.Errorf("the line of the fault: %s", msg)
 	}
+	// What is wrong and how to mend it are told in Japanese (spec 14.48.4).
+	if msg := err.Error(); !strings.Contains(msg, "[ ] の並びが閉じていません") || strings.Contains(msg, "did not find") {
+		t.Errorf("the fault in Japanese: %s", msg)
+	}
 }

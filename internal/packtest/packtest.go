@@ -22,6 +22,7 @@ import (
 	"github.com/kojio145/configchief/internal/model"
 	"github.com/kojio145/configchief/internal/pack"
 	"github.com/kojio145/configchief/internal/schema"
+	"github.com/kojio145/configchief/internal/yamlmsg"
 )
 
 // Case is the outcome of one import test.
@@ -83,7 +84,7 @@ func RunImport(p *pack.Pack, sc *schema.Set, fsys fs.FS) ([]Case, error) {
 		dec := yaml.NewDecoder(bytes.NewReader(data))
 		dec.KnownFields(true)
 		if err := dec.Decode(&ex); err != nil && !errors.Is(err, io.EOF) {
-			return nil, fmt.Errorf("%s/expect.yaml: %w", dir, err)
+			return nil, fmt.Errorf("%s/expect.yaml: %s", dir, yamlmsg.Why(err))
 		}
 		res, err := importer.Import(p, sc, name+".txt", string(text))
 		if err != nil {

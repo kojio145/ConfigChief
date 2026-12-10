@@ -177,7 +177,7 @@ class-map type control subscriber match-{{ c.match }} {{ c.name }}
 {% endfor %}
 {% for m in t.auth_class_conditions %}
 {% if not (t.auth_classes | selectattr('name', 'equalto', m.class) | list) %}
-{{ fail('認証の条件の中身 ' ~ m.class ~ ' の ' ~ m.seq ~ ' 番: 「認証の条件」の表に、この名前の行がありません') }}
+{{ fail('認証の条件の中身 ' ~ m.class ~ ' の ' ~ m.seq ~ ' 番: シート「認証の条件」に、この名前の行がありません') }}
 {% endif %}
 {% endfor %}
 {% set dx.seen = [] %}

@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/kojio145/configchief/internal/yamlmsg"
 	"go.yaml.in/yaml/v3"
 )
 
@@ -222,7 +223,7 @@ func Load(fsys fs.FS) (*Set, error) {
 		dec := yaml.NewDecoder(bytes.NewReader(data))
 		dec.KnownFields(true)
 		if err := dec.Decode(&y); err != nil {
-			errf("%s: %v", f, err)
+			errf("%s: %s", f, yamlmsg.Why(err))
 			continue
 		}
 		t := &Table{Name: y.Table, Title: y.Title, Since: y.Since, Key: y.Key, Checks: y.Checks, byName: map[string]*Column{}}

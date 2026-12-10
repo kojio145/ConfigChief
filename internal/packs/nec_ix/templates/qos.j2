@@ -35,7 +35,7 @@ ip access-list {{ name }} permit ip src any dest any precedence {{ v }}
    told from them in a policy ("class default" and "class class-default"
    are the same row of the dataset). #}
 {% if c.name in ['default', 'local', 'dynamic'] %}
-{{ fail('QoS のクラス ' ~ c.name ~ ': この名前は、ポリシーの表で機器の決まったクラス（class-default・class-local・class-dynamic）を指す語です（クラスを別の名前にしてください）') }}
+{{ fail('QoS のクラス ' ~ c.name ~ ': この名前は、シート「QoS のポリシー」で機器の決まったクラス（class-default・class-local・class-dynamic）を指す語です（クラスを別の名前にしてください）') }}
 {% endif %}
 class-map match-{{ c.match | required('QoS のクラス ' ~ c.name ~ ' の合わせ方') }} {{ c.name }}
 {% set k = namespace(i=0) %}

@@ -194,7 +194,7 @@ func (e *Env) Progress(open OpenCount) (*Progress, error) {
 	// The steps up to the design data in the book.
 	bookDone := false
 	if migration {
-		s := Step{ID: "old", Label: "旧コンフィグ", Page: "import", Act: "add-old"}
+		s := Step{ID: "old", Label: "旧コンフィグを置く", Page: "import", Act: "add-old"}
 		if len(old) > 0 {
 			s.State, s.Note = StepDone, fmt.Sprintf("%d ファイル", len(old))
 		} else {
@@ -206,7 +206,7 @@ func (e *Env) Progress(open OpenCount) (*Progress, error) {
 		case bk != nil:
 			s.State = StepDone
 		case len(old) > 0:
-			s.State, s.Text = StepTodo, fmt.Sprintf("旧コンフィグ %d ファイルを、まだ取り込んでいません。「取り込む」を押してください", len(old))
+			s.State, s.Text = StepTodo, fmt.Sprintf("旧コンフィグ %d ファイルを、まだ取り込んでいません。取り込んでください", len(old))
 		default:
 			s.State = StepWait
 		}
@@ -326,7 +326,7 @@ func (e *Env) Progress(open OpenCount) (*Progress, error) {
 		}
 		add(j)
 	} else {
-		s := Step{ID: "newbook", Label: "空のブック", Page: "edit", Act: "new-book"}
+		s := Step{ID: "newbook", Label: "空のブックを作る", Page: "edit", Act: "new-book"}
 		if bk != nil {
 			s.State = StepDone
 		} else {

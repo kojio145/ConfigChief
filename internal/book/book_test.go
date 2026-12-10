@@ -370,7 +370,7 @@ func TestReadWhatAPersonTyped(t *testing.T) {
 	want := []string{
 		"シート「Interfaces」の H1: 見出し「MTU」が 2 つあります。E1 の列を使います",
 		"シート「Interfaces」の E3: 「many」は整数ではありません",
-		"シート「Interfaces」の A5: A2 の行とキーが同じです（rt-a01 / GigabitEthernet0/0）。この行は読みません",
+		"シート「Interfaces」の A5: A2 の行と、行を見分ける列の値が同じです（rt-a01 / GigabitEthernet0/0）。この行は読みません",
 		"シート「Interfaces」の C6: 「maybe」は有効・無効として読めません",
 		"シート「Interfaces」の D6: 「192.0.2.300/30」は IPv4 の「アドレス/長さ」の形ではありません",
 		"シート「新旧対照表（ポート）」の A3: 新ホスト名か旧 IF 名が空です。この行は使いません",

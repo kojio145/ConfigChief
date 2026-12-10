@@ -11,5 +11,5 @@ tables:
     - {name: GigaEthernet0.0, enabled: true}
     - {name: GigaEthernet0.1, enabled: true, ipv4: negotiated}
   pppoe:
-    - {name: ppp-sample-a, physical_if: GigaEthernet0.0, logical_if: GigaEthernet0.1, username: example-user@example.net, password: dummy-ppp-password-a, auth: chap, dial_trigger: ip, restart_delay: 30, mac_override: true}
+    - {name: ppp-sample-a, physical_if: GigaEthernet0, logical_if: GigaEthernet0.1, username: example-user@example.net, password: dummy-ppp-password-a, auth: chap, dial_trigger: ip, restart_delay: 30, mac_override: true}
 findings: [G-614, G-602]

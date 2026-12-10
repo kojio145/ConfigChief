@@ -17,7 +17,7 @@
 {% endfor %}
 {% for n in t.bgp_ipv6_neighbors %}
 {% if n.vrf or not g6.row %}
-{{ fail('BGP IPv6 ネイバー ' ~ n.neighbor ~ (' （VRF ' ~ n.vrf ~ '）は、このパックでは書けません（VRF の中の IPv6 の BGP）' if n.vrf else ' は、BGP の表に VRF が空の行（AS 番号）が要ります')) }}
+{{ fail('BGP IPv6 ネイバー ' ~ n.neighbor ~ (' （VRF ' ~ n.vrf ~ '）は、このパックでは書けません（VRF の中の IPv6 の BGP）' if n.vrf else ' は、シート「BGP」に VRF が空の行（AS 番号）が要ります')) }}
 {% else %}
 {% set nb = ' neighbor ' ~ n.neighbor %}
 {{ nb }} remote-as {{ n.remote_as | required('BGP IPv6 ネイバー ' ~ n.neighbor ~ ' の相手 AS 番号') }}
@@ -106,6 +106,6 @@
 {% endif %}
 {% for o in t.bgp_ipv6_redistribute %}
 {% if not g6.row or o.source not in g6.row.ipv6_redistribute %}
-{{ fail('BGP の IPv6 の再配布の指定（' ~ o.source ~ '）は、BGP の表（VRF が空の行）の「IPv6 の再配布」に ' ~ o.source ~ ' があるときだけ書けます') }}
+{{ fail('BGP の IPv6 の再配布の指定（' ~ o.source ~ '）は、シート「BGP」（VRF が空の行）の「IPv6 の再配布」に ' ~ o.source ~ ' があるときだけ書けます') }}
 {% endif %}
 {% endfor %}

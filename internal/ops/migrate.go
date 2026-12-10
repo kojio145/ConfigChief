@@ -225,7 +225,7 @@ func sharedFinding(n convert.Note) check.Finding {
 }
 
 func clashFinding(n convert.Note) check.Finding {
-	return migFinding("M-408", n.Device, model.Ref{Table: n.Table, Key: n.Key}, "名前を直すと、先にある行とキーが同じになります。この行は書いていません")
+	return migFinding("M-408", n.Device, model.Ref{Table: n.Table, Key: n.Key}, "名前を直すと、先にある行と、行を見分ける列の値が同じになります。この行は書いていません")
 }
 
 // mappingFindings gives the findings of the mapping put on the old side.
@@ -307,7 +307,7 @@ var stateHeader = []string{"チェック", "状態", "承認", "指摘 ID", "直
 
 // approvalSheet lists the approvals of the checks of a migration with the
 // findings each covers here.
-func approvalSheet(v *Verdicts) report.Sheet {
+func (e *Env) approvalSheet(v *Verdicts) report.Sheet {
 	s := report.Sheet{Name: "承認", Lead: "移行のチェック（M-403〜M-408）の承認と、今回それぞれが当たった指摘の件数です。",
 		Header: []string{"ID", "対象", "チェック", "機器", "理由", "承認者", "日時", "今回の件数", "備考"}}
 	for _, a := range v.Approvals() {
@@ -322,7 +322,7 @@ func approvalSheet(v *Verdicts) report.Sheet {
 		if note != "" {
 			mark = report.MarkWarn
 		}
-		s.Rows = append(s.Rows, []string{a.ID, approvalTarget(a), rule, dev, a.ReasonText(), a.By, a.At, num(v.Hits[a.ID]), note})
+		s.Rows = append(s.Rows, []string{a.ID, e.ApprovalTarget(a), rule, dev, a.ReasonText(), a.By, a.At, num(v.Hits[a.ID]), note})
 		s.Marks = append(s.Marks, mark)
 	}
 	return s

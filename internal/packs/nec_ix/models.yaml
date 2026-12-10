@@ -1,8 +1,12 @@
 # The shapes of the series (appendix B 6). The IDs name the ports, not a
 # product: "ix-2ge-8sw" has 2 routed Gigabit Ethernet ports and a built-in
 # switch of 8 ports. The names of the ports: README, "機種の定義".
-# other_names: the base interface of the built-in switch, and the interfaces
-# of its VLAN groups and their subinterfaces (V-111; README, "VLAN とスイッチ").
+# other_names: the built-in switch itself (the row of its block "device"),
+# and the interfaces of its VLAN groups and their subinterfaces (V-111;
+# README, "VLAN とスイッチ"). Its base interface is base_if of its ports.
+# vlan_if: the interface of a VLAN group, {g} the number of the group; the
+# proposal numbers the groups 1, 2, ... in the order of the VLANs, and gives
+# the only VLAN in use the base interface of the switch (appendix B 6.3).
 # names: what the names of the interfaces tell (appendix B 6.1).
 # vlan_of: the interface of a VLAN group, "<device>:<group>.0" (README, "VLAN
 # とスイッチ"): the number of the group is what a port added to it gets as its
@@ -10,8 +14,14 @@
 # of ports, numbered 1 to the number of ports of the switch); the pack
 # keeps it in the column of the access VLAN (README, "VLAN グループの番号と
 # アクセス VLAN").
-# parent_if: the subinterfaces "GigaEthernet0.1" and up are under the base
-# interface "GigaEthernet0.0" (pack.yaml, interfaces.subif).
+# The subinterfaces "GigaEthernet0.1" and up are under the port
+# "GigaEthernet0" (pack.yaml, interfaces.subif): no parent_if.
+# port, port_base: a port ("device GigaEthernet0") has a row of its own, and
+# its base interface ("interface GigaEthernet0.0") another (spec 14.46;
+# README, "ポートと基本 IF"). port_columns are the columns of the block
+# "device" (and "system subinterfaces", the peer of the cable): the rest of
+# a port of another vendor goes to the row of the base interface when the
+# port has settings of an interface. port_both are on both rows.
 # unsupported (G-607): EIGRP is in no model of the series (README, "EIGRP":
 # the routing protocols of FD 1 and the chapter 10 of CRM).
 # The zone-based firewall and the old inspection (CBAC) of Cisco (appendix A
@@ -22,16 +32,19 @@
 # the other end of the cable may have another number (checks X-384, X-389).
 names:
   vlan_of: '^.+:(?P<vlan>\d+)\.0$'
-  parent_if: "{parent}.0"
+  port: '^GigaEthernet\d+$'
+  port_base: "{port}.0"
+  port_columns: [speed, duplex, speed_advertise, speed_nonegotiate, negotiation, mdi, mdix_auto, media_type, flow_control_receive, flow_control_send, port_description, max_subinterfaces, switch_qos_scheduler, switch_router_priority, peer_device, peer_if]
+  port_both: [enabled, description, note]
   local_access_vlan: '^.+:port\d+$'
 models:
   - id: ix-1ge-4sw
     title: {ja: "L3 の GE×1 ＋ 内蔵スイッチ 4 ポート", en: "1 routed GE port and a built-in switch of 4 ports"}
     ports:
-      - {name: GigaEthernet0.0, role: wan, sub: GigaEthernet0}
-      - {range: "GigaEthernet1:port[1-4]", role: switch, vlan_if: "GigaEthernet1:{p}.0"}
+      - {name: GigaEthernet0, role: wan}
+      - {range: "GigaEthernet1:port[1-4]", role: switch, base_if: GigaEthernet1.0, vlan_if: "GigaEthernet1:{g}.0"}
     logical: {loopback: "Loopback{n}.0", tunnel: "Tunnel{n}.0", subif: "{parent}.{i}", pppoe: "{parent}.{i}", vlan: "BVI{j}"}
-    other_names: ["GigaEthernet1.0", "GigaEthernet1:{n}.{n}"]
+    other_names: ["GigaEthernet1", "GigaEthernet1:{n}.{n}"]
     limits: {switch_ports: 4}
     unsupported:
       - {name: EIGRP, table: eigrp_processes, hint: "OSPF かスタティックで設計し直してください（EIGRP を別の経路制御に置き換えるのは設計の判断なので、ツールは書き換えません）"}
@@ -45,11 +58,11 @@ models:
   - id: ix-2ge-8sw
     title: {ja: "L3 の GE×2 ＋ 内蔵スイッチ 8 ポート", en: "2 routed GE ports and a built-in switch of 8 ports"}
     ports:
-      - {name: GigaEthernet0.0, role: wan, sub: GigaEthernet0}
-      - {name: GigaEthernet1.0, role: wan, sub: GigaEthernet1}
-      - {range: "GigaEthernet2:port[1-8]", role: switch, vlan_if: "GigaEthernet2:{p}.0"}
+      - {name: GigaEthernet0, role: wan}
+      - {name: GigaEthernet1, role: wan}
+      - {range: "GigaEthernet2:port[1-8]", role: switch, base_if: GigaEthernet2.0, vlan_if: "GigaEthernet2:{g}.0"}
     logical: {loopback: "Loopback{n}.0", tunnel: "Tunnel{n}.0", subif: "{parent}.{i}", pppoe: "{parent}.{i}", vlan: "BVI{j}"}
-    other_names: ["GigaEthernet2.0", "GigaEthernet2:{n}.{n}"]
+    other_names: ["GigaEthernet2", "GigaEthernet2:{n}.{n}"]
     limits: {switch_ports: 8}
     unsupported:
       - {name: EIGRP, table: eigrp_processes, hint: "OSPF かスタティックで設計し直してください（EIGRP を別の経路制御に置き換えるのは設計の判断なので、ツールは書き換えません）"}
@@ -63,10 +76,10 @@ models:
   - id: ix-4ge
     title: {ja: "L3 の GE×4（内蔵スイッチなし）", en: "4 routed GE ports, no built-in switch"}
     ports:
-      - {name: GigaEthernet0.0, role: wan, sub: GigaEthernet0}
-      - {name: GigaEthernet1.0, role: wan, sub: GigaEthernet1}
-      - {name: GigaEthernet2.0, role: lan, sub: GigaEthernet2}
-      - {name: GigaEthernet3.0, role: lan, sub: GigaEthernet3}
+      - {name: GigaEthernet0, role: wan}
+      - {name: GigaEthernet1, role: wan}
+      - {name: GigaEthernet2, role: lan}
+      - {name: GigaEthernet3, role: lan}
     logical: {loopback: "Loopback{n}.0", tunnel: "Tunnel{n}.0", subif: "{parent}.{i}", pppoe: "{parent}.{i}", vlan: "BVI{j}"}
     limits: {switch_ports: 0}
     # No built-in switch (UM): a row of a switch port that is not routed.
@@ -91,7 +104,7 @@ models:
 # changed. With the version of the device written ("生成先の OS 版"), a row
 # that uses a function of a later version stops (G-615); without it, the
 # device gets one notice of the functions written (G-616). Sources:
-# secretary/m0/cmdref.md, "NEC IX の OS の版（M32）".
+# the development notes, "NEC IX の OS の版（M32）".
 since:
   # Multicast (CRM 11 PIM: Version 10.4 added bsr-candidate, rp-candidate,
   # rp-override; FD 2.23.5 "Ver10.4 以降、BSR による RP とマルチキャスト

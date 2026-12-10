@@ -497,7 +497,7 @@ func (e *Env) importDoc(o *ImportOutcome, now time.Time) *report.Doc {
 	all := report.Sheet{
 		Name:   "行の一覧",
 		Lead:   "取り込んだファイルのすべての行です。",
-		Header: []string{"機器", "ファイル", "行番号", "文面", "状態", "行き先", "規則", "判定", "判定の理由", "まとまり", "理由"},
+		Header: []string{"機器", "ファイル", "行番号", "文面", "状態", "行き先", "判定", "判定の理由", "まとまり", "理由", "当たった規則（パックを直す人へ）"},
 		Code:   []int{3},
 	}
 	notes := report.Sheet{Name: "注意", Header: []string{"ファイル", "機器", "内容"}}
@@ -548,7 +548,7 @@ func (e *Env) importDoc(o *ImportOutcome, now time.Time) *report.Doc {
 			case l.State == importer.Ignored:
 				mark = report.MarkIgnored
 			}
-			all.Rows = append(all.Rows, []string{r.Device, f.Path, num(l.Line), text, stateWords[l.State], strings.Join(uniq(to), "; "), l.RuleID, judged, why, group, l.Reason})
+			all.Rows = append(all.Rows, []string{r.Device, f.Path, num(l.Line), text, stateWords[l.State], strings.Join(uniq(to), "; "), judged, why, group, l.Reason, l.RuleID})
 			all.Marks = append(all.Marks, mark)
 		}
 	}
@@ -776,7 +776,7 @@ func (e *Env) compareDoc(o *CompareOutcome, now time.Time) *report.Doc {
 		}
 	}
 	if mig != nil {
-		d.Sheets = append(d.Sheets, approvalSheet(mig))
+		d.Sheets = append(d.Sheets, e.approvalSheet(mig))
 	}
 	d.Sheets = append(d.Sheets, notes)
 	return d

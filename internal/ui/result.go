@@ -40,12 +40,18 @@ type FindingView struct {
 	Table    string `json:"table"`
 	Row      string `json:"row"`
 	Column   string `json:"column"`
-	At       string `json:"at"`   // the cell of the book
-	Line     int    `json:"line"` // the line of the configuration (0 = none)
-	Text     string `json:"text"` // that line, the secrets masked
-	Message  string `json:"message"`
-	Fix      string `json:"fix"` // how the finding is put right
-	Evidence []Pair `json:"evidence"`
+	At       string `json:"at"` // the cell of the book
+	// Where the table opens for the finding when no cell is known (spec
+	// 14.46.4): the table by its internal name, the values of its key but
+	// the device, and the column by its internal name.
+	Sheet    string   `json:"sheet"`
+	Keys     []string `json:"keys"`
+	ColKey   string   `json:"colKey"`
+	Line     int      `json:"line"` // the line of the configuration (0 = none)
+	Text     string   `json:"text"` // that line, the secrets masked
+	Message  string   `json:"message"`
+	Fix      string   `json:"fix"` // how the finding is put right
+	Evidence []Pair   `json:"evidence"`
 	// State: "open" (a person has to look at it), "fix" (open, and it cannot
 	// be approved: the value or the text is put right), "approved", "info".
 	State     string `json:"state"`
@@ -350,7 +356,7 @@ func (s *Session) result(e *ops.Env, o *ops.GenerateOutcome, now time.Time) *Res
 	}
 
 	for _, a := range o.Approvals {
-		av := ApprovalView{ID: a.ID, Target: ops.ApprovalTarget(a), Rule: a.Rule, Devices: a.Device,
+		av := ApprovalView{ID: a.ID, Target: e.ApprovalTarget(a), Rule: a.Rule, Devices: a.Device,
 			Reason: a.ReasonText(), By: a.By, At: a.At, Hits: o.Hits[a.ID], Note: o.Refused[a.ID]}
 		if a.Scope != nil {
 			av.Rule, av.Devices = a.Scope.Rule, a.Scope.Devices
@@ -378,6 +384,7 @@ func findingView(e *ops.Env, o *ops.GenerateOutcome, f ops.Judged) FindingView {
 		Severity: f.Severity, Word: check.SeverityTitle(f.Severity), Device: f.Device,
 		Table: p.Table, Row: p.Row, Column: p.Column, At: f.At, Line: f.Line, Text: p.Text,
 		Message: f.Message, Fix: rule.Fix, Evidence: []Pair{},
+		Sheet: f.Ref.Table, Keys: refKeys(f.Ref.Key), ColKey: f.Ref.Column,
 	}
 	for _, kv := range f.Evidence {
 		fv.Evidence = append(fv.Evidence, Pair{kv.Name, kv.Value})
@@ -399,4 +406,17 @@ func findingView(e *ops.Env, o *ops.GenerateOutcome, f ops.Judged) FindingView {
 		}
 	}
 	return fv
+}
+
+// refKeys gives the values of the key of a row a finding names
+// ("device=rt-a01,name=Gi0" → ["Gi0"]): the device is narrowed apart.
+func refKeys(key string) []string {
+	out := []string{}
+	for _, p := range strings.Split(key, ",") {
+		name, val, ok := strings.Cut(p, "=")
+		if ok && name != "device" && val != "" {
+			out = append(out, val)
+		}
+	}
+	return out
 }

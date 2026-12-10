@@ -232,7 +232,7 @@ func (b *Book) unread(s *sheet.Sheet, info *SheetInfo, keys, titles []string) bo
 		return false
 	}
 	info.Unread = true
-	b.problemf(s.Name, "", "1 行目に、キーの列「%s」の見出しがありません（見出しは 1 行目に置きます）。このシートは読みません", strings.Join(miss, "」「"))
+	b.problemf(s.Name, "", "1 行目に、行を見分ける列「%s」の見出しがありません（見出しは 1 行目に置きます）。このシートは読みません", strings.Join(miss, "」「"))
 	return true
 }
 
@@ -346,7 +346,7 @@ func (b *Book) readTable(s *sheet.Sheet, t *schema.Table) {
 		if !b.Data.Adopt(row) {
 			first := b.Data.Tables[t.Name].Find(row.Key)
 			b.Problems = append(b.Problems, Problem{Sheet: s.Name, Addr: addr(0, r), Kind: "V-105", Device: row.Get(t.DeviceColumn()),
-				Text: fmt.Sprintf("%s の行とキーが同じです（%s）。この行は読みません", first.Origins[0].Addr, keyShown(t, row))})
+				Text: fmt.Sprintf("%s の行と、行を見分ける列の値が同じです（%s）。この行は読みません", first.Origins[0].Addr, keyShown(t, row))})
 		}
 	}
 }

@@ -1,7 +1,7 @@
 {# PPPoE. Syntax: cmdref 4.12 and 7.12. A row is a PPP profile, bound to its
    sub-interface by "ppp binding" (interfaces.j2). The sub-interface of a
-   port is the PPPoE interface itself, and the base interface of the same
-   port ("<port>.0") is the physical side. #}
+   port is the PPPoE interface itself, and the port ("<port>", the row of
+   its block "device"; spec 14.46) is the physical side. #}
 {% for p in t.pppoe %}
 {% set what = 'PPPoE ' ~ p.name %}
 {% if ' ' in p.name or p.name | length > 31 %}
@@ -22,9 +22,9 @@
 {% if port | length != 2 or port[1] == '0' or ':' in p.logical_if %}
 {{ fail(what ~ ' の論理 IF「' ~ p.logical_if ~ '」は書けません（NEC IX では、回線につながるポートのサブインタフェース「ポート名.1」以降が PPPoE の IF です）') }}
 {% elif not n.seen %}
-{{ fail(what ~ ' の論理 IF ' ~ p.logical_if ~ ' が、インタフェースの表にありません') }}
-{% elif p.physical_if != port[0] ~ '.0' %}
-{{ fail(what ~ ' の物理 IF「' ~ p.physical_if ~ '」は書けません（NEC IX では、論理 IF と同じポートの「' ~ port[0] ~ '.0」です）') }}
+{{ fail(what ~ ' の論理 IF ' ~ p.logical_if ~ ' が、シート「インタフェース」にありません') }}
+{% elif p.physical_if != port[0] %}
+{{ fail(what ~ ' の物理 IF「' ~ p.physical_if ~ '」は書けません（NEC IX では、論理 IF と同じポート「' ~ port[0] ~ '」です）') }}
 {% endif %}
 {% if n.same > 1 %}
 {{ fail(what ~ ': 同じ論理 IF を使う PPPoE の行が、ほかにあります') }}

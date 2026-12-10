@@ -134,7 +134,7 @@ radius scheme {{ g.name }}
 {% endif %}
 {% endfor %}
 {% if not hit.found %}
-{{ fail(what ~ ': サーバ「' ~ name ~ '」が、AAA のサーバの表（方式 radius）にありません') }}
+{{ fail(what ~ ': サーバ「' ~ name ~ '」が、シート「AAA のサーバ」（方式 radius）にありません') }}
 {% endif %}
 {% endfor %}
 {% if sch.timeout != '' %}
@@ -192,7 +192,7 @@ domain system
 {% endif %}
 {% endfor %}
 {% if not gfound.ok %}
-{{ fail(what ~ ': サーバグループ「' ~ gname ~ '」が、AAA のサーバグループの表（方式 radius）にありません') }}
+{{ fail(what ~ ': サーバグループ「' ~ gname ~ '」が、シート「AAA のサーバグループ」（方式 radius）にありません') }}
 {% endif %}
 {% set seq.s = seq.s ~ ' radius-scheme ' ~ gname %}
 {% set seq.stage = 1 %}

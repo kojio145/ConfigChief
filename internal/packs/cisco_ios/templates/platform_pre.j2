@@ -31,7 +31,7 @@
 {% endfor %}
 {% for a in rows_p %}
 {% if a.vendor == 'cisco_ios' and not a.if_name and a.section is startingwith('controller ') and a.section not in pre.paths %}
-{{ fail('機種固有の設定の行「' ~ a.line ~ '」: かたまり「' ~ a.section ~ '」の最初の行が表にありません（かたまりの最初の行を足すか、「かたまり」を直してください。かたまりは 3 段までです）') }}
+{{ fail('機種固有の設定の行「' ~ a.line ~ '」: かたまり「' ~ a.section ~ '」の最初の行がシート「機種固有の設定」にありません（かたまりの最初の行を足すか、「かたまり」を直してください。かたまりは 3 段までです）') }}
 {% endif %}
 {% endfor %}
 {% if pre.line %}

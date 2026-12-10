@@ -24,7 +24,7 @@
 {% endif %}
 {% endfor %}
 {% if not n.seen %}
-{{ fail('OSPF インタフェース ' ~ o.if_name ~ ' が、インタフェースの表にありません') }}
+{{ fail('OSPF インタフェース ' ~ o.if_name ~ ' が、シート「インタフェース」にありません') }}
 {% endif %}
 {% endfor %}
 {% for f in t.fhrp %}
@@ -35,7 +35,7 @@
 {% endif %}
 {% endfor %}
 {% if not n.seen %}
-{{ fail('冗長化の IF ' ~ f.if_name ~ ' が、インタフェースの表にありません') }}
+{{ fail('冗長化の IF ' ~ f.if_name ~ ' が、シート「インタフェース」にありません') }}
 {% endif %}
 {% endfor %}
 {% for u in t.tunnels %}
@@ -46,7 +46,7 @@
 {% endif %}
 {% endfor %}
 {% if not n.seen %}
-{{ fail('トンネル IF ' ~ u.if_name ~ ' が、インタフェースの表にありません') }}
+{{ fail('トンネル IF ' ~ u.if_name ~ ' が、シート「インタフェース」にありません') }}
 {% endif %}
 {% endfor %}
 {# PPPoE: the port and the Dialer interface meet by the number of the pool
@@ -72,10 +72,10 @@
 {% if not p.logical_if is startingwith('Dialer') or not num is digits or num | int < 1 or num | int > 255 %}
 {{ fail(what ~ ' の論理 IF「' ~ p.logical_if ~ '」は書けません（Cisco では Dialer1〜Dialer255 です。番号をプールの番号に使います）') }}
 {% elif not n.logic %}
-{{ fail(what ~ ' の論理 IF ' ~ p.logical_if ~ ' が、インタフェースの表にありません') }}
+{{ fail(what ~ ' の論理 IF ' ~ p.logical_if ~ ' が、シート「インタフェース」にありません') }}
 {% endif %}
 {% if not n.phys %}
-{{ fail(what ~ ' の物理 IF ' ~ p.physical_if ~ ' が、インタフェースの表にありません') }}
+{{ fail(what ~ ' の物理 IF ' ~ p.physical_if ~ ' が、シート「インタフェース」にありません') }}
 {% elif p.physical_if == p.logical_if %}
 {{ fail(what ~ ' の物理 IF と論理 IF が同じです（Cisco では、回線につながるポートと Dialer を分けて書きます）') }}
 {% endif %}
@@ -96,7 +96,7 @@
 {% endif %}
 {% endfor %}
 {% if not n.seen %}
-{{ fail('IPv6 の冗長化の IF ' ~ f.if_name ~ ' が、インタフェースの表にありません') }}
+{{ fail('IPv6 の冗長化の IF ' ~ f.if_name ~ ' が、シート「インタフェース」にありません') }}
 {% endif %}
 {% endfor %}
 {% if device.vrrp_version == '3' %}
@@ -396,7 +396,7 @@ interface {{ i.name }}{{ ' type tunnel' if vt.tunnel else '' }}
 {% endif %}
  ip ospf authentication-key {{ o.auth_key }}
 {% elif o.auth_type in ['', 'none', 'key_chain'] and (o.auth_key or o.auth_key_id != '') %}
-{{ fail(what ~ ' に鍵がありますが、認証が simple でも md5 でもありません（キーチェーンの鍵は、キーチェーンの表に書きます）') }}
+{{ fail(what ~ ' に鍵がありますが、認証が simple でも md5 でもありません（キーチェーンの鍵は、シート「キーチェーン」に書きます）') }}
 {% elif o.auth_type == 'simple' and o.auth_key_id != '' %}
 {{ fail(what ~ ' の認証の鍵番号は、認証が md5 のときだけ書けます') }}
 {% endif %}
@@ -521,7 +521,7 @@ interface {{ i.name }}{{ ' type tunnel' if vt.tunnel else '' }}
 {% endif %}
 {% endfor %}
 {% if not sec.seen %}
-{{ fail(what ~ ' は種類が ipsec ですが、IPsec の表に、このトンネル IF の行がありません') }}
+{{ fail(what ~ ' は種類が ipsec ですが、シート「IPsec」に、このトンネル IF の行がありません') }}
 {% endif %}
 {% endif %}
 {# The lines of IPsec kept as the device writes them, and "tunnel vrf" of a

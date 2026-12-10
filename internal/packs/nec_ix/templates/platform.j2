@@ -53,23 +53,23 @@
 {% for a in rows_p %}
 {% if a.vendor == 'nec_ix' and not a.if_name and ((a.section is startingwith('ipsec autokey-map ')) or (a.section is startingwith('ipsec dynamic-map '))) %}
 {% if a.section not in maps.n %}
-{{ fail('機種固有の設定の行「' ~ a.line ~ '」: かたまり「' ~ a.section ~ '」のポリシーマップを、IPsec の表のどの行も作りません（NEC IX のパックがポリシーマップに付けるのは、IKE の版 1 の行の ipsec-<トンネルの番号>、方式 policy の行の名前です）') }}
+{{ fail('機種固有の設定の行「' ~ a.line ~ '」: かたまり「' ~ a.section ~ '」のポリシーマップを、シート「IPsec」のどの行も作りません（NEC IX のパックがポリシーマップに付けるのは、IKE の版 1 の行の ipsec-<トンネルの番号>、方式 policy の行の名前です）') }}
 {% endif %}
 {% elif a.vendor == 'nec_ix' and not a.if_name and (a.section is startingwith('device ')) %}
 {% if not (t.interfaces | selectattr('name', 'startingwith', (a.section | replace('device ', '')) ~ '.') | list) %}
-{{ fail('機種固有の設定の行「' ~ a.line ~ '」: かたまり「' ~ a.section ~ '」のデバイスの IF（' ~ (a.section | replace('device ', '')) ~ '.0 など）が「インタフェース」の表にありません') }}
+{{ fail('機種固有の設定の行「' ~ a.line ~ '」: かたまり「' ~ a.section ~ '」のデバイスの IF（' ~ (a.section | replace('device ', '')) ~ '.0 など）がシート「インタフェース」にありません') }}
 {% endif %}
 {% elif a.vendor == 'nec_ix' and not a.if_name and a.section and (a.section | split(' / ') | length) <= 2 and ((a.section is startingwith('router bgp ')) or (a.section is startingwith('ip router ospf ')) or (a.section is startingwith('ipv6 router ospf ')) or (a.section is startingwith('route-map ')) or (a.section is startingwith('ppp profile ')) or (a.section is startingwith('ipv6 dhcp client-profile ')) or (a.section is startingwith('ipv6 dhcp server-profile ')) or (a.section is startingwith('class-map ')) or (a.section is startingwith('policy-map '))) and a.section not in plt.paths %}
 {# A line of a block the tables write (spec 14.44.1): the block is
    entered once more here, below. #}
 {% elif a.vendor == 'nec_ix' and not a.if_name and a.section and not (a.section is startingwith('watch-group ')) and a.section not in plt.paths %}
-{{ fail('機種固有の設定の行「' ~ a.line ~ '」: かたまり「' ~ a.section ~ '」の最初の行が表にありません（かたまりの最初の行を足すか、「かたまり」を直してください。かたまりは 3 段までです）') }}
+{{ fail('機種固有の設定の行「' ~ a.line ~ '」: かたまり「' ~ a.section ~ '」の最初の行がシートにありません（かたまりの最初の行を足すか、「かたまり」を直してください。かたまりは 3 段までです）') }}
 {% endif %}
 {% if a.vendor == 'nec_ix' and a.if_name %}
 {% if a.section %}
 {{ fail('機種固有の設定の行「' ~ a.line ~ '」: インタフェースの下の行に「かたまり」は書けません（NEC IX のパックは、インタフェースのすぐ下の行だけを書きます）') }}
 {% elif not (t.interfaces | selectattr('name', 'equalto', a.if_name) | list) or ':port' in a.if_name %}
-{{ fail('機種固有の設定の行「' ~ a.line ~ '」: インタフェース ' ~ a.if_name ~ ' が「インタフェース」の表にありません') }}
+{{ fail('機種固有の設定の行「' ~ a.line ~ '」: インタフェース ' ~ a.if_name ~ ' がシート「インタフェース」にありません') }}
 {% endif %}
 {% endif %}
 {% endfor %}

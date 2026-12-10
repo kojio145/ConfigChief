@@ -258,8 +258,9 @@ func (e *Env) LinkFacts() (*LinkFacts, error) {
 						continue
 					}
 					out.SwitchPorts[host] = append(out.SwitchPorts[host], p.Name)
+					// The interface of the first VLAN group, as an example.
 					if out.VlanIf[host] == "" && p.VlanIf != "" {
-						out.VlanIf[host] = p.VlanIf
+						out.VlanIf[host] = strings.ReplaceAll(p.VlanIf, "{g}", "1")
 					}
 				}
 			}

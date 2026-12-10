@@ -9,7 +9,6 @@ import (
 	"github.com/kojio145/configchief/internal/book"
 	"github.com/kojio145/configchief/internal/check"
 	"github.com/kojio145/configchief/internal/convert"
-	"github.com/kojio145/configchief/internal/project"
 	"github.com/kojio145/configchief/internal/report"
 )
 
@@ -232,9 +231,6 @@ func (e *Env) FindingPlace(o *GenerateOutcome, f check.Finding) FindingPlace {
 	}
 	return p
 }
-
-// ApprovalTarget tells in words what an approval is for.
-func ApprovalTarget(a project.Approval) string { return approvalTarget(a) }
 
 // LastGeneration tells when the configurations were generated last: the time
 // of the newest record under state/snapshots ("" = never).

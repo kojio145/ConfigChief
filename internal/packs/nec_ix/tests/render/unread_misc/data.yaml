@@ -8,7 +8,7 @@ tables:
     - {name: GigaEthernet0.0, enabled: true}
     - {name: GigaEthernet0.1, enabled: true, ipv4: negotiated}
   pppoe:
-    - {name: ppp-d, physical_if: GigaEthernet0.0, logical_if: GigaEthernet0.1, username: sample-user@example.net, password: dummy-ppp-password-d, auth: chap}
+    - {name: ppp-d, physical_if: GigaEthernet0, logical_if: GigaEthernet0.1, username: sample-user@example.net, password: dummy-ppp-password-d, auth: chap}
   platform_lines:
     - {line: "scheduler timetable cl-a datetime * 30", vendor: nec_ix, seq: 1}
     - {section: "ppp profile ppp-d", line: "lcp pfc", vendor: nec_ix, seq: 2}

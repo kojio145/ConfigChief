@@ -209,7 +209,7 @@ rules:
   # a DHCPv6 server.
   - id: dhcp6.enable
     match: '^ipv6 dhcp enable$'
-    ignore: パックが書く行（DHCPv6 サーバを使う機器で書く。別紙 A 3.23）
+    ignore: パックが書く行（DHCPv6 サーバを使う機器で書く）
   - id: dhcp6.client
     match: '^ipv6 dhcp client-profile (?P<name>\S+)$'
     children:

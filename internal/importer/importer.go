@@ -408,7 +408,7 @@ func (x *run) apply(nodes []*conftree.Node, rules []*pack.Rule, sc scope) {
 			if r.When != "" {
 				v, err := x.eng.Eval(r.When, vars)
 				if err != nil {
-					x.unknown(n, r.ID, fmt.Sprintf("規則 %s の when（%s）: %v", r.ID, r.When, err))
+					x.unknown(n, r.ID, fmt.Sprintf("パックの規則の条件を調べられません: %v", err))
 					hit = true
 					break
 				}
@@ -446,7 +446,7 @@ func nearMiss(rules []*pack.Rule, norm string) string {
 			v, _ = folded.LoadOrStore(r, re)
 		}
 		if re := v.(*regexp.Regexp); re != nil && !r.Match.MatchString(norm) && re.MatchString(norm) {
-			return fmt.Sprintf("大文字と小文字の違いを無視すれば、規則 %s に当たります（パックの規則と字の大小が違います）", r.ID)
+			return fmt.Sprintf("大文字と小文字の違いを無視すれば、パックの規則に当たります（パックの規則と字の大小が違います。パックを直す人へ: 規則 %s）", r.ID)
 		}
 	}
 	return ""
@@ -536,7 +536,7 @@ func (x *run) fire(n *conftree.Node, r *pack.Rule, sc scope, caps, own map[strin
 			x.unknown(n, r.ID, msg)
 			return
 		}
-		x.unknown(n, r.ID, fmt.Sprintf("規則 %s: %v", r.ID, err))
+		x.unknown(n, r.ID, fmt.Sprintf("パックの規則で読めませんでした: %v", err))
 	}
 	o := model.Origin{Kind: "config", File: x.file, Line: n.Line}
 
@@ -562,7 +562,7 @@ func (x *run) fire(n *conftree.Node, r *pack.Rule, sc scope, caps, own map[strin
 			}
 			val, err := x.eng.Expand(kv.Value, vars)
 			if err != nil {
-				return fmt.Errorf("%s（%s）: %w", col, kv.Value, err)
+				return fmt.Errorf("%s: %w（パックを直す人へ: 式 %s）", x.colTitle(into, col), err, kv.Value)
 			}
 			if val == "" {
 				continue // an empty value is not written
@@ -663,7 +663,7 @@ func (x *run) below(n *conftree.Node, r *pack.Rule, sc scope) {
 		x.apply(n.Children, append(append([]*pack.Rule{}, r.Children...), r.Borrowed...), sc)
 	default:
 		for _, c := range n.Children {
-			x.unknown(c, "", "親の行の規則 "+r.ID+" に、子の行の規則がありません")
+			x.unknown(c, "", "親の行は読めましたが、この子の行に当たる規則がパックにありません（パックを直す人へ: 親の行の規則 "+r.ID+"）")
 		}
 	}
 }
@@ -676,7 +676,7 @@ func (x *run) same(n *conftree.Node, r *pack.Rule) bool {
 	first := x.took[r.SameAs]
 	switch {
 	case first == nil:
-		x.unknown(n, r.ID, fmt.Sprintf("比べる相手（規則 %s が取り込んだ行）が、この行より前にありません", r.SameAs))
+		x.unknown(n, r.ID, fmt.Sprintf("比べる相手の行が、この行より前にありません（パックを直す人へ: 規則 %s が取り込む行）", r.SameAs))
 	case !sameBelow(first, n):
 		x.unknown(n, r.ID, fmt.Sprintf("%d 行目（%s）と下の行が違います。同じ設定として取り込めるのは、下の行が同じときだけです",
 			first.Line, conftree.Normalize(first.Text)))
@@ -757,7 +757,7 @@ func (x *run) key(table string, spec []model.KV, vars map[string]any) ([]model.K
 		}
 		v, err := x.eng.Expand(kv.Value, vars)
 		if err != nil {
-			return nil, fmt.Errorf("キー %s（%s）: %w", kv.Name, kv.Value, err)
+			return nil, fmt.Errorf("行を見分ける列 %s（%s）: %w", kv.Name, kv.Value, err)
 		}
 		key = append(key, model.KV{Name: kv.Name, Value: v})
 	}
@@ -801,13 +801,13 @@ func (x *run) one(t *schema.Table, c *schema.Column, val string) (string, error)
 	if c.Type == "ifname" && val != "" {
 		name, err := x.p.IfName(val)
 		if err != nil {
-			return "", fmt.Errorf("%s の %s: %w", t.Name, c.Name, err)
+			return "", fmt.Errorf("シート「%s」の「%s」: %w", t.Title.JA, c.Title.JA, err)
 		}
 		val = name
 	}
 	v, err := c.Normalize(val)
 	if err != nil {
-		return "", fmt.Errorf("%s の %s: %w", t.Name, c.Name, err)
+		return "", fmt.Errorf("シート「%s」の「%s」: %w", t.Title.JA, c.Title.JA, err)
 	}
 	return v, nil
 }
@@ -1148,12 +1148,12 @@ func (x *run) derive() {
 			x.touch(src, "")
 			err := x.deriveOne(d, src)
 			if err != nil {
-				reason := fmt.Sprintf("まとめる規則 %s が行を作れませんでした: %v", d.ID, err)
+				reason := fmt.Sprintf("パックのまとめる規則が行を作れませんでした: %v（パックを直す人へ: 規則 %s）", err, d.ID)
 				if msg, ok := said(err); ok {
 					reason = msg
-					x.warnf("derive %s（%s の %s）: %s", d.ID, d.For, src.KeyText(), msg)
+					x.warnf("%s: %s", x.rowName(d.For, src), msg)
 				} else {
-					x.warnf("derive %s（%s の %s）: %v", d.ID, d.For, src.KeyText(), err)
+					x.warnf("%s: パックのまとめる規則が止まりました: %v（パックを直す人へ: 規則 %s）", x.rowName(d.For, src), err, d.ID)
 				}
 				for r := range x.touched {
 					x.failed[r] = reason
@@ -1178,7 +1178,7 @@ func (x *run) derive() {
 				}
 				reason := x.failed[r]
 				if reason == "" {
-					reason = fmt.Sprintf("作業用の表 %s に入りましたが、まとめる規則（derive）に使われませんでした", name)
+					reason = fmt.Sprintf("パックはこの行を読みましたが、パラメータブックに入れる先がありませんでした（パックを直す人へ: 作業用の表 %s が、まとめる規則に使われていません）", name)
 				}
 				x.back(lines, reason)
 				continue
@@ -1189,7 +1189,7 @@ func (x *run) derive() {
 			}
 			for _, col := range r.Columns() {
 				if !isKey[col] && !cols[col] {
-					x.back(originLines(r.Cells[col].Origins), fmt.Sprintf("作業用の表 %s の %s に入りましたが、まとめる規則（derive）がこの値を使っていません", name, col))
+					x.back(originLines(r.Cells[col].Origins), fmt.Sprintf("パックはこの行の値を読みましたが、パラメータブックに入れていません（パックを直す人へ: 作業用の表 %s の %s を、まとめる規則が使っていません）", name, col))
 				}
 			}
 		}
@@ -1531,7 +1531,7 @@ func (x *run) deriveItem(d *pack.Derive, src *model.Row, vars map[string]any, ea
 		}
 		val, err := x.eng.Expand(s.Value, vars)
 		if err != nil {
-			return fmt.Errorf("%s（%s）: %w", col, s.Value, err)
+			return fmt.Errorf("%s: %w（パックを直す人へ: 式 %s）", x.colTitle(into, col), err, s.Value)
 		}
 		if val == "" {
 			continue
@@ -1551,7 +1551,7 @@ func (x *run) deriveItem(d *pack.Derive, src *model.Row, vars map[string]any, ea
 		}
 		val, err := x.eng.Expand(s.Value, vars)
 		if err != nil {
-			return fmt.Errorf("%s（%s）: %w", col, s.Value, err)
+			return fmt.Errorf("%s: %w（パックを直す人へ: 式 %s）", x.colTitle(into, col), err, s.Value)
 		}
 		w := write{col: col, append: true, replace: true}
 		if strings.TrimSpace(val) != "" {
@@ -1706,7 +1706,7 @@ func Adapt(p *pack.Pack, sc *schema.Set, ds *model.Dataset, device string) ([]No
 				x.warnf("%s: %s", x.rowName(d.For, src), msg)
 				continue
 			}
-			x.warnf("adapt %s（%s の %s）: %v", d.ID, d.For, src.KeyText(), err)
+			x.warnf("%s: 置き換えの手順が止まりました: %v（パックを直す人へ: 手順 %s）", x.rowName(d.For, src), err, d.ID)
 		}
 	}
 	return x.notes, x.res.Warnings
@@ -1714,21 +1714,54 @@ func Adapt(p *pack.Pack, sc *schema.Set, ds *model.Dataset, device string) ([]No
 
 // rowName names a row for a person: the title of its table, and its key
 // without the device (the finding has the device).
+// colTitle names a column of the row by its heading in the book
+// (「…」), or by the name inside when the row or column is not known.
+func (x *run) colTitle(r *model.Row, col string) string {
+	if r != nil {
+		if t, _ := x.table(r.Table); t != nil {
+			if c := t.Column(col); c != nil && c.Title.JA != "" {
+				return "「" + c.Title.JA + "」"
+			}
+		}
+	}
+	return "「" + col + "」"
+}
+
+// cellName names a column the way the book does: シート「…」の「…」.
+func (x *run) cellName(table, col string) string {
+	name, head := table, col
+	if t, _ := x.table(table); t != nil {
+		if t.Title.JA != "" {
+			name = t.Title.JA
+		}
+		if c := t.Column(col); c != nil && c.Title.JA != "" {
+			head = c.Title.JA
+		}
+	}
+	return "シート「" + name + "」の「" + head + "」"
+}
+
 func (x *run) rowName(table string, r *model.Row) string {
 	name := table
-	if t, _ := x.table(table); t != nil && t.Title.JA != "" {
+	t, _ := x.table(table)
+	if t != nil && t.Title.JA != "" {
 		name = t.Title.JA
 	}
 	var key []string
 	for _, k := range r.Key {
 		if k.Name != "device" && k.Value != "" {
-			key = append(key, k.Name+"="+k.Value)
+			// The heading of the book, not the name inside (spec 14.47).
+			head := k.Name
+			if c := t.Column(k.Name); c != nil && c.Title.JA != "" {
+				head = c.Title.JA
+			}
+			key = append(key, head+"="+k.Value)
 		}
 	}
 	if len(key) == 0 {
-		return "表「" + name + "」"
+		return "シート「" + name + "」"
 	}
-	return "表「" + name + "」の行（" + strings.Join(key, ",") + "）"
+	return "シート「" + name + "」の行（" + strings.Join(key, ",") + "）"
 }
 
 // ---- defaults (appendix B 3.7) ----
@@ -1805,7 +1838,7 @@ func (x *run) kinds() {
 			continue
 		}
 		if k := x.p.IfKind(r.Get("name")); k != "" {
-			x.fill(r, "kind", k, "IF の種類（pack.yaml の interface_types）")
+			x.fill(r, "kind", k, "IF の種類（パックの IF 名の決まり）")
 		}
 	}
 }
@@ -1829,14 +1862,14 @@ func (x *run) defaults() {
 			if d.When != "" {
 				v, err := x.eng.Eval(d.When, map[string]any{"row": rowRec{r}, "device": x.device})
 				if err != nil {
-					x.warnf("defaults %s.%s の when（%s）: %v", d.Table, d.Column, d.When, err)
+					x.warnf("%s の既定値の条件（%s）を調べられません: %v", x.cellName(d.Table, d.Column), d.When, err)
 					continue
 				}
 				if !tmpl.Truth(v) {
 					continue
 				}
 			}
-			x.fill(r, d.Column, d.Value, fmt.Sprintf("defaults %s.%s", d.Table, d.Column))
+			x.fill(r, d.Column, d.Value, x.cellName(d.Table, d.Column)+" の既定値")
 		}
 	}
 }

@@ -19,7 +19,11 @@ type Shape struct {
 
 // ShapePort is a physical port of a model.
 type ShapePort struct {
-	Name, Role, Sub, VlanIf string
+	Name, Role, Sub string
+	// VlanIf is the form of the interface of a VLAN group of the switch the
+	// port is on ({g}: the number of the group), BaseIf the base interface
+	// of that switch ("" = none; appendix B 6.1).
+	VlanIf, BaseIf string
 }
 
 // Shapes finds the model a row of 新旧対照表（機器） names (nil: not known).
@@ -70,8 +74,9 @@ func number(name string) string {
 // the model of the new one (appendix B 6.3). An interface it has no answer
 // for is not in the result; "-" stands for a port that is not in use.
 // nm is what the pack of the old vendor tells of the names (nil: nothing; a
-// subinterface then has no parent the tool could tell).
-func byShape(old *model.Dataset, host string, sh *Shape, nm Names) map[string]string {
+// subinterface then has no parent the tool could tell), nmNew what the pack
+// of the new vendor tells.
+func byShape(old *model.Dataset, host string, sh *Shape, nm, nmNew Names) map[string]string {
 	of := func(table string) []*model.Row {
 		var out []*model.Row
 		for _, r := range rows(old, table) {
@@ -94,6 +99,21 @@ func byShape(old *model.Dataset, host string, sh *Shape, nm Names) map[string]st
 	for _, s := range of("switchports") {
 		sw[s.Get("if_name")] = s
 	}
+	// The ports of the old vendor that have a row apart from their base
+	// interface (spec 14.46): the base interface goes where its port goes.
+	portBase := func(nm Names, name string) string {
+		if nm == nil {
+			return ""
+		}
+		return nm.PortBase(name)
+	}
+	baseOf, portOf := map[string]string{}, map[string]string{}
+	for _, i := range ifs {
+		name := i.Get("name")
+		if b := portBase(nm, name); b != "" && b != name && byName[b] != nil {
+			baseOf[name], portOf[b] = b, name
+		}
+	}
 	// The parent of a subinterface and its number, as the pack of the old
 	// vendor tells them from the name.
 	parentOf := func(name string) (parent, n string) {
@@ -102,6 +122,9 @@ func byShape(old *model.Dataset, host string, sh *Shape, nm Names) map[string]st
 		}
 		p, n := nm.SubifOf(name)
 		if r := byName[p]; r != nil && p != name && r.Get("kind") == "physical" {
+			if portOf[p] != "" {
+				p = portOf[p]
+			}
 			return p, n
 		}
 		return "", n
@@ -116,8 +139,11 @@ func byShape(old *model.Dataset, host string, sh *Shape, nm Names) map[string]st
 	}
 	for _, p := range of("pppoe") {
 		ph, lo := p.Get("physical_if"), p.Get("logical_if")
+		if portOf[ph] != "" {
+			ph = portOf[ph]
+		}
 		pppPhys[ph] = true
-		if lo != "" && lo != ph {
+		if lo != "" && lo != ph && lo != p.Get("physical_if") {
 			pppLogic[lo] = ph
 		}
 	}
@@ -129,23 +155,61 @@ func byShape(old *model.Dataset, host string, sh *Shape, nm Names) map[string]st
 		used[name] = true
 	}
 
+	port := map[string]*ShapePort{} // new name → the port
+	var freeSw, freeL3 []*ShapePort
+	apartNew := false // the new vendor keeps ports apart from their base interfaces
+	grouped := false  // the switch of the new model has VLAN groups or a base interface
+	for i := range sh.Ports {
+		p := &sh.Ports[i]
+		port[p.Name] = p
+		if p.Role == "switch" {
+			freeSw = append(freeSw, p)
+			if p.VlanIf != "" || p.BaseIf != "" {
+				grouped = true
+			}
+		} else {
+			freeL3 = append(freeL3, p)
+		}
+		if portBase(nmNew, p.Name) != "" {
+			apartNew = true
+		}
+	}
+
 	// 1. The physical ports: those of the switch to the ports of the
 	// switch, the others to the others, each in the order of their names.
+	// A port with a row apart from its base interface is looked at with
+	// that interface; one without it and without subinterfaces is not in
+	// use (or the switch of the device): it keeps its name where the new
+	// model has the same port, and is not carried over to a vendor without
+	// such rows.
 	var l2, l3 []string
 	for _, i := range ifs {
 		name := i.Get("name")
-		if i.Get("kind") != "physical" || isVlanIf(i) {
+		if i.Get("kind") != "physical" || isVlanIf(i) || portOf[name] != "" {
 			continue
 		}
-		if i.Get("enabled") == "false" {
+		b := byName[baseOf[name]]
+		if portBase(nm, name) != "" && b == nil && !hasSub[name] && !pppPhys[name] {
+			switch {
+			case port[name] != nil:
+				take(name, name)
+			case !apartNew:
+				out[name] = "-"
+			}
+			continue
+		}
+		if i.Get("enabled") == "false" || (b != nil && b.Get("enabled") == "false" && !hasSub[name] && !pppPhys[name]) {
 			out[name] = "-"
 			continue
+		}
+		noL3 := func(r *model.Row) bool {
+			return r == nil || (r.Get("ipv4") == "" && r.Get("ipv6") == "" && r.Get("bridge_group") == "")
 		}
 		s := sw[name]
 		switch {
 		case s != nil && s.Get("mode") != "routed":
 			l2 = append(l2, name)
-		case s == nil && hasVlanIf && i.Get("ipv4") == "" && i.Get("ipv6") == "" && i.Get("bridge_group") == "" && !hasSub[name] && !pppPhys[name]:
+		case s == nil && hasVlanIf && noL3(i) && noL3(b) && !hasSub[name] && !pppPhys[name]:
 			l2 = append(l2, name)
 		default:
 			l3 = append(l3, name)
@@ -153,17 +217,6 @@ func byShape(old *model.Dataset, host string, sh *Shape, nm Names) map[string]st
 	}
 	sort.SliceStable(l2, func(a, b int) bool { return natLess(l2[a], l2[b]) })
 	sort.SliceStable(l3, func(a, b int) bool { return natLess(l3[a], l3[b]) })
-	port := map[string]*ShapePort{} // new name → the port
-	var freeSw, freeL3 []*ShapePort
-	for i := range sh.Ports {
-		p := &sh.Ports[i]
-		port[p.Name] = p
-		if p.Role == "switch" {
-			freeSw = append(freeSw, p)
-		} else {
-			freeL3 = append(freeL3, p)
-		}
-	}
 	// A switch has no ports apart from those of the switch: a routed port of
 	// the old device is one of them, in the order of all the names.
 	if len(freeL3) == 0 {
@@ -171,6 +224,84 @@ func byShape(old *model.Dataset, host string, sh *Shape, nm Names) map[string]st
 		l3 = nil
 		sort.SliceStable(l2, func(a, b int) bool { return natLess(l2[a], l2[b]) })
 	}
+
+	// The VLANs a trunk of the old device carries, and the access ports of
+	// each VLAN (a port of the switch without a row is in VLAN 1).
+	trunkAll, trunked, access := false, map[string]bool{}, map[string][]string{}
+	for _, name := range l2 {
+		s := sw[name]
+		mode, vlan := "", ""
+		if s != nil {
+			mode, vlan = s.Get("mode"), s.Get("access_vlan")
+		}
+		if mode == "trunk" {
+			list := s.Cells["allowed_vlans"]
+			if list == nil || len(list.Values) == 0 {
+				trunkAll = true
+				continue
+			}
+			for _, v := range list.Values {
+				if v == "all" {
+					trunkAll = true
+				}
+				for _, n := range expand(v) {
+					trunked[n] = true
+				}
+			}
+			continue
+		}
+		if mode == "" || mode == "access" {
+			if vlan == "" {
+				vlan = "1"
+			}
+			access[vlan] = append(access[vlan], name)
+		}
+	}
+	vidOf := func(i *model.Row) string {
+		if v := i.Get("vlan_id"); v != "" {
+			return v
+		}
+		return number(i.Get("name"))
+	}
+	// 5 (first part). A switch with VLAN groups and a base interface (spec
+	// 14.46): VLAN 1 is not carried over when no port is in it and its
+	// interface has no address or is shut down; the VLANs in use, those
+	// with access ports, are counted in the order of their numbers, and
+	// their ports are handed out in that order, VLAN by VLAN.
+	var inUse []string
+	if grouped {
+		seen := map[string]bool{}
+		for _, i := range ifs {
+			vid := vidOf(i)
+			if !isVlanIf(i) || trunkAll || trunked[vid] {
+				continue
+			}
+			if vid == "1" && len(access["1"]) == 0 && ((i.Get("ipv4") == "" && i.Get("ipv6") == "") || i.Get("enabled") == "false") {
+				out[i.Get("name")] = "-"
+				continue
+			}
+			if len(access[vid]) > 0 && !seen[vid] {
+				seen[vid] = true
+				inUse = append(inUse, vid)
+			}
+		}
+		sort.SliceStable(inUse, func(a, b int) bool { return natLess(inUse[a], inUse[b]) })
+		var order []string
+		put := map[string]bool{}
+		for _, vid := range inUse {
+			for _, name := range access[vid] {
+				order = append(order, name)
+				put[name] = true
+			}
+		}
+		for _, name := range l2 {
+			if !put[name] {
+				order = append(order, name)
+			}
+		}
+		l2 = order
+	}
+
 	// A port the new model has under the same name keeps its name; the
 	// others take the ports that are left, in their order.
 	hand := func(olds []string, free []*ShapePort) {
@@ -200,6 +331,20 @@ func byShape(old *model.Dataset, host string, sh *Shape, nm Names) map[string]st
 	}
 	hand(l2, freeSw)
 	hand(l3, freeL3)
+	// The base interface of a port goes with it: to the base interface of
+	// the new port where the new vendor keeps the two apart, else to the
+	// new port itself (the two rows become one).
+	for b, p := range portOf {
+		switch v, ok := out[p]; {
+		case !ok:
+		case v == "-":
+			out[b] = "-"
+		case portBase(nmNew, v) != "":
+			take(b, portBase(nmNew, v))
+		default:
+			take(b, v)
+		}
+	}
 	sub := func(oldParent string) string {
 		if p := port[out[oldParent]]; p != nil {
 			return p.Sub
@@ -240,36 +385,28 @@ func byShape(old *model.Dataset, host string, sh *Shape, nm Names) map[string]st
 		return form
 	}
 
-	// The VLANs a trunk of the old device carries, and the access ports of
-	// each VLAN (a port of the switch without a row is in VLAN 1).
-	trunkAll, trunked, access := false, map[string]bool{}, map[string][]string{}
-	for _, name := range l2 {
-		s := sw[name]
-		mode, vlan := "", ""
-		if s != nil {
-			mode, vlan = s.Get("mode"), s.Get("access_vlan")
+	// The VLANs in use that kept a port of the switch: the interface of the
+	// only one is the base interface of the switch, those of two or more
+	// are the interfaces of the VLAN groups 1, 2, ... (spec 14.46).
+	groupIf := map[string]string{}
+	var kept []string
+	firstPort := map[string]*ShapePort{}
+	for _, vid := range inUse {
+		for _, a := range access[vid] {
+			if p := port[out[a]]; p != nil && p.Role == "switch" {
+				firstPort[vid] = p
+				kept = append(kept, vid)
+				break
+			}
 		}
-		if mode == "trunk" {
-			list := s.Cells["allowed_vlans"]
-			if list == nil || len(list.Values) == 0 {
-				trunkAll = true
-				continue
-			}
-			for _, v := range list.Values {
-				if v == "all" {
-					trunkAll = true
-				}
-				for _, n := range expand(v) {
-					trunked[n] = true
-				}
-			}
-			continue
-		}
-		if mode == "" || mode == "access" {
-			if vlan == "" {
-				vlan = "1"
-			}
-			access[vlan] = append(access[vlan], name)
+	}
+	for g, vid := range kept {
+		p := firstPort[vid]
+		switch {
+		case len(kept) == 1 && p.BaseIf != "":
+			groupIf[vid] = p.BaseIf
+		case p.VlanIf != "":
+			groupIf[vid] = strings.ReplaceAll(p.VlanIf, "{g}", strconv.Itoa(g+1))
 		}
 	}
 
@@ -283,20 +420,9 @@ func byShape(old *model.Dataset, host string, sh *Shape, nm Names) map[string]st
 		case pppLogic[name] != "":
 			got = fill(sh.Logical["pppoe"], map[string]string{"{parent}": sub(pppLogic[name]), "{n}": number(name)})
 		case isVlanIf(i):
-			vid := i.Get("vlan_id")
-			if vid == "" {
-				vid = number(name)
-			}
-			if !trunkAll && !trunked[vid] {
-				var best *ShapePort
-				for _, a := range access[vid] {
-					if p := port[out[a]]; p != nil && p.VlanIf != "" && (best == nil || natLess(p.Name, best.Name)) {
-						best = p
-					}
-				}
-				if best != nil && !used[best.VlanIf] {
-					got = best.VlanIf
-				}
+			vid := vidOf(i)
+			if g := groupIf[vid]; g != "" && !trunkAll && !trunked[vid] && !used[g] {
+				got = g
 			}
 			if got == "" {
 				got = fill(sh.Logical["vlan"], map[string]string{"{vlan}": vid, "{n}": number(name)})
@@ -368,7 +494,7 @@ func ProposeWith(old, new *model.Dataset, have []book.DeviceMap, shapes Shapes, 
 			continue
 		}
 		if byOld[d.OldHost] == nil {
-			byOld[d.OldHost] = byShape(old, d.OldHost, sh, names.of(vendorOf[d.OldHost]))
+			byOld[d.OldHost] = byShape(old, d.OldHost, sh, names.of(vendorOf[d.OldHost]), names.of(d.NewVendor))
 		}
 		if name := byOld[d.OldHost][m.OldIf]; name != "" {
 			m.NewIf, m.Basis = name, BasisShape(sh.ID)

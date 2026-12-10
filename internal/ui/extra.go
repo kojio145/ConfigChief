@@ -66,7 +66,7 @@ func (s *Session) SaveExtra(name, text string, from *ExtraFrom) (*ExtraSavedView
 	if err != nil {
 		return nil, err
 	}
-	v := &ExtraSavedView{Message: "追加コンフィグ " + name + " を保存しました", Notes: saved.Notes}
+	v := &ExtraSavedView{Message: "追加コンフィグ " + name + " を保存しました。次の「生成とチェック」から、生成するコンフィグに差し込みます", Notes: saved.Notes}
 	if from == nil || from.Group == "" || from.Device == "" {
 		return v, nil
 	}

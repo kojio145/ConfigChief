@@ -45,7 +45,7 @@ flow exporter {{ e.name }}
 {% set what = 'フローの監視 ' ~ m.name %}
 {% for x in m.if_input + m.if_output %}
 {% if not (t.interfaces | selectattr('name', 'equalto', x) | list) %}
-{{ fail(what ~ ' の IF ' ~ x ~ ' が、インタフェースの表にありません') }}
+{{ fail(what ~ ' の IF ' ~ x ~ ' が、シート「インタフェース」にありません') }}
 {% endif %}
 {% endfor %}
 flow monitor {{ m.name }}

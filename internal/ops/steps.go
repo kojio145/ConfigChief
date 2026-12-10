@@ -647,7 +647,7 @@ func (e *Env) shapes(vendor, name string) *convert.Shape {
 	}
 	sh := &convert.Shape{ID: m.ID, Logical: m.Logical}
 	for _, p := range m.Ports {
-		sh.Ports = append(sh.Ports, convert.ShapePort{Name: p.Name, Role: p.Role, Sub: p.Sub, VlanIf: p.VlanIf})
+		sh.Ports = append(sh.Ports, convert.ShapePort{Name: p.Name, Role: p.Role, Sub: p.Sub, VlanIf: p.VlanIf, BaseIf: p.BaseIf})
 	}
 	return sh
 }

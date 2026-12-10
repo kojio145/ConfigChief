@@ -447,7 +447,7 @@ router bgp {{ procs[0].asn }}
 {% endif %}
 {% endfor %}
 {% if not known.v %}
-{{ fail('BGP VPN ネイバー ' ~ x.neighbor ~ '（' ~ fam ~ '）が、BGP ネイバーの表（VRF が空の行）にありません（先にそちらへ行を足してください）') }}
+{{ fail('BGP VPN ネイバー ' ~ x.neighbor ~ '（' ~ fam ~ '）が、シート「BGP ネイバー」（VRF が空の行）にありません（先にそちらへ行を足してください）') }}
 {% endif %}
 {% if vp.n == 0 %}
  !
@@ -487,7 +487,7 @@ router bgp {{ procs[0].asn }}
 {% endif %}
 {% endfor %}
 {% if not known.v %}
-{{ fail('BGP ネイバー ' ~ n.neighbor ~ ' の VRF「' ~ n.vrf ~ '」の行が、BGP の表にありません（AS 番号が要ります）') }}
+{{ fail('BGP ネイバー ' ~ n.neighbor ~ ' の VRF「' ~ n.vrf ~ '」の行が、シート「BGP」にありません（AS 番号が要ります）') }}
 {% endif %}
 {% endfor %}
 {% for w in t.bgp_networks %}
@@ -498,7 +498,7 @@ router bgp {{ procs[0].asn }}
 {% endif %}
 {% endfor %}
 {% if not known.v %}
-{{ fail('BGP 広告経路 ' ~ w.prefix ~ ' の VRF「' ~ w.vrf ~ '」の行が、BGP の表にありません（AS 番号が要ります）') }}
+{{ fail('BGP 広告経路 ' ~ w.prefix ~ ' の VRF「' ~ w.vrf ~ '」の行が、シート「BGP」にありません（AS 番号が要ります）') }}
 {% endif %}
 {% endfor %}
 {% for r in t.bgp_redistribute %}
@@ -509,7 +509,7 @@ router bgp {{ procs[0].asn }}
 {% endif %}
 {% endfor %}
 {% if not known.v %}
-{{ fail('BGP 再配布 ' ~ r.source ~ ' の VRF「' ~ r.vrf ~ '」の行が、BGP の表にありません（AS 番号が要ります）') }}
+{{ fail('BGP 再配布 ' ~ r.source ~ ' の VRF「' ~ r.vrf ~ '」の行が、シート「BGP」にありません（AS 番号が要ります）') }}
 {% endif %}
 {% endfor %}
 {% for a in t.bgp_aggregates %}
@@ -520,6 +520,6 @@ router bgp {{ procs[0].asn }}
 {% endif %}
 {% endfor %}
 {% if not known.v %}
-{{ fail('BGP 集約経路 ' ~ a.prefix ~ ' の VRF「' ~ a.vrf ~ '」の行が、BGP の表にありません（AS 番号が要ります）') }}
+{{ fail('BGP 集約経路 ' ~ a.prefix ~ ' の VRF「' ~ a.vrf ~ '」の行が、シート「BGP」にありません（AS 番号が要ります）') }}
 {% endif %}
 {% endfor %}

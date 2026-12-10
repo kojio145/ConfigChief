@@ -482,7 +482,7 @@ func (e *Env) configCheckView(o *ConfigCheckOutcome, now time.Time) *ccView {
 	}
 
 	if o.Unverified != "" {
-		v.notes = append(v.notes, "未承認の指摘が残っているため、出力フォルダに UNVERIFIED.txt を置きました。")
+		v.notes = append(v.notes, "未承認の指摘が残っているため、出力フォルダに、未承認の印のファイル（UNVERIFIED.txt）を置きました。")
 	}
 	if notRun > 0 {
 		v.notes = append(v.notes, fmt.Sprintf("実施していないチェックが %d 項目あります。「チェック項目」のシートに、理由つきで未実施と書いています（OK ではありません）。", notRun))
@@ -656,7 +656,7 @@ func (e *Env) configCheckDoc(v *ccView) *report.Doc {
 	}
 
 	// The lines no rule read.
-	unread := report.Sheet{Name: "読めなかった行", Lead: "パックの規則に当たらなかった行です（打ち間違い・未対応の疑い）。判定した行は N-901 にしていません。",
+	unread := report.Sheet{Name: "読めなかった行", Lead: "パックの規則に当たらなかった行です（打ち間違い・未対応の疑い）。判定した行は、指摘にしていません。",
 		Header: []string{"機器", "ファイル", "行番号", "親の行", "文面", "判定"}, Code: []int{3, 4}}
 	for _, u := range o.Unread {
 		j, tone := u.Judgment, ToneJudged
@@ -752,7 +752,7 @@ func (e *Env) configCheckDoc(v *ccView) *report.Doc {
 		case note != "":
 			paint = []book.Paint{{}, {}, {}, {}, {}, {}, {}, {}, tonePaint(ToneCheck, false)}
 		}
-		appr.Rows = append(appr.Rows, []string{a.ID, approvalTarget(a), rule, dev, a.ReasonText(), a.By, a.At, hits, note})
+		appr.Rows = append(appr.Rows, []string{a.ID, e.ApprovalTarget(a), rule, dev, a.ReasonText(), a.By, a.At, hits, note})
 		appr.Paint = append(appr.Paint, paint)
 	}
 

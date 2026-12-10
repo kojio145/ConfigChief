@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/kojio145/configchief/internal/fsx"
+	"github.com/kojio145/configchief/internal/yamlmsg"
 	"go.yaml.in/yaml/v3"
 )
 
@@ -151,7 +152,7 @@ func Open(dir string) (*Project, error) {
 		if fields := unknownFields(err); len(fields) > 0 && yaml.Unmarshal(data, &loose) == nil {
 			return nil, &UnknownSettingError{File: path, Fields: fields, Tool: ToolVersion(dir)}
 		}
-		return nil, fmt.Errorf("%s の書き方に誤りがあります（%s）", path, yamlWhy(err))
+		return nil, fmt.Errorf("%s の書き方に誤りがあります（%s）", path, yamlmsg.Why(err))
 	}
 	c := &p.Config
 	var problems []string
@@ -340,17 +341,4 @@ func (p *Project) bookError(err error) error {
 		return &BookOpenError{Book: p.Config.Book}
 	}
 	return fmt.Errorf("%s を書けません（%s）", p.Config.Book, fsx.Why(err))
-}
-
-// yamlLine finds the line the YAML reader names in what it says.
-var yamlLine = regexp.MustCompile(`^yaml: line (\d+): (.*)$`)
-
-// yamlWhy tells a mistake in a YAML file with its line the way the tool
-// tells lines ("3 行目"); what the reader says of it stays as it is.
-func yamlWhy(err error) string {
-	text := strings.Join(strings.Fields(err.Error()), " ")
-	if m := yamlLine.FindStringSubmatch(text); m != nil {
-		return m[1] + " 行目: " + m[2]
-	}
-	return strings.TrimPrefix(text, "yaml: ")
 }

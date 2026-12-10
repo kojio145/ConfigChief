@@ -21,6 +21,7 @@ import (
 	"github.com/kojio145/configchief/internal/model"
 	"github.com/kojio145/configchief/internal/schema"
 	"github.com/kojio145/configchief/internal/tmpl"
+	"github.com/kojio145/configchief/internal/yamlmsg"
 )
 
 // The kinds of rule.
@@ -160,7 +161,7 @@ func parseYAML(file string, data []byte, sc *schema.Set, eng *tmpl.Engine, basic
 	dec := yaml.NewDecoder(bytes.NewReader(data))
 	dec.KnownFields(true)
 	if err := dec.Decode(&y); err != nil && !errors.Is(err, io.EOF) {
-		return nil, []string{fmt.Sprintf("%s: %v", file, err)}
+		return nil, []string{fmt.Sprintf("%s: %s", file, yamlmsg.Why(err))}
 	}
 	var rules []*Rule
 	var problems []string

@@ -771,7 +771,7 @@ derive:
     let:
       i: "covering('interfaces', 'ipv4', x.nas_ip)"
     row: {table: devices, key: {}}
-    set: {radius_source_if: "{{ i.name if (i.name and (i.ipv4 | ip) == x.nas_ip) else fail('radius nas-ip ' ~ x.nas_ip ~ ' のアドレスを持つ IF が、この設定にありません（表は、送信元を IF で持ちます）') }}"}
+    set: {radius_source_if: "{{ i.name if (i.name and (i.ipv4 | ip) == x.nas_ip) else fail('radius nas-ip ' ~ x.nas_ip ~ ' のアドレスを持つ IF が、この設定にありません（パラメータブックは、送信元を IF で持ちます）') }}"}
   - id: m32.radius.scheme.nas_ip.join
     for: x_radius_scheme
     as: x
@@ -779,7 +779,7 @@ derive:
       i: "covering('interfaces', 'ipv4', x.nas_ip)"
     when: "x.nas_ip"
     row: {table: aaa_server_groups, key: {protocol: radius, name: "{{ x.scheme }}"}}
-    set: {source_if: "{{ i.name if (i.name and (i.ipv4 | ip) == x.nas_ip) else fail('nas-ip ' ~ x.nas_ip ~ ' のアドレスを持つ IF が、この設定にありません（表は、送信元を IF で持ちます）') }}"}
+    set: {source_if: "{{ i.name if (i.name and (i.ipv4 | ip) == x.nas_ip) else fail('nas-ip ' ~ x.nas_ip ~ ' のアドレスを持つ IF が、この設定にありません（パラメータブックは、送信元を IF で持ちます）') }}"}
   # A server of a scheme: its ports (1812 and 1813 unless they are
   # written; 0 for the side that is not there), its key (its own, or the
   # one of the scheme) and the timeout of the scheme. A server that stands
@@ -798,7 +798,7 @@ derive:
       port: "x.port if x.port else '1812'"
     row: {table: aaa_servers, key: {protocol: radius, name: "{{ x.address }}"}}
     set:
-      address: "{{ x.address if (not was.address or (was.auth_port | string == port and was.key == key)) else fail('RADIUS サーバ ' ~ x.address ~ ' が 2 つのスキームにあり、ポートか鍵が違います（表は、同じアドレスのサーバを 1 行で持ちます。追加コンフィグに書いてください）') }}"
+      address: "{{ x.address if (not was.address or (was.auth_port | string == port and was.key == key)) else fail('RADIUS サーバ ' ~ x.address ~ ' が 2 つのスキームにあり、ポートか鍵が違います（パラメータブックは、同じアドレスのサーバを 1 行で持ちます。追加コンフィグに書いてください）') }}"
       auth_port: "{{ port }}"
       acct_port: "{{ (ac.port if ac.port else '1813') if (ac.address and (not akey or (akey == key and not akey is startingwith('cipher ')))) else '0' }}"
       key: "{{ key }}"
@@ -811,7 +811,7 @@ derive:
       g: "lookup('aaa_server_groups', protocol='radius', name=x.scheme)"
     row: {table: aaa_server_groups, key: {protocol: radius, name: "{{ x.scheme }}"}}
     append: {servers: "{{ x.address if x.role else '' }}"}
-    set: {vrf: "{{ x.vrf if (not g.servers or g.vrf == x.vrf) else fail('スキーム ' ~ x.scheme ~ ' のサーバで、VPN インスタンスが違います（表は、グループに 1 つの VRF を持ちます。追加コンフィグに書いてください）') }}"}
+    set: {vrf: "{{ x.vrf if (not g.servers or g.vrf == x.vrf) else fail('スキーム ' ~ x.scheme ~ ' のサーバで、VPN インスタンスが違います（パラメータブックは、グループに 1 つの VRF を持ちます。追加コンフィグに書いてください）') }}"}
   # The accounting side of a server. Its key has no column of its own: it
   # counts when it is the plain key of the authentication side; a key in
   # the saved form cannot be compared, so such a line stays unknown.
@@ -829,7 +829,7 @@ derive:
     when: "ok"
     row: {table: aaa_servers, key: {protocol: radius, name: "{{ x.address }}"}}
     set:
-      address: "{{ ('' if au.address else x.address) if (ok and x.role) else fail('記録（accounting）のサーバの鍵は、認証の鍵と同じ平文のときだけ読めます（表に、記録だけの鍵の列がありません。機器が保存した形〈cipher〉の鍵は、同じかどうかを比べられません。VPN インスタンスも、認証の行と同じときだけです）。追加コンフィグの radius scheme の下に書いてください') }}"
+      address: "{{ ('' if au.address else x.address) if (ok and x.role) else fail('記録（accounting）のサーバの鍵は、認証の鍵と同じ平文のときだけ読めます（パラメータブックに、記録だけの鍵の列がありません。機器が保存した形〈cipher〉の鍵は、同じかどうかを比べられません。VPN インスタンスも、認証の行と同じときだけです）。追加コンフィグの radius scheme の下に書いてください') }}"
       auth_port: "{{ '' if au.address else '0' }}"
       acct_port: "{{ '' if au.address else (x.port if x.port else '1813') }}"
       timeout: "{{ '' if au.address else sc.timeout }}"

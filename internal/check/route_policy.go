@@ -96,7 +96,7 @@ func (x *values) routePolicies() {
 			note(dev, name, u.packets)
 			x.tally.Look("V-221", dev, 1)
 			if x.find("route_policies", dev, "name", name) == nil {
-				x.add("V-221", ut, r, u.column, fmt.Sprintf("「%s」の「%s」は、経路制御の方針の表にありません（方針を追加コンフィグに書いているなら、承認します）", ut.Column(u.column).Title.JA, name),
+				x.add("V-221", ut, r, u.column, fmt.Sprintf("「%s」の「%s」は、シート「経路制御の方針」にありません（方針を追加コンフィグに書いているなら、承認します）", ut.Column(u.column).Title.JA, name),
 					model.KV{Name: "値", Value: name})
 			}
 		}
@@ -195,7 +195,7 @@ func (x *values) routePolicies() {
 		dev, name := device(t, p.first), p.first.Get("name")
 		x.tally.Look("V-222", dev, 1)
 		if uses[k] == nil {
-			x.add("V-222", t, p.first, "name", fmt.Sprintf("経路制御の方針「%s」は、どの表からも使われていません（追加コンフィグなど、表の外で使っているなら承認します）", name),
+			x.add("V-222", t, p.first, "name", fmt.Sprintf("経路制御の方針「%s」は、どのシートからも使われていません（追加コンフィグなど、パラメータブックの外で使っているなら承認します）", name),
 				model.KV{Name: "値", Value: name})
 		}
 		x.tally.Look("V-224", dev, 1)

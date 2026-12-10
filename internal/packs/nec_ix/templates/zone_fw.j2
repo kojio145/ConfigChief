@@ -10,7 +10,7 @@
    inspect settings. The other columns of that row are not of the series
    (G-602). #}
 {% if t.fw_zones or t.fw_zone_pairs or t.fw_classes or t.fw_class_matches or t.fw_policies or t.fw_inspect_rules or t.fw_inspect_bindings or t.fw_regex or (t.fw_parameters | rejectattr('kind', 'eq', 'device') | list) %}
-{{ fail('ゾーンのファイアウォール・古い検査（CBAC）の行が残っています（シート「ファイアウォールのゾーン」「ゾーンの組」「ファイアウォールの見分け方」「ファイアウォールの見分け方の条件」「ファイアウォールのポリシー」「ファイアウォールの検査の設定」「古い検査の規則（CBAC）」「古い検査の適用（CBAC）」「ファイアウォールの正規表現」）。NEC IX のフィルタへの置き換えができなかった理由は、ほかの指摘（G-601）にあります') }}
+{{ fail('ゾーンのファイアウォール・古い検査（CBAC）の行が残っています（シート「ファイアウォールのゾーン」「ゾーンの組」「ファイアウォールの見分け方」「ファイアウォールの見分け方の条件」「ファイアウォールのポリシー」「ファイアウォールの検査の設定」「古い検査の規則（CBAC）」「古い検査の適用（CBAC）」「ファイアウォールの正規表現」）。NEC IX のフィルタへの置き換えができなかった理由は、この機器のほかの指摘にあります') }}
 {% endif %}
 {% set wrote = namespace(v=false) %}
 {% for p in t.fw_parameters %}

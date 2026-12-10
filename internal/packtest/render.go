@@ -18,6 +18,7 @@ import (
 	"github.com/kojio145/configchief/internal/pack"
 	"github.com/kojio145/configchief/internal/render"
 	"github.com/kojio145/configchief/internal/schema"
+	"github.com/kojio145/configchief/internal/yamlmsg"
 )
 
 // RenderCase is the outcome of one generation test
@@ -60,7 +61,7 @@ func RunRender(p *pack.Pack, sc *schema.Set, fsys fs.FS) ([]RenderCase, error) {
 		dec := yaml.NewDecoder(bytes.NewReader(raw))
 		dec.KnownFields(true)
 		if err := dec.Decode(&d); err != nil && !errors.Is(err, io.EOF) {
-			return nil, fmt.Errorf("%s: %w", f, err)
+			return nil, fmt.Errorf("%s: %s", f, yamlmsg.Why(err))
 		}
 		want, err := fs.ReadFile(fsys, dir+"/expect.txt")
 		if err != nil {

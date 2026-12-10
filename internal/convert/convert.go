@@ -127,6 +127,15 @@ type Names interface {
 	// SubifOf gives the interface a subinterface is under, as the device
 	// names it, and the number of the subinterface ("" = not one).
 	SubifOf(name string) (parent, n string)
+	// PortBase gives the name of the base interface of a port, for a vendor
+	// whose ports have rows apart from their base interfaces ("" = the
+	// vendor does not, or the name is not that of a port; spec 14.46).
+	PortBase(port string) string
+	// PortOf gives the port whose base interface a name is ("" = none).
+	PortOf(base string) string
+	// PortColumns gives the columns of the row of such a port (stay), and
+	// those that are on both rows (both).
+	PortColumns() (stay, both []string)
 }
 
 // Namers finds the Names of a vendor (nil: there is no pack for it). A nil
@@ -181,9 +190,171 @@ func apply(sc *schema.Set, old *model.Dataset, dev []book.DeviceMap, ifs []book.
 			users[k] = append(users[k], m.OldIf)
 		}
 	}
+	// The interfaces each old device has, to tell an interface name from
+	// another word in an interface column.
+	own := map[string]map[string]bool{}
+	byIf := map[string]map[string]*model.Row{}
+	for _, r := range rows(old, "interfaces") {
+		h := r.Get("device")
+		if own[h] == nil {
+			own[h] = map[string]bool{}
+			byIf[h] = map[string]*model.Row{}
+		}
+		own[h][r.Get("name")] = true
+		byIf[h][r.Get("name")] = r
+	}
+	// A port of the old vendor with a row apart from its base interface,
+	// and that interface, both with the same new name, are one interface
+	// of the new device (spec 14.46): old host → old interface → the other
+	// of the two. A port of another vendor with settings of an interface,
+	// whose new name is a port of a vendor that keeps the two apart, is
+	// parted: old host → old interface → the new base interface.
+	pair, split, up := map[string]map[string]string{}, map[string]map[string]string{}, map[string]map[string]string{}
+	pairs := map[string]bool{} // new host + new interface of a pair
+	quiet := map[string]map[string]bool{}
+	vendorOf := map[string]string{}
+	for _, r := range rows(old, "devices") {
+		vendorOf[r.Get("hostname")] = r.Get("vendor")
+	}
+	if !list {
+		for host, ifsOf := range byIf {
+			d, ok := devs[host]
+			if !ok || d.NewHost == "" {
+				continue
+			}
+			mapped := func(name string) string {
+				if m, ok := maps[d.NewHost][name]; ok && m.NewIf != "-" {
+					return m.NewIf
+				}
+				return ""
+			}
+			nmNew := names.of(d.NewVendor)
+			if nm := names.of(vendorOf[host]); nm != nil {
+				// A port, or its base interface, with no new name follows the
+				// other: to the same name, or to the port or base interface of
+				// that name when the new vendor keeps the two apart too.
+				follow := func(name, to string, other func(string) string) {
+					if m, ok := maps[d.NewHost][name]; ok && m.NewIf != "" {
+						return
+					}
+					if o := nmNew; o != nil && to != "-" && other(to) != "" {
+						to = other(to)
+					}
+					if maps[d.NewHost] == nil {
+						maps[d.NewHost] = map[string]book.IfMap{}
+					}
+					maps[d.NewHost][name] = book.IfMap{NewHost: d.NewHost, OldIf: name, NewIf: to, OldHost: host}
+					if to != "-" {
+						k := d.NewHost + "\x00" + to
+						users[k] = append(users[k], name)
+					}
+				}
+				// A port with no base interface and nothing of its own (the
+				// built-in switch, whose settings are on the rows of its
+				// ports) and no new name is not carried over, without a word.
+				for name, r := range ifsOf {
+					if b := nm.PortBase(name); b == "" || b == name || ifsOf[b] != nil || maps[d.NewHost][name].NewIf != "" {
+						continue
+					}
+					bare := true
+					for col, c := range r.Cells {
+						if col != "device" && col != "name" && hasValue(c) && !fromDefault(c) {
+							bare = false
+							break
+						}
+					}
+					if bare {
+						if quiet[host] == nil {
+							quiet[host] = map[string]bool{}
+						}
+						quiet[host][name] = true
+					}
+				}
+				var ports []string
+				for name := range ifsOf {
+					if b := nm.PortBase(name); b != "" && b != name && ifsOf[b] != nil {
+						ports = append(ports, name)
+					}
+				}
+				sort.Strings(ports)
+				for _, p := range ports {
+					b := nm.PortBase(p)
+					mp, mb := maps[d.NewHost][p].NewIf, maps[d.NewHost][b].NewIf
+					switch {
+					case mp == "" && mb != "":
+						follow(p, mb, func(n string) string { return nmNew.PortOf(n) })
+					case mb == "" && mp != "":
+						follow(b, mp, func(n string) string { return nmNew.PortBase(n) })
+					}
+				}
+				for name := range ifsOf {
+					b := nm.PortBase(name)
+					if b == "" || b == name || ifsOf[b] == nil || mapped(name) == "" || mapped(name) != mapped(b) {
+						continue
+					}
+					if pair[host] == nil {
+						pair[host] = map[string]string{}
+					}
+					pair[host][name], pair[host][b] = b, name
+					if k := d.NewHost + "\x00" + mapped(name); len(users[k]) == 2 {
+						pairs[k] = true
+					}
+				}
+			}
+			nm := nmNew
+			if nm == nil {
+				continue
+			}
+			oldNm := names.of(vendorOf[host])
+			stay, both := nm.PortColumns()
+			keep := map[string]bool{"device": true, "name": true, "kind": true}
+			for _, c := range append(append([]string{}, stay...), both...) {
+				keep[c] = true
+			}
+			stayCol := map[string]bool{}
+			for _, c := range stay {
+				stayCol[c] = true
+			}
+			for name, r := range ifsOf {
+				n := mapped(name)
+				if pair[host][name] != "" || (oldNm != nil && (oldNm.PortBase(name) != "" || oldNm.PortOf(name) != "")) {
+					continue
+				}
+				// An interface of another vendor with settings of a port,
+				// whose new name is the base interface of a port: the
+				// settings of the port go to a row of the port.
+				if p := nm.PortOf(n); p != "" && len(users[d.NewHost+"\x00"+p]) == 0 {
+					for col, c := range r.Cells {
+						if stayCol[col] && hasValue(c) {
+							if up[host] == nil {
+								up[host] = map[string]string{}
+							}
+							up[host][name] = p
+							break
+						}
+					}
+					continue
+				}
+				b := nm.PortBase(n)
+				if b == "" || b == n || len(users[d.NewHost+"\x00"+b]) > 0 {
+					continue
+				}
+				for col, c := range r.Cells {
+					if !keep[col] && hasValue(c) {
+						if split[host] == nil {
+							split[host] = map[string]string{}
+						}
+						split[host][name] = b
+						break
+					}
+				}
+			}
+		}
+	}
+
 	var shared []string
 	for k, list := range users {
-		if len(list) > 1 {
+		if len(list) > 1 && !pairs[k] {
 			shared = append(shared, k)
 		}
 	}
@@ -191,17 +362,6 @@ func apply(sc *schema.Set, old *model.Dataset, dev []book.DeviceMap, ifs []book.
 	for _, k := range shared {
 		host, name, _ := strings.Cut(k, "\x00")
 		a.Shared = append(a.Shared, Note{Device: host, Value: name, Key: strings.Join(users[k], ", ")})
-	}
-
-	// The interfaces each old device has, to tell an interface name from
-	// another word in an interface column.
-	own := map[string]map[string]bool{}
-	for _, r := range rows(old, "interfaces") {
-		h := r.Get("device")
-		if own[h] == nil {
-			own[h] = map[string]bool{}
-		}
-		own[h][r.Get("name")] = true
 	}
 
 	var hosts []string
@@ -246,7 +406,7 @@ func apply(sc *schema.Set, old *model.Dataset, dev []book.DeviceMap, ifs []book.
 			}
 			host := r.Get(devCol)
 			newHost, ok := a.Hosts[host]
-			if !ok {
+			if !ok || (t.Name == "interfaces" && quiet[host][r.Get("name")]) {
 				continue
 			}
 			n := clone(r)
@@ -256,6 +416,11 @@ func apply(sc *schema.Set, old *model.Dataset, dev []book.DeviceMap, ifs []book.
 			// rename gives the new name of an interface; drop tells that the
 			// interface is not carried over.
 			rename := func(col, val string) (out string, drop bool) {
+				// A port that is parted: what points at it points at its
+				// base interface, apart from the name of its own row.
+				if b := split[host][val]; b != "" && !(t.Name == "interfaces" && col == "name") {
+					return b, false
+				}
 				m, ok := maps[newHost][val]
 				switch {
 				case ok && m.NewIf == "-":
@@ -353,14 +518,43 @@ func apply(sc *schema.Set, old *model.Dataset, dev []book.DeviceMap, ifs []book.
 					}
 				}
 			}
+			var base *model.Row
+			if b := split[host][r.Get("name")]; t.Name == "interfaces" && b != "" {
+				base = partPort(n, b, devCol, names.of(devs[host].NewVendor))
+			}
+			if p := up[host][r.Get("name")]; t.Name == "interfaces" && p != "" {
+				base = partBase(n, p, devCol, names.of(devs[host].NewVendor))
+			}
 			n.Key = n.Key[:0]
 			for _, k := range t.Key {
 				n.Key = append(n.Key, model.KV{Name: k, Value: n.Get(k)})
 			}
-			if !a.Data.Adopt(n) {
-				a.Clashes = append(a.Clashes, note("", ""))
-			} else {
+			switch {
+			case a.Data.Adopt(n):
 				a.Keys[t.Name+"\x00"+r.KeyText()] = n.KeyText()
+			case t.Name == "interfaces" && pair[host][r.Get("name")] != "":
+				// The port and its base interface become one row; where both
+				// have a value in a column, the base interface's is kept.
+				p, b := r.Get("name"), pair[host][r.Get("name")]
+				isBase := names.of(vendorOf[host]).PortBase(b) == p
+				if isBase {
+					p, b = b, p
+				}
+				if diff := mergeRow(a.Data.Tables[t.Name].Find(n.Key), n, devCol, isBase); len(diff) > 0 {
+					a.Shared = append(a.Shared, Note{Device: newHost, Value: n.Get("name"), Key: p + ", " + b, Column: strings.Join(diff, ", ")})
+				}
+				a.Keys[t.Name+"\x00"+r.KeyText()] = n.KeyText()
+			default:
+				a.Clashes = append(a.Clashes, note("", ""))
+			}
+			if base != nil {
+				base.Key = nil
+				for _, k := range t.Key {
+					base.Key = append(base.Key, model.KV{Name: k, Value: base.Get(k)})
+				}
+				if !a.Data.Adopt(base) {
+					a.Clashes = append(a.Clashes, Note{Device: host, Table: t.Name, Key: base.KeyText(), Value: base.Get("name")})
+				}
 			}
 		}
 	}
@@ -418,7 +612,7 @@ func addPorts(a *Applied, ifs []book.IfMap, names Namers) {
 			sp := &model.Row{Table: "switchports", Key: []model.KV{{Name: "device", Value: m.NewHost}, {Name: "if_name", Value: p}},
 				Cells: map[string]*model.Cell{"device": cell(m.NewHost), "if_name": cell(p), "mode": cell("access"), "access_vlan": cell(vlan)}}
 			if !a.Data.Adopt(sp) {
-				left(p, "スイッチポートの表に、このポートの行がもうあります（そちらを使います）")
+				left(p, "シート「スイッチポート」に、このポートの行がもうあります（そちらを使います）")
 				continue
 			}
 			a.Data.Adopt(&model.Row{Table: "interfaces", Key: []model.KV{{Name: "device", Value: m.NewHost}, {Name: "name", Value: p}},
@@ -426,6 +620,106 @@ func addPorts(a *Applied, ifs []book.IfMap, names Namers) {
 			a.Ports = append(a.Ports, Note{Device: m.NewHost, Table: "switchports", Key: vlan, Value: p})
 		}
 	}
+}
+
+// hasValue tells that a cell holds a value that is not empty.
+func hasValue(c *model.Cell) bool {
+	if c == nil {
+		return false
+	}
+	for _, v := range c.Values {
+		if v != "" {
+			return true
+		}
+	}
+	return false
+}
+
+// partPort takes the settings of an interface off the row of a port of
+// another vendor (spec 14.46): the columns of the port (nm.PortColumns)
+// stay, those of both rows are copied, the rest move to the new row of the
+// base interface, which it gives.
+func partPort(port *model.Row, base, devCol string, nm Names) *model.Row {
+	stay, both := nm.PortColumns()
+	keep, copied := map[string]bool{devCol: true, "name": true, "kind": true}, map[string]bool{}
+	for _, c := range stay {
+		keep[c] = true
+	}
+	for _, c := range both {
+		copied[c] = true
+	}
+	b := &model.Row{Table: port.Table, Cells: map[string]*model.Cell{}}
+	b.Origins = append(b.Origins, port.Origins...)
+	for col, c := range port.Cells {
+		switch {
+		case copied[col]:
+			b.Cells[col] = &model.Cell{Values: append([]string{}, c.Values...), List: c.List, Origins: append([]model.Origin{}, c.Origins...)}
+		case !keep[col]:
+			b.Cells[col] = c
+			delete(port.Cells, col)
+		}
+	}
+	b.Cells[devCol] = &model.Cell{Values: []string{port.Get(devCol)}, Origins: append([]model.Origin{}, port.Cells[devCol].Origins...)}
+	b.Cells["name"] = &model.Cell{Values: []string{base}, Origins: []model.Origin{{Kind: "book"}}}
+	return b
+}
+
+// partBase takes the settings of a port out of the row of its base
+// interface into a new row of the port (spec 14.46): the columns the port
+// keeps move, those on both rows are copied.
+func partBase(base *model.Row, port, devCol string, nm Names) *model.Row {
+	stay, both := nm.PortColumns()
+	p := &model.Row{Table: base.Table, Cells: map[string]*model.Cell{}}
+	p.Origins = append(p.Origins, base.Origins...)
+	for _, col := range stay {
+		if c := base.Cells[col]; c != nil {
+			p.Cells[col] = c
+			delete(base.Cells, col)
+		}
+	}
+	for _, col := range both {
+		if c := base.Cells[col]; c != nil {
+			p.Cells[col] = &model.Cell{Values: append([]string{}, c.Values...), List: c.List, Origins: append([]model.Origin{}, c.Origins...)}
+		}
+	}
+	p.Cells[devCol] = &model.Cell{Values: []string{base.Get(devCol)}, Origins: append([]model.Origin{}, base.Cells[devCol].Origins...)}
+	p.Cells["name"] = &model.Cell{Values: []string{port}, Origins: []model.Origin{{Kind: "book"}}}
+	return p
+}
+
+// mergeRow puts the cells of a row into another row of the same key (a
+// port and its base interface; spec 14.46). It gives the columns where
+// both have values that differ; there the base interface's value is kept
+// (from is the base interface when fromBase).
+func mergeRow(into, from *model.Row, devCol string, fromBase bool) []string {
+	if into == nil {
+		return nil
+	}
+	var diff []string
+	cols := make([]string, 0, len(from.Cells))
+	for col := range from.Cells {
+		cols = append(cols, col)
+	}
+	sort.Strings(cols)
+	for _, col := range cols {
+		c := from.Cells[col]
+		if col == devCol || col == "name" || !hasValue(c) {
+			continue
+		}
+		e := into.Cells[col]
+		if !hasValue(e) {
+			into.Cells[col] = c
+			continue
+		}
+		if strings.Join(e.Values, "\x00") == strings.Join(c.Values, "\x00") || col == "kind" {
+			continue
+		}
+		diff = append(diff, col)
+		if fromBase {
+			into.Cells[col] = c
+		}
+	}
+	return diff
 }
 
 // fromDefault tells that every value of a cell was put in by a pack, and not

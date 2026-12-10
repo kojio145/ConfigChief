@@ -47,7 +47,7 @@ rules:
       # for it, and the template always writes it.
       - id: vrf.af
         match: '^(?P<afh>address-family ipv4)$'
-        ignore: VRF で IPv4 を使う印（表に列がありません。生成では必ず書きます）
+        ignore: VRF で IPv4 を使う印（パラメータブックに列がありません。生成では必ず書きます）
         # The route targets stand under the VRF or under its address family
         # (cmdref 4.5): the VRF borrows the rule from here.
         children:

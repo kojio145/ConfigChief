@@ -19,7 +19,7 @@
 {% endif %}
 {% endfor %}
 {% if not n.seen %}
-{{ fail('EIGRP インタフェースの IF ' ~ r.if_name ~ ' が、インタフェースの表にありません') }}
+{{ fail('EIGRP インタフェースの IF ' ~ r.if_name ~ ' が、シート「インタフェース」にありません') }}
 {% elif not n.proc %}
 {{ fail('EIGRP インタフェース ' ~ r.if_name ~ '（' ~ r.family ~ '）: シート「EIGRP」に、種類が ' ~ r.family ~ '・VRF が「' ~ n.vrf ~ '」（IF の VRF）の行がありません（行を足してください）') }}
 {% endif %}

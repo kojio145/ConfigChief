@@ -14,7 +14,7 @@ ipv6 unicast-routing
 {% endif %}
 {% endfor %}
 {% if not n.seen %}
-{{ fail('IPv6 インタフェースの IF ' ~ v.if_name ~ ' が、インタフェースの表にありません') }}
+{{ fail('IPv6 インタフェースの IF ' ~ v.if_name ~ ' が、シート「インタフェース」にありません') }}
 {% endif %}
 {% endfor %}
 {% for p in t.ipv6_ra_prefixes %}
@@ -25,7 +25,7 @@ ipv6 unicast-routing
 {% endif %}
 {% endfor %}
 {% if not n.seen %}
-{{ fail('RA のプレフィックス ' ~ p.prefix ~ ' の IF ' ~ p.if_name ~ ' が、インタフェースの表にありません') }}
+{{ fail('RA のプレフィックス ' ~ p.prefix ~ ' の IF ' ~ p.if_name ~ ' が、シート「インタフェース」にありません') }}
 {% endif %}
 {% endfor %}
 {% for o in t.ospfv3_interfaces %}
@@ -36,7 +36,7 @@ ipv6 unicast-routing
 {% endif %}
 {% endfor %}
 {% if not n.seen %}
-{{ fail('OSPFv3 インタフェースの IF ' ~ o.if_name ~ ' が、インタフェースの表にありません') }}
+{{ fail('OSPFv3 インタフェースの IF ' ~ o.if_name ~ ' が、シート「インタフェース」にありません') }}
 {% endif %}
 {% endfor %}
 {# A DHCPv6 pool is written once, from the first interface that names it (a

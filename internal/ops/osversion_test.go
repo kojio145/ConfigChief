@@ -107,7 +107,7 @@ func TestIXTargetVersion(t *testing.T) {
 			t.Errorf("G-616 lacks %q: %s", want, fs[0].Message)
 		}
 	}
-	if len(of(o, "G-615")) != 0 || !strings.Contains(o.Tally.Skipped("G-615")["ix-m51"], "G-616") {
+	if len(of(o, "G-615")) != 0 || !strings.Contains(o.Tally.Skipped("G-615")["ix-m51"], "生成先の OS 版が空") {
 		t.Errorf("G-615 with no version: %+v, %q", of(o, "G-615"), o.Tally.Skipped("G-615")["ix-m51"])
 	}
 	if o.Devices[0].State != GenWritten {

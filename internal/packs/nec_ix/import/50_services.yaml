@@ -334,7 +334,7 @@ rules:
             set: {prof: "{{ prof }}", text: "{{ line.text | trim }}", secret: ""}
       - id: ppp2.profile.timer
         match: '^lcp retry-timer (?P<ms>\d+)$'
-        set: {timeout_retry: "{{ (ms | int) // 1000 if (ms | int) % 1000 == 0 else fail('LCP の送信間隔 ' ~ ms ~ ' ミリ秒は、秒の単位で持てません（表の列は秒です）') }}"}
+        set: {timeout_retry: "{{ (ms | int) // 1000 if (ms | int) % 1000 == 0 else fail('LCP の送信間隔 ' ~ ms ~ ' ミリ秒は、秒の単位で持てません（シートの列は秒です）') }}"}
         emit:
           - table: x_ppp_raw
             key: {n: "{{ line.number }}"}
@@ -1032,7 +1032,7 @@ derive:
     when: "p.username and u.password and '.' in b.if_name and not b.if_name is endingwith('.0') and not b.server and not (b.auto and b.on_demand)"
     row: {table: pppoe, key: {name: "{{ b.profile }}"}}
     set:
-      physical_if: "{{ (b.if_name | split('.'))[0] }}.0"
+      physical_if: "{{ (b.if_name | split('.'))[0] }}"
       logical_if: "{{ b.if_name }}"
       username: "{{ p.username }}"
       password: "{{ u.password }}"

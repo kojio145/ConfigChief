@@ -14,14 +14,15 @@ tables:
   interfaces:
     - {name: Loopback0.0, description: sample loopback, enabled: true, ipv4: 192.0.2.9/32}
     - {name: Null0.0, enabled: true}
+    # The ports ("device"; spec 14.46): speed and duplex.
+    - {name: GigaEthernet0, enabled: true, speed: auto, duplex: auto}
+    - {name: GigaEthernet1, enabled: true, speed: 1000, duplex: full}
     - name: GigaEthernet0.0
       description: to ix-c02
       enabled: true
       ipv4: 203.0.113.9/30
       acl_in: acl-sample-in
       acl_out: acl-sample-out
-      speed: auto
-      duplex: auto
     - name: GigaEthernet1.0
       description: sample lan
       enabled: true
@@ -32,8 +33,6 @@ tables:
       proxy_arp: true
       tcp_mss: 1360
       ip_mtu: 1400
-      speed: 1000
-      duplex: full
     - {name: GigaEthernet1.1, description: sample vlan 30, enabled: true, encap_vlan: 30, ipv4: 192.0.2.129/26}
     - {name: GigaEthernet2.0, enabled: false}
   static_routes:

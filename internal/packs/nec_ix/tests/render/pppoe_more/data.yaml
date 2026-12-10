@@ -14,7 +14,7 @@ tables:
     - {name: GigaEthernet2.2, enabled: true, ipv4: "unnumbered:GigaEthernet2.0"}
     - {name: Tunnel1.0, enabled: true}
   pppoe:
-    - {name: ppp-sample-a, physical_if: GigaEthernet0.0, logical_if: GigaEthernet0.1, username: example-user@example.net, password: dummy-ppp-password-a, auth: chap, auth_both: true}
-    - {name: ppp-sample-b, physical_if: GigaEthernet0.0, logical_if: GigaEthernet0.2, username: sample-user@example.net, password: dummy-ppp-password-b, auth: chap_pap, on_demand: true, idle_timeout: 300}
+    - {name: ppp-sample-a, physical_if: GigaEthernet0, logical_if: GigaEthernet0.1, username: example-user@example.net, password: dummy-ppp-password-a, auth: chap, auth_both: true}
+    - {name: ppp-sample-b, physical_if: GigaEthernet0, logical_if: GigaEthernet0.2, username: sample-user@example.net, password: dummy-ppp-password-b, auth: chap_pap, on_demand: true, idle_timeout: 300}
   l2tp_groups:
     - {name: lac-sample, role: lac, peer_address: 203.0.113.50, tunnel_auth: false, domains: [example.net], logical_ifs: [Tunnel1.0], access_ifs: [GigaEthernet2.1, GigaEthernet2.2], auth: chap_pap, idle_timeout: 120}

@@ -15,11 +15,11 @@ aaa enable
 {% endif %}
 {% for s in servers %}
 {% if s.protocol != 'radius' %}
-{{ fail('AAA のサーバ ' ~ s.name ~ ': NEC IX に TACACS+ はありません（CRM 21 章のサーバは RADIUS だけです）。RADIUS のサーバで設計し直すか、行を外してください') }}
+{{ fail('AAA のサーバ ' ~ s.name ~ ': NEC IX に TACACS+ はありません（NEC IX の AAA のサーバは RADIUS だけです）。RADIUS のサーバで設計し直すか、行を外してください') }}
 {% elif ':' in s.address %}
 {{ fail('AAA のサーバ ' ~ s.name ~ ': IPv6 の RADIUS ホストは、このパックでは書けません（追加コンフィグに書いてください）') }}
 {% elif not s.key %}
-{{ fail('AAA のサーバ ' ~ s.name ~ ': NEC IX の RADIUS ホストには共有鍵が要ります（CRM p.21-19）') }}
+{{ fail('AAA のサーバ ' ~ s.name ~ ': NEC IX の RADIUS ホストには共有鍵が要ります') }}
 {% elif ' ' in s.key and not s.key is startingwith('1 ') %}
 {{ fail('AAA のサーバ ' ~ s.name ~ ' の共有鍵は、別メーカーの暗号化した形です（引き継げません。平文を入れ直してください）') }}
 {% else %}
@@ -56,7 +56,7 @@ aaa group server radius {{ g.name }} ip {{ hit.s.address }}
 {% elif x == 'local' %}
 {% set ns.s = ns.s ~ ' local' %}
 {% else %}
-{{ fail('AAA の方式（' ~ r.kind ~ ' ' ~ r.service ~ ' ' ~ r.list ~ '）の「' ~ x ~ '」は NEC IX にありません（CRM 21 章の方式は group radius・group <名前>・local・local-case・none です）') }}
+{{ fail('AAA の方式（' ~ r.kind ~ ' ' ~ r.service ~ ' ' ~ r.list ~ '）の「' ~ x ~ '」は NEC IX にありません（NEC IX の方式は group radius・group <名前>・local・local-case・none です）') }}
 {% endif %}
 {% endfor %}
 {% if r.level != '' %}

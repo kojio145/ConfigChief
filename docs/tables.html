@@ -296,7 +296,7 @@
 <tr><td>対向 IF</td><td>peer_if</td><td>文字</td><td></td><td></td><td></td><td>対向機器の側の IF 名 コンフィグには書きません</td></tr>
 <tr><td>内側の VLAN（二重タグ）</td><td>encap_inner_vlans</td><td>文字。複数可</td><td></td><td></td><td></td><td>サブ IF が受ける二重タグの内側の VLAN。例 200、100-199,201-600。any = ほかのサブ IF にないものすべて。「VLAN 番号（サブ IF）」が外側</td></tr>
 <tr><td>タグ付きフレームの最小の長さ</td><td>dot1q_min_frame</td><td>数（64〜1522）</td><td></td><td></td><td></td><td>タグ付きで送るフレームの最小の長さ（オクテット）</td></tr>
-<tr><td>サブ IF の数の上限</td><td>max_subinterfaces</td><td>数（1〜）</td><td></td><td></td><td></td><td>このポートに作れるサブ IF の数を増やす（対応する機種だけ。ポートの基本 IF の行に書く）</td></tr>
+<tr><td>サブ IF の数の上限</td><td>max_subinterfaces</td><td>数（1〜）</td><td></td><td></td><td></td><td>このポートに作れるサブ IF の数を増やす（対応する機種だけ。ポートの行に書く）</td></tr>
 <tr><td>ブリッジの保護ポート</td><td>bridge_protected</td><td>有効・無効</td><td></td><td></td><td></td><td>同じブリッジグループの保護ポートどうしは通信させない</td></tr>
 <tr><td>このポートで覚える MAC の数</td><td>bridge_table_size</td><td>数（1〜）</td><td></td><td></td><td></td><td>ブリッジグループの中で、このポートが覚える MAC アドレスの数の上限</td></tr>
 <tr><td>CDP</td><td>cdp</td><td>有効・無効</td><td></td><td></td><td></td><td>この IF で CDP を送受信する。空 = 機器の既定</td></tr>
@@ -306,8 +306,8 @@
 <tr><td>ループを見つけたときの動作</td><td>loop_detect_action</td><td>選択（shutdown、none）</td><td></td><td></td><td></td><td>shutdown = ポートを止める。none = 知らせるだけ</td></tr>
 <tr><td>ループ検出からの復帰（秒）</td><td>loop_detect_restore</td><td>数（0〜86400）</td><td></td><td></td><td></td><td>止めたポートを自動で戻すまでの秒。0 = 戻さない</td></tr>
 <tr><td>タグなしフレームの既定の優先度</td><td>qos_default_priority</td><td>数（0〜7）</td><td></td><td></td><td></td><td>内蔵スイッチのポートが、優先度のないフレームに付ける優先度（0〜7）</td></tr>
-<tr><td>内蔵スイッチの送信の順序</td><td>switch_qos_scheduler</td><td>選択（strict、wfq）</td><td></td><td></td><td></td><td>strict = 優先度の高い順。wfq = 重み付き。内蔵スイッチの基本 IF の行に書く</td></tr>
-<tr><td>ルータ側ポートの既定の優先度</td><td>switch_router_priority</td><td>数（0〜7）</td><td></td><td></td><td></td><td>内蔵スイッチとルータの間のポートの、既定の優先度（0〜7）。内蔵スイッチの基本 IF の行に書く</td></tr>
+<tr><td>内蔵スイッチの送信の順序</td><td>switch_qos_scheduler</td><td>選択（strict、wfq）</td><td></td><td></td><td></td><td>strict = 優先度の高い順。wfq = 重み付き。内蔵スイッチのデバイスの行に書く</td></tr>
+<tr><td>ルータ側ポートの既定の優先度</td><td>switch_router_priority</td><td>数（0〜7）</td><td></td><td></td><td></td><td>内蔵スイッチとルータの間のポートの、既定の優先度（0〜7）。内蔵スイッチのデバイスの行に書く</td></tr>
 <tr><td>MTU</td><td>mtu</td><td>数</td><td></td><td></td><td></td><td></td></tr>
 <tr><td>IP MTU</td><td>ip_mtu</td><td>数</td><td></td><td></td><td></td><td></td></tr>
 <tr><td>TCP MSS 調整</td><td>tcp_mss</td><td>数。ほかに auto</td><td></td><td></td><td></td><td>数か auto（MTU から機器が決める）</td></tr>
@@ -325,7 +325,7 @@
 <tr><td>DHCP 中継先</td><td>dhcp_relay</td><td>IPv4 アドレス。複数可</td><td></td><td></td><td></td><td></td></tr>
 <tr><td>代理 ARP</td><td>proxy_arp</td><td>有効・無効</td><td></td><td></td><td></td><td></td></tr>
 <tr><td>ポリシールーティング</td><td>policy_route</td><td>文字</td><td></td><td></td><td></td><td>この IF に入ってくる通信に当てる、経路制御の方針の名前</td></tr>
-<tr><td>ポートの説明</td><td>port_description</td><td>文字</td><td></td><td></td><td></td><td>ポートと IF が別のメーカーの、ポートの側の説明。「ポート名.0」の行に書く</td></tr>
+<tr><td>ポートの説明</td><td>port_description</td><td>文字</td><td></td><td></td><td></td><td>ポートと IF が別のメーカーの、ポートの側の説明。ポートの行に書く</td></tr>
 <tr><td>遅延（経路計算用。10 マイクロ秒）</td><td>delay</td><td>数（1〜）</td><td></td><td></td><td></td><td>経路の計算（EIGRP など）に使う値。実際の遅れは変わらない</td></tr>
 <tr><td>負荷の集計間隔（秒）</td><td>load_interval</td><td>数（5〜600）</td><td></td><td></td><td></td><td>IF の使用率などを平均する時間。空 = 機器の既定（300 秒）</td></tr>
 <tr><td>リンク断を知らせるまでの待ち（ミリ秒）</td><td>carrier_delay_ms</td><td>数（0〜60000）</td><td></td><td></td><td></td><td>リンクが落ちてから、上の機能に知らせるまで待つ時間。空 = 機器の既定</td></tr>

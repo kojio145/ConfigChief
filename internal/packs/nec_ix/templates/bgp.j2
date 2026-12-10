@@ -13,7 +13,7 @@
 {% endif %}
 {% endfor %}
 {% if procs and not g.have %}
-{{ fail('BGP の表に、VRF が空の行（AS 番号）が要ります（NEC IX は、VRF の BGP も 1 つの router bgp の下に書きます）') }}
+{{ fail('シート「BGP」に、VRF が空の行（AS 番号）が要ります（NEC IX は、VRF の BGP も 1 つの router bgp の下に書きます）') }}
 {% endif %}
 {% if g.have %}
 {% if g.asn > 65535 %}
@@ -179,7 +179,7 @@ router bgp {{ g.asn }}
 {% endif %}
 {% endfor %}
 {% if not known.v %}
-{{ fail('BGP ネイバー ' ~ n.neighbor ~ ' の VRF「' ~ n.vrf ~ '」の行が、BGP の表にありません（AS 番号が要ります）') }}
+{{ fail('BGP ネイバー ' ~ n.neighbor ~ ' の VRF「' ~ n.vrf ~ '」の行が、シート「BGP」にありません（AS 番号が要ります）') }}
 {% endif %}
 {% endfor %}
 {% for w in t.bgp_networks %}
@@ -190,7 +190,7 @@ router bgp {{ g.asn }}
 {% endif %}
 {% endfor %}
 {% if not known.v %}
-{{ fail('BGP 広告経路 ' ~ w.prefix ~ ' の VRF「' ~ w.vrf ~ '」の行が、BGP の表にありません（AS 番号が要ります）') }}
+{{ fail('BGP 広告経路 ' ~ w.prefix ~ ' の VRF「' ~ w.vrf ~ '」の行が、シート「BGP」にありません（AS 番号が要ります）') }}
 {% endif %}
 {% endfor %}
 {% for r in t.bgp_redistribute %}
@@ -201,7 +201,7 @@ router bgp {{ g.asn }}
 {% endif %}
 {% endfor %}
 {% if not known.v %}
-{{ fail('BGP 再配布 ' ~ r.source ~ ' の VRF「' ~ r.vrf ~ '」の行が、BGP の表にありません（AS 番号が要ります）') }}
+{{ fail('BGP 再配布 ' ~ r.source ~ ' の VRF「' ~ r.vrf ~ '」の行が、シート「BGP」にありません（AS 番号が要ります）') }}
 {% endif %}
 {% endfor %}
 {% for a in t.bgp_aggregates %}
@@ -212,6 +212,6 @@ router bgp {{ g.asn }}
 {% endif %}
 {% endfor %}
 {% if not known.v %}
-{{ fail('BGP 集約経路 ' ~ a.prefix ~ ' の VRF「' ~ a.vrf ~ '」の行が、BGP の表にありません（AS 番号が要ります）') }}
+{{ fail('BGP 集約経路 ' ~ a.prefix ~ ' の VRF「' ~ a.vrf ~ '」の行が、シート「BGP」にありません（AS 番号が要ります）') }}
 {% endif %}
 {% endfor %}

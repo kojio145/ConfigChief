@@ -15,7 +15,7 @@
 {% endif %}
 {% endfor %}
 {% if not n.seen %}
-{{ fail(what ~ ' が、インタフェースの表にありません（延伸する IF の行を足してください）') }}
+{{ fail(what ~ ' が、シート「インタフェース」にありません（延伸する IF の行を足してください）') }}
 {% endif %}
 {% if ' ' in prof or ' ' in x.password or ' ' in x.local_name %}
 {{ fail(what ~ ' の設定名・トンネルのパスワード・自分の名前のどれかに、空白があります') }}
@@ -105,7 +105,7 @@ vpdn enable
 {% if g.role == 'lac' and g.access_ifs %}
 {% set what = 'L2TP ' ~ g.name %}
 {% if g.logical_ifs | length != 1 or not (g.logical_ifs | first is startingwith('Virtual-Template')) %}
-{{ fail(what ~ ' は PPPoE を受ける IF がありますが、受け口の IF が Virtual-Template 1 つではありません（Cisco は、PPPoE でつないできた相手を Virtual-Template で受けます。「受け口の IF」を Virtual-Template1 のような名前 1 つにし、インタフェースの表にその行を作ってください）') }}
+{{ fail(what ~ ' は PPPoE を受ける IF がありますが、受け口の IF が Virtual-Template 1 つではありません（Cisco は、PPPoE でつないできた相手を Virtual-Template で受けます。「受け口の IF」を Virtual-Template1 のような名前 1 つにし、シート「インタフェース」にその行を作ってください）') }}
 {% else %}
 {% if g.name == 'global' %}
 {{ fail(what ~ ': 名前 global は、PPPoE のグループの名前に使えません（別の名前にしてください）') }}
@@ -137,11 +137,11 @@ vpdn-group {{ g.name }}
 {% endif %}
 {% endfor %}
 {% if not sec.ok %}
-{{ fail(what ~ ' の IPsec の設定名「' ~ g.ipsec_policy ~ '」は、IPsec の表で、方式が policy・相手アドレスが any・IPsec のモードが transport の行ではありません') }}
+{{ fail(what ~ ' の IPsec の設定名「' ~ g.ipsec_policy ~ '」は、シート「IPsec」で、方式が policy・相手アドレスが any・IPsec のモードが transport の行ではありません') }}
 {% endif %}
 {% endif %}
 {% if g.logical_ifs | length != 1 or not (g.logical_ifs | first is startingwith('Virtual-Template')) %}
-{{ fail(what ~ ' の受け口の IF は書けません（Cisco の LNS は、Virtual-Template を 1 つだけ使います。「受け口の IF」を Virtual-Template1 のような名前 1 つにし、インタフェースの表にもその行を置いてください）') }}
+{{ fail(what ~ ' の受け口の IF は書けません（Cisco の LNS は、Virtual-Template を 1 つだけ使います。「受け口の IF」を Virtual-Template1 のような名前 1 つにし、シート「インタフェース」にもその行を置いてください）') }}
 {% else %}
 {% set n = namespace(seen=false) %}
 {% for i in t.interfaces %}
@@ -150,7 +150,7 @@ vpdn-group {{ g.name }}
 {% endif %}
 {% endfor %}
 {% if not n.seen %}
-{{ fail(what ~ ' の受け口の IF ' ~ (g.logical_ifs | first) ~ ' が、インタフェースの表にありません') }}
+{{ fail(what ~ ' の受け口の IF ' ~ (g.logical_ifs | first) ~ ' が、シート「インタフェース」にありません') }}
 {% endif %}
  accept-dialin
   protocol l2tp
@@ -199,7 +199,7 @@ ip local pool l2tp-{{ g.name }} {{ g.pool_start | required(what ~ ' の払い出
 {% set what = 'L2TP 接続ユーザ ' ~ u.name %}
 {% for v in t.users %}
 {% if v.name == u.name %}
-{{ fail(what ~ ' と同じ名前が、ユーザの表にもあります（Cisco は、L2TP の利用者とログインのユーザを同じ username の行で持ちます。どちらかを消してください）') }}
+{{ fail(what ~ ' と同じ名前が、シート「ユーザ」にもあります（Cisco は、L2TP の利用者とログインのユーザを同じ username の行で持ちます。どちらかを消してください）') }}
 {% endif %}
 {% endfor %}
 {% set g = namespace(seen=false) %}
@@ -209,7 +209,7 @@ ip local pool l2tp-{{ g.name }} {{ g.pool_start | required(what ~ ' の払い出
 {% endif %}
 {% endfor %}
 {% if not g.seen %}
-{{ fail(what ~ ' の L2TP の名前「' ~ u.group ~ '」が、L2TP の表に役割 lns の行としてありません') }}
+{{ fail(what ~ ' の L2TP の名前「' ~ u.group ~ '」が、シート「L2TP」に役割 lns の行としてありません') }}
 {% endif %}
 {% if ' ' in u.name or ' ' in u.password %}
 {{ fail(what ~ ' の接続 ID か接続パスワードに、空白があります') }}

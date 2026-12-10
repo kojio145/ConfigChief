@@ -72,7 +72,7 @@ func CaseFile(path string) (*CaseFileView, error) {
 		return nil, err
 	}
 	if !casefile.Is(data) {
-		return nil, errors.New("ConfigChief の案件のファイル（.ccase）ではありません")
+		return nil, errors.New("選んだファイルは、ConfigChief の案件ファイル（.ccase）ではありません。「案件を書き出す」で作ったファイルを選んでください")
 	}
 	return &CaseFileView{Path: path, Sealed: casefile.Sealed(data)}, nil
 }
@@ -93,7 +93,7 @@ func readCaseFile(path string) ([]byte, error) {
 		return nil, fmt.Errorf("%s を読めません（%s）", filepath.Base(path), fsx.Why(err))
 	}
 	if st.Size() > 5<<30 {
-		return nil, errors.New("ファイルが大きすぎます")
+		return nil, fmt.Errorf("%s は大きすぎて読めません（5 GB を超えています）。案件ファイル（.ccase）を選んだか確かめてください", filepath.Base(path))
 	}
 	data, err := os.ReadFile(path)
 	if err != nil {

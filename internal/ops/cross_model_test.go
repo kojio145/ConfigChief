@@ -33,8 +33,8 @@ func TestBuiltInSwitchByModel(t *testing.T) {
 	want := map[string]string{
 		"FastEthernet0": "GigaEthernet2:port1", "FastEthernet1": "GigaEthernet2:port2", "FastEthernet2": "GigaEthernet2:port3", "FastEthernet3": "GigaEthernet2:port4",
 		"FastEthernet4": "-", "FastEthernet5": "-", "FastEthernet6": "-", "FastEthernet7": "-", "FastEthernet8": "-",
-		"GigabitEthernet0": "GigaEthernet0.0", "GigabitEthernet0.100": "GigaEthernet0.1",
-		"Vlan1": "GigaEthernet2:1.0", "Vlan20": "GigaEthernet2:3.0", "Loopback0": "Loopback0.0",
+		"GigabitEthernet0": "GigaEthernet0", "GigabitEthernet0.100": "GigaEthernet0.1",
+		"Vlan1": "GigaEthernet2:1.0", "Vlan20": "GigaEthernet2:2.0", "Loopback0": "Loopback0.0",
 	}
 	if len(bk.Ifs) != len(want) {
 		t.Errorf("新旧対照表（ポート） has %d rows, not %d", len(bk.Ifs), len(want))
@@ -68,7 +68,10 @@ func TestBuiltInSwitchByModel(t *testing.T) {
 		t.Fatalf("not written: %s %s", o.Devices[0].State, o.Devices[0].Why)
 	}
 	got := strings.ReplaceAll(read(t, e, o.Devices[0].File), "\r\n", "\n")
-	for _, line := range []string{"  vlan-group 1 port 1 2", "  vlan-group 3 port 3 4", "interface GigaEthernet2:3.0", "interface GigaEthernet0.1", "  encapsulation dot1q 100"} {
+	// The port of the WAN is the block "device" with its description, and
+	// its base interface works for the subinterface (spec 14.46); the VLAN
+	// groups are numbered 1, 2 in the order of the VLANs.
+	for _, line := range []string{"device GigaEthernet0", "  description sample wan", "interface GigaEthernet0.0", "  vlan-group 1 port 1 2", "  vlan-group 2 port 3 4", "interface GigaEthernet2:2.0", "interface GigaEthernet0.1", "  encapsulation dot1q 100"} {
 		if !strings.Contains(got, line+"\n") {
 			t.Errorf("the configuration lacks %q:\n%s", line, got)
 		}
@@ -145,15 +148,18 @@ func TestInterfaceMapByModel(t *testing.T) {
 	}{
 		{"vlan", "ix-v01.txt", "ix-v01", "cisco_ios", "isr-8fe-1fe-1ge", map[string]string{
 			"GigaEthernet2:port1": "FastEthernet0", "GigaEthernet2:port2": "FastEthernet1", "GigaEthernet2:port3": "FastEthernet2", "GigaEthernet2:port4": "-",
-			"GigaEthernet0.0": "GigabitEthernet0", "GigaEthernet1.0": "FastEthernet8", "GigaEthernet1.1": "FastEthernet8.30",
-			"GigaEthernet2:1.0": "Vlan1", "GigaEthernet2:2.0": "Vlan2"}},
+			// A port and its base interface are one interface of the new
+			// device; the switch itself is not carried over (spec 14.46).
+			"GigaEthernet0": "GigabitEthernet0", "GigaEthernet0.0": "GigabitEthernet0", "GigaEthernet1": "FastEthernet8", "GigaEthernet1.0": "FastEthernet8", "GigaEthernet1.1": "FastEthernet8.30",
+			"GigaEthernet2": "-", "GigaEthernet2:1.0": "Vlan1", "GigaEthernet2:2.0": "Vlan2"}},
 		{"vlan", "rt-v01.txt", "rt-v01", "nec_ix", "ix-2ge-8sw", map[string]string{
 			"FastEthernet0": "GigaEthernet2:port1", "FastEthernet1": "GigaEthernet2:port2", "FastEthernet2": "GigaEthernet2:port3", "FastEthernet3": "-",
-			"FastEthernet4": "GigaEthernet2:port4", "GigabitEthernet8": "GigaEthernet0.0", "Vlan10": "BVI0", "Vlan20": "BVI1"}},
+			"FastEthernet4": "GigaEthernet2:port4", "GigabitEthernet8": "GigaEthernet0", "Vlan10": "BVI0", "Vlan20": "BVI1"}},
 		{"model", "rt-m02.txt", "rt-m02", "nec_ix", "ix-1ge-4sw", map[string]string{
-			"GigabitEthernet0": "GigaEthernet0.0", "Dialer1": "GigaEthernet0.1", "FastEthernet0": "GigaEthernet1:port1", "FastEthernet1": "GigaEthernet1:port2",
+			"GigabitEthernet0": "GigaEthernet0", "Dialer1": "GigaEthernet0.1", "FastEthernet0": "GigaEthernet1:port1", "FastEthernet1": "GigaEthernet1:port2",
 			"FastEthernet2": "GigaEthernet1:port3", "FastEthernet3": "GigaEthernet1:port4", "FastEthernet4": "", "FastEthernet8": "-",
-			"Vlan1": "GigaEthernet1:1.0", "Tunnel1": "Tunnel1.0"}},
+			// The only VLAN: the base interface of the switch (spec 14.46).
+			"Vlan1": "GigaEthernet1.0", "Tunnel1": "Tunnel1.0"}},
 		// A switch to a switch: a port the new model has under the same
 		// name keeps it; the interface of a LAG and of a VLAN.
 		{"qx", "sw-c01.txt", "sw-c01", "nec_qx", "qx-24ge-4xge", map[string]string{

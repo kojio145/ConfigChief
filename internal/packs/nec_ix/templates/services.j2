@@ -26,7 +26,7 @@ snmp-agent ip community {{ c.community }}{{ ' view ' ~ c.view if c.view else '' 
 {% endif %}
 {% endfor %}
 {% if h.community and not known.v %}
-{{ fail('SNMP 通知先 ' ~ h.host ~ ' のコミュニティが、SNMP コミュニティの表にありません（NEC IX では先に定義が要ります）') }}
+{{ fail('SNMP 通知先 ' ~ h.host ~ ' のコミュニティが、シート「SNMP コミュニティ」にありません（NEC IX では先に定義が要ります）') }}
 {% endif %}
 snmp-agent ip host {{ h.host }} {{ h.community | required('SNMP 通知先のコミュニティ') }}{{ ' version 2' if h.version == '2c' else (' version 1' if h.version == '1' else '') }}
 {% endfor %}
@@ -98,7 +98,7 @@ ntp ip enable
 {% if not ((n.server ~ ('/128' if ':' in n.server else '/32')) is cidr) %}
 {{ fail('NTP サーバ ' ~ n.server ~ ' は IPv4 か IPv6 のアドレスで書きます（名前の書き方を確かめていません）') }}
 {% elif ':' in n.server and n.vrf %}
-{{ fail('NTP サーバ ' ~ n.server ~ ': IPv6 のサーバには VRF を付けられません（CRM の ntp server に、VRF を付けた IPv6 は書けないとあります）') }}
+{{ fail('NTP サーバ ' ~ n.server ~ ': IPv6 のサーバには VRF を付けられません（NEC IX の ntp server は、VRF を付けると IPv6 のアドレスを書けません）') }}
 {% endif %}
 {% if n.source_if != ntps[0].source_if %}
 {% set one.source = false %}

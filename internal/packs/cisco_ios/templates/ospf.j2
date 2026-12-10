@@ -164,7 +164,7 @@ router ospf {{ p.process_id }}{{ ' vrf ' ~ p.vrf if p.vrf else '' }}
 {% endif %}
 {% endfor %}
 {% if not asn.v %}
-{{ fail(what ~ ' の再配布の元 bgp は、BGP の表に行（AS 番号）が要ります') }}
+{{ fail(what ~ ' の再配布の元 bgp は、シート「BGP」に行（AS 番号）が要ります') }}
 {% endif %}
 {% set src = 'bgp ' ~ asn.v %}
 {% endif %}
@@ -203,7 +203,7 @@ router ospf {{ p.process_id }}{{ ' vrf ' ~ p.vrf if p.vrf else '' }}
 {% endif %}
 {% endfor %}
 {% if not known.v %}
-{{ fail('OSPF 外部経路の集約 ' ~ m.prefix ~ ' のプロセス番号 ' ~ m.process_id ~ ' が、OSPF の表にありません') }}
+{{ fail('OSPF 外部経路の集約 ' ~ m.prefix ~ ' のプロセス番号 ' ~ m.process_id ~ ' が、シート「OSPF」にありません') }}
 {% endif %}
 {% endfor %}
 {# What stands under the interfaces needs its process here. #}
@@ -215,7 +215,7 @@ router ospf {{ p.process_id }}{{ ' vrf ' ~ p.vrf if p.vrf else '' }}
 {% endif %}
 {% endfor %}
 {% if not known.v %}
-{{ fail('OSPF インタフェース ' ~ o.if_name ~ ' のプロセス番号 ' ~ o.process_id ~ ' が、OSPF の表にありません') }}
+{{ fail('OSPF インタフェース ' ~ o.if_name ~ ' のプロセス番号 ' ~ o.process_id ~ ' が、シート「OSPF」にありません') }}
 {% endif %}
 {% endfor %}
 {% for v in t.ospf_virtual_links %}
@@ -226,6 +226,6 @@ router ospf {{ p.process_id }}{{ ' vrf ' ~ p.vrf if p.vrf else '' }}
 {% endif %}
 {% endfor %}
 {% if not known.v %}
-{{ fail('OSPF バーチャルリンク ' ~ v.router_id ~ ' のプロセス番号 ' ~ v.process_id ~ ' が、OSPF の表にありません') }}
+{{ fail('OSPF バーチャルリンク ' ~ v.router_id ~ ' のプロセス番号 ' ~ v.process_id ~ ' が、シート「OSPF」にありません') }}
 {% endif %}
 {% endfor %}

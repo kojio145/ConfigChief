@@ -14,6 +14,7 @@ import (
 	"golang.org/x/text/unicode/norm"
 
 	"github.com/kojio145/configchief/internal/fsx"
+	"github.com/kojio145/configchief/internal/yamlmsg"
 )
 
 // VarRule is a variable rule (vars/<name>.yaml, spec 9.7.2): where the table
@@ -122,7 +123,7 @@ func ParseVars(data []byte) (*VarRule, error) {
 		if errors.Is(err, io.EOF) {
 			return nil, fmt.Errorf("中身がありません")
 		}
-		return nil, fmt.Errorf("YAML として読めません: %v", err)
+		return nil, errors.New(yamlmsg.Why(err))
 	}
 	return &r, nil
 }

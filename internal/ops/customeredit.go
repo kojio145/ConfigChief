@@ -298,7 +298,7 @@ func (e *Env) DeleteMapping(rel string, now time.Time) (string, error) {
 		to = fmt.Sprintf("%s_%d%s", base, n, ext)
 	}
 	if err := os.MkdirAll(e.Proj.Path("state/backup"), 0o755); err != nil {
-		return "", fmt.Errorf("state/backup を作れません（%s）", fsx.Why(err))
+		return "", fmt.Errorf("控えを置くフォルダを作れません（%s）", fsx.Why(err))
 	}
 	if err := os.Rename(e.Proj.Path(rel), e.Proj.Path(to)); err != nil {
 		return "", fmt.Errorf("%s を消せません（%s）", rel, fsx.Why(err))

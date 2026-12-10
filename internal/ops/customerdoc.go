@@ -91,9 +91,9 @@ func (e *Env) customerDoc(o *CustomerOutcome, now time.Time) *report.Doc {
 		cells,
 		rows("ブックにだけある行", "パラメータブックにあって、外部一覧にない行です（S-502。情報）。見ているのは、一覧が行き先にしている表の、一覧に出てくる機器の行と、機器の表のすべての行です。", "ブックの場所", o.OnlyBook),
 		probs,
-		approvalSheet(o.Verdicts),
+		e.approvalSheet(o.Verdicts),
 	}
-	d.Sheets[5].Lead = "state/approvals.yaml にある資料のチェック（S-501〜S-504）の承認と、今回それぞれが当たった指摘の件数です。"
+	d.Sheets[5].Lead = "記録してある資料のチェック（S-501〜S-504）の承認と、今回それぞれが当たった指摘の件数です。"
 
 	notes := report.Sheet{Name: "注意", Header: []string{"種類", "内容"}}
 	for _, n := range o.Notes {

@@ -153,10 +153,10 @@ func (x *values) ipsec() {
 			}
 			tun := x.find("tunnels", dev, "if_name", tif)
 			if tun == nil {
-				x.add("V-215", t, r, "tunnel_if", fmt.Sprintf("IPsec %s のトンネル IF %s が、トンネルの表にありません", name, tif),
+				x.add("V-215", t, r, "tunnel_if", fmt.Sprintf("IPsec %s のトンネル IF %s が、シート「トンネル」にありません", name, tif),
 					model.KV{Name: "トンネル IF", Value: tif})
 			} else if kind := tun.Get("type"); kind != "" && kind != "ipsec" && kind != "etherip" {
-				x.add("V-215", t, r, "tunnel_if", fmt.Sprintf("IPsec %s のトンネル IF %s は、トンネルの表で種類が %s です（ipsec でも、IPsec で守る etherip でもありません）", name, tif, kind),
+				x.add("V-215", t, r, "tunnel_if", fmt.Sprintf("IPsec %s のトンネル IF %s は、シート「トンネル」で種類が %s です（ipsec でも、IPsec で守る etherip でもありません）", name, tif, kind),
 					model.KV{Name: "トンネル IF", Value: tif}, model.KV{Name: "種類", Value: kind})
 			}
 		case "policy":
@@ -203,7 +203,7 @@ func (x *values) pppoe() {
 			if name == "" || x.find("interfaces", dev, "name", name) != nil {
 				continue
 			}
-			x.add("V-217", t, r, col, fmt.Sprintf("PPPoE %s の「%s」%s が、インタフェースの表にありません", r.Get("name"), t.Column(col).Title.JA, name),
+			x.add("V-217", t, r, col, fmt.Sprintf("PPPoE %s の「%s」%s が、シート「インタフェース」にありません", r.Get("name"), t.Column(col).Title.JA, name),
 				model.KV{Name: "IF", Value: name})
 		}
 	}

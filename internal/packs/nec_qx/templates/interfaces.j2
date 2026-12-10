@@ -115,7 +115,7 @@ interface {{ i.name }}
 {% endif %}
 {% endfor %}
 {% if not found.agg %}
-{{ fail(i.name ~ ': LAG ' ~ lag.group ~ ' の IF（Bridge-Aggregation' ~ lag.group ~ '）が、インタフェースの表にありません') }}
+{{ fail(i.name ~ ': LAG ' ~ lag.group ~ ' の IF（Bridge-Aggregation' ~ lag.group ~ '）が、シート「インタフェース」にありません') }}
 {% endif %}
  port link-aggregation group {{ lag.group }}
 {% if lag.lacp_short == true %}

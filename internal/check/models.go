@@ -106,9 +106,9 @@ type Unsupported struct {
 // at (appendix C 1.1).
 const (
 	whyNoModels   = "メーカーパックの機種の定義を読んでいません"
-	whyNoPack     = "メーカーパックがないため（V-109）"
+	whyNoPack     = "機器の「メーカー」に当たるメーカーパックがないため"
 	whyNoVendor   = "機器の「メーカー」が空のため"
-	whyModelUnset = "機種が空か、メーカーパックの機種の定義にないため（V-114・V-116 を見てください）"
+	whyModelUnset = "機種が空か、メーカーパックの機種の定義にないため"
 )
 
 // MaxModelTypo is the most single letters a model written may be away from
@@ -299,7 +299,7 @@ func ModelFunctions(in Input, host string, tally *Tally) []Finding {
 				ids = append(ids, s.ID)
 			}
 			f := New("G-607", Error, host, RefOf(devT, dev, TargetSeriesColumn),
-				fmt.Sprintf("生成先のシリーズ「%s」は、メーカーパック %s のシリーズにありません。定義のあるシリーズ: %s（空にすると、シリーズで止めずに G-617 で知らせます）", written, dev.Get("vendor"), strings.Join(ids, "・")),
+				fmt.Sprintf("生成先のシリーズ「%s」は、メーカーパック %s のシリーズにありません。定義のあるシリーズ: %s（空にすると止めずに、シリーズによっては無い機能を書いた、と知らせます）", written, dev.Get("vendor"), strings.Join(ids, "・")),
 				model.KV{Name: "値", Value: written})
 			f.At = CellAt(dev, TargetSeriesColumn)
 			out = append(out, f)
@@ -352,7 +352,7 @@ func unsupportedRows(in Input, eng *tmpl.Engine, host, what string, whose model.
 		}
 		first := hits[0]
 		f := New("G-607", Error, host, RefOf(t, first, ""),
-			fmt.Sprintf("%s には「%s」がありません。表「%s」の %d 行が使っています", what, u.Name, t.Title.JA, len(hits))+hint(u.Hint),
+			fmt.Sprintf("%s には「%s」がありません。シート「%s」の %d 行が使っています", what, u.Name, t.Title.JA, len(hits))+hint(u.Hint),
 			whose, model.KV{Name: "機能", Value: u.Name}, model.KV{Name: "行の数", Value: fmt.Sprint(len(hits))})
 		f.At = CellAt(first, "")
 		if u.When == "" {
@@ -402,7 +402,7 @@ func SeriesFunctions(in Input, host string, tally *Tally) []Finding {
 		f.At = CellAt(dev, TargetSeriesColumn)
 		return []Finding{f}
 	case written != "":
-		tally.Skip("G-617", host, "生成先のシリーズが書いてあるため（G-607 で見ました）")
+		tally.Skip("G-617", host, "生成先のシリーズが書いてあるため（そのシリーズに無い機能を見ました）")
 		return nil
 	}
 	tally.Look("G-617", host, 1)
@@ -428,7 +428,7 @@ func SeriesFunctions(in Input, host string, tally *Tally) []Finding {
 	}
 	if len(parts) > 0 {
 		f := New("G-617", Info, host, RefOf(devT, dev, TargetSeriesColumn),
-			"生成先のシリーズが空です。シリーズによっては無い機能を書きました: "+strings.Join(parts, "、")+"。機器の表の「生成先のシリーズ」にシリーズを書くと、そのシリーズに無い機能を G-607 で止めます（全部あるシリーズなら、この知らせは出なくなります）",
+			"生成先のシリーズが空です。シリーズによっては無い機能を書きました: "+strings.Join(parts, "、")+"。シート「機器」の「生成先のシリーズ」にシリーズを書くと、そのシリーズに無い機能を誤りとして止めます（全部あるシリーズなら、この知らせは出なくなります）",
 			model.KV{Name: "機能", Value: strings.Join(ev, " ")})
 		f.At = CellAt(dev, TargetSeriesColumn)
 		out = append(out, f)
@@ -469,11 +469,11 @@ func VersionFunctions(in Input, host string, tally *Tally) []Finding {
 	}
 	target := strings.TrimSpace(dev.Get(TargetVersionColumn))
 	if target == "" {
-		tally.Skip("G-615", host, "生成先の OS 版が空のため（G-616 を見てください）")
+		tally.Skip("G-615", host, "生成先の OS 版が空のため（版によっては無い機能を書いたかを見ました）")
 		tally.Look("G-616", host, 1)
 	} else {
 		tally.Look("G-615", host, 1)
-		tally.Skip("G-616", host, "生成先の OS 版が書いてあるため（G-615 で見ました）")
+		tally.Skip("G-616", host, "生成先の OS 版が書いてあるため（その版に無い機能を見ました）")
 		if _, ok := pm.Compare(target, target); !ok {
 			f := New("G-615", Error, host, RefOf(devT, dev, TargetVersionColumn),
 				fmt.Sprintf("生成先の OS 版「%s」を読めません（数を . で区切って書きます。例 10.4）", target),
@@ -513,7 +513,7 @@ func VersionFunctions(in Input, host string, tally *Tally) []Finding {
 		}
 		first := hits[0]
 		f := New("G-615", Error, host, RefOf(t, first, v.Column),
-			fmt.Sprintf("生成先の OS 版 %s には「%s」がありません（版 %s から）。表「%s」の %d 行が使っています。OS を版 %s 以降にするか、この機能を使わない設計に変えてください", target, v.Name, v.Version, t.Title.JA, len(hits), v.Version),
+			fmt.Sprintf("生成先の OS 版 %s には「%s」がありません（版 %s から）。シート「%s」の %d 行が使っています。OS を版 %s 以降にするか、この機能を使わない設計に変えてください", target, v.Name, v.Version, t.Title.JA, len(hits), v.Version),
 			model.KV{Name: "版", Value: target}, model.KV{Name: "機能", Value: v.Name}, model.KV{Name: "要る版", Value: v.Version}, model.KV{Name: "行の数", Value: fmt.Sprint(len(hits))})
 		f.At = CellAt(first, v.Column)
 		if v.Column == "" && v.When == "" {
@@ -537,7 +537,7 @@ func VersionFunctions(in Input, host string, tally *Tally) []Finding {
 			ev = append(ev, ver+":"+strings.Join(written[ver], "・"))
 		}
 		f := New("G-616", Info, host, RefOf(devT, dev, TargetVersionColumn),
-			"生成先の OS 版が空です。OS の版によっては無い機能を書きました: "+strings.Join(parts, "、")+"。機器の表の「生成先の OS 版」に版を書くと、その版に無い機能を G-615 で止めます（全部ある版なら、この知らせは出なくなります）",
+			"生成先の OS 版が空です。OS の版によっては無い機能を書きました: "+strings.Join(parts, "、")+"。シート「機器」の「生成先の OS 版」に版を書くと、その版に無い機能を誤りとして止めます（全部ある版なら、この知らせは出なくなります）",
 			model.KV{Name: "機能", Value: strings.Join(ev, " ")})
 		f.At = CellAt(dev, TargetVersionColumn)
 		out = append(out, f)

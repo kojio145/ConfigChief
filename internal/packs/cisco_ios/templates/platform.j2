@@ -157,11 +157,11 @@
 {% endfor %}
 {% for a in rows_p %}
 {% if a.vendor == 'cisco_ios' and not a.if_name and a.section and a.section not in plt.paths and not (a.section is startingwith('controller ')) and a.section not in blk.heads %}
-{{ fail('機種固有の設定の行「' ~ a.line ~ '」: かたまり「' ~ a.section ~ '」の最初の行が表にありません（かたまりの最初の行を足すか、「かたまり」を直してください。かたまりは 3 段までです）') }}
+{{ fail('機種固有の設定の行「' ~ a.line ~ '」: かたまり「' ~ a.section ~ '」の最初の行がシート「機種固有の設定」にありません（かたまりの最初の行を足すか、「かたまり」を直してください。かたまりは 3 段までです）') }}
 {% endif %}
 {% if a.vendor == 'cisco_ios' and a.if_name %}
 {% if not (t.interfaces | selectattr('name', 'equalto', a.if_name) | list) %}
-{{ fail('機種固有の設定の行「' ~ a.line ~ '」: インタフェース ' ~ a.if_name ~ ' が「インタフェース」の表にありません') }}
+{{ fail('機種固有の設定の行「' ~ a.line ~ '」: インタフェース ' ~ a.if_name ~ ' がシート「インタフェース」にありません') }}
 {% elif a.section %}
 {# A block under the interface that interfaces.j2 writes: a group of VRRP
    version 3 (templates/plt_in_if.j2). #}
@@ -177,7 +177,7 @@
 {% endif %}
 {% endfor %}
 {% if not ok.v %}
-{{ fail('機種固有の設定の行「' ~ a.line ~ '」: インタフェース ' ~ a.if_name ~ ' の下のかたまり「' ~ a.section ~ '」を書く行が表にありません') }}
+{{ fail('機種固有の設定の行「' ~ a.line ~ '」: インタフェース ' ~ a.if_name ~ ' の下のかたまり「' ~ a.section ~ '」を書く行がシート「機種固有の設定」にありません') }}
 {% endif %}
 {% endif %}
 {% endif %}

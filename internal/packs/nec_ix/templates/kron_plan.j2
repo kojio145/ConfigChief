@@ -19,7 +19,7 @@
 {% set target = 'NEC IX' %}
 {% set me = 'nec_ix' %}
 {% set cmdmap = {'write memory': 'write memory', 'write': 'write memory', 'copy running-config startup-config': 'write memory', 'copy system:running-config nvram:startup-config': 'write memory', 'show running-config': 'show running-config', 'show startup-config': 'show startup-config', 'show version': 'show version', 'show clock': 'show clock', 'show interfaces': 'show interfaces', 'show ip interface brief': 'show ip interface', 'show ip interface': 'show ip interface', 'show ip route': 'show ip route', 'show tech-support': 'show tech-support', 'clear counters': 'clear counters', 'reload': 'reload'} %}
-{% set stops = {'show logging': 'コマンドリストでは show logging を打てません（FD 2.29.6）'} %}
+{% set stops = {'show logging': 'コマンドリストでは show logging を打てません'} %}
 {% set fails = namespace(v=[]) %}
 {% set months = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'] %}
 {% set wdays = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'] %}
@@ -114,7 +114,7 @@ note|{{ what }}: コマンドを {{ target }} の書き方に直して書きま�
 {% else %}
 {% for p in pols %}
 {% if not loop.first and rows('kron_occurrences', name=o.name ~ '-' ~ loop.index) %}
-{% set fails.v = fails.v + [(what) ~ ': コマンドの名前ごとに予定を分けてできる名前 ' ~ (o.name) ~ '-' ~ (loop.index) ~ ' が、もう表にあります（' ~ (target) ~ ' は、コマンドリストごとに予定を書きます。名前を変えてください）'] %}
+{% set fails.v = fails.v + [(what) ~ ': コマンドの名前ごとに予定を分けてできる名前 ' ~ (o.name) ~ '-' ~ (loop.index) ~ ' が、もうシートにあります（' ~ (target) ~ ' は、コマンドリストごとに予定を書きます。名前を変えてください）'] %}
 {% endif %}
 {% endfor %}
 {% endif %}

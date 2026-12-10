@@ -3,10 +3,10 @@
    each "line vty". What the devices and remote_access tables hold for the
    console and the virtual lines is written by lines.j2. #}
 {% if x.line == 'vty' and (x.idle_timeout != '' or x.idle_timeout_sec != '' or x.auth or x.password or x.transport_input or x.acl_in) %}
-{{ fail('端末の線の設定（vty）: 無操作切断・認証・回線パスワード・受ける方式・接続元の制限は、「遠隔ログイン」の表に書きます') }}
+{{ fail('端末の線の設定（vty）: 無操作切断・認証・回線パスワード・受ける方式・接続元の制限は、シート「遠隔ログイン」に書きます') }}
 {% endif %}
 {% if x.line == 'console' and (x.idle_timeout != '' or x.idle_timeout_sec != '') %}
-{{ fail('端末の線の設定（console）: コンソールの無操作切断は、「機器」の表に書きます') }}
+{{ fail('端末の線の設定（console）: コンソールの無操作切断は、シート「機器」に書きます') }}
 {% endif %}
 {% if x.line == 'aux' and x.idle_timeout != '' %}
  exec-timeout {{ x.idle_timeout }} {{ x.idle_timeout_sec if x.idle_timeout_sec != '' else '0' }}

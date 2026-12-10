@@ -186,7 +186,7 @@ func (x *values) etherIP() {
 		}
 		grp := i.Get("bridge_group")
 		if grp == "" {
-			x.add("V-287", t, r, "type", fmt.Sprintf("トンネル %s は種類が etherip ですが、インタフェースの表の「%s」が空です（延伸する IF と同じ番号を書きます）", name, it.Column("bridge_group").Title.JA), model.KV{Name: "ブリッジグループ", Value: orNone("")})
+			x.add("V-287", t, r, "type", fmt.Sprintf("トンネル %s は種類が etherip ですが、シート「インタフェース」の「%s」が空です（延伸する IF と同じ番号を書きます）", name, it.Column("bridge_group").Title.JA), model.KV{Name: "ブリッジグループ", Value: orNone("")})
 			continue
 		}
 		others := 0

@@ -8,7 +8,7 @@
 {# The lines of this sheet stand under their interface (ppp_if.j2). #}
 {% for o in t.ppp_options %}
 {% if o.if_name not in ifs.names %}
-{{ fail('PPP の細かい設定 ' ~ o.if_name ~ ': この IF が、インタフェースの表にありません') }}
+{{ fail('PPP の細かい設定 ' ~ o.if_name ~ ': この IF が、シート「インタフェース」にありません') }}
 {% endif %}
 {% endfor %}
 {# A PPPoE server of its own: the group names its Virtual-Template; the
@@ -24,11 +24,11 @@
 {% elif not vt is startingwith('Virtual-Template') or not num is digits %}
 {{ fail(what ~ ' の受け口の IF「' ~ vt ~ '」は書けません（Cisco は、PPPoE でつないできた相手を Virtual-Template で受けます。Virtual-Template1 のように書いてください）') }}
 {% elif vt not in ifs.names %}
-{{ fail(what ~ ' の受け口の IF ' ~ vt ~ ' が、インタフェースの表にありません') }}
+{{ fail(what ~ ' の受け口の IF ' ~ vt ~ ' が、シート「インタフェース」にありません') }}
 {% endif %}
 {% for a in s.access_ifs %}
 {% if a not in ifs.names %}
-{{ fail(what ~ ' の PPPoE を受ける IF ' ~ a ~ ' が、インタフェースの表にありません') }}
+{{ fail(what ~ ' の PPPoE を受ける IF ' ~ a ~ ' が、シート「インタフェース」にありません') }}
 {% endif %}
 {% endfor %}
 {% for g in t.l2tp_groups %}

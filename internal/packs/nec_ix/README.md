@@ -92,7 +92,7 @@ NEC の公開ページから 2026-11-14 に入手し、2026-11-20〜21 に同じ
 
 | 分野 | 読める行 | 入る表 |
 |---|---|---|
-| ポート | `device <名前>` の下の `speed`、`duplex`、`description <文>`（CRM 3 章） | interfaces（`<名前>.0` の行。説明は「ポートの説明」） |
+| ポート | `device <名前>` の下の `speed`、`duplex`、`description <文>`、`shutdown`（CRM 3 章） | interfaces（ポートの行 `<名前>`。説明は「ポートの説明」、`shutdown` は「有効」の無効。「ポートと基本 IF」の節） |
 | インタフェース | `description`、`ip address <アドレス>/<長さ> [secondary]`、`ip address dhcp` / `ipcp`、`ip unnumbered <IF>`、`no ip address`、`ipv6 address`、`shutdown` / `no shutdown`、`ip vrf forwarding`、`encapsulation dot1q <番号>`、`ip mtu`、`ip tcp adjust-mss <数>\|auto`（CRM p.8-16）、`bandwidth <kbps>`、`ip filter <リスト> <番号> in\|out`（同じ向きに並べた 2 つ目以降も）、`ip proxy-arp`、`ip dhcp-relay server <アドレス>` | interfaces、vrfs |
 | VLAN・内蔵スイッチ・LAG・ブリッジ・ポートミラー・ループ検出 | 「VLAN とスイッチ」の節 | switchports、lags、l2_settings、bridge_groups、mirror_sessions、interfaces |
 
@@ -165,7 +165,7 @@ NEC の公開ページから 2026-11-14 に入手し、2026-11-20〜21 に同じ
 
 - **機能ごとに「有効にする行」があります。** `snmp-agent ip enable`、`vrrp enable`、`ip dhcp enable`、`ip dhcp-relay enable`、`network-monitor <名前> enable` がないと、その機能の行は表に入らず「読めなかった」に戻ります
 - **名前でつながる設定は、つながった先まで読めたときだけ表に入ります。** `ppp binding` と `ppp profile`、`ip dhcp binding` と `ip dhcp profile`、`ipsec policy tunnel` と `ipsec autokey-map` と `ike policy`（相手のアドレスが同じもの）がその例です。つながらない行は「読めなかった」に戻ります
-- **ポートとインタフェースが別のブロックです。** `device GigaEthernet1` の速度と二重は、`GigaEthernet1.0` の行に入れます。`GigaEthernet1.1` 以降はサブインタフェースです
+- **ポートとインタフェースが別のブロックで、表でも別の行です。** `device GigaEthernet1` の速度と二重は、ポートの行 `GigaEthernet1` に入れます。`GigaEthernet1.0` は基本インタフェース、`GigaEthernet1.1` 以降はサブインタフェースです（「ポートと基本 IF」の節）
 - **有効・無効の両方が画面に出ます。** `shutdown` も `no shutdown` も読みます。どちらもないポート・サブインタフェース・トンネルは「停止」とみなします（既定が停止のため。CRM p.3-6）。Loopback と Null にはどちらの行も出ないので、「有効」とみなします（「確かめていないこと」を参照）
 - そのほかの読み方は、分野ごとの節の「読み方の決まり」にあります
 
@@ -309,7 +309,7 @@ NEC の公開ページから 2026-11-14 に入手し、2026-11-20〜21 に同じ
 ### 読み方の決まり
 
 - **VRF は定義のブロックがありません。** `ip vrf forwarding <名前>` が出てきた時点で、vrfs の表に名前だけの行を作ります
-- **ポートの説明**（`device` の下の `description`）は、`<ポート名>.0` の行の「ポートの説明」に入ります（インタフェースの説明とは別です）
+- **ポートの説明**（`device` の下の `description`）は、ポートの行 `<ポート名>` の「ポートの説明」に入ります（インタフェースの説明とは別です）
 - **`ip tcp adjust-mss auto`** は、「TCP MSS 調整」に `auto` と入ります
 - **EtherIP は、IPv4 で運ぶ形（`tunnel mode ether-ip ip`）のほかに、IPv6 で運ぶ形（`ether-ip ipv6`）と IPsec で守る形（`ether-ip ipsec`・`ether-ip ipsec-ikev2`）も読みます。** IPsec で守る形の決まりは「IPsec」の節です
 
@@ -320,7 +320,7 @@ NEC の公開ページから 2026-11-14 に入手し、2026-11-20〜21 に同じ
 | インタフェースの有効・無効 | GigaEthernet（基本・サブ）と Tunnel には、有効なら `no shutdown`、無効なら `shutdown` を必ず書きます。Loopback と Null には、どちらも書きません（「無効」はエラー）。BVI にも、有効なら `no shutdown`、無効なら `shutdown` を書きます（FD の例に `no shutdown` があります）。そのほかの種類（USB-Serial など）は、行の出方を確かめていないのでエラーにします |
 | アドレス | `ip address <アドレス>/<長さ>`、`dhcp` → `ip address dhcp`、`negotiated` → `ip address ipcp`、`unnumbered:<IF>` → `ip unnumbered <IF>`。アドレスのない IF に `no ip address` は書きません |
 | VRF | `ip vrf forwarding` を、アドレスより前に書きます。この機種は VRF の定義のブロックを持たず、この行が VRF を作ります。そのため vrfs の表の「名前」はこの行で書いたものとして扱い、どのインタフェースにも使われていない VRF はエラーにします |
-| 速度・二重・ポートの説明 | ポートの設定なので、`device <ポート名>` のブロックに書きます（説明はブロックの先頭。79 字まで）。値は基本インタフェース（`GigaEthernet0.0` のように `.0` で終わる行）に書いてください。速度・二重がサブインタフェースやほかの種類の行にあるとエラーにします |
+| 速度・二重・ポートの説明 | ポートの設定なので、`device <ポート名>` のブロックに書きます（説明はブロックの先頭。79 字まで）。値はポートの行（`GigaEthernet0` のように、`.` の無い行）に書いてください。速度・二重が基本インタフェース・サブインタフェースやほかの種類の行にあるとエラーにします |
 | VLAN のタグ | `encapsulation dot1q <番号> [tpid <16 進数>]`。サブインタフェース（`.1` 以降）以外にあるとエラーにします。くわしくは「VLAN とスイッチ」の節 |
 | 帯域・MTU・MSS | `bandwidth <kbps>`、`ip mtu`、`ip tcp adjust-mss <数>\|auto` |
 | DHCP リレー | 転送先が 1 つでもあれば、機器全体の `ip dhcp-relay enable` を書きます |
@@ -332,9 +332,26 @@ NEC の公開ページから 2026-11-14 に入手し、2026-11-20〜21 に同じ
 
 - EtherIP のトンネルがあるのに「ブリッジと L3 の併用」が有効でないときは、有効にして `bridge irb enable` を書きます
 
+### ポートと基本 IF（2026-12-10。仕様書 14.46）
+
+この機種は、物理ポート（`device GigaEthernet0`）と、その上のインタフェース（`interface GigaEthernet0.0`）を、別のブロックに書きます。表でも別の行に持ちます。
+
+| 行 | 名前 | 入るもの | 種類 |
+|---|---|---|---|
+| ポートの行 | `device` の名前（`GigaEthernet0`。内蔵スイッチそのものは `GigaEthernet2` など） | `device` のブロックの行（速度・二重・ポートの説明・`mdi-mdix`・`qos scheduler`・`router-port …`・`shutdown`）と、`system subinterfaces <名前> <数>` | physical（`pack.yaml` の IF の種類 `GigaEthernet`） |
+| 基本 IF の行 | `<ポート名>.0`（`GigaEthernet0.0`） | `interface GigaEthernet0.0` のブロック（アドレス・説明・フィルタ・`shutdown` など） | physical（同じ。サブ IF の形 `.1` 以降に当たらない） |
+| サブ IF の行 | `<ポート名>.1` 〜 | `interface GigaEthernet0.1` のブロック。親はポートの行 | subif |
+
+- 2 つの行の見分けは、`models.yaml` の `names` の `port`（`GigaEthernet<番号>`）と `port_base`（`{port}.0`）です（別紙 B 6.1）。種類はどちらも physical のままにしました（設計データの種類の語に「ポート」と「基本 IF」の区別がなく、ツールの本体は名前の形を知らないため）
+- **取り込み**: `device` のブロックがあれば、行が無くてもポートの行を作ります。ブロックが無くても、基本 IF・サブ IF・VLAN グループの IF・内蔵スイッチのポートがあるポートには、ポートの行を作ります（PPPoE の物理 IF・サブ IF の親として指すため）。ポートの行の「有効」は、`device` の下に `shutdown` が無ければ有効です（今までは「機種固有の行」でした）
+- **生成**: ポートの行は `interface` のブロックにしません。書くものがあるときだけ `device <名前>` のブロックを書き、`shutdown` はブロックの終わりに書きます。アドレスなど基本 IF の列がポートの行にあれば、G-602 で知らせます（基本 IF の行に書いてください）
+- **置き換え（adapt.yaml）**: ポートの行が無い基本 IF・サブ IF には、ポートの行を足します（知らせません。何も書かないため）。ポートの行の「説明」は、「ポートの説明」として書きます（G-614。両方にあれば「説明」は書かずに知らせます。基本 IF の行と同じ説明は、ほかのメーカーの IF を分けたときに写ったものなので、黙って書きません）。有効なポートに PPPoE 以外のサブ IF があり、基本 IF の行が無ければ、基本 IF を有効（`no shutdown`）にして書きます（G-614。設定の無い基本 IF は止まっているため。CRM p.3-6。サブ IF が基本 IF の有効・無効に関わるかは、資料で確かめていません）。PPPoE だけのポートには、基本 IF を書きません（運用している人の答え: `.1` の PPPoE に基本 IF は要らない。2026-12-10。仕様書 14.46）。PPPoE の物理 IF が `<ポート名>.0` の行（2026-12-10 より前のブック、ほかのメーカーの IF を基本 IF に当てたとき）は、ポートにして書きます（知らせません。基本 IF とポートは、人から見て 1 つの IF のため）
+- **別メーカーから**（Cisco の `GigabitEthernet8` など）: 新旧対照表（ポート）の新 IF 名はポートの名前（`GigaEthernet0`）です。旧のポートにアドレスなど基本 IF の設定があるときだけ、ブック作りで基本 IF の行（`GigaEthernet0.0`）を足し、その設定を移します。ポートに残す列は `models.yaml` の `port_columns`（速度・二重・自動交渉・MDI・コネクタ・フロー制御・ポートの説明・サブ IF の数の上限・内蔵スイッチの全体設定・対向機器・対向 IF）、両方に写す列は `port_both`（有効・説明・備考）です。ほかの表でその旧 IF を指す列（OSPF・経路の出力 IF・NAT の外側 IF など）は、基本 IF を指します。設定が無いポート（PPPoE だけのポートなど）は、ポートの行だけです
+- **別メーカーへ**: ポートの行と基本 IF の行は、新しい機器の 1 つの IF になります（案で同じ新 IF 名。ブック作りで 1 行にまとめ、同じ列に違う値があるときだけ M-408。その列は基本 IF の値）。基本 IF もサブ IF も PPPoE も無いポートの行（内蔵スイッチそのものの行など）は `-`（持っていきません）
+
 ### インタフェースの細かい設定（別紙 A 3.30。M31）
 
-別メーカー（Cisco）の IF の細かい設定を、この機種でどう書くかです。構文は CRM で確かめました（`secretary/m0/cmdref.md`「インタフェースの細かい設定（M31）」）。試験は `tests/render/if_more`・`if_more_adapt`。
+別メーカー（Cisco）の IF の細かい設定を、この機種でどう書くかです。構文は CRM で確かめました（開発用の控え（公開していません）の「インタフェースの細かい設定（M31）」）。試験は `tests/render/if_more`・`if_more_adapt`。
 
 | 列 | この機種での扱い |
 |---|---|
@@ -367,16 +384,16 @@ NEC の公開ページから 2026-11-14 に入手し、2026-11-20〜21 に同じ
 | ポート VLAN | `device` の下の `vlan-group <グループ> port <ポート> …`（CRM p.3-14）。ポートごとに、モード access・アクセス VLAN = グループの番号の行になります。グループの IF `<デバイス名>:<グループ>.0` の「VLAN 番号（VLAN の IF）」にも、グループの番号が入ります | switchports、interfaces |
 | グループに入れないポート | 名前の出たポートが、どの VLAN グループにも入っていなければ、モード routed の行になります（デバイスの基本 IF `<デバイス名>.0` に属するポート） | switchports |
 | ポートの設定 | `device` の下の `port <番号> speed 10\|100\|1000\|auto`、`port <番号> duplex full\|half\|auto`、`port <番号> shutdown`（CRM p.3-11〜3-13）、`port <番号> mdi-mdix mdi\|mdix`、`port <番号> qos default-priority <0〜7>`（CRM p.3-12） | interfaces（ポートの行）の「速度」「二重」「有効」「MDI の向き」「タグなしフレームの既定の優先度」 |
-| デバイス全体 | `mdi-mdix mdi\|mdix`（CRM p.3-11）、`qos scheduler strict\|wfq`・`router-port qos default-priority <0〜7>`（CRM p.3-12〜3-13）、`speed 2500\|5000`（CRM p.3-14） | interfaces（デバイスの基本 IF `<デバイス名>.0` の行）の「MDI の向き」「内蔵スイッチの送信の順序」「ルータ側ポートの既定の優先度」「速度」 |
+| デバイス全体 | `mdi-mdix mdi\|mdix`（CRM p.3-11）、`qos scheduler strict\|wfq`・`router-port qos default-priority <0〜7>`（CRM p.3-12〜3-13）、`speed 2500\|5000`（CRM p.3-14） | interfaces（デバイスの行 `<デバイス名>`）の「MDI の向き」「内蔵スイッチの送信の順序」「ルータ側ポートの既定の優先度」「速度」 |
 | LAG | `device` の下の `port <番号> link-aggregation <LAG の番号>`（CRM p.3-11）。束ね方は on（固定）です。この機種に LACP はありません（FD p.2-20） | lags |
 | ポートミラー | `port <写す元のポート> mirror-port <写す先のポート> both\|out`（CRM p.3-12）。both は「写す元（両方向）」、out は「写す元（送信）」に入ります。番号は、写す先のポートの番号 | mirror_sessions |
 | ブリッジ | `bridge irb enable`（CRM p.6-6）、IF の下の `bridge-group <番号>`（CRM p.6-5。Ethernet・Tunnel・BVI）。BVI は、自分の `bridge-group` の行でグループとつながります（BVI の番号とグループの番号は別） | l2_settings の「ブリッジと L3 の併用」、interfaces の「ブリッジグループ」 |
 | ブリッジグループ | `bridge <番号> aging-time <秒>`、`bridge <番号> table-size <数>\|unlimited`、`[no] bridge <番号> bridge ip\|ipv6`、`bridge <番号> bridge-only pppoe`（CRM p.6-3、6-6） | bridge_groups |
 | ブリッジに入れた IF | `bridge-group <番号> port-protected`、`bridge-group <番号> port-table-size <数>`（CRM p.6-6） | interfaces の「ブリッジの保護ポート」「このポートで覚える MAC の数」 |
 | ループ検出 | IF の下の `loop-detection enable`、`loop-detection action shutdown\|none [restore-time <秒>]`、全体の `loop-detection interval-time`・`threshold`・`window-size`（CRM p.20-3〜20-4） | interfaces、l2_settings |
-| IF の数 | `system interfaces bvi <数>`（CRM p.2-7）、`system subinterfaces <デバイス名> <数>`（CRM p.2-8） | l2_settings の「BVI の数」、interfaces（基本 IF の行）の「サブ IF の数の上限」 |
+| IF の数 | `system interfaces bvi <数>`（CRM p.2-7）、`system subinterfaces <デバイス名> <数>`（CRM p.2-8） | l2_settings の「BVI の数」、interfaces（デバイスの行）の「サブ IF の数の上限」 |
 
-- デバイス全体の行（`mdi-mdix`・`qos scheduler`・`router-port …`）は、デバイスの速度と同じく、基本 IF `<デバイス名>.0` の行に入ります。その IF のブロックが設定にないと、行は「読めなかった」になります（機器は、設定していない基本 IF も見せます。FD p.2-6）
+- デバイス全体の行（`mdi-mdix`・`qos scheduler`・`router-port …`）は、デバイスの速度と同じく、デバイスの行 `<デバイス名>` に入ります（2026-12-10 から。前は基本 IF `<デバイス名>.0` の行で、そのブロックが無いと「読めなかった」でした。「ポートと基本 IF」の節）
 - この機種のデータ（取り込んだコンフィグ）には、下の置き換えは何もしません（グループの IF の「VLAN 番号（VLAN の IF）」が、グループの番号と同じため）
 - 別メーカー（Cisco）へ書き換えると、MDI の向き・優先度・送信の順序・ループ検出・保護ポートなどこの機種だけの列は、G-602 で知らせます（Cisco の側に当たる行を確かめていません）。ブリッジグループの `bridge ip`・エージングも同じです
 
@@ -411,7 +428,7 @@ NEC の公開ページから 2026-11-14 に入手し、2026-11-20〜21 に同じ
 | ブリッジ | 「ブリッジと L3 の併用」が有効なら `bridge irb enable` を、インタフェースの前に書きます。BVI に「ブリッジグループ」があるのに併用が無効なら、エラーにします。「保護ポート」「覚える MAC の数」は、ブリッジグループのある IF にだけ書けます |
 | ポートミラー | `port <写し取るポート> mirror-port <出力先のポート> both\|out`。写し取る IF と出力先が同じ内蔵スイッチのポートでない行、受信だけを写す行（「写す元（受信）」）は、エラーにします |
 | LAG・ミラーのポートの行 | LAG のメンバー、ミラーの写す元・写す先のポートは、インタフェースの表にそのポートの行が要ります（取り込みは、名前の出たポートに必ず行を作ります）。行がないと、理由を付けてエラーにします |
-| 「無効」と書けない列 | 「ブリッジと L3 の併用」「PPPoE だけをブリッジする」「ブリッジの保護ポート」「ループ検出」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）。「サブ IF の数の上限」は基本 IF の行にだけ書けます |
+| 「無効」と書けない列 | 「ブリッジと L3 の併用」「PPPoE だけをブリッジする」「ブリッジの保護ポート」「ループ検出」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）。「サブ IF の数の上限」はポートの行にだけ書けます |
 | IF の並び | IF 名の順です（置き換えで足した行も、同じ順に入ります） |
 
 ### 別メーカーの VLAN・スイッチポートの置き換え（adapt.yaml。G-614 で知らせます）
@@ -422,12 +439,13 @@ NEC の公開ページから 2026-11-14 に入手し、2026-11-20〜21 に同じ
 |---|---|---|
 | スイッチポート | 新 IF 名を `<デバイス名>:port<番号>` にします | — |
 | VLAN の IF（トランクに通さない VLAN） | 新 IF 名を、ポート VLAN の IF `<デバイス名>:<グループ>.0` にします（グループは 1〜ポートの数で、好きな番号） | その VLAN のアクセスポートを、そのグループの `vlan-group` に入れます。アドレスはグループの IF に付きます |
+| VLAN の IF（使う VLAN が 1 つ） | 新 IF 名を、内蔵スイッチの基本 IF `<デバイス名>.0` にします | その VLAN のアクセスポートは、VLAN グループに入れません（基本 IF のポート。取り込みのモード routed と同じ）。速度など書くことの無いポートは、コンフィグに出しません（2026-12-10。仕様書 14.46） |
 | VLAN の IF（トランクに通す VLAN、または複数のグループにまたがらせたい VLAN） | 新 IF 名を BVI（`BVI0` など）にします | BVI の「ブリッジグループ」を VLAN の番号にし、`bridge irb enable` を書きます。その VLAN のアクセスポートは、1 つの VLAN グループ（番号は、いちばん若いポートの番号）にまとめ、グループの IF をブリッジグループに入れます |
 | トランクのポート | — | ポート 1 つの VLAN グループ（番号はポートの番号）にし、通す VLAN ごとにタグ付きのサブ IF（`<デバイス名>:<グループ>.1` 〜）を作って、その VLAN のブリッジグループに入れます。タグなしの通信（ネイティブ VLAN。空なら 1）は、グループの基本 IF（`.0`）で受け、その VLAN がこの機器にあればブリッジグループに入れます |
 | スイッチポートの行がないポート、アクセス VLAN が空のアクセスポート | — | VLAN 1 のアクセスポートとして書きます（元の機器の既定）。行がないポートは、VLAN 1 の IF がデータにあるときだけです |
 | IF のない VLAN（L2 だけの VLAN） | — | BVI にする VLAN と同じ形（BVI なしのブリッジグループ）で書きます |
 
-つまり、旧機器の `Vlan<n>` は、**その VLAN がトランクを通らなければポート VLAN の IF、通るなら BVI** にします（下の「機種の定義」を使うと、この案をツールが作ります）。
+つまり、旧機器の `Vlan<n>` は、**その VLAN がトランクを通らなければポート VLAN の IF（使う VLAN が 1 つなら内蔵スイッチの基本 IF）、通るなら BVI** にします（下の「機種の定義」を使うと、この案をツールが作ります）。
 
 - トランクが通せるのは、**この機器にアクセスポートか BVI がある VLAN** と、**同じ内蔵スイッチの 2 つ以上のトランクが通す VLAN**（通り抜けるだけの VLAN）です。通り抜ける VLAN は、トランクごとのタグ付きのサブ IF を 1 つのブリッジグループ（番号は VLAN の番号）に入れて書きます（CRM p.6-5「入出力インタフェースでタグが等しい場合は透過されます」、FD の 2.9.6 節のタグ VLAN の透過ブリッジ）。許可 VLAN が空・all のトランクは、「VLAN」の表にある VLAN と VLAN 1 を通すものとして数えます。1 つのトランクしか通さず、この機器にポートも BVI もない VLAN は、行き先がないので書かず、知らせます
 - パックがブリッジグループを作ったとき（アクセスポートをまとめたグループ、トランクのタグ付きのサブ IF）は、BVI がなくても `bridge irb enable` を書いて知らせます（この行がないとブリッジが働きません。CRM p.6-6）
@@ -447,18 +465,24 @@ NEC の公開ページから 2026-11-14 に入手し、2026-11-20〜21 に同じ
 
 | ID | ポート | 根拠 |
 |---|---|---|
-| `ix-1ge-4sw` | L3 のポート `GigaEthernet0.0`、内蔵スイッチ `GigaEthernet1:port1`〜`4` | UM（5 ポートのうち 4 ポートが SW-HUB）、FAQ の設定例 |
-| `ix-2ge-8sw` | L3 のポート `GigaEthernet0.0`・`GigaEthernet1.0`、内蔵スイッチ `GigaEthernet2:port1`〜`8` | UM（10 ポートのうち 8 ポートが SW-HUB） |
-| `ix-4ge` | L3 のポート `GigaEthernet0.0`〜`GigaEthernet3.0`（内蔵スイッチなし） | UM |
+| `ix-1ge-4sw` | L3 のポート `GigaEthernet0`、内蔵スイッチ `GigaEthernet1:port1`〜`4`（スイッチの基本 IF `GigaEthernet1.0`） | UM（5 ポートのうち 4 ポートが SW-HUB）、FAQ の設定例 |
+| `ix-2ge-8sw` | L3 のポート `GigaEthernet0`・`GigaEthernet1`、内蔵スイッチ `GigaEthernet2:port1`〜`8`（スイッチの基本 IF `GigaEthernet2.0`） | UM（10 ポートのうち 8 ポートが SW-HUB） |
+| `ix-4ge` | L3 のポート `GigaEthernet0`〜`GigaEthernet3`（内蔵スイッチなし） | UM |
 
 案の作り方（別紙 B 6.3）:
 
-- 旧機器のスイッチのポートは、名前の順に内蔵スイッチのポートへ。止めてあるポートは `-`（持っていかない）
-- VLAN の IF は、その VLAN がトランクを通らなければ、ポート VLAN の IF `<デバイス名>:<いちばん若いアクセスポートの番号>.0`。トランクを通るなら BVI（`BVI0` から）
+- 旧機器の L3 のポートは、ポートの名前（`GigaEthernet0`）へ。アドレスなど基本 IF の設定があれば、ブック作りで基本 IF の行 `GigaEthernet0.0` を足します（上の「ポートと基本 IF」）
+- 旧機器のスイッチのポートは、内蔵スイッチのポートへ。止めてあるポートは `-`（持っていかない）
+- VLAN の IF（トランクを通らない VLAN。2026-12-10。仕様書 14.46）:
+  - **VLAN 1 を使っていない**（VLAN 1 のアクセスポートが無く、`Vlan1` にアドレスが無いか止めてある）なら、`Vlan1` は `-`。数えるのは残りの VLAN
+  - **使っている VLAN（アクセスポートのある VLAN）が 1 つ**なら、その IF は内蔵スイッチの基本 IF（`GigaEthernet1.0`・`GigaEthernet2.0`。VLAN の番号が 1 でなくても同じ）。スイッチのポートは名前の順に割り当て、VLAN グループは作りません
+  - **2 つ以上**なら、VLAN の番号の順に、VLAN グループの IF `<デバイス名>:1.0`・`<デバイス名>:2.0`…。スイッチのポートは、VLAN の番号の順に、その VLAN のアクセスポートをまとめて若いポートから割り当てます（VLAN 10 の 2 ポート → port1・2、VLAN 20 の 1 ポート → port3）。トランクのポート・IF の無い VLAN のポートは、その後ろに名前の順に割り当てます
+  - トランクを通る VLAN は BVI（`BVI0` から）。アクセスポートの無い VLAN の IF（アドレスのある VLAN 1 など）も BVI
+  - スイッチの基本 IF と VLAN グループの IF の形は、`models.yaml` の内蔵スイッチのポートの `base_if`・`vlan_if`（`{g}` がグループの番号）です
 - サブ IF と PPPoE の論理 IF は、親のポートの `.1` から順に。ループバックとトンネルは `Loopback<番号>.0`・`Tunnel<番号>.0`
 - 内蔵スイッチを 2 つ持つ形（上位の機種）は、スイッチ 1 つあたりのポートの数を資料で確かめられなかったので、定義していません
-- IF 名の確かめ（チェック V-111）では、ポートと上の形のほかに、内蔵スイッチの基本 IF（`GigaEthernet1.0`・`GigaEthernet2.0`）と、VLAN グループの IF とそのサブ IF（`GigaEthernet2:<番号>.<番号>`）を、その機種にあってよい名前とします（`models.yaml` の `other_names`）。ループバック・トンネル・BVI・`Null`・`USB-Serial` は、`pack.yaml` の IF の種類から論理 IF とみなします
-- IF の名前が言うこと（`models.yaml` の `names`。別紙 B 6.1）: VLAN グループの IF `<デバイス名>:<番号>.0` の番号を、そのグループに足すポートのアクセス VLAN として読みます（新旧対照表（ポート）で、VLAN 番号を持たない IF の行にポートを足したとき）。グループの番号は VLAN ID ではなく、このパックが「アクセス VLAN」の列で持つ番号です（上の「VLAN グループの番号とアクセス VLAN」）。サブ IF `GigaEthernet0.1` の親は、基本 IF `GigaEthernet0.0` です。ツールの本体は名前の形を知らないので、この 2 つはここに書いてあります
+- IF 名の確かめ（チェック V-111）では、ポートと上の形のほかに、ポートの基本 IF（`GigaEthernet0.0`。`names` の `port_base`）、内蔵スイッチの基本 IF（`base_if`）、内蔵スイッチそのもの（`GigaEthernet1`・`GigaEthernet2`）と、VLAN グループの IF とそのサブ IF（`GigaEthernet2:<番号>.<番号>`。`other_names`）を、その機種にあってよい名前とします。ループバック・トンネル・BVI・`Null`・`USB-Serial` は、`pack.yaml` の IF の種類から論理 IF とみなします
+- IF の名前が言うこと（`models.yaml` の `names`。別紙 B 6.1）: VLAN グループの IF `<デバイス名>:<番号>.0` の番号を、そのグループに足すポートのアクセス VLAN として読みます（新旧対照表（ポート）で、VLAN 番号を持たない IF の行にポートを足したとき）。グループの番号は VLAN ID ではなく、このパックが「アクセス VLAN」の列で持つ番号です（上の「VLAN グループの番号とアクセス VLAN」）。サブ IF `GigaEthernet0.1` の親は、ポートの行 `GigaEthernet0` です（2026-12-10 から。前は基本 IF `GigaEthernet0.0`）。ポートの行と基本 IF の行の見分けは `port`・`port_base` です。ツールの本体は名前の形を知らないので、これらはここに書いてあります
 - `ix-4ge` には内蔵スイッチがありません（UM）。この機種の機器に、スイッチポートの表の行（モードが routed でないもの）があると、エラー（G-607）にします（`models.yaml` の `unsupported`）。どの機種にも EIGRP はありません（上の「別メーカーと組むとき」）。全部の機種の `unsupported` に EIGRP の 3 つの表を書き、指摘に「OSPF かスタティックで設計し直してください」と付けます（`hint`）。ゾーンのファイアウォール・古い検査（CBAC）の 8 つの表も、全部の機種の `unsupported` に書いています（M32。上の「別メーカーと組むとき」）
 
 VLAN・内蔵スイッチ・ブリッジの「読まない行」と「確かめていないこと」は、後ろの同じ名前の節にまとめてあります。
@@ -611,7 +635,7 @@ VLAN・内蔵スイッチ・ブリッジの「読まない行」と「確かめ�
 
 ### 読み方の決まり
 
-- **PPPoE の行の名前は、PPP プロファイルの名前です。** 論理 IF は `ppp binding` を書いたサブインタフェース、物理 IF は同じポートの「ポート名.0」です。1 つのプロファイルを 2 つのインタフェースが使う設定は、1 つ目だけが行になり、注意が出ます
+- **PPPoE の行の名前は、PPP プロファイルの名前です。** 論理 IF は `ppp binding` を書いたサブインタフェース、物理 IF は同じポート（ポートの行 `GigaEthernet0`。2026-12-10 から。前は「ポート名.0」）です。1 つのプロファイルを 2 つのインタフェースが使う設定は、1 つ目だけが行になり、注意が出ます
 - **PPP プロファイルの `authentication password` は、接続 ID ごとに読みます。** PPPoE の行は、`authentication myname` と同じ接続 ID のパスワードを使います。LNS のプロファイルでは、1 行が利用者 1 人（l2tp_users）になります
 - **PPP プロファイルの `authentication request`** は、LNS のプロファイルのほかに、PPPoE のクライアントのプロファイルでは「相手も認証する」、LAC の配下の PPPoE サーバのプロファイルでは「利用者の認証」として読みます。クライアントのプロファイルで `authentication accept` と方式が違うときは、PPPoE の行を作りません（表の「認証方式」は 1 つです）
 
@@ -619,7 +643,7 @@ VLAN・内蔵スイッチ・ブリッジの「読まない行」と「確かめ�
 
 | 項目 | 書き方 |
 |---|---|
-| PPPoE | 行ごとに `ppp profile <行の名前>` を書き、論理 IF の下に `ppp binding <行の名前>` を書きます。論理 IF は、ポートのサブインタフェース（「ポート名.1」以降）で、インタフェースの表に行が要ります。物理 IF は同じポートの「ポート名.0」でなければ止まります。名前は空白のない 31 字まで。`encapsulation pppoe` と `auto-connect` は書きません（サブインタフェースの既定です） |
+| PPPoE | 行ごとに `ppp profile <行の名前>` を書き、論理 IF の下に `ppp binding <行の名前>` を書きます。論理 IF は、ポートのサブインタフェース（「ポート名.1」以降）で、インタフェースの表に行が要ります。物理 IF は同じポート（`GigaEthernet0`）でなければ止まります（「ポート名.0」は、置き換えでポートにして書きます）。名前は空白のない 31 字まで。`encapsulation pppoe` と `auto-connect` は書きません（サブインタフェースの既定です） |
 | PPPoE の値 | `authentication myname <接続 ID>`・`authentication password <接続 ID> <パスワード>`（平文）、認証方式があれば `authentication accept chap｜pap｜chap-pap`、「相手も認証する」が有効なら `authentication request <認証方式>`、監視間隔があれば `lcp echo-interval <秒>`、サービス名があれば論理 IF の下に `pppoe service-name <名前>` |
 | 通信があるときだけつなぐ | 有効な論理 IF に `no auto-connect`（と、あれば `idle-time <秒>`）を書きます。「無通信で切る時間」は、「通信があるときだけつなぐ」が有効のときだけ書けます |
 | PPPoE のアドレス・MSS | 論理 IF のインタフェースの行に書きます（アドレス `negotiated` → `ip address ipcp`） |
@@ -1046,7 +1070,7 @@ Cisco のゾーンのファイアウォールと古い検査（CBAC）の行（�
 
 ## スイッチ・セキュリティ・サービスの残り（M31。別紙 A 3.32）
 
-仕様書 14.33.5。構文は CRM で確かめました（`secretary/m0/cmdref.md` の「スイッチ・セキュリティ・サービスの残り（M31）」）。
+仕様書 14.33.5。構文は CRM で確かめました（開発用の控え（公開していません）の「スイッチ・セキュリティ・サービスの残り（M31）」）。
 
 | 設定 | このパックでは |
 |---|---|
@@ -1108,7 +1132,7 @@ Cisco の読める行を増やしたときに足した列のうち、CRM（ver.1
 | `ip filter｜ipv6 filter … suppress-logging`（p.13-3） | フィルタは今までどおり表に読み、行は生成が振る番号（1、2、3 …）に直して IF の下の機種固有の設定にも入れます（生成は、その行があればパックの行の代わりに書きます） |
 | `idle-time <秒> inbound｜outbound`（p.3-4）、`bridge-group <番号> permanent-address <MAC>`（p.6-5）、`ip proxy-arp <リスト>`・`ip local-proxy-arp <リスト>`、ブリッジの `bridge ip｜ipv6 filter …`・`tcp adjust-mss`（6 章）、`tunnel outgoing-interface`・`tunnel adjust-mtu`・`tunnel v6pv url`（12 章）、IPv6 の IF の行（`ipv6 nd ns-interval`・`dad-attempts`・`static-neighbor`・`local-proxy`、`ipv6 interface-identifier`・`unnumbered`、`ipv6 nd ra linkmtu`・`cur-hoplimit`・`reachable-time`・`retrans-timer`・`domain-name`・`[no] import-prefix`。9 章）、RIP の `ip rip neighbor`・`send unicast`・`send-default`・`receive-default`・`originate-default <ネクストホップ>`（10 章）、`ipv6 ospf neighbor｜retransmit-interval｜transmit-delay`、`vrrp <番号> timers delay <秒>`（p.16-5）、`ip igmp upstream｜downstream` | IF の下の機種固有の設定 |
 | 機器全体の行: `system interfaces tunnel｜loopback｜null <数>`（2 章）、8 章・9 章の残り（`ip cache-size`・`icmp error-interval`・`forced-fragment`・`multipath`・`reassembly buffers`・`source-routing`、`ipv6 hop-limit`・`autoselect …`・`cache-size`・`forced-reassembly`・`icmp error-interval`・`multipath`・`nd garbage-time`・`nd max-neighbors`・`reassembly buffers`・`traffic-class`）、`sflow agent｜collector｜max-…`（22 章）、`l2tp hello-interval`・`retransmit`・`history max-records`（12 章）、`snmpv3 engine-id`・`trap`・`no-password enable`・`engineboots`（22 章）、`ip pim accept-join-prune`・`message-interval`・`register-checksum`・`register-rate-limit`、`ip mroute`（11 章）、`ip｜ipv6 access-list dynamic cache`・`ip access-list dynamic timer global-timeout`・時間 0 の `timer`、プロトコルを書く動的フィルタ `ip｜ipv6 access-list dynamic <名前> ftp｜tftp｜http｜dns｜telnet｜sip …`、`ip｜ipv6 access-list cache [timeout] …`・`<名前> option nocache｜optimize`（24 章）、`ipv6 dhcp duid-list`・`ipv6 dhcp code`（9 章） | 機種固有の設定（いちばん上の行）。同じ形を IF の下でも読みます（実行モードがどちらでも、書かれていた所へ書き戻すため） |
-| `device` の下の `connector-type`・`[no] ifspeed-change`・`keepalive`・`shutdown`・`output-buffer`・`igmp-snooping …`・`sflow polling-interval｜sampling-rate`（3 章・11 章・14 章・22 章） | かたまり `device <名前>` の機種固有の設定。生成は `device` のかたまりの中に書きます（その機器の IF が表に無ければ止まります） |
+| `device` の下の `connector-type`・`[no] ifspeed-change`・`keepalive`・`output-buffer`・`igmp-snooping …`・`sflow polling-interval｜sampling-rate`（3 章・11 章・14 章・22 章） | かたまり `device <名前>` の機種固有の設定。生成は `device` のかたまりの中に書きます（その機器の IF が表に無ければ止まります）。`shutdown` は 2026-12-10 から、ポートの行の「有効」です（「ポートと基本 IF」の節） |
 | かたまりの中の行: `router bgp` の `originate-default [always]`・`multipath`・`[no] redistribute-internal`・`bgp listen limit`・`neighbor … connect-interval｜outgoing-interface｜send-capability`（p.10-55〜10-66）、`ip router ospf` の `distance … nssa-external`・`area … virtual-link` の `authentication`・`retransmit-interval`・`transmit-delay`（鍵の無い形）、`ipv6 router ospf` の `redistribute ospf`・`originate-default` の `metric-type｜route-map｜tag`・`distance`・`timers`、`route-map` の `match ip url-offload`（p.29-9）、`ppp profile` の `authentication request … callin`・`authentication list`・`ipcp provide-ip-address <アドレス>`・アドレスの無い `ipcp provide-remote-dns`（7 章） | かたまり（`router bgp <AS>`・`ip router ospf <番号>`・`ipv6 router ospf <番号>`・`route-map <名前> <動作> <番号>`・`ppp profile <名前>`）の機種固有の設定。生成は、表から書いたかたまりの後ろ（節 `platform`）で、同じかたまりにもう一度入って書きます（機器は同じかたまりに入り直して行を足します） |
 | `ipv6 route … [metric <数>] [tag <数>]`（p.9-16） | IPv6 の経路の「タグ」。`metric` は IPv6 の経路の表に列が無いので、行の全体を機種固有の設定にも入れます（生成は、その行があればパックの行の代わりに書きます） |
 
@@ -1203,7 +1227,7 @@ Cisco の読める行を増やしたときに足した表・列のうち、CRM�
 
 ## PPP・Dialer の残り（M32。別紙 A 3.37。仕様書 14.34.5）
 
-CRM（ver.10.11 第1.1版）の 7 章「PPP」で確かめました。出典は `secretary/m0/cmdref.md`「PPP・Dialer の残り（M32）」。
+CRM（ver.10.11 第1.1版）の 7 章「PPP」で確かめました。出典は開発用の控え（公開していません）の「PPP・Dialer の残り（M32）」。
 
 | 表と列（PPP の細かい設定） | NEC IX の行（PPP プロファイルの下） | 出典 |
 |---|---|---|

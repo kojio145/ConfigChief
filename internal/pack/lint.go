@@ -231,6 +231,16 @@ func Lint(p *Pack, sc *schema.Set) *LintResult {
 			}
 		}
 	}
+	// The columns of the row of a port (models.yaml names.port_columns,
+	// port_both): columns of the interfaces.
+	if p.Names != nil {
+		for _, c := range append(append([]string{}, p.Names.PortColumns...), p.Names.PortBoth...) {
+			where := "models.yaml names port_columns・port_both"
+			if t := table(where, "interfaces"); t != nil && t.Column(c) == nil {
+				problem("%s: 表 interfaces に列 %s がありません", where, c)
+			}
+		}
+	}
 	// The functions that came with a version (G-615, G-616): a table, a
 	// column of it, and an expression that can be read.
 	for _, v := range p.Since {

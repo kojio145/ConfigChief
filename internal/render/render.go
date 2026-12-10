@@ -359,7 +359,7 @@ func (r *Renderer) Render(ds *model.Dataset, device string, project map[string]a
 		// The templates still read what they read, so what they did not
 		// read is told as ever: Failed is set at the end.
 		out.Unfit = true
-		findings = append(findings, check.New("G-601", check.Error, device, model.Ref{}, "パック "+r.p.ID+" の置き換え（adapt.yaml）: "+w))
+		findings = append(findings, check.New("G-601", check.Error, device, model.Ref{}, "パック "+r.p.ID+" の置き換え: "+w))
 	}
 	for _, w := range importer.FillDefaults(r.p, r.sc, data, device, true) {
 		findings = append(findings, check.New("G-601", check.Error, device, model.Ref{}, "パック "+r.p.ID+" の既定値: "+w))
@@ -677,10 +677,18 @@ func (r *Renderer) failure(device string, err error, isExtra bool, offset int) c
 		}
 		msg = te.Msg
 		switch {
-		case te.Name != "" && te.Line > 0:
+		case te.Name != "" && te.Line > 0 && isExtra:
+			// A person writes the extra configuration: its file and line.
 			msg = fmt.Sprintf("%s の %d 行目: %s", te.Name, te.Line+offset, te.Msg)
-		case te.Name != "":
+		case te.Name != "" && isExtra:
 			msg = fmt.Sprintf("%s: %s", te.Name, te.Msg)
+		case te.Name != "" && te.Line > 0:
+			// A template of the pack means nothing to the person who writes
+			// the book: what is wrong first, the place for who mends the pack
+			// (spec 14.47).
+			msg = fmt.Sprintf("%s（パックを直す人へ: %s の %d 行目）", te.Msg, te.Name, te.Line+offset)
+		case te.Name != "":
+			msg = fmt.Sprintf("%s（パックを直す人へ: %s）", te.Msg, te.Name)
 		}
 	}
 	if isExtra {
@@ -755,7 +763,7 @@ func (r *Renderer) unusedCells(out *Output) []check.Finding {
 		}
 		if !read && rows > 0 {
 			findings = append(findings, check.New("G-602", check.Error, out.Device, model.Ref{Table: t.Name},
-				fmt.Sprintf("表「%s」の %d 行は生成に使われませんでした（パック %s はこの表をまだ書けません）", t.Title.JA, rows, r.p.ID)))
+				fmt.Sprintf("シート「%s」の %d 行は生成に使われませんでした（パック %s はこのシートをまだ書けません）", t.Title.JA, rows, r.p.ID)))
 			continue
 		}
 		findings = append(findings, perRow...)

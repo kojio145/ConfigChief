@@ -532,7 +532,7 @@ func ImportCase(data []byte, password, parent string) (*CaseImport, error) {
 		has = has || f.Path == project.ConfigFile
 	}
 	if !has {
-		return nil, errors.New("案件のファイルではありません（中に project.yaml がありません）")
+		return nil, errors.New("案件のファイルではありません（中に案件の設定がありません）")
 	}
 	if st, err := os.Stat(parent); err != nil || !st.IsDir() {
 		return nil, fmt.Errorf("広げる場所のフォルダがありません: %s", parent)

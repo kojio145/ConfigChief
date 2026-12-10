@@ -18,7 +18,7 @@
 {{ fail('RIP インタフェース ' ~ r.if_name ~ '（' ~ r.family ~ '）: シート「RIP」に、種類が ' ~ r.family ~ ' の行がありません（行を足してください）') }}
 {% endif %}
 {% if not n.seen %}
-{{ fail('RIP インタフェースの IF ' ~ r.if_name ~ ' が、インタフェースの表にありません') }}
+{{ fail('RIP インタフェースの IF ' ~ r.if_name ~ ' が、シート「インタフェース」にありません') }}
 {% endif %}
 {% endfor %}
 {% for d in t.rip_redistribute %}
@@ -84,7 +84,7 @@ router rip
 {% endif %}
 {% endfor %}
 {% if not b.asn %}
-{{ fail(what ~ ' の再配布の元 bgp は、BGP の表に行（AS 番号）が要ります') }}
+{{ fail(what ~ ' の再配布の元 bgp は、シート「BGP」に行（AS 番号）が要ります') }}
 {% endif %}
 {% set src = 'bgp ' ~ b.asn %}
 {% elif d.process_id %}
@@ -229,7 +229,7 @@ ipv6 router rip ripng
 {% endif %}
 {% endfor %}
 {% if not b.asn %}
-{{ fail(what ~ ' の再配布の元 bgp は、BGP の表に行（AS 番号）が要ります') }}
+{{ fail(what ~ ' の再配布の元 bgp は、シート「BGP」に行（AS 番号）が要ります') }}
 {% endif %}
 {% set src = 'bgp ' ~ b.asn %}
 {% endif %}

@@ -295,7 +295,7 @@ func TestCustomerFaults(t *testing.T) {
 	put(t, e, "mappings/a.yaml", "version: 1\nfile: a.csv\nheader_row: 1\nrows:\n  - table: devices\n    columns: [{to: site, column: 拠点}]\n")
 	put(t, e, "mappings/b.yml", "version: 1\n")
 	_, err := e.Customer(false, at)
-	if err == nil || !strings.Contains(err.Error(), "キーの列「ホスト名」がありません") || !strings.Contains(err.Error(), "b.yml") {
+	if err == nil || !strings.Contains(err.Error(), "行を見分ける列「ホスト名」がありません") || !strings.Contains(err.Error(), "b.yml") {
 		t.Errorf("faults: %v", err)
 	}
 	// A mapping without its list, a list without the header, and no book.

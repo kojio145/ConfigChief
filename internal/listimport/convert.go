@@ -164,7 +164,7 @@ func Convert(t *Table, r *Rule, sc *schema.Set, file string, into *model.Dataset
 			}
 			if len(lacking) > 0 {
 				if said {
-					problem(src.Line, first, tab.Name, "", device, "%s の行を作れません。キーの列「%s」が空です", tab.Title.JA, strings.Join(lacking, "」「"))
+					problem(src.Line, first, tab.Name, "", device, "%s の行を作れません。行を見分ける列「%s」が空です", tab.Title.JA, strings.Join(lacking, "」「"))
 				}
 				continue
 			}

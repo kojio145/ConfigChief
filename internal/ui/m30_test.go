@@ -44,7 +44,7 @@ func TestCaseListTellsTheStepKept(t *testing.T) {
 		t.Fatal(err)
 	}
 	dirA := filepath.Join(place, "site-a")
-	if got := ops.ReadNow(dirA); got != "1-1. 旧コンフィグ" {
+	if got := ops.ReadNow(dirA); got != "1-1. 旧コンフィグを置く" {
 		t.Fatalf("kept %q", got)
 	}
 	// Another case is opened: the first one is in the list with its step.
@@ -55,7 +55,7 @@ func TestCaseListTellsTheStepKept(t *testing.T) {
 		t.Fatal(err)
 	}
 	v := s.Place()
-	if len(v.Cases) != 2 || v.Cases[0].Step != "1-1. 旧コンフィグ" || !strings.HasPrefix(v.Cases[1].Step, "1-1. ") {
+	if len(v.Cases) != 2 || v.Cases[0].Step != "1-1. 旧コンフィグを置く" || !strings.HasPrefix(v.Cases[1].Step, "1-1. ") {
 		t.Fatalf("the list: %+v", v.Cases)
 	}
 	noNull(t, "the place", v)

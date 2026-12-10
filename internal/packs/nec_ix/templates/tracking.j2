@@ -56,7 +56,7 @@
 {% endif %}
 {% endfor %}
 {% if hit.n == 0 %}
-{{ fail(what ~ ' がまとめる ' ~ id ~ ' の行が、回線監視の表にありません') }}
+{{ fail(what ~ ' がまとめる ' ~ id ~ ' の行が、シート「回線監視」にありません') }}
 {% endif %}
 {% endfor %}
 {% else %}
@@ -226,6 +226,6 @@ network-monitor {{ k.id }} enable
 {% endfor %}
 {% for p in t.platform_lines %}
 {% if p.vendor == 'nec_ix' and not p.if_name and p.section is startingwith('watch-group ') and p.section[12:] not in named.groups and not (t.platform_lines | selectattr('line', 'equalto', p.section) | list) %}
-{{ fail('機種固有の設定の行「' ~ p.line ~ '」: かたまり「' ~ p.section ~ '」の監視グループを書きません（回線監視の表に、番号・名前が「' ~ p.section[12:] ~ '」の行が要ります。list の中の 1 つだけの行は、自分の監視グループを持ちません）') }}
+{{ fail('機種固有の設定の行「' ~ p.line ~ '」: かたまり「' ~ p.section ~ '」の監視グループを書きません（シート「回線監視」に、番号・名前が「' ~ p.section[12:] ~ '」の行が要ります。list の中の 1 つだけの行は、自分の監視グループを持ちません）') }}
 {% endif %}
 {% endfor %}

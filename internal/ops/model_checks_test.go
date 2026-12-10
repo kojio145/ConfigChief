@@ -67,7 +67,7 @@ func TestModelChecks(t *testing.T) {
 			t.Errorf("V-111 is %s", f.Severity)
 		}
 	}
-	for _, name := range []string{"GigaEthernet2:port1", "GigaEthernet2:1.0", "GigaEthernet2:3.0"} {
+	for _, name := range []string{"GigaEthernet2:port1", "GigaEthernet2:1.0", "GigaEthernet2:2.0"} {
 		if !bad["name="+name] {
 			t.Errorf("V-111 is not told for %s: %v", name, bad)
 		}
@@ -92,7 +92,7 @@ func TestModelChecks(t *testing.T) {
 	if fs := of(o, "V-114"); len(fs) != 0 {
 		t.Errorf("V-114 with V-116: %+v", fs)
 	}
-	if why := o.Tally.Skipped("V-111")["ix-m01"]; !strings.Contains(why, "V-114・V-116") {
+	if why := o.Tally.Skipped("V-111")["ix-m01"]; !strings.Contains(why, "機種の定義にない") {
 		t.Errorf("V-111 not run: %q", why)
 	}
 

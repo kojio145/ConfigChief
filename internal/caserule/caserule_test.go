@@ -124,7 +124,7 @@ func TestParseFaults(t *testing.T) {
 		"rules:\n  - id: P-001\n    title: x\n    severity: error\n    require: '^end$'\n",
 		"rules: [\n",
 	} {
-		if rs, problems := Parse("rules/x.yaml", []byte(text), sc, tmpl.New(tmpl.Options{})); len(rs) != 0 || len(problems) != 1 || !strings.HasPrefix(problems[0], "rules/x.yaml: ") {
+		if rs, problems := Parse("rules/x.yaml", []byte(text), sc, tmpl.New(tmpl.Options{})); len(rs) != 0 || len(problems) != 1 || !strings.HasPrefix(problems[0], "rules/x.yaml: ") || !strings.Contains(problems[0], " 行目: ") || strings.Contains(problems[0], "line ") || strings.Contains(problems[0], "not f") {
 			t.Errorf("%q: %v, %v", text, rs, problems)
 		}
 	}

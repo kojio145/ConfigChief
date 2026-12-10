@@ -124,9 +124,15 @@ type Port struct {
 	// Sub is the name its subinterfaces start with (the name itself if the
 	// file does not say).
 	Sub string
-	// VlanIf is the interface of a VLAN whose lowest access port this is
-	// ("" where the vendor names such an interface by the VLAN).
+	// VlanIf is the form of the name of the interface of a VLAN group of
+	// the switch this port is on, with {g} for the number of the group (1,
+	// 2, ... in the order of the VLANs); "" where the vendor names such an
+	// interface by the VLAN.
 	VlanIf string
+	// BaseIf is the base interface of the switch this port is on: the
+	// interface of the one VLAN of a switch that has no VLAN groups (""
+	// where the vendor has none).
+	BaseIf string
 }
 
 type portY struct {
@@ -135,14 +141,21 @@ type portY struct {
 	Role   string `yaml:"role"`
 	Sub    string `yaml:"sub"`
 	VlanIf string `yaml:"vlan_if"`
+	BaseIf string `yaml:"base_if"`
+}
+
+type namesY struct {
+	VlanOf      string   `yaml:"vlan_of"`
+	ParentIf    string   `yaml:"parent_if"`
+	LocalVID    string   `yaml:"local_access_vlan"`
+	Port        string   `yaml:"port"`
+	PortBase    string   `yaml:"port_base"`
+	PortColumns []string `yaml:"port_columns"`
+	PortBoth    []string `yaml:"port_both"`
 }
 
 type modelsY struct {
-	Names struct {
-		VlanOf   string `yaml:"vlan_of"`
-		ParentIf string `yaml:"parent_if"`
-		LocalVID string `yaml:"local_access_vlan"`
-	} `yaml:"names"`
+	Names  namesY `yaml:"names"`
 	Traits Traits `yaml:"traits"`
 	Since  []struct {
 		Name    string `yaml:"name"`
@@ -193,7 +206,7 @@ func (l *loader) models() {
 	if !l.read("models.yaml", &y, false) {
 		return
 	}
-	l.ifNames(y.Names.VlanOf, y.Names.ParentIf)
+	l.ifNames(y.Names)
 	l.p.Traits = y.Traits
 	for i, v := range y.Since {
 		where := fmt.Sprintf("models.yaml since %d 番目", i+1)
@@ -266,8 +279,18 @@ func (l *loader) models() {
 				l.errf("%s: ports の行には name か range のどちらか 1 つを書きます", where)
 				continue
 			}
+			for _, f := range []struct{ key, v string }{{"vlan_if", p.VlanIf}, {"base_if", p.BaseIf}} {
+				for _, mark := range reLogMark.FindAllString(f.v, -1) {
+					if f.key == "base_if" || mark != "{g}" {
+						l.errf("%s: ports の %s「%s」の印「%s」は使えません（vlan_if は {g} だけ、base_if は印なし）", where, f.key, f.v, mark)
+					}
+				}
+			}
+			if p.VlanIf != "" && !strings.Contains(p.VlanIf, "{g}") {
+				l.errf("%s: ports の vlan_if「%s」に {g}（VLAN グループの番号）がありません", where, p.VlanIf)
+			}
 			if p.Name != "" {
-				out.Ports = append(out.Ports, Port{Name: p.Name, Role: p.Role, Sub: p.Sub, VlanIf: strings.ReplaceAll(p.VlanIf, "{p}", "")})
+				out.Ports = append(out.Ports, Port{Name: p.Name, Role: p.Role, Sub: p.Sub, VlanIf: p.VlanIf, BaseIf: p.BaseIf})
 				continue
 			}
 			g := reRange.FindStringSubmatch(p.Range)
@@ -283,7 +306,7 @@ func (l *loader) models() {
 			}
 			for n := from; n <= to; n++ {
 				num := strconv.Itoa(n)
-				out.Ports = append(out.Ports, Port{Name: g[1] + num, Role: p.Role, Sub: strings.ReplaceAll(p.Sub, "{p}", num), VlanIf: strings.ReplaceAll(p.VlanIf, "{p}", num)})
+				out.Ports = append(out.Ports, Port{Name: g[1] + num, Role: p.Role, Sub: strings.ReplaceAll(p.Sub, "{p}", num), VlanIf: p.VlanIf, BaseIf: p.BaseIf})
 			}
 		}
 		for i := range out.Ports {
@@ -334,6 +357,15 @@ type IfNames struct {
 	// LocalAccessVLAN fits the name of a port whose access VLAN is a number
 	// of the device only, not the VLAN ID of a frame (checks X-384, X-389).
 	LocalAccessVLAN *regexp.Regexp
+	// Port fits the name of a port that has a row apart from its base
+	// interface; PortBase is the name of that interface, with {port} for
+	// the name of the port (spec 14.46). PortColumns are the columns of the
+	// row of the port, PortBoth the columns that are on both rows when the
+	// settings of a port of another vendor are parted.
+	Port        *regexp.Regexp
+	PortBase    string
+	PortColumns []string
+	PortBoth    []string
 }
 
 // Traits are what the devices of a vendor do that a check of the tool has
@@ -351,13 +383,13 @@ func (p *Pack) LocalAccessVLAN(name string) bool {
 }
 
 // ifNames reads the names of models.yaml.
-func (l *loader) ifNames(vlanOf, parentIf string) {
-	if vlanOf == "" && parentIf == "" {
+func (l *loader) ifNames(y namesY) {
+	if y.VlanOf == "" && y.ParentIf == "" && y.Port == "" && y.PortBase == "" && len(y.PortColumns)+len(y.PortBoth) == 0 {
 		return
 	}
-	n := &IfNames{ParentIf: parentIf}
-	if vlanOf != "" {
-		if re := l.re("models.yaml names.vlan_of", vlanOf); re != nil {
+	n := &IfNames{ParentIf: y.ParentIf}
+	if y.VlanOf != "" {
+		if re := l.re("models.yaml names.vlan_of", y.VlanOf); re != nil {
 			if re.SubexpIndex("vlan") < 0 {
 				l.errf("models.yaml names.vlan_of: (?P<vlan>…) が要ります（VLAN の番号に当たる所）")
 			} else {
@@ -365,15 +397,74 @@ func (l *loader) ifNames(vlanOf, parentIf string) {
 			}
 		}
 	}
-	if parentIf != "" {
-		if strings.Count(parentIf, "{parent}") != 1 || len(reLogMark.FindAllString(parentIf, -1)) != 1 {
-			l.errf("models.yaml names.parent_if: 「%s」は書けません（{parent} を 1 つだけ書きます。例 \"{parent}.0\"）", parentIf)
+	if y.ParentIf != "" {
+		if strings.Count(y.ParentIf, "{parent}") != 1 || len(reLogMark.FindAllString(y.ParentIf, -1)) != 1 {
+			l.errf("models.yaml names.parent_if: 「%s」は書けません（{parent} を 1 つだけ書きます。例 \"{parent}.0\"）", y.ParentIf)
 		}
 		if l.p.Subif == nil || l.p.Subif.SubexpIndex("parent") < 0 {
 			l.errf("models.yaml names.parent_if: pack.yaml の interfaces.subif に (?P<parent>…) が要ります")
 		}
 	}
+	switch {
+	case (y.Port == "") != (y.PortBase == ""):
+		l.errf("models.yaml names: port と port_base は、両方を書くか、どちらも書きません")
+	case y.Port != "":
+		if strings.Count(y.PortBase, "{port}") != 1 || len(reLogMark.FindAllString(y.PortBase, -1)) != 1 {
+			l.errf("models.yaml names.port_base: 「%s」は書けません（{port} を 1 つだけ書きます。例 \"{port}.0\"）", y.PortBase)
+		} else if re := l.re("models.yaml names.port", y.Port); re != nil {
+			n.Port, n.PortBase = re, y.PortBase
+		}
+	}
+	if y.Port == "" && len(y.PortColumns)+len(y.PortBoth) > 0 {
+		l.errf("models.yaml names: port_columns・port_both は、port と port_base を書いたときだけ書けます")
+	}
+	seen := map[string]bool{}
+	for _, c := range append(append([]string{}, y.PortColumns...), y.PortBoth...) {
+		if seen[c] {
+			l.errf("models.yaml names: 列「%s」が port_columns・port_both に 2 度あります", c)
+		}
+		seen[c] = true
+	}
+	n.PortColumns, n.PortBoth = y.PortColumns, y.PortBoth
 	l.p.Names = n
+}
+
+// PortBase gives the name of the base interface of a port, for a vendor
+// whose ports have rows apart from their base interfaces ("" if the pack
+// does not say so, or the name is not that of a port).
+func (p *Pack) PortBase(port string) string {
+	port = strings.TrimSpace(port)
+	if p == nil || p.Names == nil || p.Names.Port == nil || !p.Names.Port.MatchString(port) {
+		return ""
+	}
+	return strings.ReplaceAll(p.Names.PortBase, "{port}", port)
+}
+
+// PortOf gives the port whose base interface a name is ("" if the name is
+// not that of a base interface of a port; spec 14.46).
+func (p *Pack) PortOf(base string) string {
+	base = strings.TrimSpace(base)
+	if p == nil || p.Names == nil || p.Names.Port == nil {
+		return ""
+	}
+	head, tail, _ := strings.Cut(p.Names.PortBase, "{port}")
+	if len(base) <= len(head)+len(tail) || !strings.HasPrefix(base, head) || !strings.HasSuffix(base, tail) {
+		return ""
+	}
+	if port := base[len(head) : len(base)-len(tail)]; p.PortBase(port) == base {
+		return port
+	}
+	return ""
+}
+
+// PortColumns gives the columns of the row of a port (stay) and those that
+// are on both rows (both), for a vendor whose ports have rows apart from
+// their base interfaces.
+func (p *Pack) PortColumns() (stay, both []string) {
+	if p == nil || p.Names == nil {
+		return nil, nil
+	}
+	return p.Names.PortColumns, p.Names.PortBoth
 }
 
 // VlanOfIf gives the number of the VLAN the name of an interface tells (""
@@ -436,6 +527,12 @@ func nameForms(m *Model) []*regexp.Regexp {
 		forms = append(forms, m.Logical[k])
 	}
 	forms = append(forms, m.OtherNames...)
+	for _, p := range m.Ports {
+		if p.VlanIf != "" && !seen["\x00"+p.VlanIf] {
+			seen["\x00"+p.VlanIf] = true
+			forms = append(forms, p.VlanIf)
+		}
+	}
 	var out []*regexp.Regexp
 	for _, f := range forms {
 		if f == "" {
@@ -482,7 +579,10 @@ func (p *Pack) fits(m *Model, name string, depth int) bool {
 		return false
 	}
 	for _, pt := range m.Ports {
-		if strings.EqualFold(pt.Name, name) || (pt.VlanIf != "" && strings.EqualFold(pt.VlanIf, name)) {
+		if strings.EqualFold(pt.Name, name) || (pt.BaseIf != "" && strings.EqualFold(pt.BaseIf, name)) {
+			return true
+		}
+		if b := p.PortBase(pt.Name); b != "" && strings.EqualFold(b, name) {
 			return true
 		}
 	}

@@ -9,9 +9,9 @@ tables:
     - {name: GigaEthernet1.0, enabled: true}
   pppoe:
     # The logical interface is the base interface of a port.
-    - {name: ppp-sample-a, physical_if: GigaEthernet1.0, logical_if: GigaEthernet1.0, username: sample-a@example.com, password: dummy-pppoe-secret-a}
+    - {name: ppp-sample-a, physical_if: GigaEthernet1, logical_if: GigaEthernet1.0, username: sample-a@example.com, password: dummy-pppoe-secret-a}
     # The physical side is another port; the name is too long for a profile.
-    - {name: ppp-sample-with-a-name-too-long-b, physical_if: GigaEthernet1.0, logical_if: GigaEthernet0.1, username: sample-b@example.com, password: dummy-pppoe-secret-b}
+    - {name: ppp-sample-with-a-name-too-long-b, physical_if: GigaEthernet1, logical_if: GigaEthernet0.1, username: sample-b@example.com, password: dummy-pppoe-secret-b}
     # The sub-interface is not on the sheet.
-    - {name: ppp-sample-c, physical_if: GigaEthernet1.0, logical_if: GigaEthernet1.1, username: sample-c@example.com, password: dummy-pppoe-secret-c}
+    - {name: ppp-sample-c, physical_if: GigaEthernet1, logical_if: GigaEthernet1.1, username: sample-c@example.com, password: dummy-pppoe-secret-c}
 findings: [G-601]

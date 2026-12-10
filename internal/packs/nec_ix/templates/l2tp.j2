@@ -26,12 +26,12 @@
 {% endif %}
 {% endfor %}
 {% if n.seen != g.logical_ifs | length %}
-{{ fail(what ~ ' の受け口の IF（' ~ (g.logical_ifs | join('、')) ~ '）に、インタフェースの表にないものがあります') }}
+{{ fail(what ~ ' の受け口の IF（' ~ (g.logical_ifs | join('、')) ~ '）に、シート「インタフェース」にないものがあります') }}
 {% endif %}
 {% if g.role == 'lns' %}
 {# ---- LNS: the PPP profile the tunnel interfaces are bound to. ---- #}
 {% if not g.logical_ifs %}
-{{ fail(what ~ ' の受け口の IF がありません（NEC IX は、同時につなぐ数だけトンネル IF が要ります。インタフェースの表にトンネル IF の行を足し、「受け口の IF」に並べてください）') }}
+{{ fail(what ~ ' の受け口の IF がありません（NEC IX は、同時につなぐ数だけトンネル IF が要ります。シート「インタフェース」にトンネル IF の行を足し、「受け口の IF」に並べてください）') }}
 {% endif %}
 ppp profile {{ g.name }}
   authentication request {{ g.auth | required(what ~ ' の利用者の認証') | lex('ppp_auth') }}
@@ -68,7 +68,7 @@ ppp profile {{ g.name }}
 {# ---- LAC: the list of the domains; the tunnel and the PPPoE interfaces
    name it. ---- #}
 {% if g.logical_ifs | length != 1 %}
-{{ fail(what ~ ' の受け口の IF は、LNS へのトンネル IF 1 つです（インタフェースの表にトンネル IF の行を足し、「受け口の IF」にその名前を書いてください）') }}
+{{ fail(what ~ ' の受け口の IF は、LNS へのトンネル IF 1 つです（シート「インタフェース」にトンネル IF の行を足し、「受け口の IF」にその名前を書いてください）') }}
 {% endif %}
 {% if not g.domains %}
 {{ fail(what ~ ' の運ぶドメインがありません（NEC IX の LAC は、接続 ID のドメインで運ぶ相手を決めます）') }}
@@ -114,6 +114,6 @@ ppp profile {{ g.name }}-pppoe
 {% endif %}
 {% endfor %}
 {% if not n.seen %}
-{{ fail('L2TP 接続ユーザ ' ~ u.name ~ ' の L2TP の名前「' ~ u.group ~ '」が、L2TP の表に役割 lns の行としてありません') }}
+{{ fail('L2TP 接続ユーザ ' ~ u.name ~ ' の L2TP の名前「' ~ u.group ~ '」が、シート「L2TP」に役割 lns の行としてありません') }}
 {% endif %}
 {% endfor %}

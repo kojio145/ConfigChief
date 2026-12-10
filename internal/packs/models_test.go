@@ -22,11 +22,14 @@ func TestFitsModel(t *testing.T) {
 			[]string{"FastEthernet0", "FastEthernet3", "FastEthernet4", "FastEthernet4.10", "Vlan1"},
 			[]string{"FastEthernet5", "GigabitEthernet0"}},
 		{"nec_ix", "ix-2ge-8sw",
-			[]string{"GigaEthernet0.0", "GigaEthernet0.1", "GigaEthernet1.3", "GigaEthernet2:port8", "GigaEthernet2.0", "GigaEthernet2:3.0", "GigaEthernet2:3.1", "Loopback0.0", "Tunnel10.0", "BVI0", "Null0.0", "USB-Serial0.0"},
-			[]string{"GigaEthernet2:port9", "GigaEthernet3.0", "GigaEthernet1:port1", "GigaEthernet1:2.0"}},
+			[]string{"GigaEthernet0", "GigaEthernet0.0", "GigaEthernet0.1", "GigaEthernet1", "GigaEthernet1.3", "GigaEthernet2:port8", "GigaEthernet2", "GigaEthernet2.0", "GigaEthernet2:3.0", "GigaEthernet2:3.1", "Loopback0.0", "Tunnel10.0", "BVI0", "Null0.0", "USB-Serial0.0"},
+			[]string{"GigaEthernet2:port9", "GigaEthernet3", "GigaEthernet3.0", "GigaEthernet1:port1", "GigaEthernet1:2.0"}},
+		{"nec_ix", "ix-1ge-4sw",
+			[]string{"GigaEthernet0", "GigaEthernet0.0", "GigaEthernet0.2", "GigaEthernet1", "GigaEthernet1.0", "GigaEthernet1:port4", "GigaEthernet1:2.0"},
+			[]string{"GigaEthernet2", "GigaEthernet2.0", "GigaEthernet1:port5"}},
 		{"nec_ix", "ix-4ge",
-			[]string{"GigaEthernet3.0", "GigaEthernet3.2"},
-			[]string{"GigaEthernet4.0", "GigaEthernet2:port1", "GigaEthernet2:1.0", "GigaEthernet2.0x"}},
+			[]string{"GigaEthernet3", "GigaEthernet3.0", "GigaEthernet3.2"},
+			[]string{"GigaEthernet4", "GigaEthernet4.0", "GigaEthernet2:port1", "GigaEthernet2:1.0", "GigaEthernet2.0x"}},
 		{"nec_qx", "qx-24ge-4xge",
 			[]string{"GigabitEthernet1/0/1", "GigabitEthernet1/0/24", "Ten-GigabitEthernet1/0/28", "Vlan-interface100", "LoopBack0", "Bridge-Aggregation1", "NULL0", "Null0"},
 			[]string{"GigabitEthernet1/0/25", "Ten-GigabitEthernet1/0/49", "GigabitEthernet2/0/1", "Route-Aggregation1"}},
@@ -123,11 +126,21 @@ func TestNamesOfPacks(t *testing.T) {
 			t.Errorf("nec_ix VlanOfIf(%s) = %q, want %q", name, got, want)
 		}
 	}
-	if parent, n := ix.SubifOf("GigaEthernet0.2"); parent != "GigaEthernet0.0" || n != "2" {
+	// A subinterface is under the port, which has a row of its own apart
+	// from its base interface (spec 14.46).
+	if parent, n := ix.SubifOf("GigaEthernet0.2"); parent != "GigaEthernet0" || n != "2" {
 		t.Errorf("nec_ix SubifOf = %q, %q", parent, n)
 	}
 	if parent, _ := ix.SubifOf("GigaEthernet0.0"); parent != "" {
 		t.Errorf("nec_ix: the base interface is no subinterface (%q)", parent)
+	}
+	for name, want := range map[string]string{"GigaEthernet0": "GigaEthernet0.0", "GigaEthernet12": "GigaEthernet12.0", "GigaEthernet0.0": "", "GigaEthernet2:port1": "", "Loopback0": "", "BVI0": ""} {
+		if got := ix.PortBase(name); got != want {
+			t.Errorf("nec_ix PortBase(%s) = %q, want %q", name, got, want)
+		}
+	}
+	if stay, both := ix.PortColumns(); len(stay) == 0 || len(both) == 0 {
+		t.Errorf("nec_ix PortColumns = %v, %v", stay, both)
 	}
 	for _, id := range []string{"cisco_ios", "nec_qx"} {
 		p := load(id)
@@ -136,6 +149,9 @@ func TestNamesOfPacks(t *testing.T) {
 		}
 		if parent, n := p.SubifOf("GigabitEthernet0/0.100"); parent != "GigabitEthernet0/0" || n != "100" {
 			t.Errorf("%s SubifOf = %q, %q", id, parent, n)
+		}
+		if b := p.PortBase("GigabitEthernet0/0"); b != "" {
+			t.Errorf("%s keeps a port apart from its interface: %q", id, b)
 		}
 	}
 }

@@ -14,7 +14,7 @@
 {% endif %}
 {% endfor %}
 {% if not n.seen %}
-{{ fail('IPv6 インタフェースの IF ' ~ v.if_name ~ ' が、インタフェースの表にありません') }}
+{{ fail('IPv6 インタフェースの IF ' ~ v.if_name ~ ' が、シート「インタフェース」にありません') }}
 {% endif %}
 {% endfor %}
 {% for p in t.ipv6_ra_prefixes %}
@@ -25,7 +25,7 @@
 {% endif %}
 {% endfor %}
 {% if not n.seen %}
-{{ fail('RA のプレフィックス ' ~ p.prefix ~ ' の IF ' ~ p.if_name ~ ' が、インタフェースの表にありません') }}
+{{ fail('RA のプレフィックス ' ~ p.prefix ~ ' の IF ' ~ p.if_name ~ ' が、シート「インタフェース」にありません') }}
 {% endif %}
 {% endfor %}
 {# Static routes: a next hop or an interface. A link-local next hop names
@@ -239,7 +239,7 @@ ipv6 router ospf {{ p.process_id }}
 {% endfor %}
 {% for o in t.ospfv3_redistribute %}
 {% if o.process_id == p.process_id and o.source not in p.redistribute %}
-{{ fail(what ~ ' の再配布の指定（' ~ o.source ~ '）は、OSPFv3 の表の「再配布する経路」に ' ~ o.source ~ ' があるときだけ書けます') }}
+{{ fail(what ~ ' の再配布の指定（' ~ o.source ~ '）は、シート「OSPFv3」の「再配布する経路」に ' ~ o.source ~ ' があるときだけ書けます') }}
 {% endif %}
 {% endfor %}
 !
@@ -257,10 +257,10 @@ ipv6 router ospf {{ p.process_id }}
 {% endif %}
 {% endfor %}
 {% if not n.proc %}
-{{ fail('OSPFv3 インタフェース ' ~ o.if_name ~ ' のプロセス ' ~ o.process_id ~ ' の行が、OSPFv3 の表にありません') }}
+{{ fail('OSPFv3 インタフェース ' ~ o.if_name ~ ' のプロセス ' ~ o.process_id ~ ' の行が、シート「OSPFv3」にありません') }}
 {% endif %}
 {% if not n.ifc %}
-{{ fail('OSPFv3 インタフェースの IF ' ~ o.if_name ~ ' が、インタフェースの表にありません') }}
+{{ fail('OSPFv3 インタフェースの IF ' ~ o.if_name ~ ' が、シート「インタフェース」にありません') }}
 {% endif %}
 {% endfor %}
 {% for a in t.ospfv3_areas %}
@@ -271,7 +271,7 @@ ipv6 router ospf {{ p.process_id }}
 {% endif %}
 {% endfor %}
 {% if not n.seen %}
-{{ fail('OSPFv3 エリア ' ~ a.area ~ ' のプロセス ' ~ a.process_id ~ ' の行が、OSPFv3 の表にありません') }}
+{{ fail('OSPFv3 エリア ' ~ a.area ~ ' のプロセス ' ~ a.process_id ~ ' の行が、シート「OSPFv3」にありません') }}
 {% endif %}
 {% endfor %}
 {# BGP for IPv6: the device has the IPv4 address family only. #}

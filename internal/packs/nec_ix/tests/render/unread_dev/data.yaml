@@ -5,7 +5,8 @@ tables:
     - {hostname: rt-a09, vendor: nec_ix}
   interfaces:
     - {name: GigaEthernet0.0, enabled: true, ipv4: 203.0.113.1/29}
-    - {name: GigaEthernet2.0, enabled: true, ipv4: 192.0.2.1/25, speed: "1000"}
+    - {name: GigaEthernet2, enabled: true, speed: "1000"}
+    - {name: GigaEthernet2.0, enabled: true, ipv4: 192.0.2.1/25}
   platform_lines:
     - {line: "sflow agent ip 203.0.113.1", vendor: nec_ix, seq: 1}
     - {section: "device GigaEthernet0", line: "connector-type sfp", vendor: nec_ix, seq: 2}

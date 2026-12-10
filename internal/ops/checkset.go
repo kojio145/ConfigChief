@@ -14,6 +14,7 @@ import (
 	"github.com/kojio145/configchief/internal/check"
 	"github.com/kojio145/configchief/internal/fsx"
 	"github.com/kojio145/configchief/internal/project"
+	"github.com/kojio145/configchief/internal/yamlmsg"
 )
 
 // CheckSetting is one check with what the case says of it (spec 14.11.5).
@@ -227,7 +228,7 @@ func (e *Env) copyToBackup(rel, prefix string, data []byte, now time.Time) (stri
 func putChecks(data []byte, sev map[string]string, off []string) ([]byte, error) {
 	var doc yaml.Node
 	if err := yaml.Unmarshal(data, &doc); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("%s", yamlmsg.Why(err))
 	}
 	if doc.Kind != yaml.DocumentNode || len(doc.Content) == 0 || doc.Content[0].Kind != yaml.MappingNode {
 		return nil, fmt.Errorf("先頭が設定の並びではありません")

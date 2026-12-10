@@ -118,7 +118,7 @@ func (x *values) vlanDefined(dev string) {
 			}
 			x.tally.Look("V-251", dev, 1)
 			if !defined[n] {
-				x.add("V-251", sp, r, col, fmt.Sprintf("%s の「%s」の VLAN %d が、VLAN の表にありません", r.Get("if_name"), sp.Column(col).Title.JA, n),
+				x.add("V-251", sp, r, col, fmt.Sprintf("%s の「%s」の VLAN %d が、シート「VLAN」にありません", r.Get("if_name"), sp.Column(col).Title.JA, n),
 					model.KV{Name: "VLAN", Value: strconv.Itoa(n)})
 			}
 		}
@@ -134,7 +134,7 @@ func (x *values) vlanDefined(dev string) {
 			}
 		}
 		if len(lost) > 0 {
-			x.add("V-251", sp, r, "allowed_vlans", fmt.Sprintf("%s の許可 VLAN のうち %s が、VLAN の表にありません", r.Get("if_name"), strings.Join(lost, ",")),
+			x.add("V-251", sp, r, "allowed_vlans", fmt.Sprintf("%s の許可 VLAN のうち %s が、シート「VLAN」にありません", r.Get("if_name"), strings.Join(lost, ",")),
 				model.KV{Name: "VLAN", Value: strings.Join(lost, ",")})
 		}
 	}
@@ -147,7 +147,7 @@ func (x *values) vlanDefined(dev string) {
 			}
 			x.tally.Look("V-251", dev, 1)
 			if !defined[n] {
-				x.add("V-251", ifs, r, col, fmt.Sprintf("%s の「%s」の VLAN %d が、VLAN の表にありません", r.Get("name"), ifs.Column(col).Title.JA, n),
+				x.add("V-251", ifs, r, col, fmt.Sprintf("%s の「%s」の VLAN %d が、シート「VLAN」にありません", r.Get("name"), ifs.Column(col).Title.JA, n),
 					model.KV{Name: "VLAN", Value: strconv.Itoa(n)})
 			}
 		}

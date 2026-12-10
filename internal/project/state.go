@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/kojio145/configchief/internal/fsx"
+	"github.com/kojio145/configchief/internal/yamlmsg"
 	"go.yaml.in/yaml/v3"
 )
 
@@ -110,7 +111,7 @@ func (p *Project) readState(rel string, into any) error {
 	dec := yaml.NewDecoder(bytes.NewReader(data))
 	dec.KnownFields(true)
 	if err := dec.Decode(into); err != nil && !errors.Is(err, io.EOF) {
-		return fmt.Errorf("%s: %v", rel, err)
+		return fmt.Errorf("%s: %s", rel, yamlmsg.Why(err))
 	}
 	return nil
 }

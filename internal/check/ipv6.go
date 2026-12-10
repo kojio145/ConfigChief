@@ -166,7 +166,7 @@ func (x *values) ipv6() {
 			}
 			x.tally.Look("V-265", dev, 1)
 			if x.find("interfaces", dev, "name", ifn) == nil {
-				x.add("V-265", t, r, "if_name", fmt.Sprintf("「%s」の IF %s が、インタフェースの表にありません", t.Title.JA, ifn), model.KV{Name: "値", Value: ifn})
+				x.add("V-265", t, r, "if_name", fmt.Sprintf("「%s」の IF %s が、シート「インタフェース」にありません", t.Title.JA, ifn), model.KV{Name: "値", Value: ifn})
 			}
 		}
 	}
@@ -238,7 +238,7 @@ func (x *values) ipv6() {
 			}
 			x.tally.Look("V-267", dev, 1)
 			if x.find("ospfv3_processes", dev, "process_id", pid) == nil {
-				x.add("V-267", t, r, "process_id", fmt.Sprintf("プロセス番号 %s の行が、OSPFv3 の表にありません", pid), model.KV{Name: "値", Value: pid})
+				x.add("V-267", t, r, "process_id", fmt.Sprintf("プロセス番号 %s の行が、シート「OSPFv3」にありません", pid), model.KV{Name: "値", Value: pid})
 			}
 		}
 	}

@@ -3,8 +3,8 @@
 # seconds: 1500 ms stays unknown.
 tables:
   pppoe:
-    - {name: ppp-sample-a, physical_if: GigaEthernet0.0, logical_if: GigaEthernet0.1, username: example-user-a@example.com, auth: chap}
-    - {name: ppp-sample-b, physical_if: GigaEthernet0.0, logical_if: GigaEthernet0.2, username: example-user-b@example.com}
+    - {name: ppp-sample-a, physical_if: GigaEthernet0, logical_if: GigaEthernet0.1, username: example-user-a@example.com, auth: chap}
+    - {name: ppp-sample-b, physical_if: GigaEthernet0, logical_if: GigaEthernet0.2, username: example-user-b@example.com}
   ppp_options:
     - {if_name: GigaEthernet0.1, max_configure: 20, max_failure: 10, max_terminate: 3, timeout_retry: 3}
 unknown:

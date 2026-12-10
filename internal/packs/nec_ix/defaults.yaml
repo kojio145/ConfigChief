@@ -4,6 +4,9 @@
 defaults:
   # A port of the built-in switch works unless "port <n> shutdown" (CRM p.3-12).
   - {table: interfaces, column: enabled, value: true, when: "':port' in row.name"}  # CRM p.3-12
+  # A port ("device <name>", a row of its own) works unless "shutdown" in its
+  # block (CRM chapter 3: the line stops the port).
+  - {table: interfaces, column: enabled, value: true, when: "row.name is startingwith('GigaEthernet') and '.' not in row.name and ':' not in row.name"}  # CRM 3
   # An interface is stopped until "no shutdown" (CRM p.3-6).
   - {table: interfaces, column: enabled, value: false, when: "row.kind in ['physical', 'subif', 'tunnel', 'bvi']"}  # CRM p.3-6
   # Loopback and Null show neither "shutdown" nor "no shutdown" (cmdref,

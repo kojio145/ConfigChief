@@ -81,7 +81,7 @@ func TestCustomer(t *testing.T) {
 	bad := rule
 	bad.Rows = append([]listimport.Target{}, rule.Rows...)
 	bad.Rows[1] = listimport.Target{Table: "interfaces", Columns: []listimport.Field{{To: "device", Column: "ホスト名"}}}
-	if tv, err = s.ListTry(bad); err != nil || len(tv.Faults) != 1 || !strings.Contains(tv.Faults[0], "キーの列「IF 名」がありません") {
+	if tv, err = s.ListTry(bad); err != nil || len(tv.Faults) != 1 || !strings.Contains(tv.Faults[0], "行を見分ける列「IF 名」がありません") {
 		t.Errorf("faults: %v, %+v", err, tv)
 	}
 	if _, err := s.ListSave("", bad); err == nil {

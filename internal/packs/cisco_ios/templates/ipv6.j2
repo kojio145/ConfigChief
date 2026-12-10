@@ -75,7 +75,7 @@ ipv6 router ospf {{ p.process_id }}
 {% endfor %}
 {% if s == 'bgp' %}
 {% if not t.bgp_processes %}
-{{ fail('OSPFv3 ' ~ p.process_id ~ ' の再配布の元 bgp は、BGP の表に行（AS 番号）があるときだけ書けます') }}
+{{ fail('OSPFv3 ' ~ p.process_id ~ ' の再配布の元 bgp は、シート「BGP」に行（AS 番号）があるときだけ書けます') }}
 {% else %}
  redistribute bgp {{ t.bgp_processes[0].asn }}{{ opt.v }}
 {% endif %}
@@ -87,7 +87,7 @@ ipv6 router ospf {{ p.process_id }}
 {% endfor %}
 {% for o in t.ospfv3_redistribute %}
 {% if o.process_id == p.process_id and o.source not in p.redistribute %}
-{{ fail('OSPFv3 ' ~ p.process_id ~ ' の再配布の指定（' ~ o.source ~ '）は、OSPFv3 の表の「再配布する経路」に ' ~ o.source ~ ' があるときだけ書けます') }}
+{{ fail('OSPFv3 ' ~ p.process_id ~ ' の再配布の指定（' ~ o.source ~ '）は、シート「OSPFv3」の「再配布する経路」に ' ~ o.source ~ ' があるときだけ書けます') }}
 {% endif %}
 {% endfor %}
 {% set plt_sec = 'ipv6 router ospf ' ~ p.process_id %}
@@ -105,7 +105,7 @@ ipv6 router ospf {{ p.process_id }}
 {% endif %}
 {% endfor %}
 {% if not n.seen %}
-{{ fail('OSPFv3 インタフェース ' ~ o.if_name ~ ' のプロセス ' ~ o.process_id ~ ' の行が、OSPFv3 の表にありません') }}
+{{ fail('OSPFv3 インタフェース ' ~ o.if_name ~ ' のプロセス ' ~ o.process_id ~ ' の行が、シート「OSPFv3」にありません') }}
 {% endif %}
 {% endfor %}
 {% for a in t.ospfv3_areas %}
@@ -116,13 +116,13 @@ ipv6 router ospf {{ p.process_id }}
 {% endif %}
 {% endfor %}
 {% if not n.seen %}
-{{ fail('OSPFv3 エリア ' ~ a.area ~ ' のプロセス ' ~ a.process_id ~ ' の行が、OSPFv3 の表にありません') }}
+{{ fail('OSPFv3 エリア ' ~ a.area ~ ' のプロセス ' ~ a.process_id ~ ' の行が、シート「OSPFv3」にありません') }}
 {% endif %}
 {% endfor %}
 {# BGP for IPv6 is written inside "router bgp" (bgp_ipv6.j2). #}
 {% if not t.bgp_processes %}
 {% for n in t.bgp_ipv6_neighbors %}
-{{ fail('BGP IPv6 ネイバー ' ~ n.neighbor ~ ' は、BGP の表に VRF が空の行（AS 番号）が要ります') }}
+{{ fail('BGP IPv6 ネイバー ' ~ n.neighbor ~ ' は、シート「BGP」に VRF が空の行（AS 番号）が要ります') }}
 {% endfor %}
 {% endif %}
 {% for p in t.ipv6_prefix_lists %}

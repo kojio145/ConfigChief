@@ -1073,7 +1073,7 @@ GE のスイッチ 8 ポートに `GigabitEthernet8` の WAN を持つ形は、�
 
 ## インタフェースの細かい設定（別紙 A 3.30。M31）
 
-構文は `secretary/m0/cmdref.md` の「インタフェースの細かい設定（M31）」の資料で確かめました（2026-12-02）。**実機の出力では確かめていません。** 見本は `tests/import/if_more`、生成は `tests/render/if_more`・`if_more_adapt`。
+構文は開発用の控え（公開していません）の「インタフェースの細かい設定（M31）」の資料で確かめました（2026-12-02）。**実機の出力では確かめていません。** 見本は `tests/import/if_more`、生成は `tests/render/if_more`・`if_more_adapt`。
 
 ### 読める行と入る列
 
@@ -1275,7 +1275,7 @@ GE のスイッチ 8 ポートに `GigabitEthernet8` の WAN を持つ形は、�
 
 ## スイッチ・セキュリティ・サービスの残り（M31。別紙 A 3.32）
 
-仕様書 14.33.5。構文は `secretary/m0/cmdref.md` の「スイッチ・セキュリティ・サービスの残り（M31）」の資料で確かめました（Catalyst 9300 のコマンドリファレンス 17.12、Catalyst 9300 のセキュリティとシステム管理の設定ガイド 17.12、IOS の IP Addressing Services・Security・IP Application Services・Flexible NetFlow・QoS のコマンドリファレンス）。
+仕様書 14.33.5。構文は開発用の控え（公開していません）の「スイッチ・セキュリティ・サービスの残り（M31）」の資料で確かめました（Catalyst 9300 のコマンドリファレンス 17.12、Catalyst 9300 のセキュリティとシステム管理の設定ガイド 17.12、IOS の IP Addressing Services・Security・IP Application Services・Flexible NetFlow・QoS のコマンドリファレンス）。
 
 ### 読める行と入る表
 
@@ -1318,7 +1318,7 @@ GE のスイッチ 8 ポートに `GigabitEthernet8` の WAN を持つ形は、�
 
 ## 経路・ポリシーの残り（別紙 A 3.31。仕様書 14.33.4。2026-12-02）
 
-出典は `secretary/m0/cmdref.md` の「経路・ポリシーの残りの構文」（Cisco の OSPF・BGP・Protocol-Independent・First Hop Redundancy Protocols・IP SLAs・IP Application Services の各 Command Reference。PDF）。見本は `tests/import/routing_rest/`・`tests/render/routing_rest/`（架空の値。前のパックでは 235 行のうち 134 行が「読めなかった」で、今は 15 行）。
+出典は開発用の控え（公開していません）の「経路・ポリシーの残りの構文」（Cisco の OSPF・BGP・Protocol-Independent・First Hop Redundancy Protocols・IP SLAs・IP Application Services の各 Command Reference。PDF）。見本は `tests/import/routing_rest/`・`tests/render/routing_rest/`（架空の値。前のパックでは 235 行のうち 134 行が「読めなかった」で、今は 15 行）。
 
 ### 読める行と入る表
 
@@ -1495,7 +1495,7 @@ NEC IX のデータから来た ACL の種類 stateful（NEC IX の動的フィ�
 
 ## 管理の残り（別紙 A 3.34。仕様書 14.34.2。M32）
 
-構文は `secretary/m0/cmdref.md` の「管理の残り（M32）」の資料（SNMP Support・Security〈A〜Z の 4 冊〉・Basic System Management・Configuration Fundamentals・Embedded Syslog Manager・Embedded Event Manager・HTTP Services・IP Application Services・IP Addressing Services・IPv6・Terminal Services・Wide-Area Networking の各 Command Reference、Cisco Networking Services と PKI の設定ガイド、Catalyst 9300 17.12 のコマンドリファレンスとセキュリティの設定ガイド。どれも PDF）で 2026-12-02 に確かめました。**実機の出力では確かめていません。** 見本は `tests/import/mgmt_rest`（架空の値。区切りを除いて 373 行。前の規則では 308 行が「読めなかった」で、今は 17 行）、生成は `tests/render/mgmt_rest`。規則は `import/13_mgmt_rest.yaml`（ID は `mg2.`）、テンプレートは `templates/mgmt_rest.j2`・`line_more.j2` と、`services.j2`・`system.j2`・`mgmt.j2`・`lines.j2` に足した所です。
+構文は開発用の控え（公開していません）の「管理の残り（M32）」の資料（SNMP Support・Security〈A〜Z の 4 冊〉・Basic System Management・Configuration Fundamentals・Embedded Syslog Manager・Embedded Event Manager・HTTP Services・IP Application Services・IP Addressing Services・IPv6・Terminal Services・Wide-Area Networking の各 Command Reference、Cisco Networking Services と PKI の設定ガイド、Catalyst 9300 17.12 のコマンドリファレンスとセキュリティの設定ガイド。どれも PDF）で 2026-12-02 に確かめました。**実機の出力では確かめていません。** 見本は `tests/import/mgmt_rest`（架空の値。区切りを除いて 373 行。前の規則では 308 行が「読めなかった」で、今は 17 行）、生成は `tests/render/mgmt_rest`。規則は `import/13_mgmt_rest.yaml`（ID は `mg2.`）、テンプレートは `templates/mgmt_rest.j2`・`line_more.j2` と、`services.j2`・`system.j2`・`mgmt.j2`・`lines.j2` に足した所です。
 
 ### 読める行と入る表
 
@@ -1573,7 +1573,7 @@ NEC IX のデータから来た ACL の種類 stateful（NEC IX の動的フィ�
 - `ip ssh server algorithm` などの語の一覧は機種と版で違います。表には機器の語のまま入れ、生成でも確かめずに書きます
 ## 経路の残り・2 回目（別紙 A 3.36。仕様書 14.34.4。2026-12-02。M32）
 
-出典は `secretary/m0/cmdref.md` の「経路の残りの構文（M32）」。Cisco の公開のコマンドリファレンス（PDF）をテキストにして、構文の行（Syntax）と既定（Command Default）を読みました: IP Routing: BGP・OSPF・EIGRP・Protocol-Independent、Multiprotocol Label Switching、IP SLAs、IP Application Services、First Hop Redundancy Protocols、IP Addressing Services、IPv6、Quality of Service Solutions の各 Command Reference と、Catalyst のコマンドリファレンス（IOS XE 17.12）の IP マルチキャストの章。**実機の出力では確かめていません。** 見本は `tests/import/routing_rest2/`・`tests/import/routing_rest2_named/`、`tests/render/routing_rest2/`・`routing_rest2_named/`・`routing_rest2_failed/` です。マルチキャストと MPLS の残りは、cmdref の「マルチキャストと MPLS の残り（M32）」（IP Multicast のコマンドリファレンスが取れないため、Catalyst 9500 のコマンドリファレンスと IP Multicast の PIM・IGMP の設定ガイド〈IOS XE 16〉）で確かめました。見本は `tests/import/mcast_mpls/`、`tests/render/mcast_mpls/`・`mcast_mpls_failed/` です。
+出典は開発用の控え（公開していません）の「経路の残りの構文（M32）」。Cisco の公開のコマンドリファレンス（PDF）をテキストにして、構文の行（Syntax）と既定（Command Default）を読みました: IP Routing: BGP・OSPF・EIGRP・Protocol-Independent、Multiprotocol Label Switching、IP SLAs、IP Application Services、First Hop Redundancy Protocols、IP Addressing Services、IPv6、Quality of Service Solutions の各 Command Reference と、Catalyst のコマンドリファレンス（IOS XE 17.12）の IP マルチキャストの章。**実機の出力では確かめていません。** 見本は `tests/import/routing_rest2/`・`tests/import/routing_rest2_named/`、`tests/render/routing_rest2/`・`routing_rest2_named/`・`routing_rest2_failed/` です。マルチキャストと MPLS の残りは、cmdref の「マルチキャストと MPLS の残り（M32）」（IP Multicast のコマンドリファレンスが取れないため、Catalyst 9500 のコマンドリファレンスと IP Multicast の PIM・IGMP の設定ガイド〈IOS XE 16〉）で確かめました。見本は `tests/import/mcast_mpls/`、`tests/render/mcast_mpls/`・`mcast_mpls_failed/` です。
 
 ### 読める行と入る表
 
@@ -1633,7 +1633,7 @@ NEC IX のデータから来た ACL の種類 stateful（NEC IX の動的フィ�
 
 ### マルチキャストの 2 回目（RP の決め方と運用の行。2026-12-03）
 
-出典は `secretary/m0/cmdref.md` の「マルチキャストの残り（2 回目。M32）」。**Cisco IOS IP Multicast Command Reference**（cisco.com では取れず、Internet Archive に残る cisco.com の同じ PDF〈2021-12 の写し〉をテキストにして、構文の行と既定を読みました）と、IP Multicast: PIM Configuration Guide（IOS XE 16）の「Configuring Sparse Mode with Anycast RP」。見本は `tests/import/mcast2/`・`tests/render/mcast2/`。**実機の出力では確かめていません。**
+出典は開発用の控え（公開していません）の「マルチキャストの残り（2 回目。M32）」。**Cisco IOS IP Multicast Command Reference**（cisco.com では取れず、Internet Archive に残る cisco.com の同じ PDF〈2021-12 の写し〉をテキストにして、構文の行と既定を読みました）と、IP Multicast: PIM Configuration Guide（IOS XE 16）の「Configuring Sparse Mode with Anycast RP」。見本は `tests/import/mcast2/`・`tests/render/mcast2/`。**実機の出力では確かめていません。**
 
 | 分野 | 読める行 | 入る表 |
 |---|---|---|
@@ -1650,7 +1650,7 @@ NEC IX のデータから来た ACL の種類 stateful（NEC IX の動的フィ�
 
 ## PPP・Dialer の残り（M32。別紙 A 3.37。仕様書 14.34.5）
 
-構文は Cisco の公開のコマンドリファレンス（Dial Technologies・Security・Broadband Access Aggregation and DSL）で確かめました。出典は `secretary/m0/cmdref.md`「PPP・Dialer の残り（M32）」。規則は `import/20_interfaces.yaml`（IF の下。ID が `ppp2.` で始まるもの）・`import/50_services.yaml`（`bba-group pppoe` の下）・`import/79_ppp_rest.yaml`、テンプレートは `templates/ppp_if.j2`（IF の下。`interfaces.j2` が読み込む）・`templates/ppp_global.j2`（機器全体の行。`l2tp.j2` が読み込む）。
+構文は Cisco の公開のコマンドリファレンス（Dial Technologies・Security・Broadband Access Aggregation and DSL）で確かめました。出典は開発用の控え（公開していません）の「PPP・Dialer の残り（M32）」。規則は `import/20_interfaces.yaml`（IF の下。ID が `ppp2.` で始まるもの）・`import/50_services.yaml`（`bba-group pppoe` の下）・`import/79_ppp_rest.yaml`、テンプレートは `templates/ppp_if.j2`（IF の下。`interfaces.j2` が読み込む）・`templates/ppp_global.j2`（機器全体の行。`l2tp.j2` が読み込む）。
 
 ### 読める行と入る表
 
@@ -1723,7 +1723,7 @@ NEC IX のデータから来た ACL の種類 stateful（NEC IX の動的フィ�
 
 ## 古い Catalyst の QoS（M32。別紙 A 3.37。仕様書 14.34.5。2026-12-03）
 
-古い Catalyst（IOS の 2960・3560・3750 系）の MLS QoS を、中立の列で読み書きします。コマンドリファレンスは取れなかったので、Catalyst 3750・2960 の Software Configuration Guide（12.2(55)SE）と、2960-X・3750-X／3560-X の Consolidated Platform Configuration Guide の「Configuring QoS」の章で構文を確かめました（`secretary/m0/cmdref.md`「古い Catalyst の QoS」）。
+古い Catalyst（IOS の 2960・3560・3750 系）の MLS QoS を、中立の列で読み書きします。コマンドリファレンスは取れなかったので、Catalyst 3750・2960 の Software Configuration Guide（12.2(55)SE）と、2960-X・3750-X／3560-X の Consolidated Platform Configuration Guide の「Configuring QoS」の章で構文を確かめました（開発用の控え（公開していません）の「古い Catalyst の QoS」）。
 
 ### 読める行と入る表
 

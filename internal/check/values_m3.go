@@ -137,7 +137,7 @@ func (x *values) unused() {
 			told[key] = true
 			x.tally.Look("V-210", dev, 1)
 			if !used[key] {
-				x.add("V-210", t, r, target.column, fmt.Sprintf("%s「%s」は、どの表からも使われていません（追加コンフィグなど、表の外で使っているなら承認します）", t.Title.JA, name),
+				x.add("V-210", t, r, target.column, fmt.Sprintf("%s「%s」は、どのシートからも使われていません（追加コンフィグなど、パラメータブックの外で使っているなら承認します）", t.Title.JA, name),
 					model.KV{Name: "値", Value: name})
 			}
 		}

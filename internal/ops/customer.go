@@ -284,7 +284,7 @@ func (e *Env) Customer(write bool, now time.Time) (*CustomerOutcome, error) {
 				note("一覧の機器 %s の IF %s は、「新旧対照表（ポート）」で持っていかない（-）ことになっているので、その行は比べていません", n.Device, n.Value)
 			}
 			for _, n := range a.Clashes {
-				note("一覧の機器 %s: 名前を直すと、先にある行とキーが同じになる行がありました（%s）。その行は比べていません", n.Device, e.tableTitle(n.Table))
+				note("一覧の機器 %s: 名前を直すと、先にある行と、行を見分ける列の値が同じになる行がありました（%s）。その行は比べていません", n.Device, e.tableTitle(n.Table))
 			}
 			merge(e.Schema, out.Data, a.Data, clash)
 		}

@@ -86,7 +86,7 @@ func TestQXTargetSeries(t *testing.T) {
 	if names["IF 全体の出力の帯域の上限"] != "qos_bindings" || names["OSPF"] == "" || names["PoE"] != "" {
 		t.Errorf("G-607 for QX-S4200G tells of %v", names)
 	}
-	if len(of(o, "G-617")) != 0 || !strings.Contains(o.Tally.Skipped("G-617")["sw-q72"], "G-607") {
+	if len(of(o, "G-617")) != 0 || !strings.Contains(o.Tally.Skipped("G-617")["sw-q72"], "そのシリーズに無い機能") {
 		t.Errorf("G-617 with a series: %+v, %q", of(o, "G-617"), o.Tally.Skipped("G-617")["sw-q72"])
 	}
 	rw := e.rewriteOf(o)

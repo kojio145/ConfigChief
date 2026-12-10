@@ -93,7 +93,7 @@ func (o *DeltaOutcome) Made() int {
 const (
 	keptUnknown  = "取り込めない行（読めなかった）なので消しません"
 	keptIgnored  = "パックが無視する行なので消しません"
-	keptNoCell   = "取り込んだが、設計データのどのセルに入ったか分からないので消しません"
+	keptNoCell   = "取り込んだが、パラメータブックのどのセルに入ったか分からないので消しません"
 	keptSame     = "ブックに同じ値があります（書き方が違うだけかもしれないので消しません）"
 	keptListed   = "ブックのこのセルに、この行の値が残っています"
 	keptUnused   = "ブックに値があるのに、パックが書けない値です（G-602）。消すと設定がなくなるので消しません"
@@ -274,7 +274,7 @@ func (e *Env) deltaDevice(d *DeltaDevice, run DeviceRun, f *TreeFile, renamed bo
 		}
 		return
 	case run.Output.Failed:
-		d.Why = "パックのテンプレートが失敗して、コンフィグを最後まで作れませんでした"
+		d.Why = "メーカーパックが、この機器のコンフィグを最後まで書けませんでした。「生成とチェック」の結果で理由を確かめてください"
 		return
 	case f == nil:
 		d.Why = fmt.Sprintf("今のコンフィグ（%s）に、この機器のファイルがありません", sideTitle(side))

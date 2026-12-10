@@ -16,7 +16,7 @@
 {% endif %}
 {% endfor %}
 {% if oif and not seen.v %}
-{{ fail(what ~ ' の外側 IF ' ~ oif ~ ' が、インタフェースの表にありません') }}
+{{ fail(what ~ ' の外側 IF ' ~ oif ~ ' が、シート「インタフェース」にありません') }}
 {% endif %}
 {% for m in t.nat_rules %}
 {% if m.outside_if == oif and m.type == 'pat_interface' %}
@@ -95,7 +95,7 @@ ip nat pool {{ n.name }} {{ n.pool_start | required('NAT ' ~ n.name ~ ' の変�
 {% endif %}
 {% endfor %}
 {% if not n.seen %}
-{{ fail('冗長化の IF ' ~ f.if_name ~ ' が、インタフェースの表にありません') }}
+{{ fail('冗長化の IF ' ~ f.if_name ~ ' が、シート「インタフェース」にありません') }}
 {% endif %}
 {% if f.protocol != 'vrrp' %}
 {{ fail(f.if_name ~ ' の冗長化のグループ ' ~ f.group ~ ' の方式「' ~ f.protocol ~ '」は書けません（NEC IX の冗長化は VRRP です。方式を vrrp に書き直してください）') }}
@@ -112,7 +112,7 @@ ip nat pool {{ n.name }} {{ n.pool_start | required('NAT ' ~ n.name ~ ' の変�
 {% endif %}
 {% endfor %}
 {% if not n.seen %}
-{{ fail('IPv6 の冗長化の IF ' ~ f.if_name ~ ' が、インタフェースの表にありません') }}
+{{ fail('IPv6 の冗長化の IF ' ~ f.if_name ~ ' が、シート「インタフェース」にありません') }}
 {% endif %}
 {% for g in t.fhrp %}
 {% if g.group == f.group %}
@@ -140,7 +140,7 @@ vrrp enable
 {% endif %}
 {% endfor %}
 {% if not n.seen %}
-{{ fail('トンネル IF ' ~ u.if_name ~ ' が、インタフェースの表にありません') }}
+{{ fail('トンネル IF ' ~ u.if_name ~ ' が、シート「インタフェース」にありません') }}
 {% endif %}
 {% endfor %}
 {# The relay works only with the switch of the whole device (CRM p.8-49). #}
@@ -165,12 +165,11 @@ system interfaces bvi {{ g.bvi_count }}
 {% endfor %}
 {% for i in ifs %}
 {% if i.max_subinterfaces != '' %}
-{% set port = i.name | split('.') %}
-{% if port | length != 2 or port[1] != '0' or ':' in i.name %}
-{{ fail(i.name ~ ' に「サブ IF の数の上限」は書けません（物理ポートの設定です。「ポート名.0」の行に書いてください）') }}
+{% if not i.name is startingwith('GigaEthernet') or '.' in i.name or ':' in i.name %}
+{{ fail(i.name ~ ' に「サブ IF の数の上限」は書けません（物理ポートの設定です。ポートの行〈例 GigaEthernet0〉に書いてください）') }}
 {% endif %}
 {% set l2.any = true %}
-system subinterfaces {{ port[0] }} {{ i.max_subinterfaces }}
+system subinterfaces {{ i.name }} {{ i.max_subinterfaces }}
 {% endif %}
 {% endfor %}
 {% for g in t.l2_settings %}
@@ -283,7 +282,7 @@ bridge irb enable
 {% endif %}
 {% endfor %}
 {% if held.name %}
-{{ fail(what ~ ': トランクのポートを VLAN グループ ' ~ at[1] ~ ' に置き換えて書けません。そのグループの IF ' ~ held.name ~ ' が、すでにインタフェースの表にあります（新旧対照表（ポート）で、その IF を別のグループの番号にしてください）') }}
+{{ fail(what ~ ': トランクのポートを VLAN グループ ' ~ at[1] ~ ' に置き換えて書けません。そのグループの IF ' ~ held.name ~ ' が、すでにシート「インタフェース」にあります（新旧対照表（ポート）で、その IF を別のグループの番号にしてください）') }}
 {% else %}
 {{ fail(what ~ ': トランクのポートを置き換えて書けません。このトランクが通す VLAN の IF が、ポート VLAN の IF（<デバイス名>:<グループ>.0）になっています（ポート VLAN の IF にした VLAN は、トランクに通せません。その VLAN の IF の新 IF 名を BVI〈例 BVI0〉にすると、パックがタグ付きのサブ IF とブリッジに置き換えて書きます）') }}
 {% endif %}
@@ -298,7 +297,7 @@ bridge irb enable
 {% endif %}
 {% endfor %}
 {% if g != '' and not seen.v %}
-{{ fail(what ~ ': アクセス VLAN ' ~ g ~ ' に当たる VLAN グループの IF「' ~ at[0] ~ ':' ~ g ~ '.0」が、インタフェースの表にありません（NEC IX では、アクセス VLAN の番号が VLAN グループの番号です。1 からポートの数までの番号にして、その IF の行を足してください）') }}
+{{ fail(what ~ ': アクセス VLAN ' ~ g ~ ' に当たる VLAN グループの IF「' ~ at[0] ~ ':' ~ g ~ '.0」が、シート「インタフェース」にありません（NEC IX では、アクセス VLAN の番号が VLAN グループの番号です。1 からポートの数までの番号にして、その IF の行を足してください）') }}
 {% endif %}
 {% elif s.access_vlan != '' %}
 {{ fail(what ~ ': モードが routed のポートに、アクセス VLAN は書けません') }}
@@ -320,17 +319,17 @@ bridge irb enable
 {% endif %}
 {% endfor %}
 {% if not own.v %}
-{{ fail('LAG のメンバー ' ~ l.if_name ~ ' の行が、インタフェースの表にありません（IF 名 ' ~ l.if_name ~ ' の行を足してください。スイッチポートの表の行も要ります）') }}
+{{ fail('LAG のメンバー ' ~ l.if_name ~ ' の行が、シート「インタフェース」にありません（IF 名 ' ~ l.if_name ~ ' の行を足してください。シート「スイッチポート」の行も要ります）') }}
 {% endif %}
 {% endif %}
 {% endfor %}
-{# Speed and duplex belong to the port, and are written on the row of its
-   base interface ("<port>.0"), or on the row of a port of the switch. #}
+{# Speed and duplex belong to the port, and are written on the row of the
+   port ("<port>", the block "device"; spec 14.46), or on the row of a port
+   of the switch. #}
 {% for i in ifs %}
 {% if (i.speed or i.duplex) and ':port' not in i.name %}
-{% set port = i.name | split('.') %}
-{% if i.kind != 'physical' or port | length != 2 or port[1] != '0' or ':' in i.name %}
-{{ fail(i.name ~ ' に速度・二重は書けません（NEC IX では物理ポートの設定です。「ポート名.0」の行に書いてください）') }}
+{% if not i.name is startingwith('GigaEthernet') or '.' in i.name or ':' in i.name %}
+{{ fail(i.name ~ ' に速度・二重は書けません（NEC IX では物理ポートの設定です。ポートの行〈例 GigaEthernet0〉に書いてください）') }}
 {% endif %}
 {% endif %}
 {% endfor %}
@@ -352,7 +351,7 @@ bridge irb enable
 {% endif %}
 {% endfor %}
 {% if not own.v %}
-{{ fail('ポートミラー ' ~ m.session ~ ': ポート ' ~ x ~ ' の行が、インタフェースの表にありません（IF 名 ' ~ x ~ ' の行を足してください。スイッチポートの表の行も要ります）') }}
+{{ fail('ポートミラー ' ~ m.session ~ ': ポート ' ~ x ~ ' の行が、シート「インタフェース」にありません（IF 名 ' ~ x ~ ' の行を足してください。シート「スイッチポート」の行も要ります）') }}
 {% endif %}
 {% endif %}
 {% endfor %}
@@ -371,7 +370,7 @@ bridge irb enable
 {% endfor %}
 {% if dev.first == i.name and i.kind in ['physical', 'subif'] %}
 {% for j in ifs %}
-{% if (j.name == d ~ '.0' and (j.speed or j.duplex or j.port_description or j.mdi or j.switch_qos_scheduler or j.switch_router_priority != '')) or (j.name is startingwith(d ~ ':port') and (j.speed or j.duplex or j.enabled == false or j.mdi or j.qos_default_priority != '')) %}
+{% if (j.name == d and (j.speed or j.duplex or j.port_description or j.mdi or j.switch_qos_scheduler or j.switch_router_priority != '' or j.enabled == false)) or (j.name is startingwith(d ~ ':port') and (j.speed or j.duplex or j.enabled == false or j.mdi or j.qos_default_priority != '')) %}
 {% set dev.any = true %}
 {% endif %}
 {% endfor %}
@@ -400,7 +399,7 @@ bridge irb enable
 {% if dev.any %}
 device {{ d }}
 {% for j in ifs %}
-{% if j.name == d ~ '.0' %}
+{% if j.name == d %}
 {% if j.port_description %}
 {% if j.port_description | length > 79 %}
 {{ fail(j.name ~ ' の「ポートの説明」は 79 字までです') }}
@@ -492,12 +491,20 @@ device {{ d }}
   {{ a.line | secrets(a.secret) }}
 {% endif %}
 {% endfor %}
+{# The port is stopped (CRM chapter 3). #}
+{% for j in ifs %}
+{% if j.name == d and j.enabled == false %}
+  shutdown
+{% endif %}
+{% endfor %}
 !
 {% endif %}
 {% endif %}
 {% endfor %}
+{# The row of a port ("<port>", no dot) is written in the block "device"
+   above; its base interface is "<port>.0" (spec 14.46). #}
 {% for i in ifs %}
-{% if ':port' not in i.name %}
+{% if ':port' not in i.name and not (i.name is startingwith('GigaEthernet') and '.' not in i.name and ':' not in i.name) %}
 interface {{ i.name }}
 {% if i.description %}
   description {{ i.description }}
@@ -790,7 +797,7 @@ interface {{ i.name }}
 {{ fail(what ~ ': 「MAP-E の事業者」「MAP-E のホスト名」は種類が map_e のとき、「LAN 側 IF（自動設定）」は種類が auto_ds_lite・auto_ipip のときだけ書けます') }}
 {% endif %}
 {% if u.type == 'etherip' and i.bridge_group == '' %}
-{{ fail(what ~ ': 種類が etherip のトンネル IF には、ブリッジグループが要ります（延伸する IF と同じ番号を、インタフェースの表の「ブリッジグループ」に書いてください）') }}
+{{ fail(what ~ ': 種類が etherip のトンネル IF には、ブリッジグループが要ります（延伸する IF と同じ番号を、シート「インタフェース」の「ブリッジグループ」に書いてください）') }}
 {% endif %}
 {# EtherIP that a row of IPsec protects has its mode written with the lines
    of IPsec, below; over IPv6 the mode says so. #}
@@ -872,7 +879,7 @@ interface {{ i.name }}
 {% if not sec.seen %}
   tunnel mode ipsec
 {% if not kept.on %}
-{{ fail(what ~ ' は種類が ipsec ですが、IPsec の表に、このトンネル IF の行がありません') }}
+{{ fail(what ~ ' は種類が ipsec ですが、シート「IPsec」に、このトンネル IF の行がありません') }}
 {% endif %}
 {% endif %}
 {% elif u.type in ['map_e', 'auto_ds_lite', 'auto_ipip'] %}
@@ -951,7 +958,7 @@ interface {{ i.name }}
 {% if g.role == 'lns' %}
   ppp binding {{ g.name }}
   tunnel mode l2tp-lns ipsec
-{% set base = 'ipsec policy transport ' ~ (g.ipsec_policy | required(what ~ ' の IPsec の設定名（NEC IX の LNS は、IPsec と組でしか動きません。IPsec の表に、相手アドレスが any・IPsec のモードが transport・方式が policy の行を作り、その名前を書いてください）') | replace('/', '-')) %}{% set tail = '' %}{% include 'if_own_line.j2' %}
+{% set base = 'ipsec policy transport ' ~ (g.ipsec_policy | required(what ~ ' の IPsec の設定名（NEC IX の LNS は、IPsec と組でしか動きません。シート「IPsec」に、相手アドレスが any・IPsec のモードが transport・方式が policy の行を作り、その名前を書いてください）') | replace('/', '-')) %}{% set tail = '' %}{% include 'if_own_line.j2' %}
 {% else %}
 {% set peer = g.peer_address | required(what ~ ' の相手アドレス') %}
   tunnel mode l2tp-lac ip

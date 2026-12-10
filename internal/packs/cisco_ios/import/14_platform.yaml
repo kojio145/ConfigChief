@@ -9,7 +9,7 @@
 # " / "), the line, and the order. The Cisco templates write them back as
 # they are; another vendor's pack leaves them out and tells (G-614).
 #
-# Sources (secretary/m0/cmdref.md, "機器が初めから持つ行・プラットフォームの
+# Sources (the development notes, "機器が初めから持つ行・プラットフォームの
 # 行"): the outputs of "show running-config" and the syntax lines in the
 # vendor's software configuration guides of the routers, the command
 # references and configuration guides of the Catalyst switches, the

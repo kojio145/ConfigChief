@@ -377,7 +377,7 @@ func (e *Env) rewriteOf(o *GenerateOutcome) *Rewrite {
 			// read as such (spec 10.4, 14.30.2).
 			return verdict{kind: RwChanged, reason: "新 IF 名を - にした IF を指していた値です（空にしました）"}
 		case clashed[ok]:
-			return verdict{kind: RwChanged, reason: "複数の旧 IF が同じ新 IF に当たり、キーが重なったため書いていません", rules: []string{"M-408"}, open: true}
+			return verdict{kind: RwChanged, reason: "複数の旧 IF が同じ新 IF に当たり、行を見分ける列の値が重なったため書いていません", rules: []string{"M-408"}, open: true}
 		}
 		newKey, carried := a.Keys[ok]
 		if !carried {
@@ -847,7 +847,7 @@ func (e *Env) rewriteDoc(rw *Rewrite, now time.Time) *report.Doc {
 // the list by (spec 14.30.5). RewriteCode are its columns of texts of a
 // configuration.
 var (
-	RewriteHeader = []string{"旧機器", "区分", "ファイル", "旧の行番号", "旧の文面", "行き先（表・行・列）", "新機器", "新の行番号", "新の行の数", "新の文面", "判定", "理由", "関係する指摘"}
+	RewriteHeader = []string{"旧機器", "区分", "ファイル", "旧の行番号", "旧の文面", "行き先（シート・行・列）", "新機器", "新の行番号", "新の行の数", "新の文面", "判定", "理由", "関係する指摘"}
 	RewriteCode   = []int{4, 9}
 )
 

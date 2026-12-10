@@ -41,11 +41,11 @@ func TestAdaptFailIsNotWhole(t *testing.T) {
 		}
 		told := false
 		for _, f := range c.Findings {
-			if f.RuleID != "G-601" || !strings.Contains(f.Message, "adapt.yaml") {
+			if f.RuleID != "G-601" || !strings.Contains(f.Message, "の置き換え: ") {
 				continue
 			}
 			told = true
-			want := "パック nec_ix の置き換え（adapt.yaml）: 表「スイッチポート」の行（if_name=GigaEthernet2:port2）: トランクのポート GigaEthernet2:port2 を VLAN グループ 2 にして書きますが"
+			want := "パック nec_ix の置き換え: シート「スイッチポート」の行（IF 名=GigaEthernet2:port2）: トランクのポート GigaEthernet2:port2 を VLAN グループ 2 にして書きますが"
 			if !strings.HasPrefix(f.Message, want) || strings.Contains(f.Message, "{{") || strings.Contains(f.Message, "sw.trunk") {
 				t.Errorf("the finding: %s", f.Message)
 			}

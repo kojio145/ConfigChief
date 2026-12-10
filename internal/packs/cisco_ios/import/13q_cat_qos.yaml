@@ -6,8 +6,8 @@
 # Syntax: the chapter "Configuring QoS" of the Catalyst 3750 Switch Software
 # Configuration Guide 12.2(55)SE, of the Catalyst 2960 one of the same
 # release, and of the Consolidated Platform Configuration Guides of the
-# 2960-X (15.2(7)E) and the 3750-X / 3560-X (15.2(4)E) (secretary/m0/
-# cmdref.md, "古い Catalyst の QoS"). The command references of these
+# 2960-X (15.2(7)E) and the 3750-X / 3560-X (15.2(4)E) (the development
+# notes, "古い Catalyst の QoS"). The command references of these
 # switches could not be fetched; the steps of the guides give the syntax.
 #
 # What the device does with the values is held in neutral columns: the

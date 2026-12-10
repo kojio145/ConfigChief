@@ -159,10 +159,10 @@ no mls qos
 {% endfor %}
 {% for p in t.switch_qos_ports %}
 {% if not (t.interfaces | selectattr('name', 'equalto', p.if_name) | list) %}
-{{ fail('スイッチの QoS（ポート）' ~ p.if_name ~ ': インタフェースが「インタフェース」の表にありません') }}
+{{ fail('スイッチの QoS（ポート）' ~ p.if_name ~ ': インタフェースがシート「インタフェース」にありません') }}
 {% endif %}
 {% if p.dscp_mutation and not (maps | selectattr('kind', 'equalto', 'dscp_mutation') | selectattr('map_name', 'equalto', p.dscp_mutation) | list) %}
-{{ fail('スイッチの QoS（ポート）' ~ p.if_name ~ ': DSCP の付け替えの表 ' ~ p.dscp_mutation ~ ' が「スイッチの QoS の対応表」にありません') }}
+{{ fail('スイッチの QoS（ポート）' ~ p.if_name ~ ': DSCP の付け替えの表 ' ~ p.dscp_mutation ~ ' がシート「スイッチの QoS の対応表」にありません') }}
 {% endif %}
 {% endfor %}
 {% if cq.line %}

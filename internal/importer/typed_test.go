@@ -54,7 +54,7 @@ func TestTypedValues(t *testing.T) {
 func TestTypedUnknown(t *testing.T) {
 	res := loadTyped(t)
 	want := []struct{ text, reason string }{
-		{"mtu big", "interfaces の mtu: 「big」は整数ではありません"},
+		{"mtu big", "シート「インタフェース」の「MTU」: 「big」は整数ではありません"},
 		{"speed 40000", "「40000」は選択肢（auto, 10, 100, 1000, 2500, 5000, 10000）にありません"},
 		{"address 192.0.2.300/24", "アドレス/長さ"},
 		{"proxy maybe", "有効・無効として読めません"},
@@ -67,15 +67,15 @@ func TestTypedUnknown(t *testing.T) {
 		{"route 203.0.113.0/24 192.0.2.2 300", "範囲（1〜255）の外"},
 		{"route-by 203.0.113.0/24 5", "distance は表 static_routes のキーの列ではありません"},
 		{"shelf top", "表 shelves は設計データにありません"},
-		{"peer 192.0.2.10 as none", "まとめる規則 peer.row が行を作れませんでした: bgp_neighbors の remote_as: 「none」は整数ではありません"},
+		{"peer 192.0.2.10 as none", "パックのまとめる規則が行を作れませんでした: シート「BGP ネイバー」の「相手 AS 番号」: 「none」は整数ではありません（パックを直す人へ: 規則 peer.row）"},
 	}
 	for _, w := range want {
 		l := line(t, res, w.text)
 		if l.State != Unknown || !strings.Contains(l.Reason, w.reason) {
 			t.Errorf("%q: %s, reason %q; want unknown with %q", w.text, l.State, l.Reason, w.reason)
 		}
-		if !strings.Contains(l.Reason, "規則 ") {
-			t.Errorf("%q: the reason %q does not name the rule", w.text, l.Reason)
+		if l.RuleID == "" {
+			t.Errorf("%q: the line (reason %q) does not name the rule", w.text, l.Reason)
 		}
 	}
 	for _, text := range []string{"mtu 01500", "peer 192.0.2.9 as 64500", "interface Gi0/2"} {

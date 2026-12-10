@@ -80,7 +80,7 @@ snmpv3 user {{ u.name }} {{ u.group | required('SNMP ユーザのグループ') 
 {% endif %}
 {% endfor %}
 {% if not known.v %}
-{{ fail('SNMP 通知先 ' ~ h.host ~ ' のユーザ ' ~ h.community ~ ' が、SNMP ユーザ（版 3）の表にありません（NEC IX では先に定義が要ります。Cisco は認証のあるユーザを設定ファイルに出さないので、ユーザの行を書き足してください）') }}
+{{ fail('SNMP 通知先 ' ~ h.host ~ ' のユーザ ' ~ h.community ~ ' が、シート「SNMP ユーザ（版 3）」にありません（NEC IX では先に定義が要ります。Cisco は認証のあるユーザを設定ファイルに出さないので、ユーザの行を書き足してください）') }}
 {% elif h.security_level and h.security_level != known.lvl %}
 {{ fail('SNMP 通知先 ' ~ h.host ~ ' のセキュリティの段 ' ~ h.security_level ~ ' が、ユーザ ' ~ h.community ~ ' の段 ' ~ known.lvl ~ ' と違います（NEC IX の通知は、ユーザの段で送ります）') }}
 {% endif %}

@@ -173,7 +173,7 @@ func note(t *schema.Table, c *schema.Column, lang string) string {
 		if lang == "en" {
 			parts = append(parts, "Part of the key of the row")
 		} else {
-			parts = append(parts, "行を見分ける列（キー）")
+			parts = append(parts, "行を見分ける列")
 		}
 	case c.Required:
 		if lang == "en" {

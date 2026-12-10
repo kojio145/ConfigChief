@@ -10,7 +10,7 @@ tables:
     - {group: lns-sample, name: example-user, password: dummy-l2tp-user-secret-1, address: 192.0.2.130}
     - {group: lns-sample, name: sample-user, password: dummy-l2tp-user-secret-2}
   pppoe:
-    - {name: ppp-sample-wan, physical_if: GigaEthernet0.0, logical_if: GigaEthernet0.1, username: sample-w@example.com, password: dummy-pppoe-secret-w}
+    - {name: ppp-sample-wan, physical_if: GigaEthernet0, logical_if: GigaEthernet0.1, username: sample-w@example.com, password: dummy-pppoe-secret-w}
   interfaces:
     - {name: Tunnel0.0, kind: tunnel, ipv4: "unnumbered:Loopback0.0", enabled: true}
     - {name: Tunnel2.0, kind: tunnel, enabled: true}

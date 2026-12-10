@@ -2,41 +2,38 @@
 # to M4). Syntax: cmdref 3.4, 3.5, 4.2, 4.6, 4.8, 4.10, 4.12, 4.14 and 4.15.
 rules:
   # ---- ports ----
-  # The port ("device") has the speed, the interface under it has the
-  # addresses. The dataset has one row for both: the speed goes to the base
-  # interface of the port ("<port>.0") at the end. A description or a
-  # "shutdown" of the port itself has no column and stays unknown.
+  # The port ("device") and the interface under it ("<port>.0") are rows of
+  # their own, as the device has them (spec 14.46; README, "ポートと基本
+  # IF"): the speed, the description of the port and the rest of the block
+  # go to the row of the port, the addresses to the row of the interface.
   - id: device
     match: '^device (?P<dev>[A-Za-z][A-Za-z-]*\d+)$'
+    row: {table: interfaces, key: {name: "{{ dev }}"}}
     children:
       - id: device.speed
         match: '^speed (?P<v>10|100|1000|2500|5000|10000|auto)$'
-        emit:
-          - table: x_device
-            key: {name: "{{ dev }}"}
-            set: {speed: "{{ v }}"}
+        set: {speed: "{{ v }}"}
       - id: device.duplex
         match: '^duplex (?P<v>full|half|auto)$'
-        emit:
-          - table: x_device
-            key: {name: "{{ dev }}"}
-            set: {duplex: "{{ v }}"}
+        set: {duplex: "{{ v }}"}
       # The description of the port (CRM, chapter 3), apart from the one of an
       # interface.
       - id: device.description
         match: '^description (?P<v>.+)$'
-        emit:
-          - table: x_device
-            key: {name: "{{ dev }}"}
-            set: {description: "{{ v }}"}
+        set: {port_description: "{{ v }}"}
+      # The port is stopped (CRM chapter 3): the column "enabled" of the row
+      # of the port.
+      - id: device.shutdown
+        match: '^shutdown$'
+        set: {enabled: false}
 
       # The lines of a device without a column (CRM chapter 3: connector-type,
-      # ifspeed-change, keepalive, shutdown; chapter 11: igmp-snooping;
+      # ifspeed-change, keepalive; chapter 11: igmp-snooping;
       # chapter 14: output-buffer; chapter 22: sflow; spec 14.44.1): kept in
       # platform_lines in the block "device <name>"; interfaces.j2 writes
       # them in the block of the device.
       - id: plt.device
-        match: '^(?P<txt>connector-type (?:rj45|sfp)|(?:no )?ifspeed-change|keepalive \d+ \d+|no keepalive|shutdown|output-buffer \d+|(?:no )?igmp-snooping enable|igmp-snooping group-member-interval \d+|igmp-snooping static [0-9A-Fa-f:]+ port \d+(?: \d+)*|sflow agent (?:ip|ipv6) [0-9A-Fa-f.:]+|sflow collector (?:ip|ipv6) [0-9A-Fa-f.:]+(?: \d+)?|sflow max-datagram-size \d+|sflow max-header-size \d+|sflow polling-interval \d+|sflow sampling-rate \d+ (?:in|out))$'
+        match: '^(?P<txt>connector-type (?:rj45|sfp)|(?:no )?ifspeed-change|keepalive \d+ \d+|no keepalive|output-buffer \d+|(?:no )?igmp-snooping enable|igmp-snooping group-member-interval \d+|igmp-snooping static [0-9A-Fa-f:]+ port \d+(?: \d+)*|sflow agent (?:ip|ipv6) [0-9A-Fa-f.:]+|sflow collector (?:ip|ipv6) [0-9A-Fa-f.:]+(?: \d+)?|sflow max-datagram-size \d+|sflow max-header-size \d+|sflow polling-interval \d+|sflow sampling-rate \d+ (?:in|out))$'
         emit:
           - table: platform_lines
             key: {if_name: "", section: "device {{ dev }}", line: "{{ txt }}"}
@@ -84,21 +81,21 @@ rules:
       - id: device.mdi
         match: '^mdi-mdix (?P<v>mdi|mdix)$'
         emit:
-          - table: x_device
+          - table: interfaces
             key: {name: "{{ dev }}"}
             set: {mdi: "{{ v }}"}
       - id: device.scheduler
         match: '^qos scheduler (?P<v>strict|wfq)$'
         emit:
-          - table: x_device
+          - table: interfaces
             key: {name: "{{ dev }}"}
-            set: {scheduler: "{{ v }}"}
+            set: {switch_qos_scheduler: "{{ v }}"}
       - id: device.router_port
         match: '^router-port qos default-priority (?P<n>[0-7])$'
         emit:
-          - table: x_device
+          - table: interfaces
             key: {name: "{{ dev }}"}
-            set: {router_priority: "{{ n }}"}
+            set: {switch_router_priority: "{{ n }}"}
       - id: device.port.mdi
         match: '^port (?P<p>\d+) mdi-mdix (?P<v>mdi|mdix)$'
         emit:
@@ -1452,7 +1449,7 @@ rules:
       # the interface shapes or queues (appendix A 3.18).
       - id: if.qos.enable
         match: '^service-policy enable$'
-        ignore: パックが書く行（QoS を使う IF で書く。別紙 A 3.18）
+        ignore: パックが書く行（QoS を使う IF で書く）
       - id: if.qos.policy
         match: '^service-policy (?P<dir>input|output) (?P<p>\S+)$'
         when: "p != 'default-policy-map-ngn'"
@@ -1602,21 +1599,20 @@ rules:
         set: {relay: "true"}
 
 derive:
-  - id: device.port
-    for: x_device
-    as: d
+  # Every port has a row (spec 14.46): one with a base interface, a
+  # subinterface, a VLAN group or a port of its switch but no block
+  # "device" as well. A subinterface is under it.
+  - id: port.row
+    for: interfaces
+    as: i
     let:
-      i: "lookup('interfaces', name=d.name ~ '.0')"
-    when: "i.name"
-    row: {table: interfaces, key: {name: "{{ d.name }}.0"}}
-    set: {speed: "{{ d.speed }}", duplex: "{{ d.duplex }}", port_description: "{{ d.description }}", mdi: "{{ d.mdi }}", switch_qos_scheduler: "{{ d.scheduler }}", switch_router_priority: "{{ d.router_priority }}"}
+      p: "((i.name | split(':'))[0] | split('.'))[0]"
+    when: "i.name is startingwith('GigaEthernet') and ('.' in i.name or ':' in i.name)"
+    row: {table: interfaces, key: {name: "{{ p }}"}}
   - id: device.subif_max
     for: x_subif_max
     as: d
-    let:
-      i: "lookup('interfaces', name=d.name ~ '.0')"
-    when: "i.name"
-    row: {table: interfaces, key: {name: "{{ d.name }}.0"}}
+    row: {table: interfaces, key: {name: "{{ d.name }}"}}
     set: {max_subinterfaces: "{{ d.max }}"}
 
   - id: relay.each

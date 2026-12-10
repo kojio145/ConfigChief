@@ -13,7 +13,7 @@ tables:
   acl_entries:
     - {acl: acl-mk, seq: 10, action: permit, protocol: ip, src: 192.0.2.0/25, dst: 198.51.100.0/24}
   pppoe:
-    - {name: ppp-c, physical_if: GigaEthernet0.0, logical_if: GigaEthernet0.1, username: sample-user@example.net, password: "secret dummy-encrypted-pw", auth: chap}
+    - {name: ppp-c, physical_if: GigaEthernet0, logical_if: GigaEthernet0.1, username: sample-user@example.net, password: "secret dummy-encrypted-pw", auth: chap}
   platform_lines:
     - {line: "ipsec manualkey mk-in esp-aes <secret-1> esp-sha <secret-2>", secret: "dummy-esp-key-in dummy-hash-key-in", vendor: nec_ix, seq: 1}
     - {line: "ipsec manualkey-map map-mk acl-mk peer 203.0.113.20 mk-in/300/ none", vendor: nec_ix, seq: 2}

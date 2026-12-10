@@ -288,7 +288,7 @@ rules:
   # name the first kind has taken stays unknown, with the reason.
   - id: route_policy
     match: '^route-policy (?P<name>\S+) (?P<action>permit|deny) node (?P<seq>\d+)$'
-    row: {table: route_policies, key: {name: "{{ name if not rows('x_policy_kind', name=name, kind='pbr') else fail('同じ名前のポリシールーティングの方針（policy-based-route ' ~ name ~ '）があります。表では、経路制御の方針とポリシールーティングの方針に同じ名前を付けられません（機器でどちらかの名前を変えてから取り込むか、追加コンフィグに書いてください）') }}", seq: "{{ seq }}"}}
+    row: {table: route_policies, key: {name: "{{ name if not rows('x_policy_kind', name=name, kind='pbr') else fail('同じ名前のポリシールーティングの方針（policy-based-route ' ~ name ~ '）があります。パラメータブックでは、経路制御の方針とポリシールーティングの方針に同じ名前を付けられません（機器でどちらかの名前を変えてから取り込むか、追加コンフィグに書いてください）') }}", seq: "{{ seq }}"}}
     set: {action: "{{ action }}"}
     emit:
       - table: x_policy_kind
@@ -421,7 +421,7 @@ rules:
   # unknown.
   - id: pbr
     match: '^policy-based-route (?P<name>\S+) (?P<action>permit|deny) node (?P<seq>\d+)$'
-    row: {table: route_policies, key: {name: "{{ name if not rows('x_policy_kind', name=name, kind='route') else fail('同じ名前の経路制御の方針（route-policy ' ~ name ~ '）があります。表では、経路制御の方針とポリシールーティングの方針に同じ名前を付けられません（機器でどちらかの名前を変えてから取り込むか、追加コンフィグに書いてください）') }}", seq: "{{ seq }}"}}
+    row: {table: route_policies, key: {name: "{{ name if not rows('x_policy_kind', name=name, kind='route') else fail('同じ名前の経路制御の方針（route-policy ' ~ name ~ '）があります。パラメータブックでは、経路制御の方針とポリシールーティングの方針に同じ名前を付けられません（機器でどちらかの名前を変えてから取り込むか、追加コンフィグに書いてください）') }}", seq: "{{ seq }}"}}
     set: {action: "{{ action }}"}
     emit:
       - table: x_policy_kind

@@ -59,7 +59,7 @@ rules:
       - id: if.ipv6.dhcp
         match: '^ipv6 address dhcp(?P<rc> rapid-commit)?$'
         row: {table: ipv6_interfaces, key: {if_name: "{{ parent.name | ifname }}"}}
-        set: {dhcp_address: true, rapid_commit: "{{ fail('この IF の ipv6 dhcp client pd の行と、rapid-commit の有無が違います（表の「DHCPv6 の Rapid Commit」は IF に 1 つで、2 つの行の両方に付けて書きます。違う形は持てません）') if row.pd_request and ((row.rapid_commit | string | lower) == 'true') != (true if rc else false) else ('true' if rc else '') }}"}
+        set: {dhcp_address: true, rapid_commit: "{{ fail('この IF の ipv6 dhcp client pd の行と、rapid-commit の有無が違います（シート「IPv6 インタフェース」の「DHCPv6 の Rapid Commit」は IF に 1 つで、2 つの行の両方に付けて書きます。違う形は持てません）') if row.pd_request and ((row.rapid_commit | string | lower) == 'true') != (true if rc else false) else ('true' if rc else '') }}"}
       # An address made from a prefix that has a name (a delegated prefix).
       - id: if.ipv6.pd.address
         match: '^ipv6 address (?P<pn>[A-Za-z][\w.-]*) (?P<sfx>[0-9A-Fa-f:]+/\d+)$'
@@ -71,7 +71,7 @@ rules:
         match: '^ipv6 dhcp client pd (?P<pn>[^\s/:]+)(?P<rc> rapid-commit)?$'
         when: "pn != 'hint'"
         row: {table: ipv6_interfaces, key: {if_name: "{{ parent.name | ifname }}"}}
-        set: {pd_request: "{{ pn }}", rapid_commit: "{{ fail('この IF の ipv6 address dhcp の行と、rapid-commit の有無が違います（表の「DHCPv6 の Rapid Commit」は IF に 1 つで、2 つの行の両方に付けて書きます。違う形は持てません）') if (row.dhcp_address | string | lower) == 'true' and ((row.rapid_commit | string | lower) == 'true') != (true if rc else false) else ('true' if rc else '') }}"}
+        set: {pd_request: "{{ pn }}", rapid_commit: "{{ fail('この IF の ipv6 address dhcp の行と、rapid-commit の有無が違います（シート「IPv6 インタフェース」の「DHCPv6 の Rapid Commit」は IF に 1 つで、2 つの行の両方に付けて書きます。違う形は持てません）') if (row.dhcp_address | string | lower) == 'true' and ((row.rapid_commit | string | lower) == 'true') != (true if rc else false) else ('true' if rc else '') }}"}
       - id: if.ipv6.mtu
         match: '^ipv6 mtu (?P<n>\d+)$'
         row: {table: ipv6_interfaces, key: {if_name: "{{ parent.name | ifname }}"}}
@@ -913,7 +913,7 @@ rules:
       # it, and the template always writes it.
       - id: if.pppoe.enable
         match: '^pppoe enable(?: group global)?$'
-        ignore: PPPoE を使う印（表に列がありません。生成では必ず付けます）
+        ignore: PPPoE を使う印（パラメータブックに列がありません。生成では必ず付けます）
       - id: if.dialer.encap
         match: '^encapsulation ppp$'
         emit:

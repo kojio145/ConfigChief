@@ -110,10 +110,10 @@
 {% endif %}
 {% endfor %}
 {% if sig.a != sig.b %}
-{{ fail(what ~ ' の IKE の追加の提案（IPsec 追加の提案の表。段 ike）が、IPsec ' ~ head.name ~ ' と違います（Cisco の IKE 版 1 の提案は機器全体のものです。版 1 の全部の行に、同じ並び・同じ値の行を書いてください）') }}
+{{ fail(what ~ ' の IKE の追加の提案（シート「IPsec 追加の提案」。段 ike）が、IPsec ' ~ head.name ~ ' と違います（Cisco の IKE 版 1 の提案は機器全体のものです。版 1 の全部の行に、同じ並び・同じ値の行を書いてください）') }}
 {% endif %}
 {% if r.ike_encryption_more or r.ike_hash_more or r.ike_dh_more or r.ike_prf_more or r.esp_encryption_more or r.esp_hash_more or r.pfs_more %}
-{{ fail(what ~ ' の「（追加）」の列は、IKE の版 2 の行だけに書けます（版 1 の候補は、IPsec 追加の提案の表に 1 行ずつ書きます）') }}
+{{ fail(what ~ ' の「（追加）」の列は、IKE の版 2 の行だけに書けます（版 1 の候補は、シート「IPsec 追加の提案」に 1 行ずつ書きます）') }}
 {% endif %}
 {% if r.psk_form == 'hex' %}
 {{ fail(what ~ ' の鍵の書き方「hex」は書けません（Cisco の IKE 版 1 の鍵は文字で書きます。版 2 にするか、追加コンフィグに書いてください）') }}
@@ -143,7 +143,7 @@
 {% endif %}
 {% endfor %}
 {% if sig.a != sig.b %}
-{{ fail(what ~ ' の IKE の追加の提案（IPsec 追加の提案の表。段 ike）が、IPsec ' ~ head.name ~ ' と違います（Cisco の IKE 版 2 の提案は機器全体のものです。版 2 の全部の行に、同じ並び・同じ値の行を書いてください）') }}
+{{ fail(what ~ ' の IKE の追加の提案（シート「IPsec 追加の提案」。段 ike）が、IPsec ' ~ head.name ~ ' と違います（Cisco の IKE 版 2 の提案は機器全体のものです。版 2 の全部の行に、同じ並び・同じ値の行を書いてください）') }}
 {% elif sig.a and not r.ike_encryption %}
 {{ fail(what ~ ' は IKE の追加の提案がありますが、IKE の暗号・ハッシュ・DH グループが空です（1 番目の候補を IPsec の行に書いてください）') }}
 {% endif %}
@@ -190,7 +190,7 @@
 {% elif not two and kind == 'keyid' %}
 {{ fail(what ~ ' の' ~ label ~ '「' ~ idv ~ '」は書けません（Cisco の IKE 版 1 の ISAKMP プロファイルに、keyid を書く形がありません。版 2 にするか、追加コンフィグに書いてください）') }}
 {% elif not two and idc == 'local_id' and kind == 'fqdn' and val != v.fqdn %}
-{{ fail(what ~ ' の自分の ID「' ~ idv ~ '」は書けません（Cisco の IKE 版 1 が名乗る名前は「ホスト名.ドメイン名」です。機器の表のホスト名・ドメイン名とそろえてください）') }}
+{{ fail(what ~ ' の自分の ID「' ~ idv ~ '」は書けません（Cisco の IKE 版 1 が名乗る名前は「ホスト名.ドメイン名」です。シート「機器」のホスト名・ドメイン名とそろえてください）') }}
 {% elif not two and idc == 'local_id' and kind == 'address' %}
 {% set n = namespace(ok=false, src=r.local_if) %}
 {% if r.style == 'tunnel_if' %}
@@ -262,7 +262,7 @@
 {% if u.if_name == tif %}
 {% set n.seen = true %}
 {% if u.type != 'ipsec' %}
-{{ fail(what ~ ' のトンネル IF ' ~ tif ~ ' は、トンネルの表で種類が ipsec ではありません') }}
+{{ fail(what ~ ' のトンネル IF ' ~ tif ~ ' は、シート「トンネル」で種類が ipsec ではありません') }}
 {% elif u.destination and u.destination != r.peer_address %}
 {{ fail(what ~ ' の相手アドレスが、トンネル ' ~ tif ~ ' の宛先と違います（Cisco では、トンネルの宛先が IPsec の相手です）') }}
 {% elif u.destination_fqdn and u.destination_fqdn != r.peer_address %}
@@ -276,7 +276,7 @@
 {% endif %}
 {% endfor %}
 {% if tif and not n.seen %}
-{{ fail(what ~ ' のトンネル IF ' ~ tif ~ ' が、トンネルの表にありません') }}
+{{ fail(what ~ ' のトンネル IF ' ~ tif ~ ' が、シート「トンネル」にありません') }}
 {% elif n.same > 1 %}
 {{ fail(what ~ ': 同じトンネル IF を使う IPsec の行が、ほかにあります') }}
 {% endif %}
@@ -289,7 +289,7 @@
 {% endif %}
 {% for a in t.acls %}
 {% if a.name == 'ACL-' ~ tif %}
-{{ fail(what ~ ': ACL の表に、このパックが対象通信から作る ACL と同じ名前（' ~ a.name ~ '）の行があります。ACL の名前を変えてください') }}
+{{ fail(what ~ ': シート「ACL」に、このパックが対象通信から作る ACL と同じ名前（' ~ a.name ~ '）の行があります。ACL の名前を変えてください') }}
 {% endif %}
 {% endfor %}
 {% endif %}
@@ -314,7 +314,7 @@
 {% endif %}
 {% endfor %}
 {% if lif and not n.seen %}
-{{ fail(what ~ ' の自分側 IF ' ~ lif ~ ' が、インタフェースの表にありません') }}
+{{ fail(what ~ ' の自分側 IF ' ~ lif ~ ' が、シート「インタフェース」にありません') }}
 {% endif %}
 {% for i in t.interfaces %}
 {% if i.name == lif and i.vrf != r.outer_vrf %}
@@ -348,7 +348,7 @@
 {% endif %}
 {% endfor %}
 {% if n.sel == 0 and not isany %}
-{{ fail(what ~ ' に、対象通信の行がありません（方式 policy は、IPsec 対象通信の表で通信を選びます）') }}
+{{ fail(what ~ ' に、対象通信の行がありません（方式 policy は、シート「IPsec 対象通信」で通信を選びます）') }}
 {% endif %}
 {% for q in rows %}
 {% if q.style != 'tunnel_if' and loop.index0 < oi %}
@@ -361,7 +361,7 @@
 {% endfor %}
 {% for a in t.acls %}
 {% if a.name == 'ACL-' ~ parts[0] ~ '-' ~ parts[1] %}
-{{ fail(what ~ ': ACL の表に、このパックが対象通信から作る ACL と同じ名前（' ~ a.name ~ '）の行があります。ACL の名前を変えてください') }}
+{{ fail(what ~ ': シート「ACL」に、このパックが対象通信から作る ACL と同じ名前（' ~ a.name ~ '）の行があります。ACL の名前を変えてください') }}
 {% endif %}
 {% endfor %}
 {% endif %}

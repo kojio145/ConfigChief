@@ -60,7 +60,7 @@ func (x *values) zoneFw() {
 			if acl := r.Get("acl"); acl != "" {
 				x.tally.Look("V-340", dev, 1)
 				if !lists[key(dev, acl)] {
-					x.add("V-340", t, r, "acl", fmt.Sprintf("ACL「%s」が、この機器の ACL の表にも IPv6 フィルタの表にもありません", acl),
+					x.add("V-340", t, r, "acl", fmt.Sprintf("ACL「%s」が、この機器の シート「ACL」にも「IPv6 フィルタ」にもありません", acl),
 						model.KV{Name: "ACL", Value: acl})
 				}
 			}

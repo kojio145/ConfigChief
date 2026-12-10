@@ -364,7 +364,7 @@ func (e *Env) verifyDoc(o *VerifyOutcome, now time.Time) *report.Doc {
 	}
 	d.Notes = append(d.Notes,
 		"置いたログから設定全体の表示を切り出して取り込み、パラメータブックから今生成したコンフィグ（同じメーカーパックで取り込み直したもの）と、値で比べています。並び・省略形・機器が自動で足す行の違いは、指摘になりません。",
-		"パックが書けない値（生成のチェックの G-602）は、ここでは比べていません。チェック結果表を見てください。")
+		"パックが書けない値は、ここでは比べていません。チェック結果表を見てください。")
 	d.Notes = append(d.Notes, o.Notes...)
 	if e.mask() {
 		d.Notes = append(d.Notes, "秘密の列の値は "+masked+" に伏せています。")

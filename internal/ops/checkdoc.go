@@ -27,7 +27,7 @@ var genStateWords = map[string]string{
 	GenWritten: "生成済み",
 	GenFailed:  "失敗（コンフィグを最後まで作れませんでした）",
 	GenBlocked: "生成していません",
-	GenChecked: "チェックのみ",
+	GenChecked: "チェックだけ",
 	GenSkipped: "今回は対象外",
 }
 
@@ -335,12 +335,34 @@ func approvalTarget(a project.Approval) string {
 	return s + " / 機器 " + a.Scope.Devices
 }
 
+// ApprovalTarget tells in words what an approval is for, as a person reads
+// it on the screen and in the reports: the sheet and the column by the
+// headings of the book (spec 14.47), every device in words.
+func (e *Env) ApprovalTarget(a project.Approval) string {
+	if a.Scope == nil {
+		return "指摘 " + a.Finding
+	}
+	s := "範囲: " + a.Scope.Rule
+	if a.Scope.Table != "" {
+		s += "・シート「" + e.tableTitle(a.Scope.Table) + "」"
+		if a.Scope.Column != "" {
+			s += "の列「" + e.columnTitle(a.Scope.Table, a.Scope.Column) + "」"
+		}
+	} else if a.Scope.Column != "" {
+		s += "・列「" + a.Scope.Column + "」"
+	}
+	if strings.TrimSpace(a.Scope.Devices) == "*" {
+		return s + "・全機器"
+	}
+	return s + "・機器 " + a.Scope.Devices
+}
+
 // checkDoc builds the check results (spec 13.3, appendix C 5).
 func (e *Env) checkDoc(o *GenerateOutcome, now time.Time) *report.Doc {
 	d := &report.Doc{Title: "チェック結果表", Cover: "表紙", Facts: e.facts(now)}
 	what := "生成とチェック"
 	if o.Options.CheckOnly {
-		what = "チェックのみ（コンフィグは生成していません）"
+		what = "チェックだけ（コンフィグは生成していません）"
 	}
 	d.Facts = append(d.Facts, report.Pair{Label: "実施内容", Value: what})
 	if o.Options.Device != "" {
@@ -403,7 +425,7 @@ func (e *Env) checkDoc(o *GenerateOutcome, now time.Time) *report.Doc {
 		report.Pair{Label: "未実施のチェック", Value: num(notRun)})
 
 	if o.Unverified != "" {
-		d.Notes = append(d.Notes, "未承認の指摘が残っているため、出力フォルダに UNVERIFIED.txt を置きました。")
+		d.Notes = append(d.Notes, "未承認の指摘が残っているため、出力フォルダに、未承認の印のファイル（UNVERIFIED.txt）を置きました。")
 	}
 	if notRun > 0 {
 		d.Notes = append(d.Notes, fmt.Sprintf("実施していないチェックが %d 項目あります。「チェック項目」のシートに、理由つきで未実施と書いています（OK ではありません）。", notRun))
@@ -579,7 +601,7 @@ func (e *Env) checkDoc(o *GenerateOutcome, now time.Time) *report.Doc {
 		case note != "":
 			mark = report.MarkWarn
 		}
-		appr.Rows = append(appr.Rows, []string{a.ID, approvalTarget(a), rule, dev, a.ReasonText(), a.By, a.At, hits, note})
+		appr.Rows = append(appr.Rows, []string{a.ID, e.ApprovalTarget(a), rule, dev, a.ReasonText(), a.By, a.At, hits, note})
 		appr.Marks = append(appr.Marks, mark)
 	}
 

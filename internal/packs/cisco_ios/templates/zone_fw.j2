@@ -270,7 +270,7 @@ zone security {{ z.name }}
 {% endif %}
 {% for x in z.interfaces %}
 {% if not (t.interfaces | selectattr('name', 'equalto', x) | list) %}
-{{ fail('ファイアウォールのゾーン ' ~ z.name ~ ' の IF ' ~ x ~ ' が、インタフェースの表にありません') }}
+{{ fail('ファイアウォールのゾーン ' ~ z.name ~ ' の IF ' ~ x ~ ' が、シート「インタフェース」にありません') }}
 {% endif %}
 {% endfor %}
 {% endfor %}
@@ -378,7 +378,7 @@ ip inspect name {{ r.name }}{{ ' parameter max-sessions ' ~ r.max_sessions if r.
 {% endfor %}
 {% for b in t.fw_inspect_bindings %}
 {% if not (t.interfaces | selectattr('name', 'equalto', b.if_name) | list) %}
-{{ fail('古い検査の適用: IF ' ~ b.if_name ~ ' が、インタフェースの表にありません') }}
+{{ fail('古い検査の適用: IF ' ~ b.if_name ~ ' が、シート「インタフェース」にありません') }}
 {% endif %}
 {% endfor %}
 {% if t.fw_inspect_rules or (t.fw_parameters | selectattr('kind', 'equalto', 'classic') | list) %}

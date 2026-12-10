@@ -54,7 +54,7 @@
 {% endif %}
 {% endfor %}
 {% if not b.asn %}
-{{ fail(what ~ ' の再配布の元 bgp は、BGP の表に行（AS 番号）が要ります') }}
+{{ fail(what ~ ' の再配布の元 bgp は、シート「BGP」に行（AS 番号）が要ります') }}
 {% endif %}
 {% set src = 'bgp ' ~ b.asn %}
 {% elif d.source == 'eigrp' %}

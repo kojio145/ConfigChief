@@ -93,7 +93,7 @@ func TestCrossVendorVLAN(t *testing.T) {
 			// new vendor.
 			old: "rt-v04.txt", oldHost: "rt-v04", newHost: "ix-v04", pack: "nec_ix",
 			ifs:    with(map[string]string{"GigabitEthernet8": "GigaEthernet0.0", "Vlan10": "GigaEthernet2:1.0", "Vlan20": "GigaEthernet2:3.0"}),
-			unused: []string{"表「L2 の全体設定」の 1 行は生成に使われませんでした"},
+			unused: []string{"シート「L2 の全体設定」の 1 行は生成に使われませんでした"},
 			first:  13,
 			mend:   [][5]string{{"L2 の全体設定", "機器", "ix-v04", "VTP のモード", ""}},
 			notes: []string{
@@ -119,7 +119,7 @@ func TestCrossVendorVLAN(t *testing.T) {
 				"GigaEthernet0.0": "GigabitEthernet8", "GigaEthernet1.0": "GigabitEthernet9", "GigaEthernet1.1": "GigabitEthernet9.30",
 				"GigaEthernet2:1.0": "Vlan1", "GigaEthernet2:2.0": "Vlan2"},
 			first: 1,
-			notes: []string{"VLAN 2 を使っているのに「VLAN」の表に行がないので、定義（vlan 2）を足して書きます"},
+			notes: []string{"VLAN 2 を使っているのにシート「VLAN」に行がないので、定義（vlan 2）を足して書きます"},
 		},
 	})
 }

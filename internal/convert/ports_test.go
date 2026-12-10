@@ -76,7 +76,7 @@ func TestAddPorts(t *testing.T) {
 		left = append(left, n.Value+": "+n.Key)
 	}
 	got := strings.Join(left, "\n")
-	if len(left) != 2 || !strings.Contains(got, "GigaEthernet1:port1: スイッチポートの表に") || !strings.Contains(got, "GigaEthernet1:port8: 新 IF GigaEthernet0.0 の VLAN が分からない") {
+	if len(left) != 2 || !strings.Contains(got, "GigaEthernet1:port1: シート「スイッチポート」に") || !strings.Contains(got, "GigaEthernet1:port8: 新 IF GigaEthernet0.0 の VLAN が分からない") {
 		t.Errorf("left:\n%s", got)
 	}
 	// The number of a VLAN group's interface is the VLAN when the old
@@ -107,7 +107,27 @@ func TestAddPorts(t *testing.T) {
 type sample struct {
 	vlanOf *regexp.Regexp
 	parent string // "{parent}" stands for the name before the last dot
+	// port fits a port with a row apart from its base interface "<port>.0";
+	// stay and both are the columns of the row of the port.
+	port       *regexp.Regexp
+	stay, both []string
 }
+
+func (s sample) PortBase(name string) string {
+	if s.port == nil || !s.port.MatchString(name) {
+		return ""
+	}
+	return name + ".0"
+}
+
+func (s sample) PortOf(name string) string {
+	if p, ok := strings.CutSuffix(name, ".0"); ok && s.PortBase(p) == name {
+		return p
+	}
+	return ""
+}
+
+func (s sample) PortColumns() ([]string, []string) { return s.stay, s.both }
 
 func (s sample) VlanOfIf(name string) string {
 	if s.vlanOf == nil {

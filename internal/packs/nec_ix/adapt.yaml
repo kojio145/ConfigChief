@@ -48,7 +48,7 @@ adapt:
     for: l2tp_groups
     as: g
     when: "g.role == 'lns' and g.logical_ifs | length == 1"
-    note: "L2TP {{ g.name }}: 「受け口の IF」が 1 つなので、同時につなげるのは 1 台です（NEC IX は、同時につなぐ数だけトンネル IF が要ります）。足りなければ、インタフェースの表にトンネル IF の行を足し、「受け口の IF」に並べてください。1 台でよければ、承認します"
+    note: "L2TP {{ g.name }}: 「受け口の IF」が 1 つなので、同時につなげるのは 1 台です（NEC IX は、同時につなぐ数だけトンネル IF が要ります）。足りなければ、シート「インタフェース」にトンネル IF の行を足し、「受け口の IF」に並べてください。1 台でよければ、承認します"
   # ---- route policies (appendix A 3.19) ----
   # A standard list of one "permit" line says "the route carries all of
   # these": the same as the values written in the entry itself. The device has
@@ -124,6 +124,73 @@ adapt:
     when: "n.send_community in [true, false, 'true', 'false']"
     clear: [send_community]
     note: "BGP ネイバー {{ n.neighbor }}: 「コミュニティを送る」に当たる行は NEC IX にありません（書きません）。コミュニティが相手に届くかどうかは、機器で確かめてください"
+  # ---- ports and their base interfaces (spec 14.46; README, "ポートと基本
+  # IF") ----
+  # Every port has a row: one with a base interface, a subinterface, a VLAN
+  # group or a port of its switch, and no row (a book of an older version,
+  # a port of another vendor) gets it, as the import gives it. Nothing is
+  # written for it.
+  - id: port.adapt.row
+    for: interfaces
+    as: i
+    let:
+      p: "((i.name | split(':'))[0] | split('.'))[0]"
+      has: "lookup('interfaces', name=p)"
+    when: "i.name is startingwith('GigaEthernet') and ('.' in i.name or ':' in i.name) and not has.name"
+    row: {table: interfaces, key: {name: "{{ p }}"}}
+    set: {enabled: true}
+    note: "{{ '' }}"
+  # The description on the row of a port (a port of another vendor without
+  # settings of an interface) is the description of the port. The same
+  # description as its base interface's came with the settings of the port
+  # parted from it: it is the description of the interface, and is left out
+  # without a word.
+  - id: port.adapt.description.same
+    for: interfaces
+    as: i
+    let:
+      b: "lookup('interfaces', name=i.name ~ '.0')"
+    when: "i.name is startingwith('GigaEthernet') and '.' not in i.name and ':' not in i.name and i.description and b.description == i.description"
+    row: {table: interfaces, key: {name: "{{ i.name }}"}}
+    clear: [description]
+    note: "{{ '' }}"
+  - id: port.adapt.description
+    for: interfaces
+    as: i
+    when: "i.name is startingwith('GigaEthernet') and '.' not in i.name and ':' not in i.name and i.description"
+    row: {table: interfaces, key: {name: "{{ i.name }}"}}
+    set: {port_description: "{{ i.port_description if i.port_description else i.description }}"}
+    clear: [description]
+    note: "{{ '' if i.port_description == i.description else (i.name ~ ': 「説明」' ~ i.description ~ ' を、ポートの説明（device ' ~ i.name ~ ' の description）として書きます' if not i.port_description else i.name ~ ': ポートの行の「説明」' ~ i.description ~ ' は書きません（ポートの説明 ' ~ i.port_description ~ ' を書きます。インタフェースの説明は、基本 IF ' ~ i.name ~ '.0 の行に書いてください）') }}"
+  # A port that works and has a subinterface or PPPoE but no row of its base
+  # interface: the base interface is written as working too (an interface
+  # the configuration does not name is stopped, CRM p.3-6). A port that
+  # carries PPPoE only gets no base interface (spec 14.46.1: the person who
+  # runs the devices says PPPoE on ".1" needs none).
+  - id: port.adapt.base_on
+    for: interfaces
+    as: i
+    let:
+      b: "lookup('interfaces', name=i.name ~ '.0')"
+      pppif: "rows('pppoe') | map(attribute='logical_if') | list"
+      subs: "rows('interfaces') | selectattr('name', 'startingwith', i.name ~ '.') | rejectattr('name', 'in', pppif) | list"
+    when: "i.name is startingwith('GigaEthernet') and '.' not in i.name and ':' not in i.name and i.enabled | string | lower == 'true' and not b.name and subs"
+    row: {table: interfaces, key: {name: "{{ i.name }}.0"}}
+    set: {enabled: true}
+    note: "{{ i.name }}: サブ IF があるので、基本 IF {{ i.name }}.0 を有効（no shutdown）にして書きます"
+  # The physical interface of PPPoE is the port (a book of an older version
+  # names its base interface).
+  - id: pppoe.physical.port
+    for: pppoe
+    as: p
+    let:
+      port: "(p.logical_if | split('.'))[0]"
+    when: "p.physical_if == port ~ '.0' and ':' not in p.logical_if"
+    row: {table: pppoe, key: {name: "{{ p.name }}"}}
+    set: {physical_if: "{{ port }}"}
+    # The base interface and its port are one interface to a person: the
+    # name is put right without a word.
+    note: "{{ '' }}"
   # ---- VLANs and switch ports as another vendor has them (README, "VLAN と
   # スイッチ"; the answers: hearing.md, 2026-11-20). The other vendor names a
   # VLAN by its number on every port and has an interface for the VLAN; this
@@ -157,6 +224,49 @@ adapt:
     row: {table: switchports, key: {if_name: "{{ p.if_name }}"}}
     set: {mode: access, access_vlan: "{{ p.access_vlan if p.access_vlan else 1 }}"}
     note: "{{ '' if p.access_vlan else p.if_name ~ ': アクセス VLAN が空なので、VLAN 1 のアクセスポートとして書きます（元の機器の既定）' }}"
+  # The access ports of the VLAN whose interface is the base interface of
+  # the switch ("<device>.0"; the only VLAN of the old device, spec 14.46):
+  # in no VLAN group, as the device has the ports of its base interface
+  # (README, "VLAN とスイッチ"). A port with nothing else to write is not
+  # named in the configuration at all.
+  - id: sw.access.base.note
+    for: switchports
+    as: p
+    let:
+      at: "p.if_name | split(':port')"
+      base: "lookup('interfaces', name=at[0] ~ '.0') if at | length == 2 else ''"
+      same: "rows('switchports', mode='access', access_vlan=p.access_vlan) | selectattr('if_name', 'startingwith', at[0] ~ ':port') | map(attribute='if_name') | map('replace', at[0] ~ ':port', '') | map('int') | sort"
+    when: "p.mode == 'access' and ':port' in p.if_name and p.access_vlan and base and base.name and base.vlan_id and base.vlan_id == p.access_vlan and at[1] | int == same | first"
+    note: "VLAN {{ p.access_vlan }} のアクセスポート（ポート {{ same | join('・') }}）を、VLAN グループに入れずに、内蔵スイッチの基本 IF {{ base.name }} のポートとして書きます"
+  - id: sw.access.base
+    for: switchports
+    as: p
+    let:
+      at: "p.if_name | split(':port')"
+      base: "lookup('interfaces', name=at[0] ~ '.0') if at | length == 2 else ''"
+    when: "p.mode == 'access' and ':port' in p.if_name and p.access_vlan and base and base.name and base.vlan_id and base.vlan_id == p.access_vlan"
+    row: {table: switchports, key: {if_name: "{{ p.if_name }}"}}
+    set: {mode: routed}
+    clear: [access_vlan]
+    note: "{{ '' }}"
+  - id: sw.base.port.drop
+    for: interfaces
+    as: i
+    let:
+      sp: "lookup('switchports', if_name=i.name)"
+      lag: "lookup('lags', if_name=i.name)"
+      mirror: "(rows('mirror_sessions') | map(attribute='sources_both') | map('join', ' ') | join(' ')) ~ ' ' ~ (rows('mirror_sessions') | map(attribute='sources_tx') | map('join', ' ') | join(' ')) ~ ' ' ~ (rows('mirror_sessions') | map(attribute='destination_if') | join(' '))"
+    when: "':port' in i.name and sp.if_name and sp.mode == 'routed' and not (i.speed or i.duplex or i.mdi or i.qos_default_priority | string != '' or i.enabled | string | lower == 'false' or lag.if_name or i.name in mirror)"
+    remove: true
+    note: "{{ '' }}"
+  - id: sw.base.port.drop.sw
+    for: switchports
+    as: p
+    let:
+      i: "lookup('interfaces', name=p.if_name)"
+    when: "':port' in p.if_name and p.mode == 'routed' and not i.name and not p.access_vlan"
+    remove: true
+    note: "{{ '' }}"
   # The interface of a VLAN that is to be a BVI: the bridge group has the
   # number of the VLAN.
   - id: sw.bvi
@@ -203,7 +313,7 @@ adapt:
     each: {v: "carried if p.mode == 'trunk' and ':port' in p.if_name and not blocked else []"}
     row: {table: interfaces, key: {name: "{{ at[0] }}:{{ at[1] }}.{{ v_n }}"}}
     set:
-      encap_vlan: "{{ v if not (taken and taken.name) else fail('トランクのポート ' ~ p.if_name ~ ' を VLAN グループ ' ~ at[1] ~ ' にして書きますが、IF ' ~ taken.name ~ ' が、すでにインタフェースの表にあります（新旧対照表（ポート）で、その IF を別のグループの番号にしてください）') }}"
+      encap_vlan: "{{ v if not (taken and taken.name) else fail('トランクのポート ' ~ p.if_name ~ ' を VLAN グループ ' ~ at[1] ~ ' にして書きますが、IF ' ~ taken.name ~ ' が、すでにシート「インタフェース」にあります（新旧対照表（ポート）で、その IF を別のグループの番号にしてください）') }}"
       bridge_group: "{{ v }}"
       enabled: true
     note: "トランクのポート {{ p.if_name }} の VLAN {{ v }} を、タグ付きのサブ IF {{ at[0] }}:{{ at[1] }}.{{ v_n }}（ブリッジグループ {{ v }}）として書きます"
@@ -235,7 +345,7 @@ adapt:
       # sw.trunk.sub has told so already; a trunk that carries its native
       # VLAN only is told here (it went into the row that was there, and
       # the template said something else).
-      enabled: "{{ true if (carried or not (taken and taken.name)) else fail('トランクのポート ' ~ p.if_name ~ ' を VLAN グループ ' ~ at[1] ~ ' にして書きますが、IF ' ~ taken.name ~ ' が、すでにインタフェースの表にあります（新旧対照表（ポート）で、その IF を別のグループの番号にしてください）') }}"
+      enabled: "{{ true if (carried or not (taken and taken.name)) else fail('トランクのポート ' ~ p.if_name ~ ' を VLAN グループ ' ~ at[1] ~ ' にして書きますが、IF ' ~ taken.name ~ ' が、すでにシート「インタフェース」にあります（新旧対照表（ポート）で、その IF を別のグループの番号にしてください）') }}"
       bridge_group: "{{ native if untagged else '' }}"
     note: "トランクのポート {{ p.if_name }} を、ポート 1 つの VLAN グループ {{ at[1] }}（IF {{ at[0] }}:{{ at[1] }}.0）として書きます。タグなしの通信（ネイティブ VLAN {{ native }}）は{{ 'ブリッジグループ ' ~ native ~ ' に入れます' if untagged else '、どのブリッジグループにも入れません（この機器に VLAN ' ~ native ~ ' のポートも BVI もないため）' }}{{ '。許可 VLAN のうち ' ~ (lost | join(',')) ~ ' は、この機器にポートも BVI もなく、ほかのトランクも通さないので書きません' if lost else '' }}"
   # The number of a VLAN group is not a VLAN ID (CRM p.3-14: a group of
@@ -257,7 +367,7 @@ adapt:
       other: "rows('interfaces', vlan_id=p.access_vlan) | selectattr('name', 'startingwith', at[0] ~ ':') | map(attribute='name') | list"
       defined: "rows('vlans') | map(attribute='vlan_id') | map('int') | list"
       same: "rows('switchports', mode='access', access_vlan=p.access_vlan) | selectattr('if_name', 'startingwith', at[0] ~ ':port') | map(attribute='if_name') | map('replace', at[0] ~ ':port', '') | map('int') | sort"
-      why: "'アクセス VLAN ' ~ p.access_vlan ~ '（ポート ' ~ (same | join('・')) ~ '）が、2 つの意味に取れます。VLAN グループ ' ~ p.access_vlan ~ ' の IF ' ~ own.name ~ '（VLAN 番号なし）があり、VLAN ' ~ p.access_vlan ~ ' も' ~ (' IF ' ~ (other | first) ~ ' に' if other else '「VLAN」の表に') ~ 'あります（新旧対照表（ポート）で、' ~ own.name ~ ' を、旧機器の VLAN の番号と重ならないグループの番号にしてください）'"
+      why: "'アクセス VLAN ' ~ p.access_vlan ~ '（ポート ' ~ (same | join('・')) ~ '）が、2 つの意味に取れます。VLAN グループ ' ~ p.access_vlan ~ ' の IF ' ~ own.name ~ '（VLAN 番号なし）があり、VLAN ' ~ p.access_vlan ~ ' も' ~ (' IF ' ~ (other | first) ~ ' に' if other else 'シート「VLAN」に') ~ 'あります（新旧対照表（ポート）で、' ~ own.name ~ ' を、旧機器の VLAN の番号と重ならないグループの番号にしてください）'"
     when: "same and p.mode == 'access' and ':port' in p.if_name and p.access_vlan and own.name and not own.vlan_id and (other or p.access_vlan | int in defined) and at[1] | int == same | first"
     row: {table: switchports, key: {if_name: "{{ p.if_name }}"}}
     set:
@@ -278,7 +388,7 @@ adapt:
     when: "same and p.mode == 'access' and ':port' in p.if_name and p.access_vlan and p.access_vlan | int not in amap and not (own.name and not own.vlan_id) and at[1] | int == same | first"
     row: {table: interfaces, key: {name: "{{ at[0] }}:{{ at[1] }}.0"}}
     set:
-      vlan_id: "{{ p.access_vlan if not taken.name else fail('VLAN ' ~ p.access_vlan ~ ' のアクセスポートを VLAN グループ ' ~ at[1] ~ ' にまとめて書きますが、IF ' ~ taken.name ~ ' が、すでにインタフェースの表にあります（新旧対照表（ポート）で、その IF を別のグループの番号にしてください）') }}"
+      vlan_id: "{{ p.access_vlan if not taken.name else fail('VLAN ' ~ p.access_vlan ~ ' のアクセスポートを VLAN グループ ' ~ at[1] ~ ' にまとめて書きますが、IF ' ~ taken.name ~ ' が、すでにシート「インタフェース」にあります（新旧対照表（ポート）で、その IF を別のグループの番号にしてください）') }}"
       bridge_group: "{{ p.access_vlan }}"
       enabled: true
     note: "VLAN {{ p.access_vlan }} のアクセスポート（ポート {{ same | join('・') }}）を、VLAN グループ {{ at[1] }}（IF {{ at[0] }}:{{ at[1] }}.0）にまとめ、ブリッジグループ {{ p.access_vlan }} に入れて書きます"
@@ -799,7 +909,7 @@ adapt:
       min: "(d.console_timeout | int if d.console_timeout != '' else 0) + (1 if d.console_timeout_sec != '' and d.console_timeout_sec | int > 0 else 0)"
     when: "d.console_timeout != '' or d.console_timeout_sec != ''"
     clear: [console_timeout, console_timeout_sec]
-    note: "{% if not r.device %}コンソールの無操作切断（{{ min }} 分）は書けません（NEC IX の terminal timeout は、遠隔ログインの表の「無操作切断」に書きます。その表に行を作ってください）{% elif r.idle_timeout == '' or r.idle_timeout | int != min %}コンソールの無操作切断（{{ min }} 分）は書きません（NEC IX は、コンソールと遠隔ログインの無操作切断を分けません。遠隔ログインの {{ r.idle_timeout }} 分を terminal timeout として書きます）{% endif %}"
+    note: "{% if not r.device %}コンソールの無操作切断（{{ min }} 分）は書けません（NEC IX の terminal timeout は、シート「遠隔ログイン」の「無操作切断」に書きます。そのシートに行を作ってください）{% elif r.idle_timeout == '' or r.idle_timeout | int != min %}コンソールの無操作切断（{{ min }} 分）は書きません（NEC IX は、コンソールと遠隔ログインの無操作切断を分けません。遠隔ログインの {{ r.idle_timeout }} 分を terminal timeout として書きます）{% endif %}"
   # The users of the device are login users, always hashed.
   - id: sys.adapt.user.reversible
     for: users
@@ -1284,7 +1394,7 @@ adapt:
     for: devices
     as: d
     when: "(d.tacacs_key or d.tacacs_source_if) and rows('aaa_servers', protocol='tacacs')"
-    note: "{{ fail('NEC IX に TACACS+ はありません（CRM 21 章のサーバは RADIUS だけです）。RADIUS のサーバで設計し直してください') }}"
+    note: "{{ fail('NEC IX に TACACS+ はありません（NEC IX の AAA のサーバは RADIUS だけです）。RADIUS のサーバで設計し直してください') }}"
   - id: mgmt.adapt.ntp_acl
     for: devices
     as: d
@@ -1299,7 +1409,7 @@ adapt:
     for: devices
     as: d
     when: "d.summer_time_zone or d.summer_time_rule"
-    note: "{{ fail('NEC IX に夏時間はありません（CRM 2 章は timezone だけです）。外すと夏の間の時刻が 1 時間ずれます。夏時間を使わないなら、セルを空にしてください') }}"
+    note: "{{ fail('NEC IX に夏時間はありません（NEC IX の時刻の設定は timezone だけです）。外すと夏の間の時刻が 1 時間ずれます。夏時間を使わないなら、セルを空にしてください') }}"
   # The source of a group goes to every RADIUS host on this device.
   - id: mgmt.adapt.group_source
     for: aaa_server_groups
@@ -1321,7 +1431,7 @@ adapt:
     for: aaa_server_groups
     as: g
     when: "g.vrf"
-    note: "{{ fail('AAA のサーバグループ ' ~ g.name ~ ' の VRF は、NEC IX に書けません（CRM の aaa group server・radius host に VRF の指定がありません）') }}"
+    note: "{{ fail('AAA のサーバグループ ' ~ g.name ~ ' の VRF は、NEC IX に書けません（NEC IX の aaa group server・radius host には、VRF を指定する所がありません）') }}"
   - id: mgmt.adapt.group_only
     for: aaa_servers
     as: s

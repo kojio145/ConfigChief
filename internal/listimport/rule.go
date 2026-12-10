@@ -15,6 +15,7 @@ import (
 
 	"github.com/kojio145/configchief/internal/fsx"
 	"github.com/kojio145/configchief/internal/schema"
+	"github.com/kojio145/configchief/internal/yamlmsg"
 )
 
 // Rule is one column mapping (mappings/<name>.yaml, spec 6.5.1): where the
@@ -303,7 +304,7 @@ func (r *Rule) Validate(sc *schema.Set) []string {
 		}
 		for _, k := range t.Key {
 			if !seen[k] {
-				errf("%s: キーの列「%s」がありません（一覧になければ value で決まった値を書きます）", where, t.Column(k).Title.JA)
+				errf("%s: 行を見分ける列「%s」がありません（一覧になければ value で決まった値を書きます）", where, t.Column(k).Title.JA)
 			}
 		}
 	}
@@ -371,7 +372,7 @@ func Parse(data []byte) (*Rule, error) {
 	dec := yaml.NewDecoder(bytes.NewReader(data))
 	dec.KnownFields(true)
 	if err := dec.Decode(r); err != nil && !errors.Is(err, io.EOF) {
-		return nil, err
+		return nil, errors.New(yamlmsg.Why(err))
 	}
 	return r, nil
 }

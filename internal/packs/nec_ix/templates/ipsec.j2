@@ -175,7 +175,7 @@
 {% endif %}
 {% endfor %}
 {% if lif and not n.seen %}
-{{ fail(what ~ ' の自分側 IF ' ~ lif ~ ' が、インタフェースの表にありません') }}
+{{ fail(what ~ ' の自分側 IF ' ~ lif ~ ' が、シート「インタフェース」にありません') }}
 {% elif lif is startingwith('Tunnel') %}
 {{ fail(what ~ ' の自分側 IF ' ~ lif ~ ' は書けません（方式 policy は、トンネル IF でないインタフェースに当てます。トンネル IF を使うなら、方式を tunnel_if にしてください）') }}
 {% endif %}
@@ -196,7 +196,7 @@
 {{ fail(what ~ ' は EtherIP のトンネル ' ~ tif ~ ' を守る行ですが、IPsec のモードが transport ではありません（NEC IX は、EtherIP をトランスポートモードの IPsec で守ります。transport にしてください）') }}
 {% endif %}
 {% elif u.type != 'ipsec' %}
-{{ fail(what ~ ' のトンネル IF ' ~ tif ~ ' は、トンネルの表で種類が ipsec でも etherip でもありません') }}
+{{ fail(what ~ ' のトンネル IF ' ~ tif ~ ' は、シート「トンネル」で種類が ipsec でも etherip でもありません') }}
 {% endif %}
 {% endif %}
 {% endfor %}
@@ -208,7 +208,7 @@
 {% if tif and (tif != 'Tunnel' ~ num ~ '.0' or not num is digits) %}
 {{ fail(what ~ ' のトンネル IF「' ~ tif ~ '」は書けません（NEC IX では Tunnel0.0、Tunnel1.0 … です）') }}
 {% elif tif and not n.seen %}
-{{ fail(what ~ ' のトンネル IF ' ~ tif ~ ' が、トンネルの表にありません') }}
+{{ fail(what ~ ' のトンネル IF ' ~ tif ~ ' が、シート「トンネル」にありません') }}
 {% elif n.same > 1 %}
 {{ fail(what ~ ': 同じトンネル IF を使う IPsec の行が、ほかにあります') }}
 {% endif %}
@@ -234,7 +234,7 @@
 {% if not two %}
 {# ---- IKE version 1 ---- #}
 {% if r.ike_encryption_more or r.ike_hash_more or r.ike_dh_more or r.ike_prf_more or r.esp_encryption_more or r.esp_hash_more or r.pfs_more %}
-{{ fail(what ~ ' の「（追加）」の列は、IKE の版 2 の行だけに書けます（版 1 の候補は、IPsec 追加の提案の表に 1 行ずつ書きます）') }}
+{{ fail(what ~ ' の「（追加）」の列は、IKE の版 2 の行だけに書けます（版 1 の候補は、シート「IPsec 追加の提案」に 1 行ずつ書きます）') }}
 {% endif %}
 {% if r.nat_traversal == false %}
 {{ fail(what ~ ' の NAT 越え「無効」は書けません（NEC IX の IKE 版 1 では、行がないことが無効です。セルを空にしてください）') }}
@@ -247,7 +247,7 @@
 {% endif %}
 {% for a in t.acls %}
 {% if a.name == 'sec-' ~ num %}
-{{ fail(what ~ ': ACL の表に、このパックが IPsec のために作る ACL と同じ名前（' ~ a.name ~ '）の行があります。ACL の名前を変えてください') }}
+{{ fail(what ~ ': シート「ACL」に、このパックが IPsec のために作る ACL と同じ名前（' ~ a.name ~ '）の行があります。ACL の名前を変えてください') }}
 {% endif %}
 {% endfor %}
 {% set psk = r.psk | required(what ~ ' の事前共有鍵') %}

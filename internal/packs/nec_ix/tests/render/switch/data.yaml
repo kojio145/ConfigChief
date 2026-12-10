@@ -9,7 +9,8 @@ tables:
     - {bridge_irb: true}
   interfaces:
     - {name: GigaEthernet0.0, enabled: true, ipv4: 203.0.113.2/30}
-    - {name: GigaEthernet1.0, enabled: true, speed: 1000, duplex: full}
+    - {name: GigaEthernet1, enabled: true, speed: 1000, duplex: full}
+    - {name: GigaEthernet1.0, enabled: true}
     - {name: GigaEthernet1.1, enabled: true, encap_vlan: 10, encap_tpid: 88a8, ipv4: 198.51.100.129/25}
     - {name: GigaEthernet1.2, enabled: true, encap_vlan: 20, bridge_group: 20}
     - {name: "GigaEthernet2:1.0", enabled: true, ipv4: 192.0.2.1/25}

@@ -111,7 +111,7 @@ func TestBasicRulesLint(t *testing.T) {
     note: 'A public guide.'
 `, "lint_pack", p.ID)
 	got := strings.Join(basicProblems(t, bad), "\n")
-	for _, want := range []string{"field source not found", "rules.yaml"} {
+	for _, want := range []string{"行目: 「source」という名前の設定はありません", "rules.yaml"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("no %q in:\n%s", want, got)
 		}

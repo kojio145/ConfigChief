@@ -18,6 +18,7 @@ import (
 	"github.com/kojio145/configchief/internal/book"
 	"github.com/kojio145/configchief/internal/fsx"
 	"github.com/kojio145/configchief/internal/project"
+	"github.com/kojio145/configchief/internal/yamlmsg"
 	"go.yaml.in/yaml/v3"
 )
 
@@ -85,7 +86,7 @@ func (e *Env) Revisions() ([]Revision, error) {
 	}
 	var doc revisionsDoc
 	if err := yaml.Unmarshal(data, &doc); err != nil {
-		return nil, fmt.Errorf("%s を読めません（%s）", revisionsFile, fsx.Why(err))
+		return nil, fmt.Errorf("%s を読めません（%s）", revisionsFile, yamlmsg.Why(err))
 	}
 	return doc.Revisions, nil
 }
@@ -669,7 +670,7 @@ func (e *Env) SetDeliveryNames(lang string, now time.Time) (string, error) {
 func putValue(data []byte, group, key, value string) ([]byte, error) {
 	var doc yaml.Node
 	if err := yaml.Unmarshal(data, &doc); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("%s", yamlmsg.Why(err))
 	}
 	if doc.Kind != yaml.DocumentNode || len(doc.Content) == 0 || doc.Content[0].Kind != yaml.MappingNode {
 		return nil, fmt.Errorf("先頭が設定の並びではありません")
@@ -729,7 +730,7 @@ func (e *Env) SetCaseName(name string, now time.Time) error {
 func putTop(data []byte, key, value string) ([]byte, error) {
 	var doc yaml.Node
 	if err := yaml.Unmarshal(data, &doc); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("%s", yamlmsg.Why(err))
 	}
 	if doc.Kind != yaml.DocumentNode || len(doc.Content) == 0 || doc.Content[0].Kind != yaml.MappingNode {
 		return nil, fmt.Errorf("先頭が設定の並びではありません")

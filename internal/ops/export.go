@@ -524,7 +524,7 @@ func (e *Env) ExportPeer(mask bool, now time.Time) (*PeerOutcome, error) {
 	d := &report.Doc{Title: "相手に渡すパラメータ表", Facts: e.facts(now)}
 	d.Counts = []report.Pair{{Label: "管理外の相手", Value: num(len(peers))}, {Label: "項目", Value: num(len(p.items))}}
 	d.Notes = append(d.Notes,
-		"案件の中に相手の機器がない設定（対向のチェックの X-300）について、相手の機器と合わせる値を並べています。IPsec・トンネル・BGP・OSPF が対象です。",
+		"案件の中に相手の機器がない設定（管理外の相手）について、相手の機器と合わせる値を並べています。IPsec・トンネル・BGP・OSPF が対象です。",
 		"「相手に設定してもらう値」は、相手の機器から見た形に直してあります（アドレスや対象通信の向きを入れ替えています）。空の欄は、備考を見てください。",
 		"値は、パラメータブックの値を、機器のメーカーの既定値で補ったものです。")
 	if mask {

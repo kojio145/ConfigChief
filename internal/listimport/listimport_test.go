@@ -232,7 +232,7 @@ rows:
 	got := strings.Join(r.Validate(defs(t)), "\n")
 	for _, w := range []string{"version は 1", "フォルダは書けません", "header_row", "names「both」", "exclude 1: column", "op「like」",
 		"「nothing」という表はありません", "値の元を column・template・value のどれか 1 つ", "加工「guessOS」は使えません", "2 回書かれています",
-		"「colour」という列はありません", "fallback は column と一緒に", "キーの列「IF 名」がありません"} {
+		"「colour」という列はありません", "fallback は column と一緒に", "行を見分ける列「IF 名」がありません"} {
 		if !strings.Contains(got, w) {
 			t.Errorf("no fault with %q in:\n%s", w, got)
 		}

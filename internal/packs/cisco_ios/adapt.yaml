@@ -173,7 +173,7 @@ adapt:
       sec: "first('ipsec_tunnels', style='policy', peer_address='any', ipsec_mode='transport', sort='name')"
     when: "g.role == 'lns' and g.ipsec_policy and not sec.name"
     clear: [ipsec_policy]
-    note: "L2TP {{ g.name }}: 「IPsec の設定名」（{{ g.ipsec_policy }}）は書きません。Cisco は L2TP の設定から IPsec を指さず、外向きの IF のクリプトマップ（相手アドレスが any・IPsec のモードが transport・方式が policy の行）が L2TP を守ります。IPsec の表に、その行がありません"
+    note: "L2TP {{ g.name }}: 「IPsec の設定名」（{{ g.ipsec_policy }}）は書きません。Cisco は L2TP の設定から IPsec を指さず、外向きの IF のクリプトマップ（相手アドレスが any・IPsec のモードが transport・方式が policy の行）が L2TP を守ります。シート「IPsec」に、その行がありません"
   - id: l2tp.ipsec_policy.set
     for: l2tp_groups
     as: g
@@ -189,7 +189,7 @@ adapt:
     as: g
     when: "g.role == 'lac' and g.logical_ifs and not g.access_ifs"
     clear: [logical_ifs]
-    note: "L2TP {{ g.name }}: LAC の「受け口の IF」（{{ g.logical_ifs | join('、') }}）は書きません（Cisco の LAC は、LNS へのトンネルに IF を使いません。インタフェースの表にその IF の行が残っていれば、消してください）"
+    note: "L2TP {{ g.name }}: LAC の「受け口の IF」（{{ g.logical_ifs | join('、') }}）は書きません（Cisco の LAC は、LNS へのトンネルに IF を使いません。シート「インタフェース」にその IF の行が残っていれば、消してください）"
   # A LAC that takes PPPoE on its ports needs a Virtual-Template for the
   # callers (appendix A 3.26). The tunnel interface of another vendor is not
   # one: the pack makes "Virtual-Template<n>" and tells it.
@@ -200,7 +200,7 @@ adapt:
       need: "rows('l2tp_groups', role='lac') | selectattr('access_ifs') | list"
       mine: "g.logical_ifs | length == 1 and (g.logical_ifs | first) is startingwith('Virtual-Template')"
     when: "g.role == 'lac' and g.access_ifs and not mine and need | length > 1"
-    note: "{{ fail('L2TP ' ~ g.name ~ ': PPPoE を受ける LAC が 2 つ以上あるときは、「受け口の IF」に Virtual-Template を 1 つずつ書いてください（Virtual-Template1 のような名前。インタフェースの表にもその行が要ります）') }}"
+    note: "{{ fail('L2TP ' ~ g.name ~ ': PPPoE を受ける LAC が 2 つ以上あるときは、「受け口の IF」に Virtual-Template を 1 つずつ書いてください（Virtual-Template1 のような名前。シート「インタフェース」にもその行が要ります）') }}"
   - id: l2tp.lac.pppoe.vt
     for: l2tp_groups
     as: g
@@ -209,7 +209,7 @@ adapt:
       n: "(rows('interfaces') | selectattr('name', 'startingwith', 'Virtual-Template') | list | length) + 1"
       clash: "lookup('interfaces', name='Virtual-Template' ~ n)"
     when: "g.role == 'lac' and g.access_ifs and not mine"
-    row: {table: interfaces, key: {name: "{{ ('Virtual-Template' ~ n) if not clash.name else fail('L2TP ' ~ g.name ~ ': PPPoE を受けるための Virtual-Template' ~ n ~ ' が、インタフェースの表にもうあります（「受け口の IF」に、使う Virtual-Template を書いてください）') }}"}}
+    row: {table: interfaces, key: {name: "{{ ('Virtual-Template' ~ n) if not clash.name else fail('L2TP ' ~ g.name ~ ': PPPoE を受けるための Virtual-Template' ~ n ~ ' が、シート「インタフェース」にもうあります（「受け口の IF」に、使う Virtual-Template を書いてください）') }}"}}
     set: {enabled: true}
     note: "L2TP {{ g.name }}: PPPoE でつないできた相手を受ける IF として、Virtual-Template{{ n }} を作って書きます（Cisco は、PPPoE を Virtual-Template で受けます。{{ '「受け口の IF」の ' ~ (g.logical_ifs | join('、')) ~ ' は使いません' if g.logical_ifs else '「受け口の IF」が空でした' }}）"
   - id: l2tp.lac.pppoe.vt.clear
@@ -532,7 +532,7 @@ adapt:
     for: tunnels
     as: u
     when: "u.type == 'etherip'"
-    note: "{{ fail(u.if_name ~ ': 種類が etherip（EtherIP）のトンネルは Cisco に書けません（tunnel mode に EtherIP がありません）。L2 をつなぐなら、両端を L2TPv3（L2 延伸の表）などの同じ方式に作り直してください') }}"
+    note: "{{ fail(u.if_name ~ ': 種類が etherip（EtherIP）のトンネルは Cisco に書けません（tunnel mode に EtherIP がありません）。L2 をつなぐなら、両端を L2TPv3（シート「L2 延伸（L2TPv3）」）などの同じ方式に作り直してください') }}"
   # ---- IPsec (appendix A 3.20) ----
   # "Always on" has no line on this device. A tunnel interface keeps trying
   # to connect by itself, and a crypto map connects when traffic comes: a
@@ -764,7 +764,7 @@ adapt:
       have: "lookup('acls', name=name)"
     when: "i.acl_in and i.acl_in_more"
     row: {table: acls, key: {name: "{{ name }}"}}
-    set: {type: "{{ fail('ACL をつないだリストの名前 ' ~ name ~ ' が、すでに ACL の表にあります（その ACL の名前を変えてください）') if have.name else 'extended' }}"}
+    set: {type: "{{ fail('ACL をつないだリストの名前 ' ~ name ~ ' が、すでに シート「ACL」にあります（その ACL の名前を変えてください）') if have.name else 'extended' }}"}
     note: "{{ i.name }}: 入力の ACL が複数あります（{{ i.acl_in }} {{ i.acl_in_more | join(' ') }}）。Cisco は 1 つの向きに 1 つなので、行を順につないだリスト {{ name }} を作って当てます（上から順に見て、どれにも合わない通信を捨てるので、意味は同じです）"
   - id: acl.merge.in
     for: interfaces
@@ -814,7 +814,7 @@ adapt:
       have: "lookup('acls', name=name)"
     when: "i.acl_out and i.acl_out_more"
     row: {table: acls, key: {name: "{{ name }}"}}
-    set: {type: "{{ fail('ACL をつないだリストの名前 ' ~ name ~ ' が、すでに ACL の表にあります（その ACL の名前を変えてください）') if have.name else 'extended' }}"}
+    set: {type: "{{ fail('ACL をつないだリストの名前 ' ~ name ~ ' が、すでに シート「ACL」にあります（その ACL の名前を変えてください）') if have.name else 'extended' }}"}
     note: "{{ i.name }}: 出力の ACL が複数あります（{{ i.acl_out }} {{ i.acl_out_more | join(' ') }}）。Cisco は 1 つの向きに 1 つなので、行を順につないだリスト {{ name }} を作って当てます（上から順に見て、どれにも合わない通信を捨てるので、意味は同じです）"
   - id: acl.merge.out
     for: interfaces
@@ -1263,7 +1263,7 @@ adapt:
       svi: "rows('interfaces') | selectattr('vlan_id') | map(attribute='vlan_id') | map('int') | list"
     each: {v: "((acc + voice + svi) | unique | sort | reject('eq', 1) | list) if not have and not g.stp_mode and not g.vtp_mode else []"}
     row: {table: vlans, key: {vlan_id: "{{ v }}"}}
-    note: "VLAN {{ v }} を使っているのに「VLAN」の表に行がないので、定義（vlan {{ v }}）を足して書きます（名前を付けるなら、シート「VLAN」に行を足してください）"
+    note: "VLAN {{ v }} を使っているのにシート「VLAN」に行がないので、定義（vlan {{ v }}）を足して書きます（名前を付けるなら、シート「VLAN」に行を足してください）"
   # "The root of the tree of the device" (a vendor with one tree) is the
   # root of instance 0 here, the common tree of MST.
   - id: sw.adapt.stp.root

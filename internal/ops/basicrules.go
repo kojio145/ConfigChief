@@ -75,7 +75,7 @@ func (e *Env) basicRules(packs []string) ([]*caserule.Rule, []InputFile, error) 
 	}
 	problems = append(problems, caserule.Doubled(rules)...)
 	if len(problems) > 0 {
-		return nil, nil, fmt.Errorf("パックに同梱の基本ルール（rules.yaml）に誤りがあるため、始めていません。\n- %s", strings.Join(problems, "\n- "))
+		return nil, nil, fmt.Errorf("パックに同梱の基本ルールに誤りがあるため、始めていません。\n- %s", strings.Join(problems, "\n- "))
 	}
 	return rules, inputs, nil
 }

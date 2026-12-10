@@ -404,7 +404,7 @@ func TestSheetWithoutKeyHeadingIsLeftAlone(t *testing.T) {
 			told = append(told, p)
 		}
 	}
-	if len(told) != 1 || told[0].String() != "シート「インタフェース」: 1 行目に、キーの列「機器」「IF 名」の見出しがありません（見出しは 1 行目に置きます）。このシートは読みません" {
+	if len(told) != 1 || told[0].String() != "シート「インタフェース」: 1 行目に、行を見分ける列「機器」「IF 名」の見出しがありません（見出しは 1 行目に置きます）。このシートは読みません" {
 		t.Errorf("problems of the sheet: %v", told)
 	}
 	if tab := bk.Data.Tables["interfaces"]; tab != nil && len(tab.Rows) != 0 {
