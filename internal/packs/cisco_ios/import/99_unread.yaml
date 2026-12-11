@@ -90,18 +90,20 @@ rules:
   # and the asynchronous line of the modem (Dial Technologies Command
   # Reference, "chat-script", "script dialer", "modem"; Terminal Services
   # Command Reference, "line"). Kept as they are; the lines under the
-  # interface (encapsulation slip, async mode) are in 20_interfaces.yaml. ----
+  # interface (encapsulation slip, async mode) are in 20_interfaces.yaml.
+  # A line named by its number alone ("line 2", "line 1 16": an
+  # asynchronous line of the device; spec 14.49) is kept the same way. ----
   - id: u.lte_old.chat
     match: '^chat-script \S+ .+$'
     row: {table: platform_lines, key: {if_name: "", section: "", line: "{{ line.text }}"}}
     set: {vendor: cisco_ios, seq: "{{ rows('platform_lines') | length + 1 }}"}
   - id: u.lte_old.line
-    match: '^(?P<blk>line \d+/\d+/\d+)$'
+    match: '^(?P<blk>line (?:\d+/\d+/\d+|\d+(?: \d+)?))$'
     row: {table: platform_lines, key: {if_name: "", section: "", line: "{{ blk }}"}}
     set: {vendor: cisco_ios, seq: "{{ rows('platform_lines') | length + 1 }}"}
     children:
       - id: u.lte_old.line.child
-        match: '^(?P<c1>script (?:dialer|startup|reset) \S+|modem (?:InOut|Dialin|Host|Printer|CTS-Required|RI-is-CD|DTR-active)|no exec|exec-timeout \d+ \d+|transport (?:input|output|preferred) \S+(?: \S+)*|speed \d+|rxspeed \d+|txspeed \d+|stopbits \S+|databits \d|parity \S+|flowcontrol (?:hardware|software|none)|autoselect (?:ppp|arap|slip|during-login)|login(?: local)?|no login)$'
+        match: '^(?P<c1>script (?:dialer|startup|reset) \S+|modem (?:InOut|Dialin|Host|Printer|CTS-Required|RI-is-CD|DTR-active)|no exec|exec-timeout \d+ \d+|transport (?:input|output|preferred) \S+(?: \S+)*|speed \d+|rxspeed \d+|txspeed \d+|stopbits \S+|databits \d|parity \S+|flowcontrol (?:hardware|software|none)|autoselect (?:ppp|arap|slip|during-login)|login(?: local)?|no login|no activation-character|activation-character \S+|exec prompt timestamp|logging synchronous)$'
         row: {table: platform_lines, key: {if_name: "", section: "{{ blk }}", line: "{{ c1 }}"}}
         set: {vendor: cisco_ios, seq: "{{ rows('platform_lines') | length + 1 }}"}
 

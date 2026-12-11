@@ -731,6 +731,19 @@ rules:
           - table: terminal_lines
             key: {line: "{{ 'console' if ln == 'con' else ln }}"}
             set: {password: "{{ value }}"}
+      # The lines no column holds (spec 14.49), kept as the device writes
+      # them in platform_lines, in the block of the line ("line con 0",
+      # "line aux 0", "line vty": the virtual lines have one setting for all
+      # their ranges, 10_system.yaml), and written back there
+      # (templates/lines.j2). Syntax: Configuration Fundamentals Command
+      # Reference ("exec prompt timestamp"), Dial Technologies Command
+      # Reference ("modem enable").
+      - id: mg2.line.plt
+        match: '^(?P<txt>exec prompt timestamp|(?:no )?modem enable)$'
+        emit:
+          - table: platform_lines
+            key: {if_name: "", section: "line {{ 'vty' if ln == 'vty' else ln ~ ' 0' }}", line: "{{ txt }}"}
+            set: {vendor: cisco_ios, seq: "{{ rows('platform_lines') | length + 1 }}"}
 
 derive:
   # The views and the list of the group of a user (appendix A 3.24: the rows

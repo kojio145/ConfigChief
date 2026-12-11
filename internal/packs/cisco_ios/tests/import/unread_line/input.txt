@@ -1,0 +1,38 @@
+hostname rt-u08
+!
+isdn switch-type basic-net3
+!
+interface GigabitEthernet0/0
+ ip address 192.0.2.1 255.255.255.0
+ mac-address 0000.5e00.5301
+!
+interface BRI0/0
+ no ip address
+ encapsulation hdlc
+ isdn switch-type basic-net3
+ isdn termination multidrop
+!
+interface Vlan10
+ ip address 198.51.100.2 255.255.255.0
+ ip pim sparse-mode
+ ip pim redundancy grp-a hsrp dr-priority 90
+ standby 1 ip 198.51.100.1
+ standby 1 name grp-a
+!
+line con 0
+ exec prompt timestamp
+ no modem enable
+line aux 0
+ exec prompt timestamp
+line 2
+ no activation-character
+ no exec
+ transport preferred none
+ transport output telnet ssh
+ stopbits 1
+line vty 0 4
+ exec prompt timestamp
+ login local
+ transport input ssh
+!
+end

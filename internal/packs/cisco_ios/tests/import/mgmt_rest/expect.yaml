@@ -143,9 +143,6 @@ unknown:
   # no limit at all on the log: the column of the limit has no "off"
   # forms the command references do not give
   - "enable algorithm-type scrypt secret dummySampleEnable01"
-  - "exec prompt timestamp"
-  - "exec prompt timestamp"
-  - "exec prompt timestamp"
   # the password of another privilege level: no column (the device has one)
   # a name looked up as IPv4 only: no column for the family of the lookup
   # a key typed in full: the device keeps its hash

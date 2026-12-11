@@ -119,6 +119,12 @@
 {% for c in t.dhcp_classes %}
 {% set blk.heads = blk.heads + ['ip dhcp class ' ~ c.name ~ ' / relay agent information'] %}
 {% endfor %}
+{# The lines (templates/lines.j2 writes the console and the auxiliary port
+   when they have such rows). #}
+{% set blk.heads = blk.heads + ['line con 0', 'line aux 0'] %}
+{% if t.remote_access %}
+{% set blk.heads = blk.heads + ['line vty'] %}
+{% endif %}
 {% for g in t.l2tp_groups %}
 {% set blk.heads = blk.heads + ['vpdn-group ' ~ g.name] %}
 {% endfor %}

@@ -1,0 +1,18 @@
+# Spec 14.49 (made-up values): lines of an ISDN port, a MAC address and the
+# PIM redundancy of HSRP under interfaces, lines under the console, the
+# auxiliary port and the virtual lines, and a line named by its number.
+tables:
+  platform_lines:
+    - {if_name: "", section: "", line: "isdn switch-type basic-net3"}
+    - {if_name: "GigabitEthernet0/0", section: "", line: "mac-address 0000.5e00.5301"}
+    - {if_name: "BRI0/0", section: "", line: "encapsulation hdlc"}
+    - {if_name: "BRI0/0", section: "", line: "isdn switch-type basic-net3"}
+    - {if_name: "BRI0/0", section: "", line: "isdn termination multidrop"}
+    - {if_name: "Vlan10", section: "", line: "ip pim redundancy grp-a hsrp dr-priority 90"}
+    - {if_name: "", section: "line con 0", line: "exec prompt timestamp"}
+    - {if_name: "", section: "line con 0", line: "no modem enable"}
+    - {if_name: "", section: "line aux 0", line: "exec prompt timestamp"}
+    - {if_name: "", section: "", line: "line 2"}
+    - {if_name: "", section: "line 2", line: "no activation-character"}
+    - {if_name: "", section: "line 2", line: "stopbits 1"}
+    - {if_name: "", section: "line vty", line: "exec prompt timestamp"}

@@ -1,0 +1,34 @@
+# The lines of tests/import/unread_line, written back (spec 14.49;
+# made-up values): lines under the console, the auxiliary port and the
+# virtual lines, a line named by its number, and lines of an ISDN port, a
+# MAC address and the PIM redundancy of HSRP under interfaces.
+tables:
+  devices:
+    - {hostname: "rt-u08", vendor: "cisco_ios"}
+  interfaces:
+    - {name: "GigabitEthernet0/0", enabled: "true", ipv4: "192.0.2.1/24", kind: "physical"}
+    - {name: "BRI0/0", enabled: "true", kind: "physical"}
+    - {name: "Vlan10", enabled: "true", ipv4: "198.51.100.2/24", kind: "vlan", pim_mode: "sparse", vlan_id: "10"}
+  vlans:
+    - {vlan_id: "10"}
+  fhrp:
+    - {if_name: "Vlan10", group: "1", name: "grp-a", priority: "100", protocol: "hsrp", version: "1", virtual_ip: "198.51.100.1"}
+  remote_access:
+    - {auth: "local", lines: ["0-4"], protocols: ["ssh"]}
+  platform_lines:
+    - {line: "isdn switch-type basic-net3", seq: "1", vendor: "cisco_ios"}
+    - {if_name: "GigabitEthernet0/0", line: "mac-address 0000.5e00.5301", seq: "2", vendor: "cisco_ios"}
+    - {if_name: "BRI0/0", line: "encapsulation hdlc", seq: "3", vendor: "cisco_ios"}
+    - {if_name: "BRI0/0", line: "isdn switch-type basic-net3", seq: "4", vendor: "cisco_ios"}
+    - {if_name: "BRI0/0", line: "isdn termination multidrop", seq: "5", vendor: "cisco_ios"}
+    - {if_name: "Vlan10", line: "ip pim redundancy grp-a hsrp dr-priority 90", seq: "6", vendor: "cisco_ios"}
+    - {section: "line con 0", line: "exec prompt timestamp", seq: "7", vendor: "cisco_ios"}
+    - {section: "line con 0", line: "no modem enable", seq: "8", vendor: "cisco_ios"}
+    - {section: "line aux 0", line: "exec prompt timestamp", seq: "9", vendor: "cisco_ios"}
+    - {line: "line 2", seq: "10", vendor: "cisco_ios"}
+    - {section: "line 2", line: "no activation-character", seq: "11", vendor: "cisco_ios"}
+    - {section: "line 2", line: "no exec", seq: "12", vendor: "cisco_ios"}
+    - {section: "line 2", line: "transport preferred none", seq: "13", vendor: "cisco_ios"}
+    - {section: "line 2", line: "transport output telnet ssh", seq: "14", vendor: "cisco_ios"}
+    - {section: "line 2", line: "stopbits 1", seq: "15", vendor: "cisco_ios"}
+    - {section: "line vty", line: "exec prompt timestamp", seq: "16", vendor: "cisco_ios"}

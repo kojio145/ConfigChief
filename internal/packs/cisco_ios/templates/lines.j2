@@ -23,7 +23,17 @@ banner {{ kind }} {{ mark.c }}
 {% endfor %}
 {# The console: its timeout (appendix A 3.26), the log while typing and the
    list of AAA logins (appendix A 3.29). #}
-{% set tl = namespace(con=false, also=false) %}
+{% set tl = namespace(con=false, also=false, aux=false) %}
+{# The lines of the platform in the lines (templates/plt_in.j2; spec
+   14.49): a console or an auxiliary port that has only them is written
+   too. #}
+{% for pa in t.platform_lines %}
+{% if pa.vendor == 'cisco_ios' and not pa.if_name and pa.section == 'line con 0' %}
+{% set tl.con = true %}
+{% elif pa.vendor == 'cisco_ios' and not pa.if_name and pa.section == 'line aux 0' %}
+{% set tl.aux = true %}
+{% endif %}
+{% endfor %}
 {% for x in t.terminal_lines %}
 {% if x.line == 'console' %}
 {% set tl.con = true %}
@@ -52,14 +62,21 @@ line con 0
 {% include 'line_more.j2' %}
 {% endif %}
 {% endfor %}
+{% set plt_sec = 'line con 0' %}
+{% set plt_ind = ' ' %}
+{% include 'plt_in.j2' %}
 {% endif %}
 {# The auxiliary port (appendix A 3.34). #}
-{% for x in t.terminal_lines %}
-{% if x.line == 'aux' %}
+{% set aux = t.terminal_lines | selectattr('line', 'equalto', 'aux') | list %}
+{% if aux or tl.aux %}
 line aux 0
+{% for x in aux %}
 {% include 'line_more.j2' %}
-{% endif %}
 {% endfor %}
+{% set plt_sec = 'line aux 0' %}
+{% set plt_ind = ' ' %}
+{% include 'plt_in.j2' %}
+{% endif %}
 {% if device.console_timeout == '' and device.console_timeout_sec != '' %}
 {{ fail('コンソールの無操作切断は、分を書いたときだけ秒の端数を書けます（分がなければ 0 と書きます）') }}
 {% endif %}
@@ -133,6 +150,9 @@ line vty {{ ends[0] }}{{ ' ' ~ ends[1] if ends | length == 2 and ends[1] != ends
 {% include 'line_more.j2' %}
 {% endif %}
 {% endfor %}
+{% set plt_sec = 'line vty' %}
+{% set plt_ind = ' ' %}
+{% include 'plt_in.j2' %}
 {% endfor %}
 !
 {% endfor %}
