@@ -17,7 +17,7 @@ hostname {{ device.hostname }}
 {% endif %}
 {% endif %}
 {% if not ok.v %}
-{{ fail('タイムゾーンは「+9」「+5:30」の形で書きます（NEC IX は時刻帯の名前を持ちません。JST +9 は +9 と書いてください）') }}
+{{ fail('シート「機器」の「時刻帯」の「' ~ tz ~ '」は書けません。日本なら +9、インドなら +5:30 のように、世界標準時との差を + か - を付けて書いてください') }}
 {% endif %}
 timezone {{ sign }}{{ ('0' ~ hm[0]) if hm[0] | length == 1 else hm[0] }} {{ hm[1] if hm | length == 2 else '00' }}
 {% endif %}

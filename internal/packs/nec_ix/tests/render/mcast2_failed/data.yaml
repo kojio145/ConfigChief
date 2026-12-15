@@ -23,4 +23,4 @@ tables:
   interfaces:
     - {name: GigaEthernet0.0, enabled: true, ipv4: 203.0.113.42/24, pim_mode: sparse, pim_neighbor_filter: "41", pim_bsr_border: true, multicast_boundary: "42", multicast_boundary_option: filter_autorp}
     - {name: GigaEthernet1.0, enabled: true, ipv4: 198.51.100.42/24, pim_mode: sparse, pim_passive: true, igmp_limit: 100, igmp_limit_except_acl: "43"}
-findings: [G-601, G-606]
+findings: [G-601, G-614]

@@ -100,7 +100,8 @@ func TestCrossVendor(t *testing.T) {
 	}
 	stops := messages(o, "G-601")
 	for _, want := range []string{
-		"タイムゾーンは「+9」「+5:30」の形で書きます",
+		// The time zone with its name ("JST +9") is written with its
+		// offset alone since spec 14.50 (told as G-614): no stop for it.
 		"ユーザ admin のパスワードは、別メーカーのハッシュです",
 		"ユーザ monitor のパスワードは、別メーカーのハッシュです",
 		// The proxy ARP switched off is written as "no ip proxy-arp" since

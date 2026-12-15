@@ -1,5 +1,8 @@
 hostname ix-m42
 !
+ip access-list 42 deny ip src 233.252.0.128/25 dest any
+ip access-list 42 permit ip src any dest any
+!
 ip multicast-routing
 ip pim rp-address 192.0.2.40
 vrrp enable

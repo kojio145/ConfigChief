@@ -15,8 +15,8 @@ func TestCrossVendorBasics(t *testing.T) {
 			ifs:   map[string]string{"GigabitEthernet0/0": "GigaEthernet0.0", "GigabitEthernet0/1": "GigaEthernet1.0", "Dialer1": "GigaEthernet0.1"},
 			first: 4,
 			notes: []string{
-				"「ログの時刻に足すもの」（msec・localtime）は NEC IX にありません",
-				"「デバッグの時刻の付け方」は書きません",
+				"ログの時刻に付ける ミリ秒・時刻帯に合わせた時刻 は、NEC IX では選べないので書きません",
+				"デバッグの出力の時刻の付け方は書きません",
 				"コンソールの無操作切断（6 分）は書きません",
 				"「つなぐきっかけの通信」（ip）は NEC IX にありません",
 			},

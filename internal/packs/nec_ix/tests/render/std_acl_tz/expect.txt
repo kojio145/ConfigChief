@@ -1,0 +1,6 @@
+hostname ix-s50
+timezone +09 00
+!
+ip access-list 1 permit ip src 192.0.2.0/24 dest any
+ip access-list 1 deny ip src any dest any
+!

@@ -1,0 +1,13 @@
+# What another vendor writes and NEC IX writes in its own way, without a
+# person mending it (spec 14.50): a standard access list becomes one whose
+# entries name the protocol "ip" and the destination "any", and a time zone
+# with its name ("JST +9") is written with its offset alone. Made-up values.
+tables:
+  devices:
+    - {hostname: ix-s50, vendor: nec_ix, timezone: "JST +9"}
+  acls:
+    - {name: "1", type: standard}
+  acl_entries:
+    - {acl: "1", seq: 10, action: permit, src: 192.0.2.0/24}
+    - {acl: "1", seq: 20, action: deny, src: any}
+findings: [G-614]

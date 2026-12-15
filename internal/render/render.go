@@ -665,9 +665,13 @@ func addRefs(list, more []CellRef) []CellRef {
 // maxFailures is how many failures of one template are told (spec 9.6).
 const maxFailures = 20
 
+// PackPlace names the evidence of a failure that tells where in the pack's
+// templates it stopped: for who mends the pack, not in the message.
+const PackPlace = "テンプレートの場所（パックを直す人へ）"
+
 // failure turns a template error into a finding.
 func (r *Renderer) failure(device string, err error, isExtra bool, offset int) check.Finding {
-	rule, msg := "G-601", err.Error()
+	rule, msg, where := "G-601", err.Error(), ""
 	if te, ok := err.(*tmpl.Error); ok {
 		switch te.Kind {
 		case "required":
@@ -684,15 +688,18 @@ func (r *Renderer) failure(device string, err error, isExtra bool, offset int) c
 			msg = fmt.Sprintf("%s: %s", te.Name, te.Msg)
 		case te.Name != "" && te.Line > 0:
 			// A template of the pack means nothing to the person who writes
-			// the book: what is wrong first, the place for who mends the pack
-			// (spec 14.47).
-			msg = fmt.Sprintf("%s（パックを直す人へ: %s の %d 行目）", te.Msg, te.Name, te.Line+offset)
+			// the book: the message tells what is wrong, and the place is
+			// kept beside it for who mends the pack (spec 14.47, 14.50).
+			where = fmt.Sprintf("%s の %d 行目", te.Name, te.Line+offset)
 		case te.Name != "":
-			msg = fmt.Sprintf("%s（パックを直す人へ: %s）", te.Msg, te.Name)
+			where = te.Name
 		}
 	}
 	if isExtra {
 		rule = "G-608"
+	}
+	if where != "" {
+		return check.New(rule, check.Error, device, model.Ref{}, msg, model.KV{Name: PackPlace, Value: where})
 	}
 	return check.New(rule, check.Error, device, model.Ref{}, msg)
 }

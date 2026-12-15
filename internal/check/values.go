@@ -260,7 +260,7 @@ func (x *values) cells(t *schema.Table, r *model.Row) {
 		}
 		x.tally.Look("V-110", dev, 1)
 		if what := odd(c, cell.Values); what != "" {
-			x.add("V-110", t, r, c.Name, fmt.Sprintf("「%s」の値に%sがあります", c.Title.JA, what), model.KV{Name: "値", Value: Shown(c, cell)})
+			x.add("V-110", t, r, c.Name, fmt.Sprintf("「%s」の値に、%s", c.Title.JA, what), model.KV{Name: "値", Value: Shown(c, cell)})
 		}
 		if c.Secret {
 			x.tally.Look("V-218", dev, 1)
@@ -288,31 +288,36 @@ func (x *values) cells(t *schema.Table, r *model.Row) {
 func odd(c *schema.Column, vals []string) string {
 	var wide, space, control bool
 	for _, v := range vals {
-		if v != strings.TrimSpace(v) {
+		// A text of several lines (a banner) may start or end with an empty
+		// line or with spaces on purpose: the device writes them as they are
+		// (spec 14.50).
+		if v != strings.TrimSpace(v) && c.Type != "text" {
 			space = true
 		}
 		for _, r := range v {
 			switch {
 			case (r >= '０' && r <= '９') || (r >= 'Ａ' && r <= 'Ｚ') || (r >= 'ａ' && r <= 'ｚ'):
 				wide = true
-			case r == '\n' && c.Type == "text":
-				// a text of several lines
+			case (r == '\n' || r == '\t') && c.Type == "text":
+				// a text of several lines; a tab in it (a banner) is
+				// written as it is
 			case unicode.IsControl(r):
 				control = true
 			}
 		}
 	}
+	// Each part says what goes wrong and what to do (spec 14.50).
 	var parts []string
 	if wide {
-		parts = append(parts, "全角の英数字")
+		parts = append(parts, "全角の英数字があります（機器は全角の文字を読めないことがあります。半角に直してください）")
 	}
 	if space {
-		parts = append(parts, "前後の空白")
+		parts = append(parts, "前後に空白があります（機器では空白が落ちたり、別の値として扱われたりします。空白を消してください）")
 	}
 	if control {
-		parts = append(parts, "制御文字")
+		parts = append(parts, "目に見えない制御文字が混じっています（ほかの所から貼り付けたときに入ることがあります。セルを打ち直してください）")
 	}
-	return strings.Join(parts, "・")
+	return strings.Join(parts, "。")
 }
 
 func (x *values) placeholder(v string) bool {

@@ -1165,7 +1165,7 @@ adapt:
       pls: "rows('platform_lines') | rejectattr('vendor', 'equalto', 'nec_qx') | list"
       tops: "rows('platform_lines') | natural(attribute='seq') | rejectattr('vendor', 'equalto', 'nec_qx') | selectattr('section', 'equalto', '') | map(attribute='line') | unique | list"
     when: "pls"
-    note: "旧機種だけの設定（「機種固有の設定」の {{ pls | length }} 行）は、NEC QX に同じ行がないので書きません: {{ tops[:10] | join('、') }}{{ ' ほか' if tops | length > 10 }}。同じ働きが要るものは、NEC QX の設定を追加コンフィグに書いてください"
+    note: "シート「機種固有の設定」にある別メーカーの行（{{ pls | length }} 行）は、NEC QX の書き方ではないので書きません: {{ tops[:10] | join('、') }}{{ ' ほか' if tops | length > 10 }}。同じ働きが要るものは、NEC QX の書き方で追加コンフィグに書いてください"
   - id: plt.adapt.drop
     for: platform_lines
     as: p
