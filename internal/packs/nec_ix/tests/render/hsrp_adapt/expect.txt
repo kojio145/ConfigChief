@@ -1,0 +1,31 @@
+hostname ix-h01
+!
+watch-group 1 10
+  event 10 interface-down GigaEthernet0.0
+  action 10 ip decrement-vrrp-priority 10 10
+  action 20 ip decrement-vrrp-priority 20 30
+!
+network-monitor 1 enable
+!
+vrrp enable
+!
+interface GigaEthernet0.0
+  ip address 203.0.113.2/29
+  no shutdown
+!
+interface GigaEthernet1.0
+  ip address 192.0.2.2/24
+  vrrp 10 ip 192.0.2.1
+  vrrp 10 priority 110
+  no vrrp 10 preempt
+  vrrp 10 timers advertisement 3
+  no shutdown
+!
+interface GigaEthernet2.0
+  ip address 198.51.100.2/24
+  vrrp 20 ip 198.51.100.1
+  vrrp 20 priority 90
+  vrrp 20 preempt
+  vrrp 20 timers advertisement 1
+  no shutdown
+!

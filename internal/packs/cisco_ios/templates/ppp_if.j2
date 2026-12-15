@@ -95,7 +95,7 @@
 {% endfor %}
  dialer-group {{ dg.mine }}
 {% elif o.dial_trigger_ipv6 == false %}
-{{ fail(what ~ ' の「IPv6 の通信でもつなぐ」の「無効」は書けません（セルを空にしてください）') }}
+{{ fail(what ~ ' の「IPv6 の通信でもつなぐ」の「無効」は書けません（セルを空にしてください）', value='') }}
 {% endif %}
 {% if o.pulse_time != '' %}
  pulse-time {{ o.pulse_time }}

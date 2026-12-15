@@ -32,7 +32,7 @@
  dot1x
 {% set any.line = true %}
 {% elif g.dot1x == false %}
-{{ fail('「802.1X を使う」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）') }}
+{{ fail('「802.1X を使う」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）', value='') }}
 {% endif %}
 {% if g.lldp == true %}
  lldp global enable

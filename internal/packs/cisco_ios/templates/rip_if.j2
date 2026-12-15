@@ -5,7 +5,7 @@
 {% set what = i.name ~ ' の RIP' %}
 {% if r.family == 'ipv4' %}
 {% if r.receive == false %}
-{{ fail(what ~ ': 「受ける」を無効にする書き方は、Cisco にありません（受信フィルタで絞るか、セルを空にしてください）') }}
+{{ fail(what ~ ': 「受ける」を無効にする書き方は、Cisco にありません（受信フィルタで絞るか、セルを空にしてください）', value='') }}
 {% endif %}
 {% if r.send_version %}
  ip rip send version {{ r.send_version | join(' ') }}
@@ -41,10 +41,10 @@
 {% endif %}
 {% else %}
 {% if r.send == false or r.receive == false %}
-{{ fail(what ~ '（RIPng）: 「送る」「受ける」を無効にする書き方は、Cisco の RIPng にありません（セルを空にしてください）') }}
+{{ fail(what ~ '（RIPng）: 「送る」「受ける」を無効にする書き方は、Cisco の RIPng にありません（セルを空にしてください）', value='') }}
 {% endif %}
 {% if r.send_version or r.receive_version or r.v2_broadcast == true or r.auth_mode or r.auth_key or r.auth_key_id or r.auth_key_id == 0 %}
-{{ fail(what ~ '（RIPng）: 版・認証は RIP（ipv4）だけの設定です（セルを空にしてください）') }}
+{{ fail(what ~ '（RIPng）: 版・認証は RIP（ipv4）だけの設定です（セルを空にしてください）', value='') }}
 {% endif %}
  ipv6 rip ripng enable
 {% if r.default_originate == true %}

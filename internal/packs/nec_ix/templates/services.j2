@@ -86,7 +86,7 @@ snmp-agent contact {{ device.snmp_contact }}
 {% if device.ntp_serve == true %}
 ntp ip enable
 {% elif device.ntp_serve == false %}
-{{ fail('「NTP サーバとして動く」の無効は書けません（機器の既定です。セルを空にしてください）') }}
+{{ fail('「NTP サーバとして動く」の無効は書けません（機器の既定です。セルを空にしてください）', value='') }}
 {% endif %}
 {% set ntps = t.ntp_servers %}
 {% if device.ntp_serve == true and not ntps %}

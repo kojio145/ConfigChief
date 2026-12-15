@@ -261,6 +261,12 @@ func (x *values) cells(t *schema.Table, r *model.Row) {
 		x.tally.Look("V-110", dev, 1)
 		if what := odd(c, cell.Values); what != "" {
 			x.add("V-110", t, r, c.Name, fmt.Sprintf("「%s」の値に、%s", c.Title.JA, what), model.KV{Name: "値", Value: Shown(c, cell)})
+			// The value put right is known: one value of a column that is
+			// no list, no text of lines and no secret (spec 14.52).
+			if len(cell.Values) == 1 && !c.Secret && c.Type != "text" && !strings.HasPrefix(c.Type, "list") {
+				f := &x.out[len(x.out)-1]
+				f.Value, f.HasValue = cleaned(c, cell.Values[0]), true
+			}
 		}
 		if c.Secret {
 			x.tally.Look("V-218", dev, 1)
@@ -285,6 +291,23 @@ func (x *values) cells(t *schema.Table, r *model.Row) {
 }
 
 // odd tells what of V-110 the values of a cell have ("" = nothing).
+// cleaned is a value with what V-110 tells of taken away: the wide letters
+// and digits made narrow, the control characters and the spaces around it
+// dropped (spec 14.52).
+func cleaned(c *schema.Column, v string) string {
+	var b strings.Builder
+	for _, r := range v {
+		switch {
+		case (r >= '０' && r <= '９') || (r >= 'Ａ' && r <= 'Ｚ') || (r >= 'ａ' && r <= 'ｚ'):
+			b.WriteRune(r - '０' + '0')
+		case unicode.IsControl(r):
+		default:
+			b.WriteRune(r)
+		}
+	}
+	return strings.TrimSpace(b.String())
+}
+
 func odd(c *schema.Column, vals []string) string {
 	var wide, space, control bool
 	for _, v := range vals {

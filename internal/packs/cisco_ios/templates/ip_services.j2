@@ -40,7 +40,7 @@ no ip dhcp relay information option
 {% set ips.line = true %}
 ip dhcp relay information trust-all
 {% elif v.dhcp_relay_trust_all == false %}
-{{ fail('「DHCP の中継で option 82 を全部の IF で信じる」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）') }}
+{{ fail('「DHCP の中継で option 82 を全部の IF で信じる」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）', value='') }}
 {% endif %}
 {% for k in [['nat_timeout', 'timeout'], ['nat_tcp_timeout', 'tcp-timeout'], ['nat_udp_timeout', 'udp-timeout'], ['nat_dns_timeout', 'dns-timeout'], ['nat_icmp_timeout', 'icmp-timeout'], ['nat_syn_timeout', 'syn-timeout'], ['nat_finrst_timeout', 'finrst-timeout']] %}
 {% set x = v[k[0]] %}
@@ -56,7 +56,7 @@ ip nat translation {{ k[1] }} {{ x }}
 {% set ips.line = true %}
 ip nat log translations syslog
 {% elif v.nat_log == false %}
-{{ fail('「NAT の変換を syslog に記録する」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）') }}
+{{ fail('「NAT の変換を syslog に記録する」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）', value='') }}
 {% endif %}
 {% if v.acl_log_interval != '' %}
 {% set ips.line = true %}

@@ -284,3 +284,32 @@ func (s *Session) BookDevices() ([]string, error) {
 	}
 	return e.BookHosts()
 }
+
+// RecheckView is what a check of one device with the draft of the table
+// found (spec 14.52): the findings of the device, for the marks of the
+// table. The result shown on the screen of the findings stays as it was.
+type RecheckView struct {
+	Device   string        `json:"device"`
+	Findings []FindingView `json:"findings"`
+}
+
+// Recheck checks one device with the draft put in, writing nothing.
+func (s *Session) Recheck(device string) (*RecheckView, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	e, err := s.begin()
+	if err != nil {
+		return nil, err
+	}
+	o, err := e.Recheck(device, s.now())
+	if err != nil {
+		return nil, err
+	}
+	v := &RecheckView{Device: device, Findings: []FindingView{}}
+	for _, f := range o.Items {
+		if f.Device == device {
+			v.Findings = append(v.Findings, findingView(e, o, f))
+		}
+	}
+	return v, nil
+}

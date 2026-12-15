@@ -24,12 +24,12 @@ login delay {{ m.login_delay }}
 {% if m.login_log_failure == true %}
 login on-failure log
 {% elif m.login_log_failure == false %}
-{{ fail('「ログインの失敗を記録する」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）') }}
+{{ fail('「ログインの失敗を記録する」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）', value='') }}
 {% endif %}
 {% if m.login_log_success == true %}
 login on-success log
 {% elif m.login_log_success == false %}
-{{ fail('「ログインの成功を記録する」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）') }}
+{{ fail('「ログインの成功を記録する」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）', value='') }}
 {% endif %}
 {% if m.password_min_length != '' %}
 security passwords min-length {{ m.password_min_length }}
@@ -58,7 +58,7 @@ ip ssh dh min size {{ m.ssh_dh_min_size }}
 {% if m.ssh_logging == true %}
 ip ssh logging events
 {% elif m.ssh_logging == false %}
-{{ fail('「SSH の出来事を記録する」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）') }}
+{{ fail('「SSH の出来事を記録する」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）', value='') }}
 {% endif %}
 {% if m.ssh_keypair %}
 ip ssh rsa keypair-name {{ m.ssh_keypair }}
@@ -112,7 +112,7 @@ ip http secure-trustpoint {{ m.https_trustpoint }}
 {% if m.https_client_auth == true %}
 ip http secure-client-auth
 {% elif m.https_client_auth == false %}
-{{ fail('「Web の管理（HTTPS）で相手の証明書を確かめる」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）') }}
+{{ fail('「Web の管理（HTTPS）で相手の証明書を確かめる」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）', value='') }}
 {% endif %}
 {% if m.http_client_source_if %}
 ip http client source-interface {{ m.http_client_source_if }}
@@ -127,7 +127,7 @@ snmp-server context {{ c }}
 {% if m.snmp_ifindex_persist == true %}
 snmp ifmib ifindex persist
 {% elif m.snmp_ifindex_persist == false %}
-{{ fail('「IF の番号（ifIndex）を再起動の後も変えない」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）') }}
+{{ fail('「IF の番号（ifIndex）を再起動の後も変えない」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）', value='') }}
 {% endif %}
 {% if m.snmp_packet_size != '' %}
 snmp-server packetsize {{ m.snmp_packet_size }}
@@ -145,7 +145,7 @@ snmp-server chassis-id {{ m.snmp_chassis_id }}
 {% if m[w[0]] == true %}
 {{ w[1] }}
 {% elif m[w[0]] == false %}
-{{ fail('「' ~ w[2] ~ '」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）') }}
+{{ fail('「' ~ w[2] ~ '」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）', value='') }}
 {% endif %}
 {% endfor %}
 {% if m.snmp_inform_source_if %}
@@ -165,7 +165,7 @@ snmp-server inform{{ ' pending ' ~ m.snmp_inform_pending if m.snmp_inform_pendin
 {% if m[w[0]] == true %}
 {{ w[1] }}
 {% elif m[w[0]] == false %}
-{{ fail('「' ~ w[2] ~ '」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）') }}
+{{ fail('「' ~ w[2] ~ '」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）', value='') }}
 {% endif %}
 {% endfor %}
 {% if m.log_enabled == true %}
@@ -200,7 +200,7 @@ logging source-interface {{ pr[1] }} vrf {{ pr[0] }}
 {% if m[w[0]] == true %}
 {{ w[1] }}
 {% elif m[w[0]] == false %}
-{{ fail('「' ~ w[2] ~ '」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）') }}
+{{ fail('「' ~ w[2] ~ '」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）', value='') }}
 {% endif %}
 {% endfor %}
 {% for w in [['ntp_max_associations', 'ntp max-associations'], ['ntp_maxdistance', 'ntp maxdistance'], ['ntp_orphan', 'ntp orphan'], ['ntp_broadcastdelay', 'ntp broadcastdelay']] %}
@@ -216,7 +216,7 @@ logging source-interface {{ pr[1] }} vrf {{ pr[0] }}
 {{ fail('「syslog に出す形」は、「設定の変更を syslog に出す」が有効のときだけ書けます') }}
 {% endif %}
 {% if m.archive_log == false or m.archive_write_memory == false or m.archive_log_notify == false or m.archive_log_hidekeys == false %}
-{{ fail('設定の変更の記録・保存のたびの控えの「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）') }}
+{{ fail('設定の変更の記録・保存のたびの控えの「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）', value='') }}
 {% endif %}
 {% if m.file_prompt %}
 file prompt {{ m.file_prompt }}
@@ -224,7 +224,7 @@ file prompt {{ m.file_prompt }}
 {% if m.file_verify_auto == true %}
 file verify auto
 {% elif m.file_verify_auto == false %}
-{{ fail('「ソフトウェアを自動で確かめる」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）') }}
+{{ fail('「ソフトウェアを自動で確かめる」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）', value='') }}
 {% endif %}
 {% if m.clock_save_interval != '' %}
 clock save interval {{ m.clock_save_interval }}
@@ -232,7 +232,7 @@ clock save interval {{ m.clock_save_interval }}
 {% if m.clock_initialize_nvram == true %}
 clock initialize nvram
 {% elif m.clock_initialize_nvram == false %}
-{{ fail('「起動のときに保存した時刻から始める」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）') }}
+{{ fail('「起動のときに保存した時刻から始める」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）', value='') }}
 {% endif %}
 !
 {% endfor %}
@@ -258,7 +258,7 @@ ip tcp path-mtu-discovery{{ ' age-timer ' ~ s.tcp_path_mtu_age if s.tcp_path_mtu
 {% endif %}
 {% for w in [['tcp_path_mtu_discovery', 'TCP で経路の MTU を探る'], ['tcp_selective_ack', 'TCP の選択的な確認応答（SACK）'], ['tcp_timestamp', 'TCP のタイムスタンプ'], ['tcp_ecn', 'TCP の混雑の通知（ECN）'], ['dns_round_robin', 'DNS サーバを順番に使う'], ['dns_server', 'DNS サーバとして動く']] %}
 {% if s[w[0]] == false %}
-{{ fail('「' ~ w[1] ~ '」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）') }}
+{{ fail('「' ~ w[1] ~ '」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）', value='') }}
 {% endif %}
 {% endfor %}
 {% if s.tcp_selective_ack == true %}

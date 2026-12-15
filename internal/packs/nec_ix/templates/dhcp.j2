@@ -50,7 +50,7 @@ ip dhcp excluded-address {{ ends[0] }} {{ ends[1] }}
 {% endif %}
 {% for k in ['default_router', 'dns_servers', 'domain', 'lease', 'bootfile', 'next_servers', 'netbios_servers', 'netbios_node_type', 'range_start', 'range_end', 'default_routers_more'] %}
 {% if h[k] %}
-{{ fail(at ~ ': 固定で配るプールの「' ~ k ~ '」は、NEC IX ではネットワークのプールの値が使われます（固定のプールには書けません。セルを空にしてください）') }}
+{{ fail(at ~ ': 固定で配るプールの「' ~ k ~ '」は、NEC IX ではネットワークのプールの値が使われます（固定のプールには書けません。セルを空にしてください）', value='') }}
 {% endif %}
 {% endfor %}
 {% for o in t.dhcp_options %}

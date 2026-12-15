@@ -65,6 +65,13 @@ type FindingView struct {
 	By       string `json:"by"`
 	When     string `json:"when"`
 	Mark     string `json:"mark"`
+	// The value the cell is put right with, if HasValue ("" = emptied),
+	// and the lines of the old configuration the row goes back to (spec
+	// 14.52; OldFile "" = none).
+	Value    string         `json:"value"`
+	HasValue bool           `json:"hasValue"`
+	OldFile  string         `json:"oldFile"`
+	OldLines []ConfLineView `json:"oldLines"`
 }
 
 // ApprovalView is an approval of the case and what it covers now.
@@ -385,6 +392,10 @@ func findingView(e *ops.Env, o *ops.GenerateOutcome, f ops.Judged) FindingView {
 		Table: p.Table, Row: p.Row, Column: p.Column, At: f.At, Line: f.Line, Text: p.Text,
 		Message: f.Message, Fix: rule.Fix, Evidence: []Pair{},
 		Sheet: f.Ref.Table, Keys: refKeys(f.Ref.Key), ColKey: f.Ref.Column,
+		Value: f.Value, HasValue: f.HasValue, OldLines: []ConfLineView{},
+	}
+	if old := e.FindingOld(o, f.Finding); old != nil {
+		fv.OldFile, fv.OldLines = old.File, confLines(old.Lines)
 	}
 	for _, kv := range f.Evidence {
 		fv.Evidence = append(fv.Evidence, Pair{kv.Name, kv.Value})

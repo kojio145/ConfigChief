@@ -1209,6 +1209,43 @@ adapt:
     row: {table: rip_redistribute, key: {family: "{{ d.family }}", source: ospf}}
     set: {process_id: "{{ (procs | first).process_id }}"}
     note: "{{ '' }}"
+  # HSRP (spec 14.51): this device has VRRP only (cmdref 4.8), and the peer
+  # made from the same table is turned the same way. What HSRP does without
+  # a line is written for VRRP: no preemption, hello every 3 seconds, a
+  # decrement of 10 (First Hop Redundancy Protocols Command Reference,
+  # "standby preempt", "standby timers", "standby track"). The steps that
+  # fill the gaps come first: the last one changes the protocol and tells.
+  - id: fhrp.hsrp.preempt
+    for: fhrp
+    as: f
+    when: "f.protocol == 'hsrp' and f.preempt == ''"
+    row: {table: fhrp, key: {if_name: "{{ f.if_name }}", group: "{{ f.group }}"}}
+    set: {preempt: false}
+    note: "{{ '' }}"
+  - id: fhrp.hsrp.hello
+    for: fhrp
+    as: f
+    when: "f.protocol == 'hsrp' and f.advert_interval == '' and f.advert_interval_ms == ''"
+    row: {table: fhrp, key: {if_name: "{{ f.if_name }}", group: "{{ f.group }}"}}
+    set: {advert_interval: 3}
+    note: "{{ '' }}"
+  - id: fhrp.hsrp.decrement
+    for: fhrp
+    as: f
+    when: "f.protocol == 'hsrp' and f.track and f.track_decrement == ''"
+    row: {table: fhrp, key: {if_name: "{{ f.if_name }}", group: "{{ f.group }}"}}
+    set: {track_decrement: 10}
+    note: "{{ '' }}"
+  - id: fhrp.hsrp
+    for: fhrp
+    as: f
+    let:
+      lost: "([('Hold ' ~ f.hold ~ ' 秒') if f.hold != '' and (f.hold | string) != '10' else '', ('Hold ' ~ f.hold_ms ~ ' ミリ秒') if f.hold_ms != '' else '', ('仮想 MAC ' ~ f.virtual_mac) if f.virtual_mac else '', ('起動後の切り戻し待ち ' ~ f.preempt_reload ~ ' 秒') if f.preempt_reload != '' else '', ('切り戻しで同期を待つ上限 ' ~ f.preempt_sync ~ ' 秒') if f.preempt_sync != '' else ''] | select | list)"
+    when: "f.protocol == 'hsrp'"
+    row: {table: fhrp, key: {if_name: "{{ f.if_name }}", group: "{{ f.group }}"}}
+    set: {protocol: vrrp}
+    clear: [version, hold, hold_ms, virtual_mac, preempt_reload, preempt_sync]
+    note: "冗長化 {{ f.if_name }} のグループ {{ f.group }}: NEC IX に HSRP はないので、VRRP として書きます（同じグループの相手が HSRP のまま残る機器なら、相手も VRRP にしてください。相手も NEC IX へ書き換えるなら、同じように VRRP になります）。切り戻しは{{ 'する' if f.preempt in [true, 'true'] else 'しない' }}、広告間隔は {{ f.advert_interval ~ ' 秒' if f.advert_interval != '' else f.advert_interval_ms ~ ' ミリ秒' }}{{ '、監視断のときの減点は ' ~ f.track_decrement if f.track else '' }} で、HSRP の動きに合わせています{{ '。VRRP にない ' ~ (lost | join('・')) ~ ' は書きません' if lost else '' }}"
   # VRRP version 3 (appendix A 3.23, "IPv6 の VRRP"): the IPv4 VRRP of this
   # device is version 2 only (FD 2.27.1, "IPv4 と IPv6 の動作差分"); IPv6 VRRP is version 3 by itself.
   # A device on version 3 (as Cisco has it) is written on version 2: that is
@@ -1399,17 +1436,17 @@ adapt:
     for: devices
     as: d
     when: "d.ntp_acl_peer or d.ntp_acl_serve or d.ntp_acl_serve_only or d.ntp_acl_query_only"
-    note: "{{ fail('NTP の制限（ntp access-group の peer・serve・serve-only・query-only）は、NEC IX の ntp ip access-list（問い合わせの種類を分けない）に置き換えると、通る通信が変わります。NEC IX の行を追加コンフィグに書き、セルを空にしてください') }}"
+    note: "{{ fail('NTP の制限（ntp access-group の peer・serve・serve-only・query-only）は、NEC IX の ntp ip access-list（問い合わせの種類を分けない）に置き換えると、通る通信が変わります。NEC IX の行を追加コンフィグに書き、セルを空にしてください', value='') }}"
   - id: mgmt.adapt.http_acl
     for: devices
     as: d
     when: "d.http_acl"
-    note: "{{ fail('Web の管理の接続元の制限は、NEC IX の http-server ip access-list への置き換えを確かめていません（外すと、どこからでもつながります）。NEC IX の行を追加コンフィグに書き、セルを空にしてください') }}"
+    note: "{{ fail('Web の管理の接続元の制限は、NEC IX の http-server ip access-list への置き換えを確かめていません（外すと、どこからでもつながります）。NEC IX の行を追加コンフィグに書き、セルを空にしてください', value='') }}"
   - id: mgmt.adapt.summer
     for: devices
     as: d
     when: "d.summer_time_zone or d.summer_time_rule"
-    note: "{{ fail('NEC IX に夏時間はありません（NEC IX の時刻の設定は timezone だけです）。外すと夏の間の時刻が 1 時間ずれます。夏時間を使わないなら、セルを空にしてください') }}"
+    note: "{{ fail('NEC IX に夏時間はありません（NEC IX の時刻の設定は timezone だけです）。外すと夏の間の時刻が 1 時間ずれます。夏時間を使わないなら、セルを空にしてください', value='') }}"
   # The source of a group goes to every RADIUS host on this device.
   - id: mgmt.adapt.group_source
     for: aaa_server_groups
@@ -1730,7 +1767,7 @@ adapt:
     for: bgp_networks
     as: w
     when: "w.backdoor | string | lower == 'true'"
-    note: "{{ fail('BGP 広告経路 ' ~ w.prefix ~ ': 「BGP より内側の経路を優先する（backdoor）」は、NEC IX での書き方を確かめていません（そのまま書くと、この経路を BGP で広告します。行を消すか、追加コンフィグに書いてセルを空にしてください）') }}"
+    note: "{{ fail('BGP 広告経路 ' ~ w.prefix ~ ': 「BGP より内側の経路を優先する（backdoor）」は、NEC IX での書き方を確かめていません（そのまま書くと、この経路を BGP で広告します。行を消すか、追加コンフィグに書いてセルを空にしてください）', value='') }}"
   - id: rt3.adapt.prefix_list.description
     for: prefix_lists
     as: p

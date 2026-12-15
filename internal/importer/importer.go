@@ -1669,6 +1669,27 @@ type Note struct {
 // of that device and is changed in place. What is wrong in the pack comes
 // back as warnings.
 func Adapt(p *pack.Pack, sc *schema.Set, ds *model.Dataset, device string) ([]Note, []string) {
+	notes, warns := AdaptPlaced(p, sc, ds, device)
+	var out []string
+	for _, w := range warns {
+		out = append(out, w.Text)
+	}
+	return notes, out
+}
+
+// Warn is a warning of Adapt with the row the step stopped at (nil if
+// none), the column the step named or its message names, and the value the
+// step proposed for it (spec 14.52).
+type Warn struct {
+	Text     string
+	Row      *model.Row
+	Col      string
+	Value    string
+	HasValue bool
+}
+
+// AdaptPlaced is Adapt with the place of each warning.
+func AdaptPlaced(p *pack.Pack, sc *schema.Set, ds *model.Dataset, device string) ([]Note, []Warn) {
 	if len(p.Adapts) == 0 {
 		return nil, nil
 	}
@@ -1681,6 +1702,9 @@ func Adapt(p *pack.Pack, sc *schema.Set, ds *model.Dataset, device string) ([]No
 	x.eng.SetFunc("covering", x.fnCovering)
 	x.eng.SetFunc("read_all", x.fnReadAll)
 	x.eng.SetFunc("unused", x.fnUnused)
+	// The column a step names when it stops (col='…'): its place.
+	x.eng.SetWhere(func(_, col, _ string) any { return col })
+	var placed []Warn
 	// A step may include a template of the pack (in a template "each").
 	x.eng.SetLoader(func(name string) (string, bool) {
 		s, ok := p.Templates[name]
@@ -1702,14 +1726,60 @@ func Adapt(p *pack.Pack, sc *schema.Set, ds *model.Dataset, device string) ([]No
 			// What the step said itself (fail(…)) is for the person who
 			// reads the finding: the table and the row, and the reason.
 			// The expression it stood in, and the id of the step, are not.
+			before := len(x.res.Warnings)
 			if msg, ok := said(err); ok {
 				x.warnf("%s: %s", x.rowName(d.For, src), msg)
-				continue
+			} else {
+				x.warnf("%s: 置き換えの手順が止まりました: %v（パックを直す人へ: 手順 %s）", x.rowName(d.For, src), err, d.ID)
 			}
-			x.warnf("%s: 置き換えの手順が止まりました: %v（パックを直す人へ: 手順 %s）", x.rowName(d.For, src), err, d.ID)
+			for i := before; i < len(x.res.Warnings); i++ {
+				w := Warn{Text: x.res.Warnings[i], Row: src}
+				var te *tmpl.Error
+				if errors.As(err, &te) {
+					w.Col = x.namedCol(d.For, te)
+					w.Value, w.HasValue = te.Value, te.HasValue && w.Col != ""
+				}
+				placed = append(placed, w)
+			}
 		}
 	}
-	return x.notes, x.res.Warnings
+	// The warnings of the steps that did not stop (a pack that is wrong)
+	// have no place.
+	var out []Warn
+	j := 0
+	for _, t := range x.res.Warnings {
+		if j < len(placed) && placed[j].Text == t {
+			out = append(out, placed[j])
+			j++
+			continue
+		}
+		out = append(out, Warn{Text: t})
+	}
+	return x.notes, out
+}
+
+// namedCol gives the column a failed step is about (spec 14.52): the one
+// it named (col='…'), else the longest heading of the table the message
+// names.
+func (x *run) namedCol(table string, te *tmpl.Error) string {
+	t, _ := x.table(table)
+	if t == nil {
+		return ""
+	}
+	if col, ok := te.Where.(string); ok && col != "" && t.Column(col) != nil {
+		return col
+	}
+	best, size := "", 0
+	for _, c := range t.Columns {
+		title := c.Title.JA
+		if i := strings.Index(title, "（"); i > 0 {
+			title = strings.TrimSpace(title[:i])
+		}
+		if title != "" && len(title) > size && strings.Contains(te.Msg, title) && !t.IsKey(c.Name) {
+			best, size = c.Name, len(title)
+		}
+	}
+	return best
 }
 
 // rowName names a row for a person: the title of its table, and its key

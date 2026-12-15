@@ -18,7 +18,7 @@
 {% if o.bfd == true %}
  ospf bfd enable
 {% elif o.bfd == false %}
-{{ fail(i.name ~ ' の OSPF: 「BFD」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）') }}
+{{ fail(i.name ~ ' の OSPF: 「BFD」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）', value='') }}
 {% endif %}
 {% if o.mtu_ignore == false %}
  ospf mtu-enable

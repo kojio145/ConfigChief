@@ -86,7 +86,7 @@
 {{ fail(what ~ ': 「RA で配る DNS の生存時間」は、「RA で配る DNS サーバ」を書いたときだけ書けます') }}
 {% endif %}
 {% if v.nd_proxy or v.nd_proxy_acl %}
-{{ fail(what ~ ': ND プロキシの書き方を、Cisco では確かめていません（セルを空にしてください。LAN へは、DHCPv6-PD でもらったプレフィックスを配る形にするか、追加コンフィグに書きます）') }}
+{{ fail(what ~ ': ND プロキシの書き方を、Cisco では確かめていません（セルを空にしてください。LAN へは、DHCPv6-PD でもらったプレフィックスを配る形にするか、追加コンフィグに書きます）', value='') }}
 {% endif %}
 {% if v.dhcp_server %}
  ipv6 dhcp server {{ v.dhcp_server }}

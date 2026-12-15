@@ -10,7 +10,7 @@
  bestroute med-confederation
 {% endif %}
 {% if p.always_compare_med == false or p.deterministic_med == false or p.bestpath_med_confed == false %}
-{{ fail('BGP: MED の比べ方（別の AS の経路・AS ごと・コンフェデレーションの中）の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）') }}
+{{ fail('BGP: MED の比べ方（別の AS の経路・AS ごと・コンフェデレーションの中）の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）', value='') }}
 {% endif %}
 {% if p.graceful_restart == true %}
  graceful-restart
@@ -21,7 +21,7 @@
  graceful-restart timer restart {{ p.gr_restart_time }}
 {% endif %}
 {% elif p.graceful_restart == false or p.gr_restart_time != '' %}
-{{ fail('BGP: 「再起動を待つ時間（秒）」は、グレースフルリスタートが有効のときだけ書けます（無効は、行がないのと同じです。セルを空にしてください）') }}
+{{ fail('BGP: 「再起動を待つ時間（秒）」は、グレースフルリスタートが有効のときだけ書けます（無効は、行がないのと同じです。セルを空にしてください）', value='') }}
 {% endif %}
 {% if p.confed_id != '' %}
  confederation id {{ p.confed_id }}

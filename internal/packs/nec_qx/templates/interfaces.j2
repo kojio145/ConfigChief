@@ -154,12 +154,12 @@ interface {{ i.name }}
 {% if v.enabled == true %}
  ipv6 address auto link-local
 {% elif v.enabled == false %}
-{{ fail(what ~ ': 「IPv6 を使う」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）') }}
+{{ fail(what ~ ': 「IPv6 を使う」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）', value='') }}
 {% endif %}
 {% if v.autoconfig == true %}
  ipv6 address auto
 {% elif v.autoconfig == false %}
-{{ fail(what ~ ': 「自動設定」の「無効」は書けません（セルを空にしてください）') }}
+{{ fail(what ~ ': 「自動設定」の「無効」は書けません（セルを空にしてください）', value='') }}
 {% endif %}
 {% if v.mtu != '' %}
  ipv6 mtu {{ v.mtu }}
@@ -184,7 +184,7 @@ interface {{ i.name }}
  ipv6 nd autoconfig other-flag
 {% endif %}
 {% if v.ra_managed == false or v.ra_other == false %}
-{{ fail(what ~ ': RA の M フラグ・O フラグの「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）') }}
+{{ fail(what ~ ': RA の M フラグ・O フラグの「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）', value='') }}
 {% endif %}
 {% for x in t.ipv6_ra_prefixes %}
 {% if x.if_name == i.name %}

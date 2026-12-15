@@ -80,6 +80,9 @@ type Renderer struct {
 
 	reads []CellRef
 	used  map[*model.Row]map[string]bool
+	// touched is the cells the templates read last, empty ones too: where
+	// a template stops, its place is told from them (spec 14.52).
+	touched []touch
 	// whole is what was worked out of the dataset of the last call, once for
 	// all its devices.
 	whole *whole
@@ -141,6 +144,7 @@ var rePosition = regexp.MustCompile(`^\{#\s*position:\s*(after|before)\s+(\S+)\s
 // case.
 func New(p *pack.Pack, sc *schema.Set, extras []ExtraFile) *Renderer {
 	r := &Renderer{p: p, sc: sc, eng: p.Engine()}
+	r.eng.SetWhere(r.locate)
 	src := map[string]string{}
 	for name, text := range p.Templates {
 		src[name] = text
@@ -183,6 +187,7 @@ func (o rowRec) Field(name string) (any, bool) {
 		return nil, false
 	}
 	cell := o.row.Cells[name]
+	o.r.touch(o.t, o.row, name, blank(cell))
 	if o.track && cell != nil && len(cell.Values) > 0 {
 		o.r.reads = append(o.r.reads, CellRef{o.row, name})
 		if o.r.used[o.row] == nil {
@@ -199,6 +204,116 @@ func (o rowRec) Fields() []string {
 		out[i] = c.Name
 	}
 	return out
+}
+
+// touch is a cell a template read.
+type touch struct {
+	t     *schema.Table
+	row   *model.Row
+	col   string
+	empty bool
+}
+
+// Place is where in the design data a template stopped (spec 14.52).
+type Place struct {
+	Table *schema.Table
+	Row   *model.Row
+	Col   string // "" = the row as a whole
+}
+
+// blank tells a cell with no value, without joining the values.
+func blank(c *model.Cell) bool {
+	if c == nil {
+		return true
+	}
+	for _, v := range c.Values {
+		if v != "" {
+			return false
+		}
+	}
+	return true
+}
+
+// touchKeep is how many of the cells read last are kept.
+const touchKeep = 64
+
+func (r *Renderer) touch(t *schema.Table, row *model.Row, col string, empty bool) {
+	if len(r.touched) >= 2*touchKeep {
+		r.touched = append(r.touched[:0], r.touched[len(r.touched)-touchKeep:]...)
+	}
+	r.touched = append(r.touched, touch{t, row, col, empty})
+}
+
+// locate tells the place a template stopped at from the cells it read last
+// (spec 14.52). A column the template named wins, on the last row read
+// that has it. Else the message says which column it is about: for
+// "required", the last empty cell read whose column title the message
+// names; for the others, on the last row read, the last column read that
+// is not of the key and whose title the message names, or else the last
+// such column. A "required" whose column the message does not name (a
+// value the template worked out) tells the row alone.
+func (r *Renderer) locate(kind, col, msg string) any {
+	n := len(r.touched)
+	if n == 0 {
+		return nil
+	}
+	if col != "" {
+		for i := n - 1; i >= 0; i-- {
+			x := r.touched[i]
+			if x.t.Column(col) != nil {
+				return Place{x.t, x.row, col}
+			}
+		}
+	}
+	named := func(x touch) bool {
+		c := x.t.Column(x.col)
+		if c == nil || c.Title.JA == "" {
+			return false
+		}
+		title := c.Title.JA
+		if i := strings.Index(title, "（"); i > 0 {
+			title = strings.TrimSpace(title[:i])
+		}
+		return strings.Contains(msg, title)
+	}
+	last := r.touched[n-1]
+	if kind == "required" {
+		for i := n - 1; i >= 0; i-- {
+			if x := r.touched[i]; x.empty && named(x) {
+				return Place{x.t, x.row, x.col}
+			}
+		}
+		// "x.col | required(…)": the value is the last cell read but the
+		// key columns the text of the message reads after it.
+		for i := n - 1; i >= 0; i-- {
+			x := r.touched[i]
+			if x.t.IsKey(x.col) {
+				continue
+			}
+			if x.empty {
+				return Place{x.t, x.row, x.col}
+			}
+			break
+		}
+		return Place{last.t, last.row, ""}
+	}
+	var other *touch
+	for i := n - 1; i >= 0; i-- {
+		x := r.touched[i]
+		if x.row != last.row || x.t.IsKey(x.col) {
+			continue
+		}
+		if named(x) {
+			return Place{x.t, x.row, x.col}
+		}
+		if other == nil {
+			other = &r.touched[i]
+		}
+	}
+	if other != nil {
+		return Place{other.t, other.row, other.col}
+	}
+	return Place{last.t, last.row, ""}
 }
 
 // extraRec is the free columns of a row: a heading the sheet has is "" where
@@ -341,7 +456,7 @@ func (r *Renderer) Render(ds *model.Dataset, device string, project map[string]a
 	// The pack writes some settings in another way than the book has them
 	// (appendix B 5.7): told as G-614, and the text is made from the
 	// rewritten rows.
-	notes, warns := importer.Adapt(r.p, r.sc, data, device)
+	notes, warns := importer.AdaptPlaced(r.p, r.sc, data, device)
 	for _, n := range notes {
 		ref := model.Ref{Table: n.Table}
 		if t := r.sc.Table(n.Table); t != nil {
@@ -359,7 +474,18 @@ func (r *Renderer) Render(ds *model.Dataset, device string, project map[string]a
 		// The templates still read what they read, so what they did not
 		// read is told as ever: Failed is set at the end.
 		out.Unfit = true
-		findings = append(findings, check.New("G-601", check.Error, device, model.Ref{}, "パック "+r.p.ID+" の置き換え: "+w))
+		ref, at := model.Ref{}, ""
+		if t := r.sc.Table(""); w.Row != nil {
+			if t = r.sc.Table(w.Row.Table); t != nil {
+				ref, at = check.RefOf(t, w.Row, w.Col), check.CellAt(w.Row, w.Col)
+			}
+		}
+		f := check.New("G-601", check.Error, device, ref, "パック "+r.p.ID+" の置き換え: "+w.Text)
+		f.At = at
+		if w.HasValue {
+			f.Value, f.HasValue = w.Value, true
+		}
+		findings = append(findings, f)
 	}
 	for _, w := range importer.FillDefaults(r.p, r.sc, data, device, true) {
 		findings = append(findings, check.New("G-601", check.Error, device, model.Ref{}, "パック "+r.p.ID+" の既定値: "+w))
@@ -549,6 +675,7 @@ type write struct {
 func (r *Renderer) run(name string, vars map[string]any, offset int) ([]Line, []error) {
 	var writes []write
 	r.reads = nil
+	r.touched = r.touched[:0]
 	text, pieces, err := r.eng.Render(name, vars, func(start, end int) {
 		writes = append(writes, write{start, end, r.reads})
 		r.reads = nil
@@ -698,10 +825,40 @@ func (r *Renderer) failure(device string, err error, isExtra bool, offset int) c
 	if isExtra {
 		rule = "G-608"
 	}
-	if where != "" {
-		return check.New(rule, check.Error, device, model.Ref{}, msg, model.KV{Name: PackPlace, Value: where})
+	// The place in the design data the template stopped at, and the value
+	// it proposed (spec 14.52). The extra configuration is a text of its
+	// own: no cell.
+	ref, at := model.Ref{}, ""
+	var te *tmpl.Error
+	if x, ok := err.(*tmpl.Error); ok {
+		te = x
 	}
-	return check.New(rule, check.Error, device, model.Ref{}, msg)
+	if p, ok := placeOf(te); ok && !isExtra {
+		ref, at = check.RefOf(p.Table, p.Row, p.Col), check.CellAt(p.Row, p.Col)
+	}
+	var f check.Finding
+	if where != "" {
+		f = check.New(rule, check.Error, device, ref, msg, model.KV{Name: PackPlace, Value: where})
+	} else {
+		f = check.New(rule, check.Error, device, ref, msg)
+	}
+	f.At = at
+	if te != nil && te.HasValue && !isExtra && ref.Column != "" {
+		f.Value, f.HasValue = te.Value, true
+	}
+	return f
+}
+
+// placeOf gives the place a template error tells (spec 14.52).
+func placeOf(te *tmpl.Error) (Place, bool) {
+	if te == nil {
+		return Place{}, false
+	}
+	p, ok := te.Where.(Place)
+	if !ok || p.Row == nil || p.Table == nil {
+		return Place{}, false
+	}
+	return p, true
 }
 
 // tidy takes the spaces off the line ends and makes one empty line of three

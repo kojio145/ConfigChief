@@ -61,7 +61,7 @@ ip pim bsr-candidate {{ g.pim_bsr_candidate_if }}{{ ' priority ' ~ g.pim_bsr_pri
 {% endif %}
 {% if g.pim_rp_candidate_if %}
 {% if g.pim_rp_candidate_group_acl %}
-{{ fail('経路の全体設定: NEC IX は、名乗り出て受け持つグループをプレフィックスで言います。「名乗り出て受け持つグループ（ACL）」' ~ g.pim_rp_candidate_group_acl ~ ' が permit 1 行でないので、範囲にできません。範囲を「（範囲）」の列に書き、ACL のセルを空にしてください') }}
+{{ fail('経路の全体設定: NEC IX は、名乗り出て受け持つグループをプレフィックスで言います。「名乗り出て受け持つグループ（ACL）」' ~ g.pim_rp_candidate_group_acl ~ ' が permit 1 行でないので、範囲にできません。範囲を「（範囲）」の列に書き、ACL のセルを空にしてください', value='') }}
 {% endif %}
 ip pim rp-candidate {{ g.pim_rp_candidate_if }}{{ ' priority ' ~ g.pim_rp_candidate_priority if g.pim_rp_candidate_priority != '' else '' }}{{ ' group ' ~ g.pim_rp_candidate_group_prefix if g.pim_rp_candidate_group_prefix else '' }}
 {% elif g.pim_rp_candidate_group_acl or g.pim_rp_candidate_group_prefix or g.pim_rp_candidate_priority != '' %}

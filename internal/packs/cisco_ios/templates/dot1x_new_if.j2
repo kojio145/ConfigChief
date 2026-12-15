@@ -19,12 +19,12 @@
 {% if s.auth_template_sticky == true %}
  access-session interface-template sticky
 {% elif s.auth_template_sticky == false %}
-{{ fail(what ~ ' の「端末が離れてもインタフェースのテンプレートを残す」の「無効」は書けません（セルを空にしてください）') }}
+{{ fail(what ~ ' の「端末が離れてもインタフェースのテンプレートを残す」の「無効」は書けません（セルを空にしてください）', value='') }}
 {% endif %}
 {% if s.auth_autoconf_off == true %}
  access-session inherit disable autoconf
 {% elif s.auth_autoconf_off == false %}
-{{ fail(what ~ ' の「自動の設定（Autoconf）を使わない」の「無効」は書けません（セルを空にしてください）') }}
+{{ fail(what ~ ' の「自動の設定（Autoconf）を使わない」の「無効」は書けません（セルを空にしてください）', value='') }}
 {% endif %}
 {% if s.auth_fail_next_method == true %}
 {% if s.auth_fail_vlan != '' %}
@@ -36,7 +36,7 @@
 {% elif s.auth_fail_retry != '' %}
 {{ fail(what ~ ': 「失敗のあと認証し直す回数」は、「認証に失敗した端末の VLAN」か「失敗したら次の方式を試す」と一緒に書きます') }}
 {% elif s.auth_fail_next_method == false %}
-{{ fail(what ~ ' の「失敗したら次の方式を試す」の「無効」は書けません（セルを空にしてください）') }}
+{{ fail(what ~ ' の「失敗したら次の方式を試す」の「無効」は書けません（セルを空にしてください）', value='') }}
 {% endif %}
 {% if s.auth_dead_vlan != '' %}
  authentication event server dead action authorize vlan {{ s.auth_dead_vlan }}
@@ -48,7 +48,7 @@
 {% if s[flag[0]] == true %}
  {{ flag[1] }}
 {% elif s[flag[0]] == false %}
-{{ fail(what ~ ' の「' ~ flag[2] ~ '」の「無効」は書けません（セルを空にしてください）') }}
+{{ fail(what ~ ' の「' ~ flag[2] ~ '」の「無効」は書けません（セルを空にしてください）', value='') }}
 {% endif %}
 {% endfor %}
 {% if s.auth_noresponse_vlan != '' %}

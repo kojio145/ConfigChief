@@ -12,7 +12,7 @@
 {% if p.dampening == true %}
   dampening
 {% elif p.dampening == false %}
-{{ fail('BGP: 「経路の抑制」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）') }}
+{{ fail('BGP: 「経路の抑制」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）', value='') }}
 {% endif %}
 {% if p.default_local_preference != '' %}
   default local-preference {{ p.default_local_preference }}
@@ -23,7 +23,7 @@
 {% if p.default_originate == true %}
   default-route imported
 {% elif p.default_originate == false %}
-{{ fail('BGP: 「再配布でデフォルト経路も出す」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）') }}
+{{ fail('BGP: 「再配布でデフォルト経路も出す」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）', value='') }}
 {% endif %}
 {% if p.distance_ebgp != '' or p.distance_ibgp != '' or p.distance_local != '' %}
   preference {{ p.distance_ebgp | required('BGP の優先度（eBGP の経路。QX は、3 つを組で書きます）') }} {{ p.distance_ibgp | required('BGP の優先度（iBGP の経路）') }} {{ p.distance_local | required('BGP の優先度（自分で作った経路）') }}

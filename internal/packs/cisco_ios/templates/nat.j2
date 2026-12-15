@@ -26,7 +26,7 @@
 {% if n.no_alias == true and n.type not in ['static', 'static_port', 'outside_static'] %}
 {{ fail(what ~ ' の「外側アドレスの ARP に答えない」は、種類が static・static_port・outside_static の行にだけ書けます') }}
 {% elif n.no_alias == false %}
-{{ fail(what ~ ' の「外側アドレスの ARP に答えない」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）') }}
+{{ fail(what ~ ' の「外側アドレスの ARP に答えない」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）', value='') }}
 {% endif %}
 {% set tail = (' extendable' if n.extendable == true and n.global_ip != 'interface' else '') ~ (' no-alias' if n.no_alias == true else '') %}
 {% if n.extendable == true and (n.type not in ['static', 'static_port', 'static_network', 'outside_static'] or n.global_ip == 'interface') %}

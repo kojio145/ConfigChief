@@ -46,7 +46,7 @@ ip route static bfd {{ r.out_if }} {{ r.next_hop }}
 {% for r in t.pim_rps %}
 {% set more.v = true %}
 {% if r.group_prefix %}
-{{ fail('マルチキャストの集合点（RP）' ~ r.address ~ ': Cisco は受け持つグループを ACL で言います。「受け持つグループ（範囲）」' ~ r.group_prefix ~ ' を標準 ACL にして「受け持つグループ（ACL）」に書き、範囲のセルを空にしてください') }}
+{{ fail('マルチキャストの集合点（RP）' ~ r.address ~ ': Cisco は受け持つグループを ACL で言います。「受け持つグループ（範囲）」' ~ r.group_prefix ~ ' を標準 ACL にして「受け持つグループ（ACL）」に書き、範囲のセルを空にしてください', value='') }}
 {% endif %}
 ip pim{{ ' vrf ' ~ r.vrf if r.vrf else '' }} rp-address {{ r.address }}{{ ' ' ~ r.group_acl if r.group_acl else '' }}{{ ' override' if r.override == true else '' }}
 {% endfor %}
@@ -86,7 +86,7 @@ ip pim bsr-candidate {{ g.pim_bsr_candidate_if }}{{ ' ' ~ g.pim_bsr_hash_mask if
 {% if g.pim_rp_candidate_if %}
 {% set more.v = true %}
 {% if g.pim_rp_candidate_group_prefix %}
-{{ fail('経路の全体設定: Cisco は、名乗り出て受け持つグループを ACL で言います。「名乗り出て受け持つグループ（範囲）」' ~ g.pim_rp_candidate_group_prefix ~ ' を標準 ACL にして「（ACL）」の列に書き、範囲のセルを空にしてください') }}
+{{ fail('経路の全体設定: Cisco は、名乗り出て受け持つグループを ACL で言います。「名乗り出て受け持つグループ（範囲）」' ~ g.pim_rp_candidate_group_prefix ~ ' を標準 ACL にして「（ACL）」の列に書き、範囲のセルを空にしてください', value='') }}
 {% endif %}
 ip pim rp-candidate {{ g.pim_rp_candidate_if }}{{ ' group-list ' ~ g.pim_rp_candidate_group_acl if g.pim_rp_candidate_group_acl else '' }}{{ ' priority ' ~ g.pim_rp_candidate_priority if g.pim_rp_candidate_priority != '' else '' }}
 {% elif g.pim_rp_candidate_group_acl or g.pim_rp_candidate_group_prefix or g.pim_rp_candidate_priority != '' %}

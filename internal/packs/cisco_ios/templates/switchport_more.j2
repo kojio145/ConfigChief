@@ -35,12 +35,12 @@
 {% if s.port_security_aging_static == true %}
  switchport port-security aging static
 {% elif s.port_security_aging_static == false %}
-{{ fail(what ~ ' の「手で決めた MAC も忘れる」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）') }}
+{{ fail(what ~ ' の「手で決めた MAC も忘れる」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）', value='') }}
 {% endif %}
 {% if s.protected == true %}
  switchport protected
 {% elif s.protected == false %}
-{{ fail(what ~ ' の「保護ポート」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）') }}
+{{ fail(what ~ ' の「保護ポート」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）', value='') }}
 {% endif %}
 {% if s.stp_guard %}
  spanning-tree guard {{ s.stp_guard }}
@@ -70,7 +70,7 @@
 {% if s.dhcp_snooping_trust == true %}
  ip dhcp snooping trust
 {% elif s.dhcp_snooping_trust == false %}
-{{ fail(what ~ ' の「DHCP スヌーピングの信頼ポート」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）') }}
+{{ fail(what ~ ' の「DHCP スヌーピングの信頼ポート」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）', value='') }}
 {% endif %}
 {% if s.dhcp_snooping_rate != '' %}
  ip dhcp snooping limit rate {{ s.dhcp_snooping_rate }}
@@ -78,7 +78,7 @@
 {% if s.arp_inspection_trust == true %}
  ip arp inspection trust
 {% elif s.arp_inspection_trust == false %}
-{{ fail(what ~ ' の「ARP 検査の信頼ポート」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）') }}
+{{ fail(what ~ ' の「ARP 検査の信頼ポート」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）', value='') }}
 {% endif %}
 {# ---- M31 (appendix A 3.32; README, "スイッチ・セキュリティ・サービスの残り（M31）") ---- #}
 {% for p in s.trunk_pruning_vlans %}
@@ -91,7 +91,7 @@
 {% if s['block_' ~ kind] == true %}
  switchport block {{ kind }}
 {% elif s['block_' ~ kind] == false %}
-{{ fail(what ~ ' の「宛先の分からない' ~ ('ユニキャスト' if kind == 'unicast' else 'マルチキャスト') ~ 'を流さない」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）') }}
+{{ fail(what ~ ' の「宛先の分からない' ~ ('ユニキャスト' if kind == 'unicast' else 'マルチキャスト') ~ 'を流さない」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）', value='') }}
 {% endif %}
 {% endfor %}
 {% if s.poe == 'never' %}
@@ -110,7 +110,7 @@
 {% if s.poe_police == true %}
  power inline police{{ ' action log' if s.poe_police_log == true else '' }}
 {% elif s.poe_police == false %}
-{{ fail(what ~ ' の「PoE の使いすぎを止める」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）') }}
+{{ fail(what ~ ' の「PoE の使いすぎを止める」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）', value='') }}
 {% endif %}
 {% if s.poe_police_log != '' and s.poe_police != true %}
 {{ fail(what ~ ': 「PoE の使いすぎを記録だけする」は、「PoE の使いすぎを止める」と一緒に書きます') }}
@@ -126,7 +126,7 @@
 {{ fail(what ~ ': 「送信元の確かめで固定のアドレスも覚える」は、「送信元の確かめ」と一緒に書きます') }}
 {% endif %}
 {% if s.ip_source_guard_tracking == false %}
-{{ fail(what ~ ' の「送信元の確かめで固定のアドレスも覚える」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）') }}
+{{ fail(what ~ ' の「送信元の確かめで固定のアドレスも覚える」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）', value='') }}
 {% endif %}
 {% if s.arp_inspection_unlimited == true %}
 {% if s.arp_inspection_rate != '' or s.arp_inspection_burst != '' %}
@@ -138,7 +138,7 @@
 {% elif s.arp_inspection_burst != '' %}
 {{ fail(what ~ ': 「ARP の上限を見る長さ」は、「ARP の受信の上限」と一緒に書きます') }}
 {% elif s.arp_inspection_unlimited == false %}
-{{ fail(what ~ ' の「ARP の受信の上限なし」の「無効」は書けません（セルを空にしてください）') }}
+{{ fail(what ~ ' の「ARP の受信の上限なし」の「無効」は書けません（セルを空にしてください）', value='') }}
 {% endif %}
 {# M32: a port with a control policy writes the new form (access-session;
    dot1x_new_if.j2). #}
@@ -153,7 +153,7 @@
 {% elif s.auth_open == true %}
  authentication open
 {% elif s.auth_open == false %}
-{{ fail(what ~ ' の「認証の前も通す」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）') }}
+{{ fail(what ~ ' の「認証の前も通す」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）', value='') }}
 {% endif %}
 {% if s.auth_order %}
  authentication order {{ s.auth_order | join(' ') }}
@@ -167,7 +167,7 @@
 {% if s.auth_periodic == true %}
  authentication periodic
 {% elif s.auth_periodic == false %}
-{{ fail(what ~ ' の「定期的に認証し直す」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）') }}
+{{ fail(what ~ ' の「定期的に認証し直す」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）', value='') }}
 {% endif %}
 {% if s.auth_reauth_period %}
 {% if not (s.auth_reauth_period is digits or s.auth_reauth_period == 'server') %}

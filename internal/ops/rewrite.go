@@ -129,6 +129,7 @@ type rewriteInput struct {
 	mig     *Verdicts
 	judging *Judging
 	design  *model.Dataset // the book, filled with the defaults
+	old     *oldIndex      // the rows of the old side by key (FindingOld), made when asked
 }
 
 // rewriteCase tells whether a case is one of renewal: input/old holds a file

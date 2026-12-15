@@ -129,7 +129,7 @@
    VRF, the outside may not). The inner VRF of a tunnel interface is the VRF
    of that interface (interfaces.j2). #}
 {% if r.outer_vrf %}
-{{ fail(what ~ ' の外側の VRF「' ~ r.outer_vrf ~ '」は書けません（NEC IX の VRF は、暗号化した通信が通る側＝トンネルの外側には使えません。機能説明書 2.17「IPsec Outer 対応 ×」。外側を VRF なしにできるなら、セルを空にしてください）') }}
+{{ fail(what ~ ' の外側の VRF「' ~ r.outer_vrf ~ '」は書けません（NEC IX の VRF は、暗号化した通信が通る側＝トンネルの外側には使えません。機能説明書 2.17「IPsec Outer 対応 ×」。外側を VRF なしにできるなら、セルを空にしてください）', value='') }}
 {% endif %}
 {% if r.inner_vrf and r.style == 'policy' %}
 {{ fail(what ~ ' の内側の VRF「' ~ r.inner_vrf ~ '」は書けません（NEC IX が VRF で IPsec を使うのは、トンネル IF 型です。方式を tunnel_if にして、トンネル IF の「VRF」に書いてください）') }}
@@ -164,7 +164,7 @@
 {{ fail(what ~ ' は L2TP の受け口を守る行ですが、相手アドレスが any でないか、IPsec のモードが transport ではありません（NEC IX の LNS は、相手が any・トランスポートモードの IPsec と組で動きます）') }}
 {% endif %}
 {% if r.local_if %}
-{{ fail(what ~ ' は L2TP の受け口を守る行なので、「自分側 IF」（' ~ r.local_if ~ '）は書けません（NEC IX では、受け口のトンネル IF に当てます。セルを空にしてください）') }}
+{{ fail(what ~ ' は L2TP の受け口を守る行なので、「自分側 IF」（' ~ r.local_if ~ '）は書けません（NEC IX では、受け口のトンネル IF に当てます。セルを空にしてください）', value='') }}
 {% endif %}
 {% else %}
 {% set lif = r.local_if | required(what ~ ' の自分側 IF（IPsec を当てるインタフェース。L2TP の受け口を守る行なら、L2TP の行の「IPsec の設定名」にこの行の名前を書きます）') %}
@@ -237,7 +237,7 @@
 {{ fail(what ~ ' の「（追加）」の列は、IKE の版 2 の行だけに書けます（版 1 の候補は、シート「IPsec 追加の提案」に 1 行ずつ書きます）') }}
 {% endif %}
 {% if r.nat_traversal == false %}
-{{ fail(what ~ ' の NAT 越え「無効」は書けません（NEC IX の IKE 版 1 では、行がないことが無効です。セルを空にしてください）') }}
+{{ fail(what ~ ' の NAT 越え「無効」は書けません（NEC IX の IKE 版 1 では、行がないことが無効です。セルを空にしてください）', value='') }}
 {% endif %}
 {% if r.ipsec_mode == 'transport' and r.style == 'tunnel_if' and not x.eip %}
 {{ fail(what ~ ' の IPsec のモード「transport」は書けません（このパックが IKE 版 1 のトンネル IF 型で書くのは、トンネルモードです。トランスポートモードは、方式 policy の行か、EtherIP のトンネルを守る行にしてください）') }}

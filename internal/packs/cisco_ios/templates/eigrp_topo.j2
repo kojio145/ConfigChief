@@ -4,7 +4,7 @@
 {% set v4 = p.family == 'ipv4' %}
 {% if p.auto_summary == true or p.auto_summary == false %}
 {% if not v4 %}
-{{ fail(what ~ ': 「クラスの境目で集約する」は ipv4 の行だけの設定です（セルを空にしてください）') }}
+{{ fail(what ~ ': 「クラスの境目で集約する」は ipv4 の行だけの設定です（セルを空にしてください）', value='') }}
 {% elif p.auto_summary == true %}
 {{ ind }}auto-summary
 {% else %}

@@ -1,0 +1,21 @@
+# HSRP from another vendor (made-up values, spec 14.51): this device has VRRP
+# only, so adapt.yaml writes each group as VRRP and tells it (G-614). What
+# HSRP does without a line is kept: no preemption, hello every 3 seconds, a
+# decrement of 10. The columns VRRP has not are left out (told when they
+# held more than the default).
+tables:
+  devices:
+    - hostname: ix-h01
+      vendor: nec_ix
+  interfaces:
+    - {name: GigaEthernet0.0, enabled: true, ipv4: 203.0.113.2/29}
+    - {name: GigaEthernet1.0, enabled: true, ipv4: 192.0.2.2/24}
+    - {name: GigaEthernet2.0, enabled: true, ipv4: 198.51.100.2/24}
+  tracks:
+    - {id: "1", type: interface, target: GigaEthernet0.0}
+  fhrp:
+    # Nothing but the address: every gap is filled.
+    - {if_name: GigaEthernet1.0, protocol: hsrp, group: 10, version: "1", virtual_ip: 192.0.2.1, priority: 110, track: "1"}
+    # Values of its own, and columns of HSRP only.
+    - {if_name: GigaEthernet2.0, protocol: hsrp, group: 20, version: "2", virtual_ip: 198.51.100.1, priority: 90, preempt: true, advert_interval: 1, hold: 4, virtual_mac: 0000.0c9f.f014, track: "1", track_decrement: 30}
+findings: [G-614]

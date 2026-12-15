@@ -148,6 +148,32 @@ func byShape(old *model.Dataset, host string, sh *Shape, nm, nmNew Names) map[st
 		}
 	}
 
+	// The interfaces a line monitor names (spec 14.51): they are carried
+	// over even when shut down or not in use, or the monitor loses what it
+	// watches. A subinterface keeps its parent too.
+	watched := map[string]bool{}
+	for _, k := range of("tracks") {
+		var names []string
+		if k.Get("type") == "interface" {
+			names = append(names, k.Get("target"))
+		}
+		if c := k.Cells["shutdown_ifs"]; c != nil {
+			names = append(names, c.Values...)
+		}
+		for _, n := range names {
+			if n == "" {
+				continue
+			}
+			watched[n] = true
+			if p, _ := parentOf(n); p != "" {
+				watched[p] = true
+			}
+			if b := baseOf[n]; b != "" {
+				watched[b] = true
+			}
+		}
+	}
+
 	out := map[string]string{}
 	used := map[string]bool{}
 	take := func(old, name string) {
@@ -189,7 +215,7 @@ func byShape(old *model.Dataset, host string, sh *Shape, nm, nmNew Names) map[st
 			continue
 		}
 		b := byName[baseOf[name]]
-		if portBase(nm, name) != "" && b == nil && !hasSub[name] && !pppPhys[name] {
+		if portBase(nm, name) != "" && b == nil && !hasSub[name] && !pppPhys[name] && !watched[name] {
 			switch {
 			case port[name] != nil:
 				take(name, name)
@@ -198,7 +224,7 @@ func byShape(old *model.Dataset, host string, sh *Shape, nm, nmNew Names) map[st
 			}
 			continue
 		}
-		if i.Get("enabled") == "false" || (b != nil && b.Get("enabled") == "false" && !hasSub[name] && !pppPhys[name]) {
+		if !watched[name] && (i.Get("enabled") == "false" || (b != nil && b.Get("enabled") == "false" && !hasSub[name] && !pppPhys[name])) {
 			out[name] = "-"
 			continue
 		}
@@ -276,7 +302,7 @@ func byShape(old *model.Dataset, host string, sh *Shape, nm, nmNew Names) map[st
 			if !isVlanIf(i) || trunkAll || trunked[vid] {
 				continue
 			}
-			if vid == "1" && len(access["1"]) == 0 && ((i.Get("ipv4") == "" && i.Get("ipv6") == "") || i.Get("enabled") == "false") {
+			if vid == "1" && !watched[i.Get("name")] && len(access["1"]) == 0 && ((i.Get("ipv4") == "" && i.Get("ipv6") == "") || i.Get("enabled") == "false") {
 				out[i.Get("name")] = "-"
 				continue
 			}

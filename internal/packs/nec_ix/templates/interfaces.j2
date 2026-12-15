@@ -213,7 +213,7 @@ no bridge {{ b.group }} bridge ipv6
 {% set l2.any = true %}
 bridge {{ b.group }} bridge-only pppoe
 {% elif b.bridge_only_pppoe == false %}
-{{ fail('ブリッジグループ ' ~ b.group ~ ' の「PPPoE だけをブリッジする」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）') }}
+{{ fail('ブリッジグループ ' ~ b.group ~ ' の「PPPoE だけをブリッジする」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）', value='') }}
 {% endif %}
 {% endfor %}
 {% if l2.any %}
@@ -228,7 +228,7 @@ bridge {{ b.group }} bridge-only pppoe
 bridge irb enable
 !
 {% elif g.bridge_irb == false %}
-{{ fail('「ブリッジと L3 の併用」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）') }}
+{{ fail('「ブリッジと L3 の併用」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）', value='') }}
 {% endif %}
 {% endfor %}
 {% for i in ifs %}
@@ -625,7 +625,7 @@ interface {{ i.name }}
 {% endif %}
 {% endfor %}
 {% if i.igmp_access_group %}
-{{ fail(i.name ~ ': 「加われるグループ（ACL）」は、NEC IX に当たる行がありません（外すと、どのグループにも加われるようになります。行を消すか、追加コンフィグに書いてセルを空にしてください）') }}
+{{ fail(i.name ~ ': 「加われるグループ（ACL）」は、NEC IX に当たる行がありません（外すと、どのグループにも加われるようになります。行を消すか、追加コンフィグに書いてセルを空にしてください）', value='') }}
 {% endif %}
 {# The rest of IGMP and PIM, second round (appendix A 3.36; CRM 11, "ip
    igmp query-interval TIME" 2 to 65535, "ip igmp query-max-response-time
@@ -884,7 +884,7 @@ interface {{ i.name }}
 {% endif %}
 {% elif u.type in ['map_e', 'auto_ds_lite', 'auto_ipip'] %}
 {% if u.destination or u.destination_v6 or u.destination_fqdn %}
-{{ fail(what ~ ': 種類が ' ~ u.type ~ ' のトンネルに宛先は書けません（宛先は回線の事業者からもらいます。セルを空にしてください）') }}
+{{ fail(what ~ ': 種類が ' ~ u.type ~ ' のトンネルに宛先は書けません（宛先は回線の事業者からもらいます。セルを空にしてください）', value='') }}
 {% endif %}
 {% elif u.type == 'ipv4_over_ipv6' %}
   tunnel source {{ u.source | required(what ~ ' の送信元') }}
@@ -1143,7 +1143,7 @@ interface {{ i.name }}
 {% if i.bridge_protected == true %}
   bridge-group {{ i.bridge_group | required(i.name ~ ' のブリッジグループ（保護ポートは、ブリッジグループの中の設定です）') }} port-protected
 {% elif i.bridge_protected == false %}
-{{ fail(i.name ~ ' の「ブリッジの保護ポート」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）') }}
+{{ fail(i.name ~ ' の「ブリッジの保護ポート」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）', value='') }}
 {% endif %}
 {% if i.bridge_table_size != '' %}
   bridge-group {{ i.bridge_group | required(i.name ~ ' のブリッジグループ（覚える MAC の数は、ブリッジグループの中の設定です）') }} port-table-size {{ i.bridge_table_size }}
@@ -1154,7 +1154,7 @@ interface {{ i.name }}
 {% if i.loop_detect == true %}
   loop-detection enable
 {% elif i.loop_detect == false %}
-{{ fail(i.name ~ ' の「ループ検出」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）') }}
+{{ fail(i.name ~ ' の「ループ検出」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）', value='') }}
 {% endif %}
 {% if i.loop_detect_action %}
   loop-detection action {{ i.loop_detect_action }}{{ ' restore-time ' ~ i.loop_detect_restore if i.loop_detect_restore != '' else '' }}

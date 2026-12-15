@@ -5,15 +5,15 @@
 {{ fail(what ~ ': モード ' ~ s.mode ~ ' は、QX では書けません（相手と交渉してモードを決める仕組みがありません。access か trunk に決めてください）') }}
 {% endif %}
 {% if s.trunk_encapsulation %}
-{{ fail(what ~ ': トランクのタグ方式 ' ~ s.trunk_encapsulation ~ ' は、QX では書けません（タグは 802.1Q だけです。セルを空にしてください）') }}
+{{ fail(what ~ ': トランクのタグ方式 ' ~ s.trunk_encapsulation ~ ' は、QX では書けません（タグは 802.1Q だけです。セルを空にしてください）', value='') }}
 {% endif %}
 {% if s.nonegotiate == false %}
-{{ fail(what ~ ': 「モードの自動交渉を止める」の「無効」は書けません（QX は交渉しません。セルを空にしてください）') }}
+{{ fail(what ~ ': 「モードの自動交渉を止める」の「無効」は書けません（QX は交渉しません。セルを空にしてください）', value='') }}
 {% endif %}
 {% if s.mode == 'trunk' %}
  port link-type trunk
 {% if s.access_vlan != '' %}
-{{ fail(what ~ ': トランクのポートに、アクセス VLAN は書けません（セルを空にしてください）') }}
+{{ fail(what ~ ': トランクのポートに、アクセス VLAN は書けません（セルを空にしてください）', value='') }}
 {% endif %}
 {# all and none count in upper case too. #}
 {% set av = s.allowed_vlans | map('lower') | list %}
@@ -62,7 +62,7 @@
  port link-type access
 {% endif %}
 {% if s.native_vlan != '' or s.allowed_vlans %}
-{{ fail(what ~ ': ネイティブ VLAN・許可 VLAN は、トランクのポートにだけ書けます（モードを trunk にするか、セルを空にしてください）') }}
+{{ fail(what ~ ': ネイティブ VLAN・許可 VLAN は、トランクのポートにだけ書けます（モードを trunk にするか、セルを空にしてください）', value='') }}
 {% endif %}
 {% if s.access_vlan != '' %}
  port access vlan {{ s.access_vlan }}
@@ -130,7 +130,7 @@
 {% if s.dhcp_snooping_trust == true %}
  dhcp snooping trust
 {% elif s.dhcp_snooping_trust == false %}
-{{ fail(what ~ ': 「DHCP スヌーピングで信頼する」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）') }}
+{{ fail(what ~ ': 「DHCP スヌーピングで信頼する」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）', value='') }}
 {% endif %}
 {% if s.port_security == true %}
 {% if agg %}
@@ -151,7 +151,7 @@
 {{ fail(what ~ ': 違反のときの動作 ' ~ s.port_security_violation ~ ' は、QX では書けません（protect = blockmac、shutdown = disableport）') }}
 {% endif %}
 {% elif s.port_security_max != '' or s.port_security_violation or s.port_security == false or s.port_security_sticky != '' %}
-{{ fail(what ~ ': ポートセキュリティの「覚える MAC の数」「違反のときの動作」は、「ポートセキュリティ」が有効のときだけ書けます（無効は、行がないのと同じです。セルを空にしてください）') }}
+{{ fail(what ~ ': ポートセキュリティの「覚える MAC の数」「違反のときの動作」は、「ポートセキュリティ」が有効のときだけ書けます（無効は、行がないのと同じです。セルを空にしてください）', value='') }}
 {% endif %}
 {# ---- the rest of a port (M32; README, "M32 で書くようにした行") ---- #}
 {% if s.stp_link_type %}
@@ -160,12 +160,12 @@
 {% if s.protected == true %}
  port-isolate enable group 1
 {% elif s.protected == false %}
-{{ fail(what ~ ': 「保護ポート」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）') }}
+{{ fail(what ~ ': 「保護ポート」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）', value='') }}
 {% endif %}
 {% if s.arp_inspection_trust == true %}
  arp detection trust
 {% elif s.arp_inspection_trust == false %}
-{{ fail(what ~ ': 「ARP 検査の信頼ポート」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）') }}
+{{ fail(what ~ ': 「ARP 検査の信頼ポート」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）', value='') }}
 {% endif %}
 {% if s.arp_inspection_unlimited == true %}
 {% if s.arp_inspection_rate != '' %}

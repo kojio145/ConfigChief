@@ -77,6 +77,13 @@ func (a *App) DraftCheck() (r0 *ui.ResultView, err error) {
 	return a.s.DraftCheck()
 }
 
+// Recheck checks one device with the draft of the table put in, writing
+// nothing, for the marks of the table (spec 14.52).
+func (a *App) Recheck(device string) (r0 *ui.RecheckView, err error) {
+	defer a.guard("Recheck", &err)
+	return a.s.Recheck(device)
+}
+
 // BookDevices lists the host names of the sheet 機器 (spec 14.12.5).
 func (a *App) BookDevices() (r0 []string, err error) {
 	defer a.guard("BookDevices", &err)

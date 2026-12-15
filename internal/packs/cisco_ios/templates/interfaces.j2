@@ -173,7 +173,7 @@ interface {{ i.name }}{{ ' type tunnel' if vt.tunnel else '' }}
 {% if s.nonegotiate == true %}
  switchport nonegotiate
 {% elif s.nonegotiate == false %}
-{{ fail(what ~ ' の「モードの自動交渉を止める」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）') }}
+{{ fail(what ~ ' の「モードの自動交渉を止める」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）', value='') }}
 {% endif %}
 {% if s.voice_vlan != '' %}
  switchport voice vlan {{ s.voice_vlan }}
@@ -187,12 +187,12 @@ interface {{ i.name }}{{ ' type tunnel' if vt.tunnel else '' }}
 {% if s.port_security_sticky == true %}
  switchport port-security mac-address sticky
 {% elif s.port_security_sticky == false %}
-{{ fail(what ~ ' の「覚えた MAC を設定に残す」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）') }}
+{{ fail(what ~ ' の「覚えた MAC を設定に残す」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）', value='') }}
 {% endif %}
 {% if s.port_security == true %}
  switchport port-security
 {% elif s.port_security == false %}
-{{ fail(what ~ ' の「ポートセキュリティ」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）') }}
+{{ fail(what ~ ' の「ポートセキュリティ」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）', value='') }}
 {% endif %}
 {# Storm control: a share of the bandwidth ("10.00"), or a rate ("500pps",
    "64kbps", "1500bps"); the falling level after it, in the same unit. #}
@@ -260,7 +260,7 @@ interface {{ i.name }}{{ ' type tunnel' if vt.tunnel else '' }}
 {% if l.non_silent == true and l.mode not in ['auto', 'desirable'] %}
 {{ fail('LAG のメンバー ' ~ l.if_name ~ ': 「PAgP を黙らない相手として扱う」は、束ね方が auto か desirable のときだけ書けます') }}
 {% elif l.non_silent == false %}
-{{ fail('LAG のメンバー ' ~ l.if_name ~ ' の「PAgP を黙らない相手として扱う」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）') }}
+{{ fail('LAG のメンバー ' ~ l.if_name ~ ' の「PAgP を黙らない相手として扱う」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）', value='') }}
 {% endif %}
  channel-group {{ l.group | required('LAG のメンバー ' ~ l.if_name ~ ' の「LAG の番号」') }}{{ ' mode ' ~ l.mode if l.mode else '' }}{{ ' non-silent' if l.non_silent == true else '' }}
 {% if l.lacp_port_priority != '' %}
@@ -345,7 +345,7 @@ interface {{ i.name }}{{ ' type tunnel' if vt.tunnel else '' }}
 {% if i.speed_nonegotiate == true %}
  speed nonegotiate
 {% elif i.speed_nonegotiate == false %}
-{{ fail(i.name ~ ' の「速度の自動交渉を止める」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）') }}
+{{ fail(i.name ~ ' の「速度の自動交渉を止める」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）', value='') }}
 {% endif %}
 {% if i.cdp == true %}
  cdp enable
@@ -433,7 +433,7 @@ interface {{ i.name }}{{ ' type tunnel' if vt.tunnel else '' }}
 {% elif u.type in ['ipv6_6to4', 'ipv6_isatap', 'ipv6_6rd', 'ipv6_auto', 'gre_multipoint'] %}
 {# Automatic tunnels and DMVPN: the device finds the peer (spec 14.44.2). #}
 {% if u.destination or u.destination_v6 or u.destination_fqdn %}
-{{ fail(what ~ ': 種類 ' ~ u.type ~ ' は宛先を書きません（相手を機器が決めます。宛先のセルを空にしてください）') }}
+{{ fail(what ~ ': 種類 ' ~ u.type ~ ' は宛先を書きません（相手を機器が決めます。宛先のセルを空にしてください）', value='') }}
 {% endif %}
 {% elif u.type in ['ipv4_over_ipv6', 'gre_ipv6'] %}
 {% if u.destination_v6 %}
@@ -443,7 +443,7 @@ interface {{ i.name }}{{ ' type tunnel' if vt.tunnel else '' }}
 {% endif %}
 {% elif vt.tunnel %}
 {% if u.destination or u.destination_v6 or u.destination_fqdn %}
-{{ fail(what ~ ': 仮想テンプレートに宛先は書けません（相手ごとに作られる IF が、つないできた相手を宛先にします。セルを空にしてください）') }}
+{{ fail(what ~ ': 仮想テンプレートに宛先は書けません（相手ごとに作られる IF が、つないできた相手を宛先にします。セルを空にしてください）', value='') }}
 {% endif %}
 {% elif u.type == 'ipsec' and u.destination_fqdn and not u.destination and not u.destination_v6 %}
  tunnel destination {{ u.destination_fqdn }}

@@ -14,7 +14,7 @@
 {% endif %}
 {% if v6 %}
 {% if r.send_version or r.receive_version or r.v2_broadcast == true or r.auth_mode or r.auth_key or r.auth_key_id or r.auth_key_id == 0 %}
-{{ fail(what ~ ': 版・認証は RIP（ipv4）だけの設定です（セルを空にしてください）') }}
+{{ fail(what ~ ': 版・認証は RIP（ipv4）だけの設定です（セルを空にしてください）', value='') }}
 {% endif %}
 {% else %}
 {% if r.v2_broadcast == true %}

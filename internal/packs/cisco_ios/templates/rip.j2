@@ -182,7 +182,7 @@ router rip
 {# ---- RIPng: the process has the name "ripng" ---- #}
 {% set what = 'RIPng' %}
 {% if p.version or p.auto_summary == true or p.auto_summary == false %}
-{{ fail(what ~ ': 「版」「クラスの境目で集約する」は RIP（ipv4）だけの設定です（セルを空にしてください）') }}
+{{ fail(what ~ ': 「版」「クラスの境目で集約する」は RIP（ipv4）だけの設定です（セルを空にしてください）', value='') }}
 {% endif %}
 {% if p.passive_default == true %}
 {{ fail(what ~ ': 「既定を「送らない」にする」は、Cisco の RIPng では書けません（RIPng に passive-interface の行がありません）') }}

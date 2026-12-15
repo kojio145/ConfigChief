@@ -34,10 +34,10 @@
 {% set v6 = p.family == 'ipv6' %}
 {% set what = 'RIPng' if v6 else 'RIP' %}
 {% if p.version %}
-{{ fail(what ~ ': 「版」は RIP（ipv4）だけの設定です（セルを空にしてください）') }}
+{{ fail(what ~ ': 「版」は RIP（ipv4）だけの設定です（セルを空にしてください）', value='') }}
 {% endif %}
 {% if v6 and (p.auto_summary == true or p.default_metric or p.timer_update or p.timer_invalid or p.timer_flush) %}
-{{ fail(what ~ ': 「クラスの境目で集約する」「再配布のメトリックの既定」とタイマは、NEC IX の RIPng にありません（セルを空にしてください）') }}
+{{ fail(what ~ ': 「クラスの境目で集約する」「再配布のメトリックの既定」とタイマは、NEC IX の RIPng にありません（セルを空にしてください）', value='') }}
 {% endif %}
 {{ 'ipv6 router rip' if v6 else 'ip router rip' }}
 {% if not v6 %}

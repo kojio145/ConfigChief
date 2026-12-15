@@ -118,7 +118,7 @@
 {% endif %}
 {% if v.dhcp_server %}
 {% if v.dhcp_domain %}
-{{ fail(what ~ ': 「DHCPv6 で配るドメイン名」は NEC IX では書けません（DHCPv6 サーバにドメイン名を配る行がありません。セルを空にしてください）') }}
+{{ fail(what ~ ': 「DHCPv6 で配るドメイン名」は NEC IX では書けません（DHCPv6 サーバにドメイン名を配る行がありません。セルを空にしてください）', value='') }}
 {% endif %}
   ipv6 dhcp server {{ v.dhcp_server }}
 {% elif v.dhcp_dns or v.dhcp_domain %}
@@ -138,7 +138,7 @@
 {% for o in t.ospfv3_interfaces %}
 {% if o.if_name == i.name %}
 {% if o.network_type %}
-{{ fail(i.name ~ ' の OSPFv3 の「網の種類」は NEC IX では書けません（OSPFv3 には網の種類を決める行がありません。セルを空にしてください）') }}
+{{ fail(i.name ~ ' の OSPFv3 の「網の種類」は NEC IX では書けません（OSPFv3 には網の種類を決める行がありません。セルを空にしてください）', value='') }}
 {% endif %}
 {% if o.cost != '' %}
   ipv6 ospf cost {{ o.cost }}

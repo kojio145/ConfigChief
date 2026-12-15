@@ -104,7 +104,11 @@ func TestDeviceThatCannotBeAdaptedIsNotHandedOver(t *testing.T) {
 			told = append(told, f.Message)
 		}
 	}
-	if len(told) == 0 || !strings.HasPrefix(told[0], "パック nec_ix の置き換え: シート「スイッチポート」の行（") || strings.Contains(strings.Join(told, ""), "{{") {
+	adapted := false
+	for _, m := range told {
+		adapted = adapted || strings.HasPrefix(m, "パック nec_ix の置き換え: シート「スイッチポート」の行（")
+	}
+	if !adapted || strings.Contains(strings.Join(told, ""), "{{") {
 		t.Errorf("G-601: %q", told)
 	}
 }

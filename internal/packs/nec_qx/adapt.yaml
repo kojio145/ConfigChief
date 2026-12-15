@@ -749,7 +749,7 @@ adapt:
     for: devices
     as: d
     when: "d.http_acl"
-    note: "{{ fail('Web の管理の接続元の制限は、NEC QX での書き方を確かめていません（コマンドマニュアルに Web の管理の行がありません。外すと、どこからでもつながります）。NEC QX の行を追加コンフィグに書き、セルを空にしてください') }}"
+    note: "{{ fail('Web の管理の接続元の制限は、NEC QX での書き方を確かめていません（コマンドマニュアルに Web の管理の行がありません。外すと、どこからでもつながります）。NEC QX の行を追加コンフィグに書き、セルを空にしてください', value='') }}"
   - id: mgmt.adapt.remote
     for: remote_access
     as: r
@@ -1226,7 +1226,7 @@ adapt:
     for: bgp_networks
     as: w
     when: "w.backdoor | string | lower == 'true'"
-    note: "{{ fail('BGP 広告経路 ' ~ w.prefix ~ ': 「BGP より内側の経路を優先する（backdoor）」は、NEC QX での書き方を確かめていません（そのまま書くと、この経路を BGP で広告します。行を消すか、追加コンフィグに書いてセルを空にしてください）') }}"
+    note: "{{ fail('BGP 広告経路 ' ~ w.prefix ~ ': 「BGP より内側の経路を優先する（backdoor）」は、NEC QX での書き方を確かめていません（そのまま書くと、この経路を BGP で広告します。行を消すか、追加コンフィグに書いてセルを空にしてください）', value='') }}"
   - id: rt3.adapt.prefix_list.description
     for: prefix_lists
     as: p
@@ -1365,7 +1365,7 @@ adapt:
       k4: "(base * 1000 // (p.shape4 | int)) // 8 * 8 if how and p.shape4 | string not in ['', '0'] else 0"
       low: "[kl, k1, k2, k3, k4] | select('gt', 0) | select('lt', 1000) | list"
     when: "low"
-    note: "{{ fail(p.if_name ~ ': 上限をポートの速さ ' ~ base ~ ' Mbps で kbps にすると ' ~ (low | join('・')) ~ ' kbps になり、QX（QX-S5600G・QX-S5300G）の下限 1000 kbps より小さいので書けません（1000 にすると元の機器より多く通ります。8 kbps から書ける機種なら、bps を「QoS の適用」の出力の「IF 全体を絞る速さ（bps）」かシート「スイッチの QoS（ポート）」の「帯域の上限（待ち行列 1〜4。bps）」に書き、元の % ・1/値のセルを空にしてください）') }}"
+    note: "{{ fail(p.if_name ~ ': 上限をポートの速さ ' ~ base ~ ' Mbps で kbps にすると ' ~ (low | join('・')) ~ ' kbps になり、QX（QX-S5600G・QX-S5300G）の下限 1000 kbps より小さいので書けません（1000 にすると元の機器より多く通ります。8 kbps から書ける機種なら、bps を「QoS の適用」の出力の「IF 全体を絞る速さ（bps）」かシート「スイッチの QoS（ポート）」の「帯域の上限（待ち行列 1〜4。bps）」に書き、元の % ・1/値のセルを空にしてください）', value='') }}"
   - id: cq2.adapt.note
     for: switch_qos_ports
     as: p

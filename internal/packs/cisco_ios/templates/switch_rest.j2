@@ -27,7 +27,7 @@ no {{ flag[1] }}
 {% set sw3.line = true %}
 {{ flag[1] }}
 {% elif g[flag[0]] == false %}
-{{ fail('「' ~ flag[2] ~ '」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）') }}
+{{ fail('「' ~ flag[2] ~ '」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）', value='') }}
 {% endif %}
 {% endfor %}
 {% if g.dhcp_snooping_remote_id %}
@@ -74,7 +74,7 @@ ip igmp snooping vlan {{ v.vlan }}
 {% if v.querier == true %}
 ip igmp snooping vlan {{ v.vlan }} querier
 {% elif v.querier == false %}
-{{ fail('VLAN ' ~ v.vlan ~ ' の IGMP スヌーピングの「問い合わせ役」の「無効」は書けません（セルを空にしてください）') }}
+{{ fail('VLAN ' ~ v.vlan ~ ' の IGMP スヌーピングの「問い合わせ役」の「無効」は書けません（セルを空にしてください）', value='') }}
 {% endif %}
 {% if v.querier_address %}
 ip igmp snooping vlan {{ v.vlan }} querier address {{ v.querier_address }}
@@ -82,7 +82,7 @@ ip igmp snooping vlan {{ v.vlan }} querier address {{ v.querier_address }}
 {% if v.immediate_leave == true %}
 ip igmp snooping vlan {{ v.vlan }} immediate-leave
 {% elif v.immediate_leave == false %}
-{{ fail('VLAN ' ~ v.vlan ~ ' の IGMP スヌーピングの「抜けたらすぐ止める」の「無効」は書けません（セルを空にしてください）') }}
+{{ fail('VLAN ' ~ v.vlan ~ ' の IGMP スヌーピングの「抜けたらすぐ止める」の「無効」は書けません（セルを空にしてください）', value='') }}
 {% endif %}
 {% for p in v.mrouter_ifs %}
 ip igmp snooping vlan {{ v.vlan }} mrouter interface {{ p }}

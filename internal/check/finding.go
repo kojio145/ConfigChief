@@ -39,6 +39,11 @@ type Finding struct {
 	// Key tells the same finding apart from the others, and stays the same
 	// from run to run while nothing about it changes (appendix C 3).
 	Key string
+	// Value is the value the cell of Ref is put right with, if HasValue:
+	// the check knows the one value (spec 14.52). "" with HasValue = the
+	// cell is emptied. Not part of the key.
+	Value    string
+	HasValue bool
 }
 
 // New makes a finding and gives it its key.

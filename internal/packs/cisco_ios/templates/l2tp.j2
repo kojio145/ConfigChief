@@ -31,7 +31,7 @@
 {{ fail(what ~ ' は張り方が dynamic なので、セッション ID とクッキーは書けません（両端が自分で決めます。セルを空にするか、張り方を manual にしてください）') }}
 {% endif %}
 {% if x.pmtu == false or x.df_bit == false %}
-{{ fail(what ~ ' の「経路 MTU の検出」「DF ビットを立てる」の「無効」は書けません（書かないことが無効です。セルを空にしてください）') }}
+{{ fail(what ~ ' の「経路 MTU の検出」「DF ビットを立てる」の「無効」は書けません（書かないことが無効です。セルを空にしてください）', value='') }}
 {% endif %}
 {% for y in t.l2tpv3 %}
 {% if y.if_name == x.if_name %}

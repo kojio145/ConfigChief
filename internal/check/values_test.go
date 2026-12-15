@@ -273,3 +273,21 @@ func TestValuesPlaceholders(t *testing.T) {
 		t.Errorf("got %q", got)
 	}
 }
+
+// V-110 knows the value put right (spec 14.52): the wide letters made
+// narrow and the spaces around taken away.
+func TestOddValueCleaned(t *testing.T) {
+	sc := defs(t)
+	ds := good(t, sc)
+	put(t, sc, ds, "interfaces", "device", "rt-a02", "name", "Loopback0", "enabled", "true", "description", " ｓａｍｐｌｅ－１２ ")
+	fs, _ := run(sc, ds, nil)
+	for _, f := range fs {
+		if f.RuleID == "V-110" {
+			if !f.HasValue || f.Value != "sample－12" {
+				t.Errorf("V-110 value %v %q", f.HasValue, f.Value)
+			}
+			return
+		}
+	}
+	t.Fatal("no V-110")
+}

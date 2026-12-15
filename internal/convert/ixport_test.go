@@ -188,3 +188,23 @@ func TestApplyMergesPort(t *testing.T) {
 	}
 	wantMap(t, "to another vendor", got, map[string]string{"Ge0": "Gi8", "Ge0.0": "Gi8", "Ge0.1": "Gi8.10"})
 }
+
+// An interface a line monitor names is carried over even when it is shut
+// down (spec 14.51): before, the proposal gave it "-" and the rewriting
+// left the monitor without its target. A shut port nothing names still
+// gets "-". Made-up values.
+func TestShapeWatchedKept(t *testing.T) {
+	d := model.NewDataset("old")
+	put(d, "devices", k("hostname", "rt-a01"), "vendor", "cisco_ios")
+	put(d, "interfaces", k("device", "rt-a01", "name", "Fa0"), "enabled", "true", "kind", "physical")
+	put(d, "switchports", k("device", "rt-a01", "if_name", "Fa0"), "mode", "access", "access_vlan", "10")
+	put(d, "interfaces", k("device", "rt-a01", "name", "Vlan10"), "enabled", "true", "kind", "vlan", "vlan_id", "10", "ipv4", "192.0.2.1/26")
+	put(d, "interfaces", k("device", "rt-a01", "name", "Gi8"), "enabled", "false", "kind", "physical", "ipv4", "203.0.113.2/30")
+	put(d, "interfaces", k("device", "rt-a01", "name", "Gi9"), "enabled", "false", "kind", "physical")
+	put(d, "tracks", k("device", "rt-a01", "id", "1"), "type", "interface", "target", "Gi8")
+	got := proposeSwitch(t, d)
+	wantMap(t, "watched", got, map[string]string{"Gi9": "-"})
+	if got["Gi8"] == "" || got["Gi8"] == "-" {
+		t.Errorf("watched Gi8 → %q, want a new port", got["Gi8"])
+	}
+}

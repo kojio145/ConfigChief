@@ -17,7 +17,7 @@ access-session accounting attributes filter-list list {{ g.accounting_filter_lis
 {% if g[flag[0]] == true %}
 {{ flag[1] }}
 {% elif g[flag[0]] == false %}
-{{ fail('認証と機器追跡の全体設定の「' ~ flag[2] ~ '」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）') }}
+{{ fail('認証と機器追跡の全体設定の「' ~ flag[2] ~ '」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）', value='') }}
 {% endif %}
 {% endfor %}
 {% if g.dot1x_critical_recovery_delay != '' %}
@@ -62,7 +62,7 @@ service-template {{ x.name }}
 {% if x.voice_vlan == true %}
  voice vlan
 {% elif x.voice_vlan == false %}
-{{ fail('サービスのテンプレート ' ~ x.name ~ ' の「音声 VLAN を許す」の「無効」は書けません（セルを空にしてください）') }}
+{{ fail('サービスのテンプレート ' ~ x.name ~ ' の「音声 VLAN を許す」の「無効」は書けません（セルを空にしてください）', value='') }}
 {% endif %}
 {% if x.acl %}
  access-group {{ x.acl }}
@@ -153,7 +153,7 @@ service-template {{ x.name }}
 {% if x.trusted_port == true %}
  trusted-port
 {% elif x.trusted_port == false %}
-{{ fail(what ~ ' の「信頼するポート」の「無効」は書けません（セルを空にしてください）') }}
+{{ fail(what ~ ' の「信頼するポート」の「無効」は書けません（セルを空にしてください）', value='') }}
 {% endif %}
 {% endfor %}
 {% for c in t.auth_classes %}

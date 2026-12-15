@@ -6,7 +6,7 @@
 {{ fail('IPv6 の経路 ' ~ r.prefix ~ ' の説明に空白があります（Cisco の経路の名前は 1 語です）') }}
 {% endif %}
 {% if r.gateway_from %}
-{{ fail('IPv6 の経路 ' ~ r.prefix ~ ': 「ネクストホップの決め方」（' ~ r.gateway_from ~ '）は Cisco では書けません（セルを空にしてください。RA からのデフォルト経路は、シート「IPv6 インタフェース」の「RA の送り元をデフォルト経路にする」で書けます）') }}
+{{ fail('IPv6 の経路 ' ~ r.prefix ~ ': 「ネクストホップの決め方」（' ~ r.gateway_from ~ '）は Cisco では書けません（セルを空にしてください。RA からのデフォルト経路は、シート「IPv6 インタフェース」の「RA の送り元をデフォルト経路にする」で書けます）', value='') }}
 {% endif %}
 {% if not r.next_hop and not r.out_if %}
 {{ fail('IPv6 の経路 ' ~ r.prefix ~ ' に、ネクストホップも出力 IF もありません') }}

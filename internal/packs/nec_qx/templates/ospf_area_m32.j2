@@ -9,5 +9,5 @@
   filter prefix-list {{ x.filter_out }} export
 {% endif %}
 {% if x.auth %}
-{{ fail('OSPF ' ~ x.process_id ~ ' のエリア ' ~ x.area ~ ': 「エリアの認証」は、QX では IF ごとの認証として書きます。このエリアの IF の行に、認証（' ~ x.auth ~ '）と鍵を書き、このセルを空にしてください') }}
+{{ fail('OSPF ' ~ x.process_id ~ ' のエリア ' ~ x.area ~ ': 「エリアの認証」は、QX では IF ごとの認証として書きます。このエリアの IF の行に、認証（' ~ x.auth ~ '）と鍵を書き、このセルを空にしてください', value='') }}
 {% endif %}

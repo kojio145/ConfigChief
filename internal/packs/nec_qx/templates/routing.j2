@@ -35,7 +35,7 @@ ospf {{ p.process_id }}{{ ' router-id ' ~ p.router_id if p.router_id else '' }}{
 {% if p.passive_default == true %}
  silent-interface all
 {% elif p.passive_default == false %}
-{{ fail('OSPF ' ~ p.process_id ~ ': 「既定を受動にする」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）') }}
+{{ fail('OSPF ' ~ p.process_id ~ ': 「既定を受動にする」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）', value='') }}
 {% endif %}
 {% include 'ospf_m32.j2' %}
 {% set areas = namespace(ids=[]) %}
@@ -138,13 +138,13 @@ ospfv3 {{ p.process_id }}
 {% if p.passive_default == true %}
  silent-interface all
 {% elif p.passive_default == false %}
-{{ fail('OSPFv3 ' ~ p.process_id ~ ': 「既定を受動にする」の「無効」は書けません（セルを空にしてください）') }}
+{{ fail('OSPFv3 ' ~ p.process_id ~ ': 「既定を受動にする」の「無効」は書けません（セルを空にしてください）', value='') }}
 {% endif %}
 {% for o in t.ospfv3_interfaces %}
 {% if o.process_id == p.process_id and o.passive == true and p.passive_default != true %}
  silent-interface {{ o.if_name }}
 {% elif o.process_id == p.process_id and o.passive == false %}
-{{ fail('OSPFv3 ' ~ p.process_id ~ ': ' ~ o.if_name ~ ' の「受動」の「無効」は書けません（セルを空にしてください）') }}
+{{ fail('OSPFv3 ' ~ p.process_id ~ ': ' ~ o.if_name ~ ' の「受動」の「無効」は書けません（セルを空にしてください）', value='') }}
 {% endif %}
 {% endfor %}
 {% set blk = 'ospfv3 ' ~ p.process_id %}
@@ -196,7 +196,7 @@ bgp {{ p.asn | required('BGP の AS 番号') }}
  timer keepalive {{ p.keepalive | required('BGP の Keepalive（QX は、Keepalive と Hold を組で書きます）') }} hold {{ p.holdtime | required('BGP の Hold') }}
 {% endif %}
 {% if p.log_neighbor_changes != '' %}
-{{ fail('BGP: 「ネイバーの変化を記録」は、このパックでは書けません（セルを空にしてください）') }}
+{{ fail('BGP: 「ネイバーの変化を記録」は、このパックでは書けません（セルを空にしてください）', value='') }}
 {% endif %}
 {% for fam in ['4', '6'] %}
 {% for n in (t.bgp_neighbors if fam == '4' else t.bgp_ipv6_neighbors) %}

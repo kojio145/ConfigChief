@@ -30,7 +30,7 @@ logging buffered{{ ' ' ~ device.log_buffer_size if device.log_buffer_size != '' 
 {% elif device.log_buffer_size != '' or device.log_buffer_mode %}
 {{ fail('機器内ログの大きさ・いっぱいのときの動きは、「機器内にログを溜める」が有効のときだけ書けます') }}
 {% elif device.log_buffer == false %}
-{{ fail('「機器内にログを溜める」の無効は書けません（no logging buffered が保存した文面に出るかを確かめていません。セルを空にしてください）') }}
+{{ fail('「機器内にログを溜める」の無効は書けません（no logging buffered が保存した文面に出るかを確かめていません。セルを空にしてください）', value='') }}
 {% endif %}
 {% if device.log_severity %}
 logging subsystem all {{ device.log_severity | lex('log_level') }}
@@ -74,12 +74,12 @@ username {{ u.name }} password plain {{ u.secret | required('パスワード') }
 {% if device.forward_cache == true %}
 ip ufs-cache enable
 {% elif device.forward_cache == false %}
-{{ fail('「転送のキャッシュ」の無効は書けません（no ip ufs-cache enable が保存した文面に出るかを確かめていません。セルを空にしてください）') }}
+{{ fail('「転送のキャッシュ」の無効は書けません（no ip ufs-cache enable が保存した文面に出るかを確かめていません。セルを空にしてください）', value='') }}
 {% endif %}
 {% if device.forward_cache_ipv6 == true %}
 ipv6 ufs-cache enable
 {% elif device.forward_cache_ipv6 == false %}
-{{ fail('「転送のキャッシュ（IPv6）」の無効は書けません（no ipv6 ufs-cache enable が保存した文面に出るかを確かめていません。セルを空にしてください）') }}
+{{ fail('「転送のキャッシュ（IPv6）」の無効は書けません（no ipv6 ufs-cache enable が保存した文面に出るかを確かめていません。セルを空にしてください）', value='') }}
 {% endif %}
 {% if device.name_servers_vrf and not device.name_servers %}
 {{ fail('DNS サーバの VRF がありますが、DNS サーバがありません') }}

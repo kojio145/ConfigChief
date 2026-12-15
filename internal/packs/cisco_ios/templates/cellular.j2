@@ -36,7 +36,7 @@ controller Cellular {{ m.controller }}
 {% if m.link_recovery == false %}
  lte modem link-recovery disable
 {% elif m.link_recovery == true %}
-{{ fail(what ~ ' の「通信できないモデムを自動でやり直す」の「有効」は書けません（機器の既定です。セルを空にしてください）') }}
+{{ fail(what ~ ' の「通信できないモデムを自動でやり直す」の「有効」は書けません（機器の既定です。セルを空にしてください）', value='') }}
 {% endif %}
 {% if m.link_recovery_rssi != '' %}
  lte modem link-recovery rssi onset-threshold {{ m.link_recovery_rssi }}

@@ -699,7 +699,7 @@ VLAN・内蔵スイッチ・ブリッジの「読まない行」と「確かめ�
 | BGP で書けない形 | 65535 を超える AS 番号（止まります）、VRF の行のルータ ID（この機種は VRF ごとに決められません。止まります）、VRF が空の行がない BGP（止まります） |
 | VRF の BGP | `router bgp <AS>` の下に `vrf <VRF>` のブロックを書き、その中にネイバーと `address-family ipv4 unicast` を書きます（機能説明書 2.17.7 の例の形）。AS 番号は機器に 1 つなので、全部の行で同じでなければ止まります |
 | BGP の再配布 | 元が ospf の行は、「OSPF のプロセス番号」があれば `redistribute ospf <番号>` と書きます |
-| VRRP | 行が 1 つでもあれば `vrrp enable` を書きます。インタフェースの下に `vrrp <番号> ip`・`priority`・`preempt`（無効なら `no vrrp <番号> preempt`）・`timers advertisement <秒>`・`authentication <鍵>`。方式が hsrp の行、認証 md5 は止まります。回線監視との連動は「回線監視」の節です |
+| VRRP | 行が 1 つでもあれば `vrrp enable` を書きます。インタフェースの下に `vrrp <番号> ip`・`priority`・`preempt`（無効なら `no vrrp <番号> preempt`）・`timers advertisement <秒>`・`authentication <鍵>`。方式が hsrp の行は、VRRP に置き換えて知らせます（G-614。切り戻しが空なら無効、広告間隔が空なら 3 秒、回線監視があって減点が空なら 10 にして、HSRP の動きに合わせます。版・Hold・仮想 MAC・起動後の切り戻し待ち・切り戻しで同期を待つ上限は外します）。同じグループの相手が HSRP のまま残る機器なら、相手も VRRP にします。認証 md5 は止まります。回線監視との連動は「回線監視」の節です |
 | VRRP の版 3（IPv6） | 冗長化（IPv6 の VRRP）の行は、インタフェースの下に `vrrp <番号> ipv6 <仮想リンクローカルアドレス>`、仮想グローバルアドレスごとに `vrrp <番号> ipv6 <アドレス>`、`priority`・`preempt`（無効なら `no vrrp <番号> preempt`）、広告間隔は秒で割り切れれば `timers advertisement <秒>`、そうでなければ `timers advertisement csec <センチ秒>`。行が 1 つでもあれば `vrrp enable` を書きます |
 | VRRP の版 3 で書けない形（G-601） | IPv4 の VRRP か、ほかの IF の IPv6 の VRRP と同じ番号（機器の中で番号を重ねられません。FD 2.27.1）、30 秒を超える広告間隔・10 ミリ秒で割り切れない広告間隔、回線監視（`action … ip decrement-vrrp-priority` が IPv6 のグループに効くかを資料で確かめられません）、fe80::/10 にない仮想リンクローカルアドレス。切り戻し待ちは書きません（値があれば G-602） |
 | VRRP の版の置き換え | 機器の「VRRP の版（IPv4）」が 3 なら、列を空にして、IPv4 のグループを版 2 で書きます。IPv4 の VRRP の行があれば G-614 で知らせます（同じグループの相手が版 3 だけの機器ならつながらないため。X-405）。冗長化の「版 2 の相手とも話す」は、この機器の IPv4 の VRRP がいつもそう動くので、知らせずに空にします |

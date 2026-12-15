@@ -4,7 +4,7 @@
    The device forwards IPv6 wherever an interface has it switched on: the
    switch of the whole device is read and writes no line. #}
 {% if device.ipv6_routing == false %}
-{{ fail('「IPv6 の転送」を無効にする書き方は NEC IX にありません（IPv6 を使う IF があれば転送します。セルを空にしてください）') }}
+{{ fail('「IPv6 の転送」を無効にする書き方は NEC IX にありません（IPv6 を使う IF があれば転送します。セルを空にしてください）', value='') }}
 {% endif %}
 {% for v in t.ipv6_interfaces %}
 {% set n = namespace(seen=false) %}
@@ -356,7 +356,7 @@ ipv6 dhcp client-profile {{ v.pd_request if v.pd_request else 'dhcpv6-' ~ loop.i
 {% endfor %}
 {% set what = v.if_name ~ ' の DHCPv6 サーバ' %}
 {% if v.dhcp_address_prefix %}
-{{ fail(what ~ ': 「端末へ配るアドレスのプレフィックス」は NEC IX では書けません（NEC IX の DHCPv6 サーバは、プレフィックスと DNS・NTP だけを配ります。端末のアドレスは RA で配る形にして、セルを空にしてください）') }}
+{{ fail(what ~ ': 「端末へ配るアドレスのプレフィックス」は NEC IX では書けません（NEC IX の DHCPv6 サーバは、プレフィックスと DNS・NTP だけを配ります。端末のアドレスは RA で配る形にして、セルを空にしてください）', value='') }}
 {% endif %}
 {% set pd = namespace(nla=-1) %}
 {% if v.dhcp_pd_pool or v.dhcp_pd_length or v.dhcp_pd_from %}
@@ -382,7 +382,7 @@ ipv6 dhcp client-profile {{ v.pd_request if v.pd_request else 'dhcpv6-' ~ loop.i
 {{ fail(what ~ ': 「上流からもらったプレフィックスから配る」の名前 ' ~ v.dhcp_pd_from ~ ' が、どの IF の「プレフィックスをもらう（DHCPv6-PD）」にもありません') }}
 {% endif %}
 {% if v.dhcp_pd_valid or v.dhcp_pd_valid == 0 or v.dhcp_pd_preferred or v.dhcp_pd_preferred == 0 %}
-{{ fail(what ~ ': 上流からもらったプレフィックスを配り直す行には、有効時間・推奨時間を書けません（上流の値が使われます。セルを空にしてください）') }}
+{{ fail(what ~ ': 上流からもらったプレフィックスを配り直す行には、有効時間・推奨時間を書けません（上流の値が使われます。セルを空にしてください）', value='') }}
 {% endif %}
 {% endif %}
 ipv6 dhcp server-profile {{ v.dhcp_server }}

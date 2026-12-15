@@ -199,3 +199,40 @@ func TestFailed(t *testing.T) {
 		}
 	}
 }
+
+// A template that stops names the place in the design data it stopped at
+// (spec 14.52): the column its condition read for fail(…), the empty
+// column for required(…); "セルを空にしてください" comes with the value "".
+func TestFailurePlaces(t *testing.T) {
+	want := map[string][3]string{ // case → rule, table|column, a part of the message
+		"dynamic_failed": {"G-601", "ospf_interfaces|auth_type", "認証が simple でも md5 でもありません"},
+		"failed":         {"G-606", "snmp_hosts|community", "コミュニティ"},
+	}
+	cs := cases(t, "nec_ix")
+	for name, w := range want {
+		found := false
+		for _, f := range cs[name].Findings {
+			if f.RuleID == w[0] && strings.Contains(f.Message, w[2]) {
+				found = true
+				if got := f.Ref.Table + "|" + f.Ref.Column; got != w[1] {
+					t.Errorf("%s: %s at %s, want %s", name, f.Message, got, w[1])
+				}
+			}
+		}
+		if !found {
+			t.Errorf("%s: no %s with %q", name, w[0], w[2])
+		}
+	}
+	emptied := false
+	for _, f := range cs["rip_failed"].Findings {
+		if strings.Contains(f.Message, "セルを空にしてください") {
+			emptied = true
+			if !f.HasValue || f.Value != "" || f.Ref.Column == "" {
+				t.Errorf("rip_failed: %q has no value to empty the cell (%+v)", f.Message, f.Ref)
+			}
+		}
+	}
+	if !emptied {
+		t.Error("rip_failed: no finding asks to empty a cell")
+	}
+}

@@ -1227,6 +1227,10 @@
   }
 
   function render() {
+    // The balloon of a finding lies over the page (spec 14.52): it goes with
+    // the table, and is put again when the table is drawn.
+    const fxb = $("fx-balloon");
+    if (fxb) fxb.remove();
     drawNav();
     const main = $("main");
     const top = main.scrollTop;
@@ -5042,6 +5046,16 @@ async function readCase() {
     }, true, "台");
   }
 
+  // atWords names the cell of a finding: "シート!C5", or, when the finding
+  // names its column, the sheet, the row and the heading (an empty cell has
+  // the place of its row; spec 14.52).
+  function atWords(f) {
+    const i = f.at.lastIndexOf("!");
+    const m = i < 0 ? null : /^[A-Z]+(\d+)$/.exec(f.at.slice(i + 1));
+    if (!f.colKey || !f.column || !m) return `セル ${f.at}`;
+    return `シート「${f.at.slice(0, i)}」の ${m[1]} 行目、列「${f.column}」`;
+  }
+
   // stateOnce is the state of a finding beside its severity: a finding for
   // information has the same word for both, told once.
   const stateOnce = (f) => (f.stateWord === f.word ? "" : f.stateWord);
@@ -5058,9 +5072,14 @@ async function readCase() {
       h("dt", null, "重大度と状態"), h("dd", null, h("span", { class: "tag sev-" + f.severity }, f.word), " ", stateOnce(f)),
       h("dt", null, "機器"), h("dd", null, f.device || "（案件全体）"),
       place ? [h("dt", null, "場所"), h("dd", null, place)] : null,
-      f.at ? [h("dt", null, "パラメータブックのセル"), h("dd", { class: "code" }, f.at)] : null,
+      f.at ? [h("dt", null, "パラメータブックのセル"), h("dd", null, atWords(f))] : null,
       h("dt", null, "内容"), h("dd", null, f.message),
       f.fix ? [h("dt", null, "直し方"), h("dd", null, f.fix)] : null,
+      // What the cell is put right with, and the old lines the row goes
+      // back to (spec 14.52).
+      f.hasValue ? [h("dt", null, "直す値の案"), h("dd", null, f.value === "" ? "セルを空にする" : h("span", { class: "code" }, f.value), h("span", { class: "dim small" }, "（表で開くと、セルの横のボタンで入れられます）"))] : null,
+      f.oldLines && f.oldLines.length ? [h("dt", null, "元のコンフィグ"), h("dd", null, h("div", { class: "dim small" }, f.oldFile),
+        h("pre", { class: "fx-old" }, f.oldLines.map((l) => h("div", { class: l.above ? "dim" : null }, (l.no ? String(l.no).padStart(5) + "  " : "       ") + l.text))))] : null,
       // A long list of evidence (a finding of a device with many pairs)
       // shows its first lines; the rest waits folded (spec 14.31.1).
       f.evidence.length ? [h("dt", null, "根拠"), f.evidence.slice(0, EVIDENCE_SHOWN).map((p) => h("dd", { class: "code" }, `${p.label}: ${p.value}`)),
@@ -8021,6 +8040,7 @@ async function readCase() {
     st.edit.find.onlySel = false;
     const c = gCounts();
     if (c.all) G.say = `下書きを読み込みました（${c.all} 件）`;
+    fxBuild();
   }
 
   // gLook notes how the table is looked at: the filters, the sort, the
@@ -8130,9 +8150,14 @@ async function readCase() {
       st.res.scope = "";
       st.mig.scope = "";
       st.edit.finding = null;
+      st.edit.fx = null;
     }
-    // The finding the table is opened for stays over it (spec 14.46.4).
-    if (want && want.finding) st.edit.finding = want.finding;
+    // The finding the table is opened for stays over it (spec 14.46.4), and
+    // the cells of the findings are marked (spec 14.52).
+    if (want && want.finding) {
+      st.edit.finding = want.finding;
+      fxStart(want.finding);
+    }
     st.page = "edit";
     st.error = "";
     run("パラメータブックを読んでいます", async () => {
@@ -8148,10 +8173,21 @@ async function readCase() {
       await gLoad(id);
       if (want && want.look) gLookAgain(want.look);
       if (want && want.row) {
+        // The column of the finding, when it names one: an empty cell has
+        // the place of its row (spec 14.52).
+        const byKey = want.finding && want.finding.colKey ? G.cols.find((c) => c.key === want.finding.colKey && !c.dropped && c.col >= 0) : null;
+        if (byKey) want.col = byKey.col;
         gJump(want.row, want.col);
         const ci = G.cols.findIndex((c) => c.col === want.col && !c.dropped);
         G.target = { row: want.row, ci };
       } else if (want && want.finding) gNarrowTo(want);
+      // A draft kept from before may have put the cells right already: the
+      // device of the finding is checked again at once (spec 14.52).
+      const fx = st.edit.fx;
+      if (fx && want && want.finding && ed.list.draft > 0 && want.finding.device) {
+        fx.pending.add(want.finding.device);
+        setTimeout(fxRecheck, 0);
+      }
     });
   }
 
@@ -8807,6 +8843,8 @@ async function readCase() {
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && tipEl && !tipEl.hidden) tipHide(); }, true);
   document.addEventListener("mousedown", () => { tipOn = null; if (tipEl) tipEl.hidden = true; }, true);
   document.addEventListener("scroll", () => { tipOn = null; if (tipEl) tipEl.hidden = true; }, true);
+  document.addEventListener("scroll", (e) => { if (e.target && e.target.id !== "g-wrap" && $("fx-balloon")) fxStick(); }, true);
+  window.addEventListener("resize", () => { if ($("fx-balloon")) fxStick(); });
 
   function gColTip(c) {
     const parts = [c.title];
@@ -8854,10 +8892,11 @@ async function readCase() {
       const ro = r.formula.has(ci);
       const td = document.createElement("td");
       const tgt = G.target && r.row === G.target.row && ci === G.target.ci;
-      const k = cls(c < G.lefts.length - 1 && "g-stick", !blank && v !== r.base[ci] && "chg", bad && "err", conf && "conf", ro && "ro", tgt && "g-target");
+      const fm = G.fx && G.fx.size ? G.fx.get(r.uid + "|" + ci) : null;
+      const k = cls(c < G.lefts.length - 1 && "g-stick", !blank && v !== r.base[ci] && "chg", bad && "err", conf && "conf", ro && "ro", tgt && "g-target", fm && "fx-" + fm.state);
       if (k) td.className = k;
       if (c < G.lefts.length - 1) td.style.left = G.lefts[c] + "px";
-      const title = bad || (conf ? "Excel 側で変わっています（今の値: " + (col.secret ? "***" : r.theirs[ci] || "空") + "）。保存のときに、どちらを残すかを選べます" : ro ? "式の入ったセルです（この表では直せません）" : "");
+      const title = bad || (fm ? (fm.state === "fixed" ? "直りました: " : "指摘: ") + fm.f.message : "") || (conf ? "Excel 側で変わっています（今の値: " + (col.secret ? "***" : r.theirs[ci] || "空") + "）。保存のときに、どちらを残すかを選べます" : ro ? "式の入ったセルです（この表では直せません）" : "");
       if (title) td.title = title;
       td.dataset.r = vr;
       td.dataset.c = c;
@@ -8934,6 +8973,7 @@ async function readCase() {
     if (rd) rd.disabled = !G.redo.length;
     const del = $("g-del");
     if (del) del.textContent = gSelRows().length && gSelRows().every((r) => r.del) ? "消すのを取り消す" : "行を消す";
+    fxNote();
   }
 
   // gNextBad puts the cursor on the next cell whose value does not fit its
@@ -9054,6 +9094,7 @@ async function readCase() {
     const del = $("g-del");
     if (del) del.textContent = gSelRows().length && gSelRows().every((r) => r.del) ? "消すのを取り消す" : "行を消す";
     gCellInfo();
+    fxPlace();
   }
 
   function gEnsureVisible(r, c) {
@@ -9199,6 +9240,7 @@ async function readCase() {
     }
     gCheck(tx.filter((o) => o.t === "c"));
     gScheduleSave();
+    fxChanged(tx);
   }
 
   function gUndo(redo) {
@@ -9313,6 +9355,8 @@ async function readCase() {
     ta.style.height = Math.max(b.height, lines > 1 ? Math.min(lines, 8) * 20 + 8 : 0) + "px";
     G.wrap.appendChild(ta);
     G.edit = { ta, uid: r.uid, c, mode: initial != null ? "enter" : "edit", masked: masked && initial == null };
+    const fb = $("fx-balloon");
+    if (fb) fb.remove();
     $("g-dd").hidden = true;
     $("g-fill").hidden = true;
     ta.focus();
@@ -10953,21 +10997,257 @@ async function readCase() {
     openEdit({ sheet: "devices" });
   }
 
+  // ---- the findings on the cells of the table (spec 14.52) ----
+  // st.edit.fx holds the findings of the result the table was opened from:
+  // their cells are marked red; a cell whose finding went away after a
+  // check of its device with the draft is marked green. A finding is told
+  // apart by its sheet, the values of its key, its device and its column
+  // (cid): the row may move with the draft.
+  const fxCid = (f) => [f.device, f.sheet, (f.keys || []).join("\u0001"), f.colKey || "", f.sheet ? "" : f.at].join("\u0000");
+  const fxOpen = (f) => f && (f.state === "open" || f.state === "fix") && f.severity !== "info";
+
+  function fxStart(finding) {
+    const v = st.res && st.res.view;
+    const list = v && !v.draft ? v.findings.filter(fxOpen) : finding && fxOpen(finding) ? [finding] : [];
+    if (finding && fxOpen(finding) && !list.some((f) => f.key === finding.key)) list.push(finding);
+    st.edit.fx = { list, fixed: new Map(), open: finding ? fxCid(finding) : "", pending: new Set(), timer: 0, busy: false, err: "", done: 0 };
+  }
+
+  // fxRowKeys gives the values of the key of a row of the table, the device
+  // apart, as a text to look a finding up by.
+  function fxRowKeys(r) {
+    const vals = [];
+    G.cols.forEach((c, ci) => { if (c.isKey && ci !== G.v.device && !c.dropped) vals.push(r.cells[ci]); });
+    return vals.sort().join("\u0001");
+  }
+
+  // fxBuild finds the cells of the findings on the sheet of the table:
+  // G.fx maps "uid|ci" to { f, state }.
+  function fxBuild() {
+    if (!G) return;
+    G.fx = new Map();
+    const fx = st.edit.fx;
+    if (!fx) return;
+    const byKey = new Map();
+    for (const r of G.rows) {
+      if (r.row === 0 || r.del) continue;
+      const dev = G.v.device >= 0 ? r.cells[G.v.device] : "";
+      byKey.set(dev + "\u0000" + fxRowKeys(r), r);
+    }
+    const byRow = new Map(G.rows.filter((r) => r.row > 0).map((r) => [r.row, r]));
+    const place = (f) => {
+      let r = null, ci = -1;
+      const onSheet = f.sheet === G.id || (f.at && f.at.slice(0, f.at.lastIndexOf("!")) === G.v.name);
+      if (!onSheet) return null;
+      if (f.sheet === G.id && f.keys && f.keys.length) r = byKey.get((G.v.device >= 0 ? f.device : "") + "\u0000" + f.keys.slice().sort().join("\u0001")) || null;
+      const m = f.at ? /!([A-Z]+)(\d+)$/.exec(f.at) : null;
+      if (!r && m) r = byRow.get(+m[2]) || null;
+      if (!r) return null;
+      if (f.colKey) ci = G.cols.findIndex((c) => c.key === f.colKey && !c.dropped);
+      if (ci < 0 && m) {
+        const col = [...m[1]].reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0) - 1;
+        ci = G.cols.findIndex((c) => c.col === col && !c.dropped);
+      }
+      if (ci < 0) ci = G.cols.findIndex((c, i) => c.isKey && i !== G.v.device && !c.dropped);
+      return ci < 0 ? null : { r, ci };
+    };
+    const put = (f, state) => {
+      const p = place(f);
+      if (!p) return;
+      const k = p.r.uid + "|" + p.ci;
+      const had = G.fx.get(k);
+      if (had && had.state === "bad") {
+        if (state === "bad") had.more.push(f);
+        return;
+      }
+      G.fx.set(k, { f, state, more: [], cid: fxCid(f) });
+    };
+    for (const f of fx.fixed.values()) put(f, "fixed");
+    for (const f of fx.list) put(f, "bad");
+  }
+
+  // fxAt gives the mark of a cell of the view (null = none).
+  function fxAt(vr, c) {
+    if (!G || !G.fx || !G.fx.size) return null;
+    const r = gRowAt(vr);
+    return r ? G.fx.get(r.uid + "|" + G.vc[c]) || null : null;
+  }
+
+  // fxCounts: the cells of this sheet still to put right, and those put
+  // right.
+  function fxCounts() {
+    let bad = 0, fixed = 0;
+    if (G && G.fx) for (const m of G.fx.values()) m.state === "bad" ? bad++ : fixed++;
+    return { bad, fixed };
+  }
+
+  // fxChanged notes the devices of the rows a change touched, and checks
+  // them again a moment after the last change.
+  function fxChanged(tx) {
+    const fx = st.edit.fx;
+    if (!fx || !G) return;
+    for (const o of tx) {
+      if (!o.r) continue;
+      let dev = G.v.device >= 0 ? o.r.cells[G.v.device] : "";
+      if (!dev || dev === "*" || dev.startsWith("@")) dev = st.edit.forDevice || "";
+      if (dev) fx.pending.add(dev);
+    }
+    if (!fx.pending.size) return;
+    clearTimeout(fx.timer);
+    fx.timer = setTimeout(fxRecheck, 600);
+  }
+
+  async function fxRecheck() {
+    const fx = st.edit.fx;
+    if (!fx || !G) return;
+    if (fx.busy || G.edit) {
+      clearTimeout(fx.timer);
+      fx.timer = setTimeout(fxRecheck, 600);
+      return;
+    }
+    const devs = [...fx.pending];
+    fx.pending.clear();
+    if (!devs.length) return;
+    fx.busy = true;
+    fx.err = "";
+    fxNote();
+    const g = G;
+    try {
+      await gSaveDraft(g);
+      for (const dev of devs) {
+        const v = await api().Recheck(dev);
+        const now = v.findings.filter(fxOpen);
+        const seen = new Set(now.map(fxCid));
+        for (const f of fx.list) if (f.device === dev && !seen.has(fxCid(f))) fx.fixed.set(fxCid(f), f);
+        for (const c of seen) fx.fixed.delete(c);
+        fx.list = fx.list.filter((f) => f.device !== dev).concat(now);
+      }
+      fx.done++;
+    } catch (e) {
+      fx.err = "チェックし直せませんでした: " + errText(e);
+    }
+    fx.busy = false;
+    if (G !== g) return;
+    fxBuild();
+    gRenderBody();
+    fxNote();
+    if (fx.pending.size) fxRecheck();
+  }
+
+  // fxNote tells, over the table, how many cells are left to put right.
+  function fxNote() {
+    const el = $("fx-note");
+    const fx = st.edit.fx;
+    if (!el || !fx || !G) return;
+    const c = fxCounts();
+    el.textContent = "";
+    add(el, [
+      h("span", { class: "fx-key bad" }), ` 直すセル ${c.bad} 個`, "　", h("span", { class: "fx-key fixed" }), ` 直ったセル ${c.fixed} 個`,
+      fx.busy ? h("span", { class: "dim" }, "　チェックしています…") : null,
+      fx.err ? h("span", { class: "g-bad" }, "　" + fx.err) : null,
+      !fx.busy && !fx.err && fx.done && !c.bad ? h("span", { class: "fx-ok" }, "　このシートの指摘は、すべて直りました。保存して「チェック」で確かめます") : null,
+    ]);
+  }
+
+  // fxHelp tells what the column takes (its type, choices, range, note).
+  function fxHelp(col) {
+    const parts = [];
+    if (col.type) parts.push("書くもの: " + (TYPE_WORDS[col.type] || col.type) + (col.list ? "（カンマで区切って複数）" : ""));
+    if (col.choices && col.choices.length) parts.push("書ける値: " + (col.choices.length <= 20 ? col.choices.join("・") : col.choices.slice(0, 20).join("・") + ` ほか ${col.choices.length - 20} 個（▼で選べます）`));
+    if (col.note) parts.push(col.note);
+    return parts;
+  }
+
+  // fxPlace shows the balloon of the cell of the cursor, if it is marked, or
+  // of the finding the table was opened for.
+  function fxPlace() {
+    const old = $("fx-balloon");
+    if (old) old.remove();
+    const fx = st.edit.fx;
+    if (st.page !== "edit" || !fx || !G || !G.wrap || G.edit || !G.fx || !G.fx.size) return;
+    let vr = G.sel.fr, c = G.sel.fc, m = fxAt(vr, c);
+    if (!m && fx.open) {
+      // The cell of the finding the table was opened for, while the cursor
+      // is on it or on no other mark.
+      for (const [k, x] of G.fx) {
+        if (x.cid !== fx.open) continue;
+        const [uid, ci] = k.split("|").map(Number);
+        const v2 = G.view.findIndex((ri) => G.rows[ri].uid === uid), c2 = G.vc.indexOf(ci);
+        if (v2 === vr && c2 === c) m = x;
+        break;
+      }
+    }
+    if (!m || m.hidden) return;
+    const td = G.tds[vr] && G.tds[vr][c];
+    if (!td) return;
+    const r = gRowAt(vr), ci = G.vc[c], col = G.cols[ci];
+    const f = m.f;
+    const cur = r.cells[ci] || "";
+    const shownCur = col.secret && !G.show ? (cur ? "●●●●" : "（空）") : cur === "" ? "（空）" : cur;
+    const sec = (title, ...body) => h("div", { class: "fx-sec" }, h("div", { class: "fx-h" }, title), ...body);
+    const fixed = m.state === "fixed";
+    const hasVal = !fixed && f.hasValue && f.value !== cur;
+    const box = h("div", { class: cls("fx-balloon", fixed ? "fixed" : "bad"), id: "fx-balloon" },
+      button("閉じる", () => { m.hidden = true; if (fx.open === m.cid) fx.open = ""; fxPlace(); G.wrap.focus({ preventScroll: true }); }, { class: "link close" }),
+      h("div", { class: "fx-title" }, fixed ? h("span", { class: "fx-ok" }, "✓ 直りました　") : h("span", { class: "tag sev-" + f.severity }, f.word), " ", h("b", null, `${f.rule} ${f.title}`)),
+      fixed ? h("p", { class: "small" }, "チェックし直したら、この指摘は出なくなりました。保存して「チェック」を押すと、結果に反映されます。") : null,
+      sec("何がだめか", h("div", null, f.message), m.more.length ? h("div", { class: "dim small" }, `このセルには、ほかに ${m.more.length} 件の指摘があります: ` + m.more.map((x) => x.message).join(" / ")) : null),
+      fixed ? null : sec("どう直すか",
+        f.fix ? h("div", null, f.fix) : null,
+        ...fxHelp(col).map((t) => h("div", { class: "dim small" }, t)),
+        hasVal ? h("div", { class: "row" }, button(f.value === "" ? "このセルを空にする" : `「${f.value}」にする`, () => fxUse(r, ci, f.value), { class: "primary", id: "fx-use" })) : null),
+      f.oldLines && f.oldLines.length ? sec(`元のコンフィグ（${f.oldFile}）`, h("pre", { class: "fx-old" }, f.oldLines.map((l) => h("div", { class: l.above ? "dim" : null }, (l.no ? String(l.no).padStart(5) + "  " : "       ") + l.text)))) : null,
+      sec("今の値", h("div", { class: "code" }, shownCur)));
+    // Over the page, not inside the frame of the table: a table of a few
+    // rows would hide the most of it. It follows the cell as the table is
+    // scrolled (gScrolled).
+    document.body.appendChild(box);
+    fxStick();
+  }
+
+  // fxStick puts the balloon beside its cell: under it, or over it when
+  // there is no room under it; hidden while the cell is scrolled away.
+  function fxStick() {
+    const box = $("fx-balloon");
+    if (!box || !G || !G.wrap) return;
+    const td = G.tds[G.sel.fr] && G.tds[G.sel.fr][G.sel.fc];
+    if (!td) return;
+    const b = zBox(td), w = zBox(G.wrap);
+    const out = b.bottom < w.top || b.top > w.bottom || b.right < w.left || b.left > w.right;
+    box.style.visibility = out ? "hidden" : "";
+    const vw = zLen(window.innerWidth), vh = zLen(window.innerHeight);
+    const bw = box.offsetWidth, bh = box.offsetHeight;
+    box.style.left = Math.max(4, Math.min(b.left, vw - bw - 12)) + "px";
+    const below = b.bottom + 6 + bh <= vh - 4 || b.top - bh - 6 < 4;
+    box.style.top = Math.max(4, below ? b.bottom + 6 : b.top - bh - 6) + "px";
+  }
+
+  // fxUse puts the value a finding proposes into its cell.
+  function fxUse(r, ci, value) {
+    const vr = G.view.findIndex((ri) => G.rows[ri] === r), c = G.vc.indexOf(ci);
+    if (vr < 0 || c < 0) return;
+    gSetCells([[vr, c, value]]);
+    gSay("セルに入れました。チェックし直しています");
+    G.wrap.focus({ preventScroll: true });
+  }
+
   // findingOverTable tells, over the table, the finding it was opened for:
   // what is wrong, where, and how to put it right (spec 14.46.4).
   function findingOverTable(f) {
     const ed = st.edit;
     const place = [f.table, f.row, f.column].filter(Boolean).join(" / ");
     const back = ed.back || ed.from;
-    const where = f.at ? (G && G.target ? `セル ${f.at}（枠で囲んだセル）` : `セル ${f.at}`)
+    const where = f.at ? (G && G.target ? `${atWords(f)}（枠で囲んだセル）` : atWords(f))
       : f.sheet && G && G.id === f.sheet ? (G.target ? "枠で囲んだセル" : "この機器と行で絞った表") : "";
     return h("div", { class: "box warn", id: "edit-finding" },
-      button("閉じる", () => { ed.finding = null; G.target = null; render(); }, { class: "link close" }),
+      button("閉じる", () => { ed.finding = null; ed.fx = null; G.target = null; if (G) G.fx = null; render(); }, { class: "link close" }),
       h("div", null, h("b", null, `${f.rule} ${f.title}`), f.device ? `（${f.device}）` : ""),
       h("dl", { class: "finding-over" },
         place ? [h("dt", null, "場所"), h("dd", null, place, where ? h("span", { class: "dim" }, `　→ ${where}`) : null)] : null,
         h("dt", null, "内容"), h("dd", null, f.message),
         h("dt", null, "直し方"), h("dd", null, f.fix || "このチェックの直し方は、指摘の画面の説明を見てください。")),
+      ed.fx ? h("div", { id: "fx-note", class: "fx-note" }) : null,
+      ed.fx ? h("p", { class: "dim small" }, "指摘のあるセルを赤くしています。セルを選ぶと、横に直し方が出ます。直してセルを離れると、その機器をチェックし直して、直ったセルは緑になります（保存はしません）。") : null,
       back && back !== "edit" ? h("div", { class: "row" }, button("指摘へ戻る", () => gLeave().then(() => go(back)), { id: "edit-finding-back" })) : null);
   }
 
@@ -11114,7 +11394,7 @@ async function readCase() {
       gSelect(at.r, at.c);
       gBeginEdit(null);
     });
-    wrap.addEventListener("scroll", () => { G.scroll = [wrap.scrollLeft, wrap.scrollTop]; });
+    wrap.addEventListener("scroll", () => { G.scroll = [wrap.scrollLeft, wrap.scrollTop]; fxStick(); });
     afterDraw.push(() => {
       G.wrap = wrap;
       G.edit = null;

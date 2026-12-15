@@ -356,22 +356,53 @@ func (e *Env) DraftCheck(now time.Time) (*DraftChecked, error) {
 	if d.Count() == 0 {
 		return nil, fmt.Errorf("表の編集の下書きがありません。保存済みのパラメータブックは「チェックだけ」で確かめます")
 	}
-	old, _, err := e.bookBytes()
+	x, moved, err := e.withDraft(d)
 	if err != nil {
 		return nil, err
 	}
+	o, err := x.Generate(GenOptions{CheckOnly: true, Dry: true}, now)
+	if err != nil {
+		return nil, err
+	}
+	return &DraftChecked{Outcome: o, Moved: moved, Draft: d.Count()}, nil
+}
+
+// Recheck checks one device of the book with the draft of the table put
+// in, writing nothing (spec 14.52): the table marks the cells again with
+// what is left. Without a draft, the book as it is.
+func (e *Env) Recheck(device string, now time.Time) (*GenerateOutcome, error) {
+	d, err := e.draft()
+	if err != nil {
+		return nil, err
+	}
+	x := e
+	if d.Count() > 0 {
+		if x, _, err = e.withDraft(d); err != nil {
+			return nil, err
+		}
+	}
+	return x.Generate(GenOptions{Device: device, CheckOnly: true, Dry: true}, now)
+}
+
+// withDraft gives an Env whose book is the book with the draft put in, and
+// whether the draft moves rows.
+func (e *Env) withDraft(d *book.Draft) (*Env, bool, error) {
+	old, _, err := e.bookBytes()
+	if err != nil {
+		return nil, false, err
+	}
 	if old == nil {
-		return nil, fmt.Errorf("パラメータブック %s がありません", e.Proj.Config.Book)
+		return nil, false, fmt.Errorf("パラメータブック %s がありません", e.Proj.Config.Book)
 	}
 	_, bk, err := e.readBook()
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	clearBasis(d, bk)
 	choice := map[string]string{}
 	next, sum, conflicts, err := book.Apply(old, e.Proj.Config.Book, e.Schema, e.lang(), d, choice)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	if next == nil {
 		for _, c := range conflicts {
@@ -382,20 +413,16 @@ func (e *Env) DraftCheck(now time.Time) (*DraftChecked, error) {
 			}
 		}
 		if next, sum, _, err = book.Apply(old, e.Proj.Config.Book, e.Schema, e.lang(), d, choice); err != nil {
-			return nil, err
+			return nil, false, err
 		}
 		if next == nil {
-			return nil, fmt.Errorf("下書きをブックに当てられません")
+			return nil, false, fmt.Errorf("下書きをブックに当てられません")
 		}
 	}
 	x := *e
 	x.draftBook = next
-	o, err := x.Generate(GenOptions{CheckOnly: true, Dry: true}, now)
-	if err != nil {
-		return nil, err
-	}
 	moved := sum.Added+sum.Deleted+sum.Cleared+sum.Sheets+sum.Moved+sum.Shifted+sum.Columns > 0
-	return &DraftChecked{Outcome: o, Moved: moved, Draft: d.Count()}, nil
+	return &x, moved, nil
 }
 
 // CheckValues tells what is wrong with each value for a column of a sheet

@@ -48,7 +48,7 @@ router bgp {{ g.asn }}
 {{ fail('BGP' ~ in_vrf ~ ' の AS 番号が、VRF が空の行と違います（NEC IX の BGP は機器に 1 つです。同じ番号にしてください）') }}
 {% endif %}
 {% if b.router_id %}
-{{ fail('BGP' ~ in_vrf ~ ' のルータ ID は書けません（NEC IX は、VRF ごとのルータ ID を設定できません。セルを空にしてください）') }}
+{{ fail('BGP' ~ in_vrf ~ ' のルータ ID は書けません（NEC IX は、VRF ごとのルータ ID を設定できません。セルを空にしてください）', value='') }}
 {% endif %}
   vrf {{ b.vrf }}
 {% endif %}

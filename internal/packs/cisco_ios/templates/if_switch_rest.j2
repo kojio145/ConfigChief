@@ -62,7 +62,7 @@
 {% if s[flag[0]] == true and flag[1] %}
  {{ flag[1] }}
 {% elif s[flag[0]] == false %}
-{{ fail(what ~ ' の「' ~ flag[2] ~ '」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）') }}
+{{ fail(what ~ ' の「' ~ flag[2] ~ '」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）', value='') }}
 {% endif %}
 {% endfor %}
 {% if s.backup_if %}
@@ -112,7 +112,7 @@
 {% elif l.fast_switchover_dampening != '' %}
 {{ fail('LAG の IF の設定 ' ~ l.if_name ~ ': 「すぐ切り替えたあとの待ち」は、「予備へすぐ切り替える」と一緒に書きます') }}
 {% elif l.fast_switchover == false %}
-{{ fail('LAG の IF の設定 ' ~ l.if_name ~ ' の「予備へすぐ切り替える」の「無効」は書けません（セルを空にしてください）') }}
+{{ fail('LAG の IF の設定 ' ~ l.if_name ~ ' の「予備へすぐ切り替える」の「無効」は書けません（セルを空にしてください）', value='') }}
 {% endif %}
 {% endif %}
 {% endfor %}

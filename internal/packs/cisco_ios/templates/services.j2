@@ -13,7 +13,7 @@ no logging buffered
 !
 {% endif %}
 {% if device.log_buffer_mode == 'one_time' %}
-{{ fail('機器内ログがいっぱいのときに止める（one_time）は Cisco にありません（古いものから上書きします。セルを空にしてください）') }}
+{{ fail('機器内ログがいっぱいのときに止める（one_time）は Cisco にありません（古いものから上書きします。セルを空にしてください）', value='') }}
 {% endif %}
 {% set logs = t.syslog_servers %}
 {% if logs %}

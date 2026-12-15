@@ -48,7 +48,21 @@ type Engine struct {
 	// skip is how many of them are passed over (see Rest).
 	fails, skip int
 	said        bool // fail(…) was called
+	// where tells, when a filter or a function stops the run, the place of
+	// the data it stopped at (spec 14.52); nil = not asked. col is the
+	// column a template named (col='…'), "" = none.
+	where func(kind, col, msg string) any
+	// What the failure that stops the run said of its place: the column a
+	// template named, the value it proposed, and the place where gave.
+	hintCol, hintVal string
+	hasVal           bool
+	at               any
 }
+
+// SetWhere gives the engine a function that tells the place of the data a
+// failure stopped at (spec 14.52). It is asked once for each failure that
+// ends a run.
+func (e *Engine) SetWhere(f func(kind, col, msg string) any) { e.where = f }
 
 // Error is a failed template or expression.
 type Error struct {
@@ -64,6 +78,12 @@ type Error struct {
 	// Said tells that the template said itself what is wrong (fail(…)):
 	// the message is a text for a person as it is.
 	Said bool
+	// Where is what the function given by SetWhere told of the place (nil
+	// = nothing). Value is the value the template proposed for the cell
+	// (fail(…, value='…')), if HasValue (spec 14.52).
+	Where    any
+	Value    string
+	HasValue bool
 }
 
 func (e *Error) Error() string { return e.Msg }
@@ -168,13 +188,19 @@ func New(opt Options) *Engine {
 		}
 		return mjv.FromBool(ok), nil
 	})
-	env.AddFilter("required", func(_ mj.FilterState, v mjv.Value, args []mjv.Value, _ map[string]mjv.Value) (mjv.Value, error) {
+	env.AddFilter("required", func(_ mj.FilterState, v mjv.Value, args []mjv.Value, kw map[string]mjv.Value) (mjv.Value, error) {
 		if v.IsUndefined() || v.IsNone() || text(v) == "" {
+			e.hint(kw)
 			what := "値"
 			if len(args) > 0 {
 				what = text(args[0])
 			}
 			e.kind = "required"
+			// A second argument says why the value can be empty and where
+			// to write it (spec 14.51).
+			if len(args) > 1 && text(args[1]) != "" {
+				return e.stop("%s が空です。%s", what, text(args[1]))
+			}
 			return e.stop("%s が空です", what)
 		}
 		return v, nil
@@ -241,8 +267,9 @@ func New(opt Options) *Engine {
 		s := text(v)
 		return s != "" && strings.IndexFunc(s, notDigit) < 0, nil
 	})
-	env.AddFunction("fail", func(_ *mj.State, args []mjv.Value, _ map[string]mjv.Value) (mjv.Value, error) {
+	env.AddFunction("fail", func(_ *mj.State, args []mjv.Value, kw map[string]mjv.Value) (mjv.Value, error) {
 		e.said = true
+		e.hint(kw)
 		if len(args) == 0 {
 			return e.stop("fail")
 		}
@@ -292,6 +319,7 @@ func (e *Engine) Expand(src string, vars map[string]any) (string, error) {
 		return "", err
 	}
 	e.kind, e.fails, e.skip, e.said = "", 0, 0, false
+	e.hintCol, e.hintVal, e.hasVal, e.at = "", "", false, nil
 	out, err := tpl.Render(named(vars))
 	if err != nil {
 		// Stopped tells the caller that the template itself said what is
@@ -361,6 +389,7 @@ func (e *Engine) Eval(expr string, vars map[string]any) (any, error) {
 	}
 	e.captured = mjv.Undefined()
 	e.kind, e.fails, e.skip, e.said = "", 0, 0, false
+	e.hintCol, e.hintVal, e.hasVal, e.at = "", "", false, nil
 	if _, err := tpl.Render(named(vars)); err != nil {
 		return nil, e.wrapKind(err)
 	}
@@ -411,6 +440,7 @@ func (e *Engine) Render(name string, vars map[string]any, onWrite func(start, en
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	e.kind, e.fails, e.skip, e.said = "", 0, 0, false
+	e.hintCol, e.hintVal, e.hasVal, e.at = "", "", false, nil
 	tpl, err := e.env.GetTemplate(name)
 	if err != nil {
 		return "", nil, e.wrapKind(err)
@@ -439,6 +469,9 @@ func (e *Engine) wrapKind(err error) error {
 		te.Kind = e.kind
 		te.Stopped = e.fails > e.skip
 		te.Said = te.Stopped && e.said
+		if te.Stopped {
+			te.Where, te.Value, te.HasValue = e.at, e.hintVal, e.hasVal
+		}
 	}
 	return out
 }
@@ -460,6 +493,7 @@ func (e *Engine) Rest(name string, vars map[string]any, max int) (rest []*Error,
 	ctx := toValue(vars)
 	for {
 		e.kind, e.fails, e.skip = "", 0, len(rest)+1
+		e.hintCol, e.hintVal, e.hasVal, e.at = "", "", false, nil
 		err := tpl.RenderToWrite(ctx, &writer{})
 		if err == nil {
 			return rest, false
@@ -481,9 +515,26 @@ func (e *Engine) stop(format string, a ...any) (mjv.Value, error) {
 	e.fails++
 	if e.fails <= e.skip {
 		e.kind, e.said = "", false
+		e.hintCol, e.hintVal, e.hasVal = "", "", false
 		return mjv.FromString(""), nil
 	}
+	e.at = nil
+	if e.where != nil {
+		e.at = e.where(e.kind, e.hintCol, fmt.Sprintf(format, a...))
+	}
 	return fail(format, a...)
+}
+
+// hint keeps what a failure says of its place: col='…' and value='…'
+// (spec 14.52).
+func (e *Engine) hint(kw map[string]mjv.Value) {
+	e.hintCol, e.hintVal, e.hasVal = "", "", false
+	if v, ok := kw["col"]; ok {
+		e.hintCol = text(v)
+	}
+	if v, ok := kw["value"]; ok {
+		e.hintVal, e.hasVal = text(v), true
+	}
 }
 
 // Check compiles a template without running it: nil, or what is wrong in it.

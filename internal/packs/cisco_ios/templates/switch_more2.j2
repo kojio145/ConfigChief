@@ -22,7 +22,7 @@ ip arp inspection validate {{ ['src-mac', 'dst-mac', 'ip'] | select('in', g.arp_
 {% set sw2.line = true %}
 {{ flag[1] }}
 {% elif g[flag[0]] == false %}
-{{ fail('「' ~ flag[2] ~ '」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）') }}
+{{ fail('「' ~ flag[2] ~ '」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）', value='') }}
 {% endif %}
 {% endfor %}
 {% if g.mac_notification_interval != '' %}

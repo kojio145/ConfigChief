@@ -856,13 +856,13 @@ crypto map {{ parts[0] }} {{ parts[1] }} ipsec-isakmp dynamic DYN-{{ tag }}
 crypto isakmp aggressive-mode disable
 {% set gs.any = true %}
 {% elif g.aggressive_mode == true %}
-{{ fail('IPsec の全体設定の「アグレッシブモードを受け付ける」の「有効」は書けません（有効は、行がないのと同じです。セルを空にしてください）') }}
+{{ fail('IPsec の全体設定の「アグレッシブモードを受け付ける」の「有効」は書けません（有効は、行がないのと同じです。セルを空にしてください）', value='') }}
 {% endif %}
 {% if g.invalid_spi_recovery == true %}
 crypto isakmp invalid-spi-recovery
 {% set gs.any = true %}
 {% elif g.invalid_spi_recovery == false %}
-{{ fail('IPsec の全体設定の「知らない SPI を受けたら IKE をつなぎ直す」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）') }}
+{{ fail('IPsec の全体設定の「知らない SPI を受けたら IKE をつなぎ直す」の「無効」は書けません（無効は、行がないのと同じです。セルを空にしてください）', value='') }}
 {% endif %}
 {% if g.anti_replay == false %}
 {% if g.replay_window != '' %}
@@ -871,7 +871,7 @@ crypto isakmp invalid-spi-recovery
 crypto ipsec security-association replay disable
 {% set gs.any = true %}
 {% elif g.anti_replay == true %}
-{{ fail('IPsec の全体設定の「再送攻撃の検出」の「有効」は書けません（有効は、行がないのと同じです。セルを空にしてください）') }}
+{{ fail('IPsec の全体設定の「再送攻撃の検出」の「有効」は書けません（有効は、行がないのと同じです。セルを空にしてください）', value='') }}
 {% endif %}
 {% if g.replay_window != '' %}
 {% if (g.replay_window | string) not in ['64', '128', '256', '512', '1024'] %}
