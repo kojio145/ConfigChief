@@ -249,7 +249,7 @@ func (e *Env) projectVars() map[string]any {
 }
 
 // The checks of the generated text, in the order they are told about.
-var genRules = []string{"G-601", "G-602", "G-603", "G-604", "G-605", "G-606", "G-607", "G-608", "G-609", "G-610", "G-611", "G-612", "G-613", "G-614", "G-615", "G-616", "G-617"}
+var genRules = []string{"G-601", "G-602", "G-603", "G-604", "G-605", "G-606", "G-607", "G-608", "G-609", "G-610", "G-611", "G-612", "G-613", "G-614", "G-615", "G-616", "G-617", "G-618"}
 
 const (
 	notWhole    = "コンフィグを最後まで作れなかったため、行っていません"
@@ -306,6 +306,10 @@ func (e *Env) Generate(opt GenOptions, now time.Time) (*GenerateOutcome, error) 
 	out.Inputs = append(out.Inputs, ruleInputs...)
 	tally := out.Tally
 
+	// A line monitor whose watched interface is not carried over gets a
+	// free port of the new model (spec 14.53).
+	picked, lone := e.fillWatched(bk, ds)
+
 	// The values (spec 9.1 step 2).
 	in := check.Input{
 		Schema: e.Schema, Data: ds, Book: bk.Data,
@@ -316,6 +320,7 @@ func (e *Env) Generate(opt GenOptions, now time.Time) (*GenerateOutcome, error) 
 		PackIDs:      e.packIDs(),
 	}
 	findings := check.Values(in, tally)
+	findings = append(findings, picked...)
 	// The pairs of devices (appendix C 1.2), on the values with the defaults
 	// of each device's pack.
 	in.Filled, _, _ = e.bookData(bk)
@@ -410,8 +415,9 @@ func (e *Env) Generate(opt GenOptions, now time.Time) (*GenerateOutcome, error) 
 			p := e.Packs[run.Pack]
 			o, fs := texts[i].o, texts[i].fs
 			fs = append(fs, cases.lines(h, o, p)...)
+			noFreePort(fs, lone)
 			run.Output = o
-			for _, id := range []string{"G-601", "G-603", "G-606", "G-608", "G-609", "G-613"} {
+			for _, id := range []string{"G-601", "G-603", "G-606", "G-608", "G-609", "G-613", "G-618"} {
 				tally.Look(id, h, 1)
 			}
 			// G-602 is looked at unless a template failed (after a step of

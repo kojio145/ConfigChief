@@ -76,7 +76,7 @@ func number(name string) string {
 // nm is what the pack of the old vendor tells of the names (nil: nothing; a
 // subinterface then has no parent the tool could tell), nmNew what the pack
 // of the new vendor tells.
-func byShape(old *model.Dataset, host string, sh *Shape, nm, nmNew Names) map[string]string {
+func byShape(old *model.Dataset, host string, sh *Shape, nm, nmNew Names) (map[string]string, map[string]bool) {
 	of := func(table string) []*model.Row {
 		var out []*model.Row
 		for _, r := range rows(old, table) {
@@ -463,7 +463,7 @@ func byShape(old *model.Dataset, host string, sh *Shape, nm, nmNew Names) map[st
 			take(name, got)
 		}
 	}
-	return out
+	return out, watched
 }
 
 func isVlanIf(i *model.Row) bool {
@@ -520,11 +520,60 @@ func ProposeWith(old, new *model.Dataset, have []book.DeviceMap, shapes Shapes, 
 			continue
 		}
 		if byOld[d.OldHost] == nil {
-			byOld[d.OldHost] = byShape(old, d.OldHost, sh, names.of(vendorOf[d.OldHost]), names.of(d.NewVendor))
+			byOld[d.OldHost], _ = byShape(old, d.OldHost, sh, names.of(vendorOf[d.OldHost]), names.of(d.NewVendor))
 		}
 		if name := byOld[d.OldHost][m.OldIf]; name != "" {
 			m.NewIf, m.Basis = name, BasisShape(sh.ID)
 		}
 	}
 	return dev, ifs
+}
+
+// PickWatched gives a port of the new model for a physical port of an old
+// device that a line monitor watches and that 新旧対照表（ポート） does not carry
+// over (spec 14.53): what the proposal gives for it, else the first port
+// apart from those of the built-in switch. taken tells a name the new
+// device has in use already. The name is that of the base interface where
+// the new vendor keeps ports apart from them; "" = none is free, or the old
+// interface is not a physical port.
+func PickWatched(old *model.Dataset, host, oldIf string, sh *Shape, nm, nmNew Names, taken func(string) bool) string {
+	if sh == nil {
+		return ""
+	}
+	physical := false
+	for _, r := range rows(old, "interfaces") {
+		if r.Get("device") == host && r.Get("name") == oldIf {
+			physical = r.Get("kind") == "physical" && !isVlanIf(r)
+		}
+	}
+	if !physical {
+		return ""
+	}
+	name := func(port string) string {
+		if nmNew != nil {
+			if b := nmNew.PortBase(port); b != "" {
+				return b
+			}
+		}
+		return port
+	}
+	free := func(port string) bool {
+		return port != "" && port != "-" && !taken(port) && !taken(name(port))
+	}
+	isPort := map[string]bool{}
+	for _, p := range sh.Ports {
+		if p.Role != "switch" {
+			isPort[p.Name] = true
+		}
+	}
+	out, _ := byShape(old, host, sh, nm, nmNew)
+	if p := out[oldIf]; isPort[p] && free(p) {
+		return name(p)
+	}
+	for _, p := range sh.Ports {
+		if p.Role != "switch" && free(p.Name) {
+			return name(p.Name)
+		}
+	}
+	return ""
 }

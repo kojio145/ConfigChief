@@ -235,6 +235,7 @@ var rules = []Rule{
 	{ID: "G-615", Severity: Error, Title: "生成先の OS 版に無い機能を使っている", PerDevice: true},
 	{ID: "G-616", Severity: Info, Title: "生成先の OS 版が空で、OS の版によっては無い機能を書いた", PerDevice: true},
 	{ID: "G-617", Severity: Info, Title: "生成先のシリーズが空で、シリーズによっては無い機能を書いた", PerDevice: true},
+	{ID: "G-618", Severity: Warning, Title: "回線監視の監視先に、空いている新しい IF を選んで入れた"},
 }
 
 // The checks of a migration that can be approved (appendix C 1.3). They come
